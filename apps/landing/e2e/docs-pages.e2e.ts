@@ -8,12 +8,23 @@ const pages = COMPONENT_DOCS.map((doc) => {
 });
 
 // Noise that is not a bug of the components: dev tooling, and third-party pages inside iframes.
-const ignored = [/favicon/, /status of 404/, /Angular DevTools/, /\[vite\]/i, /WebGL.*(GPU stall|performance)/i];
+const ignored = [
+  /favicon/,
+  /status of 404/,
+  /Angular DevTools/,
+  /\[vite\]/i,
+  /WebGL.*(GPU stall|performance)/i,
+  // Firefox also reports errors from third-party iframes (the Map embed) as page errors; headless CI has no WebGL.
+  /webglcontextcreationerror|Failed to initialize WebGL/,
+  /NetworkError when attempting to fetch resource/,
+];
 
 /** Opens an example in a fresh page and returns the errors it raised. */
 async function visit(page: Page, slug: string, example: string): Promise<string[]> {
   const problems: string[] = [];
-  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message.split('\n')[0]}`));
+  page.on('pageerror', (error) => {
+    if (!ignored.some((pattern) => pattern.test(error.message))) problems.push(`pageerror: ${error.message.split('\n')[0]}`);
+  });
   page.on('console', (message) => {
     const origin = message.location().url;
     const own = !origin || origin.startsWith('http://localhost');
