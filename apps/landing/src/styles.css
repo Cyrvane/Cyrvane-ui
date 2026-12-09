@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 @import '@cyrvane/ui/styles.css';
-@import 'lucide-static/font/lucide.css';
+@import './icon-font.css';
 
 /*
  * Cyrvane brand: "future white". Cool grays with a faint blue tint, thin lines, diffuse light.
