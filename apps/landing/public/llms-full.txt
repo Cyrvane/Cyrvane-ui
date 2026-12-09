@@ -552,7 +552,7 @@ Full code with get_example.
 
 ## Accessibility
 
-The label input renders a label element already associated with the input. Without a visible label, the accessible name is provided with ariaLabelledBy or ariaLabel. The input has the combobox role along with aria-autocomplete, aria-haspopup and aria-expanded. The relation with the popup is set with aria-controls, and aria-activedescendant tells the screen reader which option to read during keyboard navigation. In multiple mode the chip list uses the listbox role and each chip has the option role with aria-label set to its label. The popup has the listbox role and an id that matches the input aria-controls; each option has the option role and an id that matches aria-activedescendant. The icon set with icon, iconPos or the #icon template is decorative: it is hidden with aria-hidden and does not replace the label.
+The label input renders a label element already associated with the input. Without a visible label, the accessible name is provided with ariaLabelledBy or ariaLabel. The input has the combobox role along with aria-autocomplete, aria-haspopup and aria-expanded. The relation with the popup is set with aria-controls, and aria-activedescendant tells the screen reader which option to read during keyboard navigation. In multiple mode the chips and the input are items of one list, so screen readers announce how many chips there are. The popup has the listbox role and an id that matches the input aria-controls; each option has the option role and an id that matches aria-activedescendant. The icon set with icon, iconPos or the #icon template is decorative: it is hidden with aria-hidden and does not replace the label.
 
 ```html
 <cyr-autocomplete label="Username" [options]="options" />
@@ -3511,7 +3511,7 @@ Full code with get_example.
 
 ## Accessibility
 
-The divider has the separator role and aria-orientation with the layout value. The lines are hidden with aria-hidden. The projected content stays in the separator; keep it short and use a heading instead when it names a section. The component is not interactive, so it has no keyboard support.
+The first line has the separator role and aria-orientation with the layout value; the other one is hidden with aria-hidden. The projected content stays outside the separator, so a text is read and a button can be used; keep it short and use a heading instead when it names a section. The component is not interactive, so it has no keyboard support.
 
 ```html
 <cyr-divider />
@@ -4726,7 +4726,7 @@ import { CyrInplaceComponent, CyrInplaceContentDirective, CyrInplaceDisplayDirec
 | `active` | `boolean` | false | Whether the content is shown. Supports two-way binding. |
 | `disabled` | `boolean` | false | Prevents activating it. |
 | `closable` | `boolean` | false | Adds a button next to the content to go back to the display. |
-| `ariaLabel` | `string \| undefined` | undefined | Name of the display button when its content does not describe the action. |
+| `ariaLabel` | `string \| undefined` | undefined | Hidden text read after the display content, to say what the button does. |
 
 ## Outputs
 
@@ -5569,7 +5569,7 @@ Full code with get_example.
 
 ## Accessibility
 
-The tags are rendered in a horizontal listbox; each tag is an option with aria-label, aria-setsize and aria-posinset, so screen readers announce "angular, 1 of 2". The text input is labelled by label or ariaLabel and linked to helpText with aria-describedby. With typeahead, the suggestions use the listbox and option roles. The icon set with icon, iconPos or the #icon template is decorative: it is hidden with aria-hidden and does not replace the label.
+The tags are rendered in a list named by label or ariaLabel, so screen readers announce how many there are; each item holds the tag and its remove button. The text input is labelled by label or ariaLabel and linked to helpText with aria-describedby. With typeahead, the suggestions use the listbox and option roles. The icon set with icon, iconPos or the #icon template is decorative: it is hidden with aria-hidden and does not replace the label.
 
 ```html
 <cyr-input-tags label="Tags" helpText="Press Enter to add a tag." />

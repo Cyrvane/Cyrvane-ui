@@ -113,7 +113,7 @@ describe('cyr-input-password requirements', () => {
     fixture.detectChanges();
     expect(host.password.errors).toEqual({ passwordRequirements: { unmet: ['minLength', 'uppercase'] } });
     const items = Array.from(fixture.nativeElement.querySelectorAll('li')) as HTMLElement[];
-    const met = items.filter((item) => item.className.includes('text-emerald-700'));
+    const met = items.filter((item) => item.className.includes('text-green-700'));
     expect(met.length).toBe(2);
 
     type(input, 'Abcdefg1');

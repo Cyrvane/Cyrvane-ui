@@ -28,8 +28,24 @@ async function inject(page: Page): Promise<void> {
  * failing element: rule, impact, selector and what to fix.
  */
 export async function checkA11y(page: Page, selector: string, label: string): Promise<string[]> {
-  // Colors read mid-transition (a button just pressed) are not the ones that stay.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
+  // Colors read mid-transition (a button just pressed) are not the ones that stay. Only running,
+  // finite animations end: spinners loop forever and a paused carousel never moves, so they are not
+  // waited for, and the wait stops after two seconds in any case.
+  await page.evaluate(() =>
+    Promise.race([
+      Promise.all(
+        document
+          .getAnimations()
+          .filter(
+            (animation) =>
+              animation.playState === 'running' &&
+              Number.isFinite(Number(animation.effect?.getComputedTiming().endTime ?? Infinity)),
+          )
+          .map((animation) => animation.finished.catch(() => undefined)),
+      ),
+      new Promise((resolve) => setTimeout(resolve, 2_000)),
+    ]),
+  );
   await inject(page);
   const violations = await page.evaluate(
     async ({ selector, tags }) => {
