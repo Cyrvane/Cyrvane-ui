@@ -20,6 +20,7 @@ import { TranslocoService, provideTransloco } from '@jsverse/transloco';
 import { CYR_TEXTS_EN, CyrI18n } from '@cyrvane/ui';
 import { routes } from './app.routes';
 import { TranslocoHttpLoader } from './core/i18n/transloco-loader';
+import { ComponentPrefetch } from './core/prefetch/component-prefetch';
 import { SeoService } from './core/seo/seo.service';
 
 const LANG_STORAGE_KEY = 'cyrvane-lang';
@@ -93,5 +94,7 @@ export const appConfig: ApplicationConfig = {
     }),
     // Title, description, canonical and share tags for every route, prerendered too.
     provideEnvironmentInitializer(() => inject(SeoService).init()),
+    // Component pages start loading when a link to them is pointed at, focused or touched.
+    provideEnvironmentInitializer(() => inject(ComponentPrefetch).init()),
   ],
 };

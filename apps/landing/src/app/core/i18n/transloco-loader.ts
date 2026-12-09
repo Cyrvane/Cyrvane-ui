@@ -48,6 +48,8 @@ export class ComponentTexts {
   /** Languages that already have the details of each component. */
   private readonly merged = new Map<string, Set<string>>();
   private current: string | undefined;
+  /** Component files requested ahead of time (see `prefetch`), by `<slug>.<lang>`. */
+  private readonly files = new Map<string, Promise<Translation>>();
 
   constructor() {
     // A language loaded before the page was opened does not have its details yet.
@@ -65,6 +67,23 @@ export class ComponentTexts {
     await this.ensure(slug, this.transloco.getActiveLang());
   }
 
+  /** Starts downloading the details of `slug` in the active language, without applying them yet. */
+  prefetch(slug: string): void {
+    void this.file(slug, this.transloco.getActiveLang()).catch(() => undefined);
+  }
+
+  private file(slug: string, lang: string): Promise<Translation> {
+    const key = `${slug}.${lang}`;
+    let file = this.files.get(key);
+    if (file === undefined) {
+      file = firstValueFrom(this.loader.componentFile(slug, lang));
+      // A failed download is tried again next time.
+      file.catch(() => this.files.delete(key));
+      this.files.set(key, file);
+    }
+    return file;
+  }
+
   private async ensure(slug: string, lang: string): Promise<void> {
     const done = this.merged.get(lang) ?? new Set<string>();
     this.merged.set(lang, done);
@@ -74,7 +93,7 @@ export class ComponentTexts {
     // The language file itself includes the details when it is loaded after `load` was called.
     await firstValueFrom(this.transloco.load(lang));
     if (!this.hasDetails(this.transloco.getTranslation(lang), slug)) {
-      const details = await firstValueFrom(this.loader.componentFile(slug, lang));
+      const details = await this.file(slug, lang);
       // Merged into the stored translation, which Transloco keeps with flattened keys.
       this.transloco.setTranslation(details, lang);
     }
