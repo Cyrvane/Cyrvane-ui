@@ -1,0 +1,17 @@
+# Version updates for the actions used by the workflows. npm dependencies only get security
+# updates, which are turned on in the repository settings.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # One pull request with every action that has a new version.
+    groups:
+      actions:
+        patterns:
+          - '*'
+    labels:
+      - dependencies
+    commit-message:
+      prefix: ci
