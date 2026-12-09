@@ -451,54 +451,57 @@ import { BUILTIN_ICON_KINDS, type BuiltinIconKind } from './icon.models';
         }
         @case ('volume') {
           <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M11 5 6 9H3v6h3l5 4z" />
-            <path d="M15.5 9a4.2 4.2 0 0 1 0 6" />
-            <path d="M18.5 6.5a8 8 0 0 1 0 11" />
+            <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+            <path d="M16 9a5 5 0 0 1 0 6" />
+            <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
           </svg>
         }
         @case ('volume-off') {
           <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M11 5 6 9H3v6h3l5 4z" />
-            <path d="m16 9.5 5 5" />
-            <path d="m21 9.5-5 5" />
+            <path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" />
+            <path d="m16.5 14.5 5-5" />
+            <path d="m16.5 9.5 5 5" />
           </svg>
         }
         @case ('captions') {
           <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="5" width="18" height="14" rx="2" />
-            <path d="M7 11h3" />
-            <path d="M13 11h4" />
-            <path d="M7 15h6" />
-            <path d="M16 15h1" />
+            <rect width="18" height="14" x="3" y="5" rx="2" ry="2" />
+            <path d="M7 15h4M15 15h2M7 11h2M13 11h4" />
           </svg>
         }
         @case ('picture-in-picture') {
           <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 11V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5" />
-            <rect x="13" y="14" width="9" height="6" rx="1" />
+            <path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4" />
+            <rect width="10" height="7" x="12" y="13" rx="2" />
           </svg>
         }
         @case ('ambient') {
           <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="7" y="8" width="10" height="8" rx="1" />
-            <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 4h.01" />
+            <path d="M20 12h.01" />
+            <path d="M12 20h.01" />
+            <path d="M4 12h.01" />
+            <path d="M17.657 6.343h.01" />
+            <path d="M17.657 17.657h.01" />
+            <path d="M6.343 17.657h.01" />
+            <path d="M6.343 6.343h.01" />
           </svg>
         }
         @case ('gauge') {
           <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4.9 19a9 9 0 1 1 14.2 0" />
-            <path d="m12 14 4-5" />
-            <circle cx="12" cy="14" r="1.2" />
+            <path d="m12 14 4-4" />
+            <path d="M3.34 19a10 10 0 1 1 17.32 0" />
           </svg>
         }
         @case ('theater') {
           <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="2" y="6" width="20" height="12" rx="2" />
+            <rect width="20" height="12" x="2" y="6" rx="2" />
           </svg>
         }
         @case ('theater-exit') {
           <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="5" y="8" width="14" height="8" rx="1.5" />
+            <rect width="18" height="18" x="3" y="3" rx="2" />
           </svg>
         }
       }
