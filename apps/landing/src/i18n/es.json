@@ -9776,12 +9776,64 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "auth": {
+        "name": "Autenticación",
+        "description": "Pantallas para iniciar sesión, crear una cuenta y recuperar el acceso. Los formularios validan con Signal Forms y las solicitudes son simuladas."
+      },
       "diagram": {
         "name": "Diagrama",
         "description": "Aplicaciones construidas sobre el mismo cyr-diagram: arrastrar, conectar, deshacer y el teclado funcionan como en el diagrama, y los datos son de ejemplo."
       }
     },
     "items": {
+      "sign-in": {
+        "name": "Inicio de sesión",
+        "description": "Inicio de sesión es una tarjeta centrada con correo, contraseña y recordarme. Valida los campos al enviar y muestra el estado de carga del botón mientras corre la solicitud."
+      },
+      "sign-in-split": {
+        "name": "Inicio de sesión dividido",
+        "description": "Inicio de sesión dividido pone un panel de marca con la cita de un cliente junto al formulario, y ofrece una llave de acceso y el inicio de sesión único antes del correo y la contraseña."
+      },
+      "sign-up": {
+        "name": "Registro",
+        "description": "Registro pide nombre, correo y una contraseña con su lista de requisitos, y la aceptación de los términos. Una vez enviado, pide confirmar el correo."
+      },
+      "forgot-password": {
+        "name": "Contraseña olvidada",
+        "description": "Contraseña olvidada envía un enlace para restablecerla a un correo; después permite enviarlo de nuevo tras una cuenta regresiva o usar otro correo."
+      },
+      "reset-password": {
+        "name": "Restablecer contraseña",
+        "description": "Restablecer contraseña elige una contraseña nueva con su fortaleza y requisitos, comprueba que ambos campos coincidan y puede cerrar la sesión en los otros dispositivos."
+      },
+      "two-factor": {
+        "name": "Verificación en dos pasos",
+        "description": "Verificación en dos pasos pide los 6 dígitos enviados al teléfono, con una cuenta regresiva antes de un código nuevo, y permite usar un código de respaldo."
+      },
+      "two-factor-setup": {
+        "name": "Configurar verificación en dos pasos",
+        "description": "Configurar verificación en dos pasos activa una aplicación de autenticación: escanee el código QR o escriba la clave, confirme un código de 6 dígitos y guarde los códigos de respaldo antes de terminar."
+      },
+      "session-lock": {
+        "name": "Sesión bloqueada",
+        "description": "Sesión bloqueada muestra quién había iniciado sesión tras un tiempo de ausencia y pide solo la contraseña para volver, o iniciar sesión con otra cuenta."
+      },
+      "magic-link": {
+        "name": "Enlace mágico",
+        "description": "Enlace mágico inicia sesión sin contraseña: envía por correo un enlace de un solo uso, acepta en su lugar el código del mismo correo y permite pedir otro enlace después de una cuenta regresiva."
+      },
+      "verify-email": {
+        "name": "Verificar correo",
+        "description": "Verificar correo pide confirmar la dirección después del registro. El correo se puede cambiar en el lugar, volver a enviar después de una cuenta regresiva y comprobar hasta que quede confirmado."
+      },
+      "accept-invite": {
+        "name": "Aceptar invitación",
+        "description": "Aceptar invitación muestra el espacio de trabajo, quién envió la invitación, sus miembros y el rol ofrecido, y crea la cuenta para unirse o la rechaza."
+      },
+      "onboarding": {
+        "name": "Bienvenida",
+        "description": "Bienvenida configura una cuenta nueva en tres pasos con una barra de progreso: el perfil, el espacio de trabajo con el tamaño del equipo y los correos que desea recibir."
+      },
       "automation-studio": {
         "name": "Automation Studio",
         "description": "Automation Studio dibuja una automatización como pasos unidos por condiciones. Siga un recorrido para resaltar su camino, agregue un paso después del seleccionado y edite su nombre, descripción y tipo en el panel lateral."

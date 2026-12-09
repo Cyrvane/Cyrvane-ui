@@ -216,6 +216,27 @@ Components are standalone and use signals. Import them from `@cyrvane/ui` (or fr
 - [Pipes](/components/pipes): Pipes that format dates, numbers, money and file sizes with the locale of the library, using the Intl API of the browser.
 - [Ripple](/components/ripple): Directive that draws a wave when any element is pressed, with configurable color, duration and origin. It does not appear on disabled elements or when reduced motion is requested.
 
+## Blocks
+
+Screens built with the components, copied into a project with `npx @cyrvane/ui add <block>`. Index: [Blocks](/blocks).
+
+- [Sign In](/blocks/sign-in): Sign In is a centered card with email, password and remember me. It validates the fields on submit and shows the loading state of the button while the request runs.
+- [Sign In Split](/blocks/sign-in-split): Sign In Split puts a brand panel with a customer quote next to the form, and offers a passkey and single sign-on before the email and password.
+- [Sign Up](/blocks/sign-up): Sign Up asks for name, email and a password with its list of requirements, and the acceptance of the terms. Once sent it asks to confirm the email.
+- [Forgot Password](/blocks/forgot-password): Forgot Password sends a reset link to an email, then lets it be sent again after a countdown or another email be used.
+- [Reset Password](/blocks/reset-password): Reset Password chooses a new password with its strength and requirements, checks that both fields match and can sign out the other devices.
+- [Two-Factor](/blocks/two-factor): Two-Factor asks for the 6 digits sent to the phone, with a countdown before a new code, and switches to a backup code.
+- [Two-Factor Setup](/blocks/two-factor-setup): Two-Factor Setup turns on an authenticator app: scan the QR code or type the key, confirm a 6-digit code, and save the backup codes before finishing.
+- [Session Lock](/blocks/session-lock): Session Lock shows who was signed in after a time away and asks only for the password to go back, or to sign in with another account.
+- [Magic Link](/blocks/magic-link): Magic Link signs in without a password: it emails a one-time link, accepts the code from the same email instead, and lets a new link be sent after a countdown.
+- [Verify Email](/blocks/verify-email): Verify Email asks to confirm the address after signing up. The email can be changed in place, sent again after a countdown, and checked until it is confirmed.
+- [Accept Invite](/blocks/accept-invite): Accept Invite shows the workspace, who sent the invitation, its members and the role offered, and creates the account to join it or declines it.
+- [Onboarding](/blocks/onboarding): Onboarding sets up a new account in three steps with a progress bar: the profile, the workspace with its team size, and the emails to receive.
+- [Automation Studio](/blocks/automation-studio): Automation Studio lays out an automation as steps joined by conditions. Trace a journey to highlight its path, add a step after the selected one, and edit its name, description and kind in the side panel.
+- [Data Modeler](/blocks/data-modeler): Data Modeler draws the tables of a database with their columns and joins a primary key to a foreign key with its cardinality. The views highlight the tables of one area, and the toolbar changes the cardinality of the selected relations.
+- [Flowchart Builder](/blocks/flowchart-builder): Flowchart Builder places shapes in lanes. Drag a shape from the palette onto a lane, or click it to add it in the middle of the view; snap and the alignment guides keep the steps tidy, and the flow is exported as SVG or PNG.
+- [System Architecture](/blocks/system-architecture): System Architecture shows which services each one needs. Find a service to center it, highlight everything that depends on one that fails, read its direct dependencies in the side panel, and arrange the map in layers.
+
 ## Optional
 
-- [Full reference](/llms-full.txt): every component with its API, examples and accessibility notes, in one file.
+- [Full reference](/llms-full.txt): every component with its API, examples and accessibility notes, and every block with its code, in one file.

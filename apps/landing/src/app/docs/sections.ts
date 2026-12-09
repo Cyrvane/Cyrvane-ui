@@ -2,11 +2,14 @@
 export type DocsPageSection = 'guide' | 'template';
 
 /**
- * Blocks and templates are not public yet: while false, their routes and their entries in the
- * sidebar do not exist, so they are neither prerendered nor indexed. Set to true to bring them back.
+ * Whether the blocks are public. While false, their routes, their entries in the sidebar, the MCP
+ * tools and the llms files leave them out, so they are neither prerendered nor indexed.
  * The blocks themselves come from packages/ui/blocks (see docs/blocks/block-nav.ts).
  */
-export const SHOW_BLOCKS_AND_TEMPLATES = false;
+export const SHOW_BLOCKS = true;
+
+/** Whether the templates are public. They have no content yet: while false they have no route or sidebar entry. */
+export const SHOW_TEMPLATES = false;
 
 export const TEMPLATE_SLUGS: readonly string[] = ['dashboard'];
 

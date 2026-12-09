@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BLOCKS } from '../src/app/docs/blocks/block-index';
 import { BLOCK_SLUGS } from '../src/app/docs/blocks/block-nav';
-import { SHOW_BLOCKS_AND_TEMPLATES } from '../src/app/docs/sections';
+import { SHOW_BLOCKS } from '../src/app/docs/sections';
 import { checkA11y } from './axe';
 
-// The blocks pages exist only while SHOW_BLOCKS_AND_TEMPLATES is true.
-test.skip(!SHOW_BLOCKS_AND_TEMPLATES, 'blocks are not public');
+// The blocks pages exist only while SHOW_BLOCKS is true.
+test.skip(!SHOW_BLOCKS, 'blocks are not public');
 // Under load the dev server sometimes fails a lazy chunk in WebKit; a second try tells it from a bug.
 test.describe.configure({ retries: 1 });
 

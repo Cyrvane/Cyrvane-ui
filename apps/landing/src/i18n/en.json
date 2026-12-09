@@ -9776,12 +9776,64 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "auth": {
+        "name": "Auth",
+        "description": "Screens to sign in, create an account and recover access. The forms validate with Signal Forms and the requests are simulated."
+      },
       "diagram": {
         "name": "Diagram",
         "description": "Applications built on the same cyr-diagram: drag, connect, undo and the keyboard work as in the diagram, and the data is a sample."
       }
     },
     "items": {
+      "sign-in": {
+        "name": "Sign In",
+        "description": "Sign In is a centered card with email, password and remember me. It validates the fields on submit and shows the loading state of the button while the request runs."
+      },
+      "sign-in-split": {
+        "name": "Sign In Split",
+        "description": "Sign In Split puts a brand panel with a customer quote next to the form, and offers a passkey and single sign-on before the email and password."
+      },
+      "sign-up": {
+        "name": "Sign Up",
+        "description": "Sign Up asks for name, email and a password with its list of requirements, and the acceptance of the terms. Once sent it asks to confirm the email."
+      },
+      "forgot-password": {
+        "name": "Forgot Password",
+        "description": "Forgot Password sends a reset link to an email, then lets it be sent again after a countdown or another email be used."
+      },
+      "reset-password": {
+        "name": "Reset Password",
+        "description": "Reset Password chooses a new password with its strength and requirements, checks that both fields match and can sign out the other devices."
+      },
+      "two-factor": {
+        "name": "Two-Factor",
+        "description": "Two-Factor asks for the 6 digits sent to the phone, with a countdown before a new code, and switches to a backup code."
+      },
+      "two-factor-setup": {
+        "name": "Two-Factor Setup",
+        "description": "Two-Factor Setup turns on an authenticator app: scan the QR code or type the key, confirm a 6-digit code, and save the backup codes before finishing."
+      },
+      "session-lock": {
+        "name": "Session Lock",
+        "description": "Session Lock shows who was signed in after a time away and asks only for the password to go back, or to sign in with another account."
+      },
+      "magic-link": {
+        "name": "Magic Link",
+        "description": "Magic Link signs in without a password: it emails a one-time link, accepts the code from the same email instead, and lets a new link be sent after a countdown."
+      },
+      "verify-email": {
+        "name": "Verify Email",
+        "description": "Verify Email asks to confirm the address after signing up. The email can be changed in place, sent again after a countdown, and checked until it is confirmed."
+      },
+      "accept-invite": {
+        "name": "Accept Invite",
+        "description": "Accept Invite shows the workspace, who sent the invitation, its members and the role offered, and creates the account to join it or declines it."
+      },
+      "onboarding": {
+        "name": "Onboarding",
+        "description": "Onboarding sets up a new account in three steps with a progress bar: the profile, the workspace with its team size, and the emails to receive."
+      },
       "automation-studio": {
         "name": "Automation Studio",
         "description": "Automation Studio lays out an automation as steps joined by conditions. Trace a journey to highlight its path, add a step after the selected one, and edit its name, description and kind in the side panel."

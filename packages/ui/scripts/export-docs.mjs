@@ -35,7 +35,7 @@ const texts = {
   es: JSON.parse(await readFile(path.join(landing, 'src', 'i18n', 'es.json'), 'utf8')),
 };
 const registry = JSON.parse(await readFile(path.join(sourceRoot, 'registry.json'), 'utf8'));
-const { SHOW_BLOCKS_AND_TEMPLATES } = await import(pathToFileURL(path.join(docsDir, 'sections.ts')).href);
+const { SHOW_BLOCKS } = await import(pathToFileURL(path.join(docsDir, 'sections.ts')).href);
 const blockRegistry = JSON.parse(await readFile(path.join(packageRoot, 'blocks', 'registry.json'), 'utf8'));
 const owners = await exportOwners();
 
@@ -172,9 +172,9 @@ const components = catalog.COMPONENT_DOCS.map((doc) => ({
         },
 }));
 
-// Blocks, only once they are public (SHOW_BLOCKS_AND_TEMPLATES in the landing). Their code is not
+// Blocks, only once they are public (SHOW_BLOCKS in the landing). Their code is not
 // copied here: the MCP server reads it from the blocks folder of the package.
-const blocks = SHOW_BLOCKS_AND_TEMPLATES
+const blocks = SHOW_BLOCKS
   ? Object.entries(blockRegistry.blocks).map(([slug, block]) => ({
       slug,
       name: text(`blocks.items.${slug}.name`),

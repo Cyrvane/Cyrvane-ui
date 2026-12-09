@@ -5,6 +5,10 @@
       "id": "application",
       "categories": [
         {
+          "id": "auth",
+          "blocks": ["sign-in", "sign-in-split", "sign-up", "forgot-password", "reset-password", "two-factor", "two-factor-setup", "session-lock", "magic-link", "verify-email", "accept-invite", "onboarding"]
+        },
+        {
           "id": "diagram",
           "blocks": ["automation-studio", "data-modeler", "flowchart-builder", "system-architecture"]
         }

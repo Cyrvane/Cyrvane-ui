@@ -12890,3 +12890,2695 @@ The chart is a figure with its title as caption. The plot is a focusable group w
 | End | Moves to the last value. |
 | Enter | Emits pointClick for the active point, or for the bar of the active slot. |
 | Escape | Hides the tooltip. |
+
+---
+
+# Sign In
+
+Sign In is a centered card with email, password and remember me. It validates the fields on submit and shows the loading state of the button while the request runs.
+
+Block of Application / Auth. Selector: `<app-sign-in-block>`. Page: /blocks/sign-in.
+
+## Install
+
+```bash
+npx @cyrvane/ui add sign-in
+```
+
+The CLI copies the block to src/app/blocks/sign-in (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, checkbox, input-password, input-text, message, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### sign-in.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, email, form, required, submit } from '@angular/forms/signals';
+import { LucideLogIn } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrInputPasswordComponent,
+  CyrInputTextComponent,
+  CyrLinkDirective,
+  CyrMessageComponent,
+  CyrTextDirective,
+} from '@ui';
+
+interface SignIn {
+  email: string;
+  password: string;
+  remember: boolean;
+}
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-sign-in-block',
+  imports: [
+    FormField,
+    LucideLogIn,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrInputPasswordComponent,
+    CyrInputTextComponent,
+    CyrLinkDirective,
+    CyrMessageComponent,
+    CyrTextDirective,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-sm rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      <div class="text-center">
+        <span class="mx-auto grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideLogIn size="22" /></span>
+        <h2 class="mt-4 text-xl font-semibold">Sign in to Northwind</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Welcome back. Enter your details to continue.</p>
+      </div>
+
+      @if (signedIn(); as address) {
+        <cyr-message class="mt-6" severity="success" [text]="'Signed in as ' + address + '.'" />
+      }
+
+      <form class="mt-6 grid gap-4" novalidate (submit)="send($event)">
+        <cyr-input-text label="Email" type="email" autocomplete="email" fluid [formField]="account.email" />
+        <cyr-input-password label="Password" autocomplete="current-password" fluid [formField]="account.password" />
+        <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <cyr-checkbox label="Remember me" [formField]="account.remember" />
+          <a cyrLink href="/forgot-password">Forgot password?</a>
+        </div>
+        <cyr-button type="submit" fluid [loading]="account().submitting()">Sign in</cyr-button>
+      </form>
+
+      <p cyrText class="mt-6 text-center text-sm text-muted-foreground">
+        New to Northwind? <a href="/sign-up">Create an account</a>
+      </p>
+    </div>
+  `,
+})
+export class SignInBlock {
+  private readonly model = signal<SignIn>({ email: '', password: '', remember: true });
+  readonly account = form(this.model, (path) => {
+    required(path.email, { message: 'Enter your email.' });
+    email(path.email, { message: 'Enter a valid email.' });
+    required(path.password, { message: 'Enter your password.' });
+  });
+  readonly signedIn = signal<string | null>(null);
+
+  send(event: Event): void {
+    event.preventDefault();
+    void submit(this.account, async () => {
+      await wait(700);
+      this.signedIn.set(this.model().email);
+      return undefined;
+    });
+  }
+}
+```
+
+---
+
+# Sign In Split
+
+Sign In Split puts a brand panel with a customer quote next to the form, and offers a passkey and single sign-on before the email and password.
+
+Block of Application / Auth. Selector: `<app-sign-in-split-block>`. Page: /blocks/sign-in-split.
+
+## Install
+
+```bash
+npx @cyrvane/ui add sign-in-split
+```
+
+The CLI copies the block to src/app/blocks/sign-in-split (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, divider, input-password, input-text, message, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### sign-in-split.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, email, form, required, submit } from '@angular/forms/signals';
+import { LucideBuilding2, LucideFingerprint, LucideQuote, LucideSparkles } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrDividerComponent,
+  CyrInputPasswordComponent,
+  CyrInputTextComponent,
+  CyrLinkDirective,
+  CyrMessageComponent,
+  CyrTextDirective,
+} from '@ui';
+
+interface SignIn {
+  email: string;
+  password: string;
+}
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-sign-in-split-block',
+  imports: [
+    FormField,
+    LucideBuilding2,
+    LucideFingerprint,
+    LucideQuote,
+    LucideSparkles,
+    CyrButtonComponent,
+    CyrDividerComponent,
+    CyrInputPasswordComponent,
+    CyrInputTextComponent,
+    CyrLinkDirective,
+    CyrMessageComponent,
+    CyrTextDirective,
+  ],
+  host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
+  template: `
+    <div class="grid lg:grid-cols-2">
+      <aside
+        class="flex flex-col justify-between gap-10 bg-primary p-8 text-primary-foreground sm:p-10"
+        aria-label="About Northwind"
+      >
+        <p class="flex items-center gap-2 text-lg font-semibold"><svg lucideSparkles size="22" /> Northwind</p>
+        <figure class="max-w-md">
+          <svg lucideQuote size="28" class="opacity-80" />
+          <blockquote class="mt-4 text-xl leading-relaxed font-medium">
+            We moved our whole support team in a week. Everyone signs in with a passkey now, and nobody asks for a
+            password reset anymore.
+          </blockquote>
+          <figcaption class="mt-6 text-sm">
+            <span class="font-semibold">Renata Ibáñez</span>, head of operations at Tidewater
+          </figcaption>
+        </figure>
+      </aside>
+
+      <div class="flex items-center justify-center px-6 py-12 sm:px-10">
+        <div class="w-full max-w-sm">
+          <h2 class="text-2xl font-semibold">Welcome back</h2>
+          <p class="mt-1 text-sm text-muted-foreground">Choose how you want to sign in.</p>
+
+          @if (notice(); as text) {
+            <cyr-message class="mt-6" severity="info" [text]="text" />
+          }
+
+          <div class="mt-6 grid gap-3">
+            <cyr-button variant="outline" fluid (onClick)="other('passkey')">
+              <svg lucideFingerprint size="18" /> Continue with a passkey
+            </cyr-button>
+            <cyr-button variant="outline" fluid (onClick)="other('single sign-on')">
+              <svg lucideBuilding2 size="18" /> Continue with single sign-on
+            </cyr-button>
+          </div>
+
+          <cyr-divider class="my-6" align="center"><span class="text-xs text-muted-foreground">or with your email</span></cyr-divider>
+
+          <form class="grid gap-4" novalidate (submit)="send($event)">
+            <cyr-input-text label="Work email" type="email" autocomplete="email" fluid [formField]="account.email" />
+            <cyr-input-password label="Password" autocomplete="current-password" fluid [formField]="account.password" />
+            <a cyrLink class="justify-self-end text-sm" href="/forgot-password">Forgot password?</a>
+            <cyr-button type="submit" fluid [loading]="account().submitting()">Sign in</cyr-button>
+          </form>
+
+          <p cyrText class="mt-6 text-sm text-muted-foreground">
+            New to Northwind? <a href="/sign-up">Start a free trial</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  `,
+})
+export class SignInSplitBlock {
+  private readonly model = signal<SignIn>({ email: '', password: '' });
+  readonly account = form(this.model, (path) => {
+    required(path.email, { message: 'Enter your work email.' });
+    email(path.email, { message: 'Enter a valid email.' });
+    required(path.password, { message: 'Enter your password.' });
+  });
+  readonly notice = signal<string | null>(null);
+
+  other(method: string): void {
+    this.notice.set(`Sign-in with ${method} would open here.`);
+  }
+
+  send(event: Event): void {
+    event.preventDefault();
+    void submit(this.account, async () => {
+      await wait(700);
+      this.notice.set(`Signed in as ${this.model().email}.`);
+      return undefined;
+    });
+  }
+}
+```
+
+---
+
+# Sign Up
+
+Sign Up asks for name, email and a password with its list of requirements, and the acceptance of the terms. Once sent it asks to confirm the email.
+
+Block of Application / Auth. Selector: `<app-sign-up-block>`. Page: /blocks/sign-up.
+
+## Install
+
+```bash
+npx @cyrvane/ui add sign-up
+```
+
+The CLI copies the block to src/app/blocks/sign-up (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, checkbox, input-password, input-text, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### sign-up.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, email, form, minLength, required, submit, validate } from '@angular/forms/signals';
+import { LucideMailCheck, LucideUserPlus } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrInputPasswordComponent,
+  CyrInputTextComponent,
+  CyrTextDirective,
+} from '@ui';
+
+interface SignUp {
+  name: string;
+  email: string;
+  password: string;
+  terms: boolean;
+}
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-sign-up-block',
+  imports: [
+    FormField,
+    LucideMailCheck,
+    LucideUserPlus,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrInputPasswordComponent,
+    CyrInputTextComponent,
+    CyrTextDirective,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-md rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      @if (created(); as address) {
+        <div class="text-center" role="status">
+          <span class="mx-auto grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideMailCheck size="22" /></span>
+          <h2 class="mt-4 text-xl font-semibold">Confirm your email</h2>
+          <p class="mt-2 text-sm text-muted-foreground">
+            We sent a link to <span class="font-medium text-foreground">{{ address }}</span>. Open it to activate your account.
+          </p>
+          <cyr-button class="mt-6" variant="outline" fluid (onClick)="restart()">Use another email</cyr-button>
+        </div>
+      } @else {
+        <span class="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideUserPlus size="22" /></span>
+        <h2 class="mt-4 text-xl font-semibold">Create your account</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Free for 14 days. No card needed.</p>
+
+        <form class="mt-6 grid gap-4" novalidate (submit)="send($event)">
+          <cyr-input-text label="Full name" autocomplete="name" fluid [formField]="account.name" />
+          <cyr-input-text label="Work email" type="email" autocomplete="email" fluid [formField]="account.email" />
+          <cyr-input-password label="Password" autocomplete="new-password" requirements fluid [formField]="account.password" />
+          <cyr-checkbox [formField]="account.terms" label="I agree to the terms of service and the privacy policy" />
+          <cyr-button type="submit" fluid [loading]="account().submitting()">Create account</cyr-button>
+        </form>
+
+        <p cyrText class="mt-6 text-center text-sm text-muted-foreground">
+          Already have an account? <a href="/sign-in">Sign in</a>
+        </p>
+      }
+    </div>
+  `,
+})
+export class SignUpBlock {
+  private readonly model = signal<SignUp>({ name: '', email: '', password: '', terms: false });
+  readonly account = form(this.model, (path) => {
+    required(path.name, { message: 'Enter your name.' });
+    required(path.email, { message: 'Enter your work email.' });
+    email(path.email, { message: 'Enter a valid email.' });
+    required(path.password, { message: 'Choose a password.' });
+    minLength(path.password, 8, { message: 'Use at least 8 characters.' });
+    validate(path.password, ({ value }) =>
+      /\p{Ll}/u.test(value()) && /\p{Lu}/u.test(value()) && /\d/.test(value())
+        ? undefined
+        : { kind: 'weak', message: 'Meet every requirement of the list.' },
+    );
+    validate(path.terms, ({ value }) =>
+      value() ? undefined : { kind: 'terms', message: 'Accept the terms to continue.' },
+    );
+  });
+  readonly created = signal<string | null>(null);
+
+  send(event: Event): void {
+    event.preventDefault();
+    void submit(this.account, async () => {
+      await wait(800);
+      this.created.set(this.model().email);
+      return undefined;
+    });
+  }
+
+  restart(): void {
+    this.created.set(null);
+    this.account.email().value.set('');
+  }
+}
+```
+
+---
+
+# Forgot Password
+
+Forgot Password sends a reset link to an email, then lets it be sent again after a countdown or another email be used.
+
+Block of Application / Auth. Selector: `<app-forgot-password-block>`. Page: /blocks/forgot-password.
+
+## Install
+
+```bash
+npx @cyrvane/ui add forgot-password
+```
+
+The CLI copies the block to src/app/blocks/forgot-password (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, countdown, input-text, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### forgot-password.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, email, form, required, submit } from '@angular/forms/signals';
+import { LucideArrowLeft, LucideKeyRound, LucideMailCheck } from '@lucide/angular';
+import { CyrButtonComponent, CyrCountdownComponent, CyrInputTextComponent, CyrLinkDirective } from '@ui';
+
+
+/** Seconds to wait before another email can be sent. */
+const RESEND_AFTER = 30;
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-forgot-password-block',
+  imports: [
+    FormField,
+    LucideArrowLeft,
+    LucideKeyRound,
+    LucideMailCheck,
+    CyrButtonComponent,
+    CyrCountdownComponent,
+    CyrInputTextComponent,
+    CyrLinkDirective,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-sm rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      @if (sentTo(); as address) {
+        <div class="text-center" role="status">
+          <span class="mx-auto grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideMailCheck size="22" /></span>
+          <h2 class="mt-4 text-xl font-semibold">Check your email</h2>
+          <p class="mt-2 text-sm text-muted-foreground">
+            If <span class="font-medium text-foreground">{{ address }}</span> has an account, a link to choose a new password is on its
+            way. It works for one hour.
+          </p>
+        </div>
+        <div class="mt-6 grid gap-3">
+          <cyr-button fluid [disabled]="resendAt() !== null" [loading]="resending()" (onClick)="resend()">Send it again</cyr-button>
+          @if (resendAt(); as at) {
+            <p class="text-center text-sm text-muted-foreground">
+              You can ask again in <cyr-countdown variant="inline" [to]="at" (finished)="resendAt.set(null)" />.
+            </p>
+          }
+          <cyr-button variant="ghost" fluid (onClick)="sentTo.set(null)">Use another email</cyr-button>
+        </div>
+      } @else {
+        <span class="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideKeyRound size="22" /></span>
+        <h2 class="mt-4 text-xl font-semibold">Forgot your password?</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Enter the email of your account and we will send you a link to reset it.</p>
+
+        <form class="mt-6 grid gap-4" novalidate (submit)="send($event)">
+          <cyr-input-text label="Email" type="email" autocomplete="email" fluid [formField]="request.email" />
+          <cyr-button type="submit" fluid [loading]="request().submitting()">Send reset link</cyr-button>
+        </form>
+      }
+
+      <p class="mt-6 text-center text-sm">
+        <a cyrLink class="inline-flex items-center gap-1.5" href="/sign-in"><svg lucideArrowLeft size="16" /> Back to sign in</a>
+      </p>
+    </div>
+  `,
+})
+export class ForgotPasswordBlock {
+  private readonly model = signal({ email: '' });
+  readonly request = form(this.model, (path) => {
+    required(path.email, { message: 'Enter your email.' });
+    email(path.email, { message: 'Enter a valid email.' });
+  });
+  readonly sentTo = signal<string | null>(null);
+  readonly resendAt = signal<Date | null>(null);
+  readonly resending = signal(false);
+
+  send(event: Event): void {
+    event.preventDefault();
+    void submit(this.request, async () => {
+      await wait(700);
+      this.sentTo.set(this.model().email);
+      this.wait();
+      return undefined;
+    });
+  }
+
+  async resend(): Promise<void> {
+    this.resending.set(true);
+    await wait(700);
+    this.resending.set(false);
+    this.wait();
+  }
+
+  private wait(): void {
+    this.resendAt.set(new Date(Date.now() + RESEND_AFTER * 1000));
+  }
+}
+```
+
+---
+
+# Reset Password
+
+Reset Password chooses a new password with its strength and requirements, checks that both fields match and can sign out the other devices.
+
+Block of Application / Auth. Selector: `<app-reset-password-block>`. Page: /blocks/reset-password.
+
+## Install
+
+```bash
+npx @cyrvane/ui add reset-password
+```
+
+The CLI copies the block to src/app/blocks/reset-password (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, checkbox, input-password, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### reset-password.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, form, minLength, required, submit, validate } from '@angular/forms/signals';
+import { LucideCircleCheck, LucideLockKeyhole } from '@lucide/angular';
+import { CyrButtonComponent, CyrCheckboxComponent, CyrInputPasswordComponent, CyrLinkDirective } from '@ui';
+
+interface Reset {
+  password: string;
+  confirm: string;
+  signOutEverywhere: boolean;
+}
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-reset-password-block',
+  imports: [
+    FormField,
+    LucideCircleCheck,
+    LucideLockKeyhole,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrInputPasswordComponent,
+    CyrLinkDirective,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-sm rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      @if (done()) {
+        <div class="text-center" role="status">
+          <span class="mx-auto grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideCircleCheck size="22" /></span>
+          <h2 class="mt-4 text-xl font-semibold">Password changed</h2>
+          <p class="mt-2 text-sm text-muted-foreground">
+            Use your new password from now on.
+            @if (model().signOutEverywhere) {
+              Your other devices were signed out.
+            }
+          </p>
+          <p class="mt-6 text-sm"><a cyrLink variant="primary" href="/sign-in">Continue to sign in</a></p>
+        </div>
+      } @else {
+        <span class="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideLockKeyhole size="22" /></span>
+        <h2 class="mt-4 text-xl font-semibold">Choose a new password</h2>
+        <p class="mt-1 text-sm text-muted-foreground">For the account of ana.ortiz&#64;northwind.dev.</p>
+
+        <form class="mt-6 grid gap-4" novalidate (submit)="send($event)">
+          <cyr-input-password label="New password" autocomplete="new-password" feedback requirements fluid [formField]="reset.password" />
+          <cyr-input-password label="Repeat the password" autocomplete="new-password" fluid [formField]="reset.confirm" />
+          <cyr-checkbox label="Sign out of every other device" [formField]="reset.signOutEverywhere" />
+          <cyr-button type="submit" fluid [loading]="reset().submitting()">Change password</cyr-button>
+        </form>
+      }
+    </div>
+  `,
+})
+export class ResetPasswordBlock {
+  protected readonly model = signal<Reset>({ password: '', confirm: '', signOutEverywhere: true });
+  readonly reset = form(this.model, (path) => {
+    required(path.password, { message: 'Choose a password.' });
+    minLength(path.password, 8, { message: 'Use at least 8 characters.' });
+    validate(path.password, ({ value }) =>
+      /\p{Ll}/u.test(value()) && /\p{Lu}/u.test(value()) && /\d/.test(value())
+        ? undefined
+        : { kind: 'weak', message: 'Meet every requirement of the list.' },
+    );
+    required(path.confirm, { message: 'Repeat the password.' });
+    validate(path.confirm, ({ value, valueOf }) =>
+      value() === valueOf(path.password) ? undefined : { kind: 'mismatch', message: 'The passwords do not match.' },
+    );
+  });
+  readonly done = signal(false);
+
+  send(event: Event): void {
+    event.preventDefault();
+    void submit(this.reset, async () => {
+      await wait(800);
+      this.done.set(true);
+      return undefined;
+    });
+  }
+}
+```
+
+---
+
+# Two-Factor
+
+Two-Factor asks for the 6 digits sent to the phone, with a countdown before a new code, and switches to a backup code.
+
+Block of Application / Auth. Selector: `<app-two-factor-block>`. Page: /blocks/two-factor.
+
+## Install
+
+```bash
+npx @cyrvane/ui add two-factor
+```
+
+The CLI copies the block to src/app/blocks/two-factor (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, countdown, input-otp, input-text, message.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### two-factor.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, form, minLength, pattern, required, submit } from '@angular/forms/signals';
+import { LucideShieldCheck, LucideSmartphone } from '@lucide/angular';
+import { CyrButtonComponent, CyrCountdownComponent, CyrInputOtpComponent, CyrInputTextComponent, CyrMessageComponent } from '@ui';
+
+/** Seconds to wait before another code can be sent. */
+const RESEND_AFTER = 30;
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-two-factor-block',
+  imports: [
+    FormField,
+    LucideShieldCheck,
+    LucideSmartphone,
+    CyrButtonComponent,
+    CyrCountdownComponent,
+    CyrInputOtpComponent,
+    CyrInputTextComponent,
+    CyrMessageComponent,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-sm rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      <span class="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
+        @if (backup()) {
+          <svg lucideShieldCheck size="22" />
+        } @else {
+          <svg lucideSmartphone size="22" />
+        }
+      </span>
+      <h2 class="mt-4 text-xl font-semibold">Two-step verification</h2>
+
+      @if (verified()) {
+        <cyr-message class="mt-6" severity="success" text="Verified. You are signed in." />
+      }
+
+      @if (backup()) {
+        <p class="mt-1 text-sm text-muted-foreground">Enter one of the backup codes you saved when you turned on two-step verification.</p>
+        <form class="mt-6 grid gap-4" novalidate (submit)="verify($event, backupForm)">
+          <cyr-input-text label="Backup code" autocomplete="one-time-code" placeholder="xxxx-xxxx" fluid [formField]="backupForm.code" />
+          <cyr-button type="submit" fluid [loading]="backupForm().submitting()">Verify</cyr-button>
+        </form>
+      } @else {
+        <p class="mt-1 text-sm text-muted-foreground">We sent a 6-digit code to the phone that ends in 42.</p>
+        <form class="mt-6 grid gap-4" novalidate (submit)="verify($event, codeForm)">
+          <cyr-input-otp label="Verification code" [length]="6" integerOnly [separatorInterval]="3" [formField]="codeForm.code" />
+          <cyr-button type="submit" fluid [loading]="codeForm().submitting()">Verify</cyr-button>
+        </form>
+        <p class="mt-4 text-center text-sm text-muted-foreground">
+          @if (resendAt(); as at) {
+            Send a new code in <cyr-countdown variant="inline" [to]="at" (finished)="resendAt.set(null)" />.
+          } @else {
+            Did not get it?
+            <cyr-button variant="link" buttonClass="h-auto p-0 text-sm" (onClick)="resend()">Send a new code</cyr-button>
+          }
+        </p>
+      }
+
+      <div class="mt-6 border-t border-border pt-4 text-center">
+        <cyr-button variant="ghost" size="sm" (onClick)="toggle()">
+          {{ backup() ? 'Use a code from your phone' : 'Use a backup code instead' }}
+        </cyr-button>
+      </div>
+    </div>
+  `,
+})
+export class TwoFactorBlock {
+  private readonly codeModel = signal({ code: '' });
+  readonly codeForm = form(this.codeModel, (path) => {
+    required(path.code, { message: 'Enter the code.' });
+    minLength(path.code, 6, { message: 'Enter the 6 digits.' });
+  });
+  private readonly backupModel = signal({ code: '' });
+  readonly backupForm = form(this.backupModel, (path) => {
+    required(path.code, { message: 'Enter a backup code.' });
+    pattern(path.code, /^[a-z0-9]{4}-?[a-z0-9]{4}$/i, { message: 'A backup code has 8 letters or digits.' });
+  });
+  readonly backup = signal(false);
+  readonly verified = signal(false);
+  readonly resendAt = signal<Date | null>(this.later());
+
+  verify(event: Event, target: typeof this.codeForm): void {
+    event.preventDefault();
+    void submit(target, async () => {
+      await wait(700);
+      this.verified.set(true);
+      return undefined;
+    });
+  }
+
+  resend(): void {
+    this.resendAt.set(this.later());
+  }
+
+  toggle(): void {
+    this.backup.update((value) => !value);
+    this.verified.set(false);
+  }
+
+  private later(): Date {
+    return new Date(Date.now() + RESEND_AFTER * 1000);
+  }
+}
+```
+
+---
+
+# Two-Factor Setup
+
+Two-Factor Setup turns on an authenticator app: scan the QR code or type the key, confirm a 6-digit code, and save the backup codes before finishing.
+
+Block of Application / Auth. Selector: `<app-two-factor-setup-block>`. Page: /blocks/two-factor-setup.
+
+## Install
+
+```bash
+npx @cyrvane/ui add two-factor-setup
+```
+
+The CLI copies the block to src/app/blocks/two-factor-setup (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, checkbox, copy, input-otp, message, qr-code, timeline.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### two-factor-setup.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, form, minLength, required, submit } from '@angular/forms/signals';
+import { LucideKeyRound, LucideShieldCheck } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrCopyComponent,
+  CyrInputOtpComponent,
+  CyrMessageComponent,
+  CyrQrCodeComponent,
+  CyrTimelineComponent,
+  CyrTimelineContentDirective,
+  CyrTimelineMarkerDirective,
+} from '@ui';
+
+/** The shared secret the server creates for this account, in base32. */
+const SECRET = 'JBSWY3DPEHPK3PXP';
+const ACCOUNT = 'ana@northwind.dev';
+const ISSUER = 'Northwind';
+
+/** The codes that sign in once each when the phone is not at hand. */
+const BACKUP_CODES = ['7k2m-9xqp', 'h4vt-3ncw', 'p8rd-6yzb', 'm2qf-5gjk', 'c9wl-4tse', 'x3bn-8hum', 'r6dy-2kav', 'f5zp-7wqe'];
+
+interface Step {
+  id: 'app' | 'scan' | 'code';
+  title: string;
+  text: string;
+}
+
+const STEPS: readonly Step[] = [
+  { id: 'app', title: 'Download an app', text: 'Install an authenticator app on your phone.' },
+  { id: 'scan', title: 'Scan the QR code', text: 'Add an account in the app and point the camera at the code. The app will start showing codes.' },
+  { id: 'code', title: 'Enter the code', text: 'Type the 6-digit code the app shows to finish.' },
+];
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-two-factor-setup-block',
+  imports: [
+    FormField,
+    LucideKeyRound,
+    LucideShieldCheck,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrCopyComponent,
+    CyrInputOtpComponent,
+    CyrMessageComponent,
+    CyrQrCodeComponent,
+    CyrTimelineComponent,
+    CyrTimelineContentDirective,
+    CyrTimelineMarkerDirective,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-md rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      @switch (stage()) {
+        @case ('scan') {
+          <div class="text-center">
+            <span class="mx-auto grid size-16 place-items-center rounded-full bg-muted/60">
+              <span class="grid size-11 place-items-center rounded-full border border-border bg-card text-foreground shadow-sm">
+                <svg lucideShieldCheck size="20" />
+              </span>
+            </span>
+            <h2 class="mt-4 text-xl font-semibold">Enable two-factor authentication</h2>
+            <p class="mt-1 text-sm text-muted-foreground">Secure your account with a second step when you sign in.</p>
+          </div>
+
+          <!-- -ms-9 moves the QR code and the code back by the marker and its gap (36px), so they center on the card. -->
+          <cyr-timeline class="mt-6 border-t border-border pt-6" ariaLabel="Setup steps" [events]="steps">
+            <ng-template cyrTimelineMarker let-step let-i="index">
+              <span class="grid size-6 place-items-center rounded-full border border-border bg-muted text-xs font-medium">{{ i + 1 }}</span>
+            </ng-template>
+            <ng-template cyrTimelineContent let-step>
+              <h3 class="text-sm font-medium">{{ step.title }}</h3>
+              <p class="mt-0.5 text-sm text-muted-foreground">{{ step.text }}</p>
+
+              @switch (step.id) {
+                @case ('scan') {
+                  <div class="mt-4 -ms-9 flex flex-col items-center gap-3">
+                    <div class="rounded-lg border border-border bg-white p-2">
+                      <cyr-qr-code [value]="uri" [size]="148" [margin]="1" label="QR code to add Northwind to an authenticator app" />
+                    </div>
+                    <p class="text-xs text-muted-foreground">Cannot scan it? Type this key instead:</p>
+                    <div class="flex items-center gap-1 rounded-md border border-border bg-muted/40 py-0.5 ps-3 pe-0.5">
+                      <code class="font-mono text-sm tracking-wider text-foreground">{{ groupedSecret }}</code>
+                      <cyr-copy [value]="secret" ariaLabel="Copy the setup key" />
+                    </div>
+                  </div>
+                }
+                @case ('code') {
+                  <form class="mt-4 -ms-9 flex flex-col items-center gap-6" novalidate (submit)="verify($event)">
+                    <cyr-input-otp ariaLabel="Verification code" [length]="6" integerOnly [formField]="code.value" />
+                    <cyr-button type="submit" class="w-full" fluid [loading]="code().submitting()">Verify and turn on</cyr-button>
+                  </form>
+                }
+              }
+            </ng-template>
+          </cyr-timeline>
+        }
+        @case ('backup') {
+          <span class="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideKeyRound size="22" /></span>
+          <h2 class="mt-4 text-xl font-semibold">Save your backup codes</h2>
+          <p class="mt-1 text-sm text-muted-foreground">
+            If you lose your phone, each code signs you in once. Keep them somewhere safe: they will not be shown again.
+          </p>
+
+          <ul class="mt-6 grid grid-cols-2 gap-2 rounded-lg border border-border bg-muted/40 p-4 font-mono text-sm" aria-label="Backup codes">
+            @for (code of backupCodes; track code) {
+              <li class="text-center tracking-wider">{{ code }}</li>
+            }
+          </ul>
+          <div class="mt-3 flex justify-end">
+            <cyr-copy [value]="allCodes" label="Copy all codes" copiedLabel="Codes copied" variant="outline" size="md" />
+          </div>
+
+          <div class="mt-6 grid gap-4">
+            <cyr-checkbox label="I saved my backup codes" [(value)]="saved" />
+            <cyr-button fluid [disabled]="!saved()" (onClick)="stage.set('done')">Finish</cyr-button>
+          </div>
+        }
+        @default {
+          <div class="text-center" role="status">
+            <span class="mx-auto grid size-11 place-items-center rounded-full bg-primary/10 text-primary"><svg lucideShieldCheck size="22" /></span>
+            <h2 class="mt-4 text-xl font-semibold">Two-step verification is on</h2>
+            <p class="mt-2 text-sm text-muted-foreground">From now on we will ask for a code from the app when you sign in on a new device.</p>
+          </div>
+          <cyr-message class="mt-6" severity="info" text="You have 8 backup codes left." />
+          <cyr-button class="mt-6" variant="outline" fluid (onClick)="restart()">Set it up again</cyr-button>
+        }
+      }
+    </div>
+  `,
+})
+export class TwoFactorSetupBlock {
+  readonly steps = STEPS;
+  readonly secret = SECRET;
+  readonly groupedSecret = SECRET.replace(/(.{4})(?=.)/g, '$1 ');
+  readonly uri = `otpauth://totp/${ISSUER}:${encodeURIComponent(ACCOUNT)}?secret=${SECRET}&issuer=${ISSUER}`;
+  readonly backupCodes = BACKUP_CODES;
+  readonly allCodes = BACKUP_CODES.join('\n');
+  private readonly model = signal({ value: '' });
+  readonly code = form(this.model, (path) => {
+    required(path.value, { message: 'Enter the code from the app.' });
+    minLength(path.value, 6, { message: 'Enter the 6 digits.' });
+  });
+  readonly stage = signal<'scan' | 'backup' | 'done'>('scan');
+  readonly saved = signal(false);
+
+  verify(event: Event): void {
+    event.preventDefault();
+    void submit(this.code, async () => {
+      await wait(700);
+      this.stage.set('backup');
+      return undefined;
+    });
+  }
+
+  restart(): void {
+    this.code.value().value.set('');
+    this.code().reset();
+    this.saved.set(false);
+    this.stage.set('scan');
+  }
+}
+```
+
+---
+
+# Session Lock
+
+Session Lock shows who was signed in after a time away and asks only for the password to go back, or to sign in with another account.
+
+Block of Application / Auth. Selector: `<app-session-lock-block>`. Page: /blocks/session-lock.
+
+## Install
+
+```bash
+npx @cyrvane/ui add session-lock
+```
+
+The CLI copies the block to src/app/blocks/session-lock (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, input-password, message, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### session-lock.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, form, required, submit } from '@angular/forms/signals';
+import { LucideLock } from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrButtonComponent,
+  CyrInputPasswordComponent,
+  CyrMessageComponent,
+  CyrTextDirective,
+} from '@ui';
+
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-session-lock-block',
+  imports: [
+    FormField,
+    LucideLock,
+    CyrAvatarComponent,
+    CyrButtonComponent,
+    CyrInputPasswordComponent,
+    CyrMessageComponent,
+    CyrTextDirective,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-sm rounded-xl border border-border bg-card p-6 text-center text-card-foreground shadow-sm sm:p-8">
+      <cyr-avatar class="mx-auto" initials="AO" size="xl" shape="circle" ariaLabel="Ana Ortiz" />
+      <h2 class="mt-4 text-xl font-semibold">Ana Ortiz</h2>
+      <p class="text-sm text-muted-foreground">ana.ortiz&#64;northwind.dev</p>
+      <p class="mt-4 inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+        <svg lucideLock size="14" /> Locked after 15 minutes away
+      </p>
+
+      @if (unlocked()) {
+        <cyr-message class="mt-6 text-start" severity="success" text="Welcome back. Your work is where you left it." />
+      } @else {
+        <form class="mt-6 grid gap-4 text-start" novalidate (submit)="send($event)">
+          <cyr-input-password label="Password" autocomplete="current-password" fluid [formField]="unlock.password" />
+          <cyr-button type="submit" fluid [loading]="unlock().submitting()">Unlock</cyr-button>
+        </form>
+      }
+
+      <p cyrText class="mt-6 text-sm text-muted-foreground">Not Ana? <a href="/sign-in">Sign in with another account</a></p>
+    </div>
+  `,
+})
+export class SessionLockBlock {
+  private readonly model = signal({ password: '' });
+  readonly unlock = form(this.model, (path) => {
+    required(path.password, { message: 'Enter your password to continue.' });
+  });
+  readonly unlocked = signal(false);
+
+  send(event: Event): void {
+    event.preventDefault();
+    void submit(this.unlock, async () => {
+      await wait(700);
+      this.unlocked.set(true);
+      return undefined;
+    });
+  }
+}
+```
+
+---
+
+# Magic Link
+
+Magic Link signs in without a password: it emails a one-time link, accepts the code from the same email instead, and lets a new link be sent after a countdown.
+
+Block of Application / Auth. Selector: `<app-magic-link-block>`. Page: /blocks/magic-link.
+
+## Install
+
+```bash
+npx @cyrvane/ui add magic-link
+```
+
+The CLI copies the block to src/app/blocks/magic-link (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, countdown, input-otp, input-text, message, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### magic-link.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, email, form, minLength, required, submit } from '@angular/forms/signals';
+import { LucideMailOpen, LucideWandSparkles } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrCountdownComponent,
+  CyrInputOtpComponent,
+  CyrInputTextComponent,
+  CyrMessageComponent,
+  CyrTextDirective,
+} from '@ui';
+
+/** Seconds to wait before another link can be sent. */
+const RESEND_AFTER = 30;
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-magic-link-block',
+  imports: [
+    FormField,
+    LucideMailOpen,
+    LucideWandSparkles,
+    CyrButtonComponent,
+    CyrCountdownComponent,
+    CyrInputOtpComponent,
+    CyrInputTextComponent,
+    CyrMessageComponent,
+    CyrTextDirective,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-sm rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      @if (sentTo(); as address) {
+        <span class="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideMailOpen size="22" /></span>
+        <h2 class="mt-4 text-xl font-semibold">Check your inbox</h2>
+        <p class="mt-1 text-sm text-muted-foreground" role="status">
+          We sent a sign-in link to <span class="font-medium text-foreground">{{ address }}</span>. Open it on this device, or type
+          the code from the same email.
+        </p>
+
+        @if (signedIn()) {
+          <cyr-message class="mt-6" severity="success" text="You are signed in." />
+        } @else {
+          <form class="mt-6 grid gap-4" novalidate (submit)="verify($event)">
+            <cyr-input-otp label="Code from the email" [length]="6" [separatorInterval]="3" [formField]="code.value" />
+            <cyr-button type="submit" fluid [loading]="code().submitting()">Sign in with the code</cyr-button>
+          </form>
+        }
+
+        <div class="mt-6 grid gap-2 border-t border-border pt-4 text-center text-sm text-muted-foreground">
+          @if (resendAt(); as at) {
+            <p>You can ask for a new link in <cyr-countdown variant="inline" [to]="at" (finished)="resendAt.set(null)" />.</p>
+          } @else {
+            <cyr-button variant="outline" fluid [loading]="resending()" (onClick)="resend()">Send a new link</cyr-button>
+          }
+          <cyr-button variant="ghost" fluid (onClick)="restart()">Use another email</cyr-button>
+        </div>
+      } @else {
+        <span class="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideWandSparkles size="22" /></span>
+        <h2 class="mt-4 text-xl font-semibold">Sign in without a password</h2>
+        <p class="mt-1 text-sm text-muted-foreground">We will email you a link that signs you in. It works once, for 15 minutes.</p>
+
+        <form class="mt-6 grid gap-4" novalidate (submit)="send($event)">
+          <cyr-input-text label="Email" type="email" autocomplete="email" fluid [formField]="request.email" />
+          <cyr-button type="submit" fluid [loading]="request().submitting()">Email me a link</cyr-button>
+        </form>
+
+        <p cyrText class="mt-6 text-center text-sm text-muted-foreground">
+          Prefer a password? <a href="/sign-in">Sign in with a password</a>
+        </p>
+      }
+    </div>
+  `,
+})
+export class MagicLinkBlock {
+  private readonly requestModel = signal({ email: '' });
+  readonly request = form(this.requestModel, (path) => {
+    required(path.email, { message: 'Enter your email.' });
+    email(path.email, { message: 'Enter a valid email.' });
+  });
+  private readonly codeModel = signal({ value: '' });
+  readonly code = form(this.codeModel, (path) => {
+    required(path.value, { message: 'Enter the code.' });
+    minLength(path.value, 6, { message: 'The code has 6 characters.' });
+  });
+  readonly sentTo = signal<string | null>(null);
+  readonly resendAt = signal<Date | null>(null);
+  readonly resending = signal(false);
+  readonly signedIn = signal(false);
+
+  send(event: Event): void {
+    event.preventDefault();
+    void submit(this.request, async () => {
+      await wait(700);
+      this.sentTo.set(this.requestModel().email);
+      this.later();
+      return undefined;
+    });
+  }
+
+  verify(event: Event): void {
+    event.preventDefault();
+    void submit(this.code, async () => {
+      await wait(700);
+      this.signedIn.set(true);
+      return undefined;
+    });
+  }
+
+  async resend(): Promise<void> {
+    this.resending.set(true);
+    await wait(700);
+    this.resending.set(false);
+    this.later();
+  }
+
+  restart(): void {
+    this.sentTo.set(null);
+    this.signedIn.set(false);
+    this.resendAt.set(null);
+    this.code.value().value.set('');
+  }
+
+  private later(): void {
+    this.resendAt.set(new Date(Date.now() + RESEND_AFTER * 1000));
+  }
+}
+```
+
+---
+
+# Verify Email
+
+Verify Email asks to confirm the address after signing up. The email can be changed in place, sent again after a countdown, and checked until it is confirmed.
+
+Block of Application / Auth. Selector: `<app-verify-email-block>`. Page: /blocks/verify-email.
+
+## Install
+
+```bash
+npx @cyrvane/ui add verify-email
+```
+
+The CLI copies the block to src/app/blocks/verify-email (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, countdown, input-text, message, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### verify-email.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, email, form, required, submit } from '@angular/forms/signals';
+import { LucideCircleCheck, LucideMail, LucidePencil } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrCountdownComponent,
+  CyrInputTextComponent,
+  CyrLinkDirective,
+  CyrMessageComponent,
+} from '@ui';
+
+/** Seconds to wait before another email can be sent. */
+const RESEND_AFTER = 30;
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-verify-email-block',
+  imports: [
+    FormField,
+    LucideCircleCheck,
+    LucideMail,
+    LucidePencil,
+    CyrButtonComponent,
+    CyrCountdownComponent,
+    CyrInputTextComponent,
+    CyrLinkDirective,
+    CyrMessageComponent,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-sm rounded-xl border border-border bg-card p-6 text-center text-card-foreground shadow-sm sm:p-8">
+      @if (verified()) {
+        <span class="mx-auto grid size-11 place-items-center rounded-full bg-primary/10 text-primary"><svg lucideCircleCheck size="22" /></span>
+        <h2 class="mt-4 text-xl font-semibold">Email verified</h2>
+        <p class="mt-2 text-sm text-muted-foreground" role="status">
+          <span class="font-medium text-foreground">{{ address() }}</span> is confirmed. Your account is ready.
+        </p>
+        <a cyrLink variant="primary" class="mt-6 inline-block text-sm" href="/dashboard">Go to your dashboard</a>
+      } @else {
+        <span class="mx-auto grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideMail size="22" /></span>
+        <h2 class="mt-4 text-xl font-semibold">Verify your email</h2>
+        <p class="mt-2 text-sm text-muted-foreground">
+          Open the link we sent to confirm the address. Until then, some features stay locked.
+        </p>
+
+        @if (editing()) {
+          <form class="mt-6 grid gap-3 text-start" novalidate (submit)="change($event)">
+            <cyr-input-text label="New email" type="email" autocomplete="email" fluid [formField]="changeForm.email" />
+            <div class="grid grid-cols-2 gap-2">
+              <cyr-button variant="ghost" fluid (onClick)="editing.set(false)">Cancel</cyr-button>
+              <cyr-button type="submit" fluid [loading]="changeForm().submitting()">Save and send</cyr-button>
+            </div>
+          </form>
+        } @else {
+          <div class="mt-6 flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-start">
+            <span class="min-w-0 truncate text-sm font-medium">{{ address() }}</span>
+            <cyr-button variant="ghost" size="sm" (onClick)="edit()">
+              <svg lucidePencil size="14" /> Change
+            </cyr-button>
+          </div>
+        }
+
+        <div role="status">
+          @if (pending()) {
+            <cyr-message class="mt-4 text-start" severity="warn" text="Not verified yet. Open the link in the email, then check again." />
+          }
+        </div>
+
+        <div class="mt-6 grid gap-2">
+          <cyr-button fluid [loading]="checking()" (onClick)="check()">I have verified it</cyr-button>
+          @if (resendAt(); as at) {
+            <p class="text-sm text-muted-foreground">
+              Send it again in <cyr-countdown variant="inline" [to]="at" (finished)="resendAt.set(null)" />.
+            </p>
+          } @else {
+            <cyr-button variant="outline" fluid [loading]="resending()" (onClick)="resend()">Send the email again</cyr-button>
+          }
+        </div>
+      }
+    </div>
+  `,
+})
+export class VerifyEmailBlock {
+  readonly address = signal('lucia@northwind.dev');
+  private readonly changeModel = signal({ email: '' });
+  readonly changeForm = form(this.changeModel, (path) => {
+    required(path.email, { message: 'Enter the new email.' });
+    email(path.email, { message: 'Enter a valid email.' });
+  });
+  readonly editing = signal(false);
+  readonly checking = signal(false);
+  readonly resending = signal(false);
+  readonly pending = signal(false);
+  readonly verified = signal(false);
+  readonly resendAt = signal<Date | null>(this.later());
+  /** The demo confirms the address on the second check, as if the link had been opened in between. */
+  private checks = 0;
+
+  edit(): void {
+    this.changeForm.email().value.set('');
+    this.editing.set(true);
+  }
+
+  change(event: Event): void {
+    event.preventDefault();
+    void submit(this.changeForm, async () => {
+      await wait(700);
+      this.address.set(this.changeModel().email);
+      this.editing.set(false);
+      this.pending.set(false);
+      this.checks = 0;
+      this.resendAt.set(this.later());
+      return undefined;
+    });
+  }
+
+  async check(): Promise<void> {
+    this.checking.set(true);
+    await wait(700);
+    this.checking.set(false);
+    this.checks++;
+    if (this.checks > 1) {
+      this.verified.set(true);
+    } else {
+      this.pending.set(true);
+    }
+  }
+
+  async resend(): Promise<void> {
+    this.resending.set(true);
+    await wait(700);
+    this.resending.set(false);
+    this.resendAt.set(this.later());
+  }
+
+  private later(): Date {
+    return new Date(Date.now() + RESEND_AFTER * 1000);
+  }
+}
+```
+
+---
+
+# Accept Invite
+
+Accept Invite shows the workspace, who sent the invitation, its members and the role offered, and creates the account to join it or declines it.
+
+Block of Application / Auth. Selector: `<app-accept-invite-block>`. Page: /blocks/accept-invite.
+
+## Install
+
+```bash
+npx @cyrvane/ui add accept-invite
+```
+
+The CLI copies the block to src/app/blocks/accept-invite (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, badge, button, input-password, input-text, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### accept-invite.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, form, minLength, required, submit, validate } from '@angular/forms/signals';
+import { LucideCircleCheck, LucideUsers } from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrAvatarGroupComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrInputPasswordComponent,
+  CyrInputTextComponent,
+  CyrLinkDirective,
+  CyrTextDirective,
+} from '@ui';
+
+interface Member {
+  initials: string;
+  name: string;
+}
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-accept-invite-block',
+  imports: [
+    FormField,
+    LucideCircleCheck,
+    LucideUsers,
+    CyrAvatarComponent,
+    CyrAvatarGroupComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrInputPasswordComponent,
+    CyrInputTextComponent,
+    CyrLinkDirective,
+    CyrTextDirective,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-md rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      <div class="flex items-center gap-3">
+        <cyr-avatar initials="ND" size="lg" shape="square" ariaLabel="Northwind Design" />
+        <div class="min-w-0">
+          <h2 class="text-xl font-semibold">Join Northwind Design</h2>
+          <p class="text-sm text-muted-foreground">Tomás Ruiz invited you to the workspace.</p>
+        </div>
+      </div>
+
+      <div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2">
+        <div class="flex items-center gap-2">
+          <cyr-avatar-group aria-label="Members">
+            @for (member of members; track member.initials) {
+              <cyr-avatar [initials]="member.initials" [ariaLabel]="member.name" />
+            }
+          </cyr-avatar-group>
+          <span class="inline-flex items-center gap-1 text-sm text-muted-foreground"><svg lucideUsers size="14" /> 14 members</span>
+        </div>
+        <span class="inline-flex items-center gap-1.5 text-sm text-muted-foreground">Your role <cyr-badge value="Editor" severity="secondary" /></span>
+      </div>
+
+      @switch (state()) {
+        @case ('joined') {
+          <div class="mt-6 text-center" role="status">
+            <span class="mx-auto grid size-11 place-items-center rounded-full bg-primary/10 text-primary"><svg lucideCircleCheck size="22" /></span>
+            <p class="mt-3 font-medium">You are in, {{ firstName() }}.</p>
+            <p class="mt-1 text-sm text-muted-foreground">The team can now see you in the members list.</p>
+            <a cyrLink variant="primary" class="mt-4 inline-block text-sm" href="/workspace">Open the workspace</a>
+          </div>
+        }
+        @case ('declined') {
+          <div class="mt-6 text-center" role="status">
+            <p class="font-medium">Invitation declined</p>
+            <p class="mt-1 text-sm text-muted-foreground">We let Tomás know. The link stops working in 7 days.</p>
+            <cyr-button class="mt-4" variant="outline" (onClick)="state.set('open')">Changed your mind?</cyr-button>
+          </div>
+        }
+        @default {
+          <form class="mt-6 grid gap-4" novalidate (submit)="accept($event)">
+            <cyr-input-text label="Email" type="email" [value]="invitee" readonly fluid helpText="The invitation was sent to this address." />
+            <cyr-input-text label="Full name" autocomplete="name" fluid [formField]="account.name" />
+            <cyr-input-password label="Password" autocomplete="new-password" requirements fluid [formField]="account.password" />
+            <cyr-button type="submit" fluid [loading]="account().submitting()">Accept and join</cyr-button>
+            <cyr-button variant="ghost" fluid [loading]="declining()" (onClick)="decline()">Decline</cyr-button>
+          </form>
+
+          <p cyrText class="mt-6 text-center text-sm text-muted-foreground">
+            Already have an account? <a href="/sign-in">Sign in to accept</a>
+          </p>
+        }
+      }
+    </div>
+  `,
+})
+export class AcceptInviteBlock {
+  readonly invitee = 'sofia.vidal@northwind.dev';
+  readonly members: readonly Member[] = [
+    { initials: 'TR', name: 'Tomás Ruiz' },
+    { initials: 'AO', name: 'Ana Ortiz' },
+    { initials: 'LM', name: 'Lucía Méndez' },
+    { initials: 'JP', name: 'Julián Paz' },
+  ];
+  private readonly model = signal({ name: '', password: '' });
+  readonly account = form(this.model, (path) => {
+    required(path.name, { message: 'Enter your name.' });
+    required(path.password, { message: 'Choose a password.' });
+    minLength(path.password, 8, { message: 'Use at least 8 characters.' });
+    validate(path.password, ({ value }) =>
+      /\p{Ll}/u.test(value()) && /\p{Lu}/u.test(value()) && /\d/.test(value())
+        ? undefined
+        : { kind: 'weak', message: 'Meet every requirement of the list.' },
+    );
+  });
+  readonly state = signal<'open' | 'joined' | 'declined'>('open');
+  readonly declining = signal(false);
+
+  firstName(): string {
+    return this.model().name.trim().split(/\s+/)[0];
+  }
+
+  accept(event: Event): void {
+    event.preventDefault();
+    void submit(this.account, async () => {
+      await wait(800);
+      this.state.set('joined');
+      return undefined;
+    });
+  }
+
+  async decline(): Promise<void> {
+    this.declining.set(true);
+    await wait(600);
+    this.declining.set(false);
+    this.state.set('declined');
+  }
+}
+```
+
+---
+
+# Onboarding
+
+Onboarding sets up a new account in three steps with a progress bar: the profile, the workspace with its team size, and the emails to receive.
+
+Block of Application / Auth. Selector: `<app-onboarding-block>`. Page: /blocks/onboarding.
+
+## Install
+
+```bash
+npx @cyrvane/ui add onboarding
+```
+
+The CLI copies the block to src/app/blocks/onboarding (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, input-text, progress-bar, select, select-button, text, toggle-switch.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### onboarding.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { FormField, form, required } from '@angular/forms/signals';
+import { LucideArrowLeft, LucideArrowRight, LucideRocket } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrInputTextComponent,
+  CyrLinkDirective,
+  CyrProgressBarComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrToggleSwitchComponent,
+} from '@ui';
+
+interface Choice {
+  label: string;
+  value: string;
+}
+
+interface Profile {
+  name: string;
+  role: string;
+  workspace: string;
+  teamSize: string;
+  summary: boolean;
+  tips: boolean;
+}
+
+const STEPS = ['About you', 'Your team', 'Notifications'] as const;
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-onboarding-block',
+  imports: [
+    FormField,
+    LucideArrowLeft,
+    LucideArrowRight,
+    LucideRocket,
+    CyrButtonComponent,
+    CyrInputTextComponent,
+    CyrLinkDirective,
+    CyrProgressBarComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrToggleSwitchComponent,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-md rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      @if (done()) {
+        <div class="text-center" role="status">
+          <span class="mx-auto grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideRocket size="22" /></span>
+          <h2 class="mt-4 text-xl font-semibold">{{ model().workspace }} is ready</h2>
+          <p class="mt-2 text-sm text-muted-foreground">
+            Welcome, {{ firstName() }}. Invite your team from the workspace settings whenever you like.
+          </p>
+          <a cyrLink variant="primary" class="mt-6 inline-block text-sm" href="/workspace">Go to the workspace</a>
+        </div>
+      } @else {
+        <p class="text-sm font-medium text-muted-foreground">Step {{ step() + 1 }} of {{ steps.length }}</p>
+        <cyr-progress-bar
+          class="mt-2"
+          size="sm"
+          [value]="progress()"
+          [showValue]="false"
+          ariaLabel="Setup progress"
+          [valueText]="'Step ' + (step() + 1) + ' of ' + steps.length"
+        />
+        <h2 class="mt-5 text-xl font-semibold">{{ steps[step()] }}</h2>
+
+        <form class="mt-5 grid gap-4" novalidate (submit)="next($event)">
+          @switch (step()) {
+            @case (0) {
+              <p class="-mt-3 text-sm text-muted-foreground">Tell us who you are so your teammates recognize you.</p>
+              <cyr-input-text label="Full name" autocomplete="name" fluid [formField]="profile.name" />
+              <cyr-select label="Role" placeholder="Choose a role" [options]="roles" optionLabel="label" optionValue="value" fluid [formField]="profile.role" />
+            }
+            @case (1) {
+              <p class="-mt-3 text-sm text-muted-foreground">A workspace holds the projects and people of a team.</p>
+              <cyr-input-text label="Workspace name" autocomplete="organization" fluid [formField]="profile.workspace" />
+              <cyr-select-button label="Team size" [options]="sizes" optionLabel="label" optionValue="value" fluid [formField]="profile.teamSize" />
+            }
+            @default {
+              <p class="-mt-3 text-sm text-muted-foreground">Choose what we email you. You can change it later.</p>
+              <cyr-toggle-switch label="Weekly summary of the activity" [formField]="profile.summary" />
+              <cyr-toggle-switch label="Tips to get more out of the product" [formField]="profile.tips" />
+            }
+          }
+
+          <div class="mt-2 flex items-center justify-between gap-3">
+            @if (step() > 0) {
+              <cyr-button variant="ghost" (onClick)="back()"><svg lucideArrowLeft size="16" /> Back</cyr-button>
+            } @else {
+              <span></span>
+            }
+            <cyr-button type="submit" [loading]="saving()">
+              @if (last()) {
+                Finish setup
+              } @else {
+                Continue <svg lucideArrowRight size="16" />
+              }
+            </cyr-button>
+          </div>
+        </form>
+      }
+    </div>
+  `,
+})
+export class OnboardingBlock {
+  readonly steps = STEPS;
+  readonly roles: readonly Choice[] = [
+    { label: 'Design', value: 'design' },
+    { label: 'Engineering', value: 'engineering' },
+    { label: 'Product', value: 'product' },
+    { label: 'Marketing', value: 'marketing' },
+    { label: 'Other', value: 'other' },
+  ];
+  readonly sizes: readonly Choice[] = [
+    { label: 'Just me', value: '1' },
+    { label: '2–10', value: '10' },
+    { label: '11–50', value: '50' },
+    { label: '51+', value: '51' },
+  ];
+  readonly model = signal<Profile>({ name: '', role: '', workspace: '', teamSize: '10', summary: true, tips: false });
+  readonly profile = form(this.model, (path) => {
+    required(path.name, { message: 'Enter your name.' });
+    required(path.role, { message: 'Choose a role.' });
+    required(path.workspace, { message: 'Name the workspace.' });
+  });
+  readonly step = signal(0);
+  readonly saving = signal(false);
+  readonly done = signal(false);
+  readonly last = computed(() => this.step() === STEPS.length - 1);
+  readonly progress = computed(() => Math.round(((this.step() + 1) / STEPS.length) * 100));
+
+  firstName(): string {
+    return this.model().name.trim().split(/\s+/)[0];
+  }
+
+  async next(event: Event): Promise<void> {
+    event.preventDefault();
+    const fields = [[this.profile.name, this.profile.role], [this.profile.workspace], []][this.step()];
+    fields.forEach((field) => field().markAsTouched());
+    if (fields.some((field) => field().invalid())) {
+      return;
+    }
+    if (!this.last()) {
+      this.step.update((value) => value + 1);
+      return;
+    }
+    this.saving.set(true);
+    await wait(800);
+    this.saving.set(false);
+    this.done.set(true);
+  }
+
+  back(): void {
+    this.step.update((value) => Math.max(0, value - 1));
+  }
+}
+```
+
+---
+
+# Automation Studio
+
+Automation Studio lays out an automation as steps joined by conditions. Trace a journey to highlight its path, add a step after the selected one, and edit its name, description and kind in the side panel.
+
+Block of Application / Diagram. Selector: `<app-automation-studio-block>`. Page: /blocks/automation-studio.
+
+## Install
+
+```bash
+npx @cyrvane/ui add automation-studio
+```
+
+The CLI copies the block to src/app/blocks/automation-studio (or --blocks-path) and the components it uses to the components folder, imported as @ui: diagram.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### automation-studio.block.ts
+
+```ts
+import { Component, computed, signal, viewChild } from '@angular/core';
+import {
+  LucideDynamicIcon,
+  LucideBell,
+  LucideClock,
+  LucideLayers,
+  LucideMail,
+  LucidePlus,
+  LucideRotateCcw,
+  LucideSlidersHorizontal,
+  LucideSplit,
+  LucideWorkflow,
+  LucideZap,
+  type LucideIcon,
+} from '@lucide/angular';
+import { CyrDiagramComponent, CyrDiagramNodeDirective, type CyrDiagramEdge, type CyrDiagramNode } from '@ui';
+
+type StepKind = 'Trigger' | 'Condition' | 'Action' | 'Outcome';
+type Step = CyrDiagramNode<{ icon: LucideIcon; event?: string }>;
+
+interface Journey {
+  readonly id: string;
+  readonly label: string;
+  readonly steps: readonly string[];
+}
+
+const STEPS: readonly Step[] = [
+  { id: 'opened', x: 0, y: 170, width: 260, type: 'Trigger', label: 'Ticket opened', description: 'A customer writes in', data: { icon: LucideZap, event: 'ticket.created' } },
+  { id: 'priority', x: 340, y: 170, width: 260, type: 'Condition', label: 'Check the priority', description: 'Read the tags of the ticket', data: { icon: LucideSplit, event: 'ticket.priority' } },
+  { id: 'page', x: 680, y: 0, width: 260, type: 'Action', label: 'Page the on-call agent', description: 'Ring the support phone', data: { icon: LucideBell } },
+  { id: 'fast', x: 1020, y: 0, width: 260, type: 'Outcome', label: 'Answer within an hour', description: 'Close the urgent case', data: { icon: LucideClock } },
+  { id: 'queue', x: 680, y: 340, width: 260, type: 'Action', label: 'Add to the queue', description: 'Sort by arrival time', data: { icon: LucideLayers } },
+  { id: 'reply', x: 1020, y: 340, width: 260, type: 'Outcome', label: 'Reply the next day', description: 'Send a helpful answer', data: { icon: LucideMail } },
+];
+
+const LINKS: readonly CyrDiagramEdge[] = [
+  { id: 'opened-priority', source: 'opened', target: 'priority' },
+  { id: 'priority-page', source: 'priority', target: 'page', label: 'Urgent' },
+  { id: 'priority-queue', source: 'priority', target: 'queue', label: 'Normal' },
+  { id: 'page-fast', source: 'page', target: 'fast' },
+  { id: 'queue-reply', source: 'queue', target: 'reply' },
+];
+
+/** Designs an automation: steps joined by conditions, with journeys to trace and a panel to edit a step. */
+@Component({
+  selector: 'app-automation-studio-block',
+  imports: [CyrDiagramComponent, CyrDiagramNodeDirective, LucideDynamicIcon, LucidePlus, LucideRotateCcw, LucideSlidersHorizontal, LucideZap],
+  host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
+  template: `
+    <header class="flex flex-wrap items-center gap-4 border-b border-border px-5 py-4">
+      <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><svg lucideZap size="20" /></span>
+      <div class="me-auto">
+        <h3 class="text-lg font-semibold">Automation Studio</h3>
+        <p class="text-sm text-muted-foreground">Route every support ticket by its priority</p>
+      </div>
+      <button type="button" [class]="secondary" aria-label="Reset the automation" (click)="reset()"><svg lucideRotateCcw size="16" /></button>
+      <button type="button" [class]="primary" (click)="addStep()"><svg lucidePlus size="16" /> Add step</button>
+    </header>
+
+    <div class="flex flex-wrap items-center gap-2 border-b border-border px-5 py-3 text-sm">
+      <span class="font-medium">Trace a journey</span>
+      @for (journey of journeys; track journey.id) {
+        <button type="button" [class]="chip" [attr.aria-pressed]="traced() === journey.id" (click)="trace(journey.id)">{{ journey.label }}</button>
+      }
+      <span class="ms-auto text-muted-foreground">Highlight a path, then edit the design.</span>
+    </div>
+
+    <div class="grid lg:grid-cols-[1fr_17rem]">
+      <cyr-diagram
+        #diagram
+        ariaLabel="Support ticket automation"
+        height="30rem"
+        background="lines"
+        class="rounded-none border-0"
+        [(nodes)]="steps"
+        [(edges)]="links"
+        [(selectedNodes)]="selected"
+        [highlight]="highlight()"
+      >
+        <ng-template cyrDiagramNode let-node let-selected="selected">
+          <div class="h-full overflow-hidden rounded-xl border bg-card shadow-sm" [class]="selected ? 'border-primary' : 'border-border'">
+            <p class="flex items-center justify-between border-b border-border px-4 py-2 text-xs font-semibold" [class]="node.type === 'Condition' ? 'bg-muted text-foreground' : 'bg-primary/10 text-primary'">
+              {{ node.type }}
+              <svg [lucideIcon]="meta(node).icon" size="16" />
+            </p>
+            <div class="px-4 py-3">
+              <p class="font-semibold">{{ node.label }}</p>
+              <p class="mt-1 text-xs text-muted-foreground">{{ node.description }}</p>
+              @if (meta(node).event; as event) {
+                <p class="mt-2 font-mono text-xs text-muted-foreground">{{ event }}</p>
+              }
+            </div>
+          </div>
+        </ng-template>
+      </cyr-diagram>
+
+      <aside class="border-t border-border p-5 lg:border-s lg:border-t-0" aria-labelledby="automation-configure">
+        <h4 id="automation-configure" class="flex items-center gap-2 text-sm font-semibold"><svg lucideSlidersHorizontal size="16" /> Configure</h4>
+        @if (current(); as step) {
+          <label class="mt-4 block text-xs font-medium" for="automation-name">Name</label>
+          <input id="automation-name" [class]="field" [value]="step.label" (input)="edit(step.id, { label: value($event) })" />
+          <label class="mt-3 block text-xs font-medium" for="automation-detail">Description</label>
+          <input id="automation-detail" [class]="field" [value]="step.description ?? ''" (input)="edit(step.id, { description: value($event) })" />
+          <label class="mt-3 block text-xs font-medium" for="automation-kind">Kind</label>
+          <select id="automation-kind" [class]="field" (change)="edit(step.id, { type: value($event) })">
+            @for (kind of kinds; track kind) {
+              <option [value]="kind" [selected]="kind === step.type">{{ kind }}</option>
+            }
+          </select>
+          <p class="mt-4 text-xs text-muted-foreground">{{ incoming(step.id) }} in · {{ outgoing(step.id) }} out</p>
+        } @else {
+          <p class="mt-3 text-sm text-muted-foreground">Select a step to configure it. Drag the steps to arrange them, and join two steps from their ports.</p>
+        }
+      </aside>
+    </div>
+
+    <footer class="flex flex-wrap justify-between gap-2 border-t border-border px-5 py-3 text-xs text-muted-foreground">
+      <span>Sample workspace · Changes stay in this demo.</span>
+      <span>{{ steps().length }} steps · {{ links().length }} connections</span>
+    </footer>
+  `,
+})
+export class AutomationStudioBlock {
+  protected readonly diagram = viewChild.required<CyrDiagramComponent>('diagram');
+  protected readonly steps = signal<readonly Step[]>(STEPS);
+  protected readonly links = signal<readonly CyrDiagramEdge[]>(LINKS);
+  protected readonly selected = signal<readonly string[]>([]);
+  protected readonly traced = signal<string | null>(null);
+  protected readonly kinds: readonly StepKind[] = ['Trigger', 'Condition', 'Action', 'Outcome'];
+  protected readonly journeys: readonly Journey[] = [
+    { id: 'urgent', label: 'Urgent ticket', steps: ['opened', 'priority', 'page', 'fast'] },
+    { id: 'normal', label: 'Normal ticket', steps: ['opened', 'priority', 'queue', 'reply'] },
+  ];
+
+  /** The steps of the traced journey and the connections between them. */
+  protected readonly highlight = computed(() => {
+    const journey = this.journeys.find((item) => item.id === this.traced());
+    if (!journey) {
+      return null;
+    }
+    const steps = new Set(journey.steps);
+    const links = this.links().filter((link) => steps.has(link.source) && steps.has(link.target));
+    return [...steps, ...links.map((link) => link.id)];
+  });
+
+  /** The step the panel edits: the only selected one. */
+  protected readonly current = computed(() => {
+    const ids = this.selected();
+    return ids.length === 1 ? (this.steps().find((step) => step.id === ids[0]) ?? null) : null;
+  });
+
+  protected readonly secondary =
+    'inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  protected readonly primary =
+    'inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  protected readonly chip =
+    'rounded-md border border-border px-2.5 py-1 hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  protected readonly field =
+    'mt-1 h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring';
+
+  protected trace(id: string): void {
+    this.traced.update((current) => (current === id ? null : id));
+  }
+
+  /** Adds an action after the selected step, joined to it, or at the end of the flow. */
+  protected addStep(): void {
+    const steps = this.steps();
+    const after = this.current();
+    const id = `step-${steps.length + 1}-${Date.now().toString(36)}`;
+    const x = after ? after.x + 340 : Math.max(...steps.map((step) => step.x)) + 340;
+    const y = after ? after.y + 60 : 170;
+    this.steps.set([...steps, { id, x, y, width: 260, type: 'Action', label: 'New action', description: 'Describe what happens', data: { icon: LucideWorkflow } }]);
+    if (after) {
+      this.links.update((links) => [...links, { id: `${after.id}-${id}`, source: after.id, target: id }]);
+    }
+    this.selected.set([id]);
+  }
+
+  protected edit(id: string, patch: Partial<Pick<Step, 'label' | 'description' | 'type'>>): void {
+    this.steps.update((steps) => steps.map((step) => (step.id === id ? { ...step, ...patch } : step)));
+  }
+
+  /** The icon and event of a step. */
+  protected meta(node: CyrDiagramNode): { icon: LucideIcon; event?: string } {
+    return (node as Step).data ?? { icon: LucideWorkflow };
+  }
+
+  protected incoming(id: string): number {
+    return this.links().filter((link) => link.target === id).length;
+  }
+
+  protected outgoing(id: string): number {
+    return this.links().filter((link) => link.source === id).length;
+  }
+
+  protected value(event: Event): string {
+    return (event.target as HTMLInputElement | HTMLSelectElement).value;
+  }
+
+  protected reset(): void {
+    this.steps.set(STEPS);
+    this.links.set(LINKS);
+    this.selected.set([]);
+    this.traced.set(null);
+    this.diagram().clearHistory();
+    this.diagram().fitView();
+  }
+}
+```
+
+---
+
+# Data Modeler
+
+Data Modeler draws the tables of a database with their columns and joins a primary key to a foreign key with its cardinality. The views highlight the tables of one area, and the toolbar changes the cardinality of the selected relations.
+
+Block of Application / Diagram. Selector: `<app-data-modeler-block>`. Page: /blocks/data-modeler.
+
+## Install
+
+```bash
+npx @cyrvane/ui add data-modeler
+```
+
+The CLI copies the block to src/app/blocks/data-modeler (or --blocks-path) and the components it uses to the components folder, imported as @ui: diagram.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### data-modeler.block.ts
+
+```ts
+import { Component, computed, signal, viewChild } from '@angular/core';
+import { LucideDatabase, LucideRotateCcw, LucideTable } from '@lucide/angular';
+import { CyrDiagramComponent, CyrDiagramNodeDirective, type CyrDiagramEdge, type CyrDiagramMarker, type CyrDiagramNode } from '@ui';
+
+interface Column {
+  readonly name: string;
+  readonly type: string;
+  readonly key?: 'PK' | 'FK' | 'UQ';
+}
+
+interface View {
+  readonly id: string;
+  readonly label: string;
+  readonly tables: readonly string[] | null;
+}
+
+const COLUMNS: Readonly<Record<string, readonly Column[]>> = {
+  patients: [
+    { name: 'id', type: 'uuid', key: 'PK' },
+    { name: 'full_name', type: 'text' },
+    { name: 'birth_date', type: 'date' },
+    { name: 'email', type: 'text', key: 'UQ' },
+  ],
+  doctors: [
+    { name: 'id', type: 'uuid', key: 'PK' },
+    { name: 'full_name', type: 'text' },
+    { name: 'specialty', type: 'text' },
+  ],
+  appointments: [
+    { name: 'id', type: 'uuid', key: 'PK' },
+    { name: 'patient_id', type: 'uuid', key: 'FK' },
+    { name: 'doctor_id', type: 'uuid', key: 'FK' },
+    { name: 'starts_at', type: 'timestamp' },
+    { name: 'status', type: 'text' },
+  ],
+  prescriptions: [
+    { name: 'id', type: 'uuid', key: 'PK' },
+    { name: 'appointment_id', type: 'uuid', key: 'FK' },
+    { name: 'medicine_id', type: 'uuid', key: 'FK' },
+    { name: 'dose', type: 'text' },
+  ],
+  medicines: [
+    { name: 'id', type: 'uuid', key: 'PK' },
+    { name: 'name', type: 'text', key: 'UQ' },
+    { name: 'unit', type: 'text' },
+  ],
+  invoices: [
+    { name: 'id', type: 'uuid', key: 'PK' },
+    { name: 'appointment_id', type: 'uuid', key: 'FK' },
+    { name: 'total', type: 'numeric' },
+    { name: 'paid_at', type: 'timestamp' },
+  ],
+};
+
+const ROW = 30;
+const HEAD = 76;
+const FOOT = 32;
+
+/** A table node: one port on each side of every column, at the height of its row. */
+function table(id: string, x: number, y: number, columns: readonly Column[]): CyrDiagramNode {
+  const height = HEAD + columns.length * ROW + FOOT;
+  const ports = columns.flatMap((column, i) =>
+    (['left', 'right'] as const).map((side) => ({ id: `${column.name}-${side}`, side, offset: (HEAD + i * ROW + ROW / 2) / height })),
+  );
+  return { id, x, y, label: id, type: 'table', width: 260, height, ports };
+}
+
+/** From the primary key of one table to the foreign key of another. */
+function relation(from: string, to: string, column: string, many: CyrDiagramMarker = 'zero-or-many'): CyrDiagramEdge {
+  return { id: `${from}-${to}`, source: from, target: to, sourcePort: 'id-right', targetPort: `${column}-left`, startMarker: 'only-one', endMarker: many };
+}
+
+const TABLES: readonly CyrDiagramNode[] = [
+  table('patients', 0, 0, COLUMNS['patients']),
+  table('doctors', 0, 280, COLUMNS['doctors']),
+  table('appointments', 360, 100, COLUMNS['appointments']),
+  table('medicines', 360, 420, COLUMNS['medicines']),
+  table('prescriptions', 720, 0, COLUMNS['prescriptions']),
+  table('invoices', 720, 300, COLUMNS['invoices']),
+];
+
+const RELATIONS: readonly CyrDiagramEdge[] = [
+  relation('patients', 'appointments', 'patient_id'),
+  relation('doctors', 'appointments', 'doctor_id'),
+  relation('appointments', 'prescriptions', 'appointment_id'),
+  relation('medicines', 'prescriptions', 'medicine_id'),
+  relation('appointments', 'invoices', 'appointment_id', 'zero-or-one'),
+];
+
+/** Models a database: tables with typed columns joined by relations with their cardinality. */
+@Component({
+  selector: 'app-data-modeler-block',
+  imports: [CyrDiagramComponent, CyrDiagramNodeDirective, LucideDatabase, LucideRotateCcw, LucideTable],
+  host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
+  template: `
+    <header class="flex flex-wrap items-center gap-4 border-b border-border px-5 py-4">
+      <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><svg lucideDatabase size="20" /></span>
+      <div class="me-auto">
+        <h3 class="text-lg font-semibold">Clinic / Data Modeler</h3>
+        <p class="text-sm text-muted-foreground">Sample schema · {{ tables().length }} tables</p>
+      </div>
+      <button type="button" [class]="secondary" aria-label="Reset the schema" (click)="reset()"><svg lucideRotateCcw size="16" /></button>
+      <button type="button" [class]="primary" (click)="addTable()"><svg lucideTable size="16" /> Add table</button>
+    </header>
+
+    <div class="flex flex-wrap items-center gap-2 border-b border-border px-5 py-3 text-sm">
+      <span class="font-medium">Follow the data</span>
+      @for (view of views; track view.id) {
+        <button type="button" [class]="chip" [attr.aria-pressed]="shown() === view.id" (click)="shown.set(view.id)">{{ view.label }}</button>
+      }
+      <span class="ms-auto text-muted-foreground">Column to column, from a visit to its invoice.</span>
+    </div>
+
+    <cyr-diagram
+      #diagram
+      ariaLabel="Clinic database"
+      height="32rem"
+      background="lines"
+      notation="erd"
+      class="rounded-none border-0"
+      [(nodes)]="tables"
+      [(edges)]="relations"
+      [highlight]="highlight()"
+      [edgeDefaults]="{ kind: 'step', startMarker: 'only-one', endMarker: 'zero-or-many' }"
+    >
+      <ng-template cyrDiagramNode="table" let-node let-selected="selected">
+        <div class="flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-sm" [class]="selected ? 'border-primary' : 'border-border'">
+          <p class="flex h-11 items-center gap-2 border-b border-border bg-primary/10 px-4 font-mono text-sm font-semibold text-primary">
+            <svg lucideTable size="16" /> {{ node.label }}
+          </p>
+          <p class="flex h-8 items-center justify-between border-b border-border px-4 text-xs text-muted-foreground">
+            <span>Column</span><span>Type</span>
+          </p>
+          <ul class="flex-1">
+            @for (column of columnsOf(node.id); track column.name) {
+              <li class="flex h-[30px] items-center gap-2 px-4 text-xs">
+                <span class="w-6 font-semibold text-primary">{{ column.key }}</span>
+                <span class="me-auto font-mono">{{ column.name }}</span>
+                <span class="text-muted-foreground">{{ column.type }}</span>
+              </li>
+            }
+          </ul>
+          <p class="flex h-8 items-center justify-between border-t border-border px-4 text-xs text-muted-foreground">
+            <span>public.{{ node.label }}</span><span>{{ columnsOf(node.id).length }} fields</span>
+          </p>
+        </div>
+      </ng-template>
+    </cyr-diagram>
+
+    <footer class="flex flex-wrap justify-between gap-2 border-t border-border px-5 py-3 text-xs text-muted-foreground">
+      <span>Sample workspace · Changes stay in this demo.</span>
+      <span>{{ tables().length }} tables · {{ relations().length }} relationships</span>
+    </footer>
+  `,
+})
+export class DataModelerBlock {
+  protected readonly diagram = viewChild.required<CyrDiagramComponent>('diagram');
+  protected readonly columns = signal<Readonly<Record<string, readonly Column[]>>>(COLUMNS);
+  protected readonly tables = signal<readonly CyrDiagramNode[]>(TABLES);
+  protected readonly relations = signal<readonly CyrDiagramEdge[]>(RELATIONS);
+  protected readonly shown = signal('all');
+  protected readonly views: readonly View[] = [
+    { id: 'all', label: 'Full schema', tables: null },
+    { id: 'visits', label: 'Visits', tables: ['patients', 'doctors', 'appointments'] },
+    { id: 'pharmacy', label: 'Pharmacy', tables: ['appointments', 'prescriptions', 'medicines'] },
+    { id: 'billing', label: 'Billing', tables: ['patients', 'appointments', 'invoices'] },
+  ];
+
+  /** The tables of the chosen view and the relations between them. */
+  protected readonly highlight = computed(() => {
+    const tables = this.views.find((view) => view.id === this.shown())?.tables;
+    if (!tables) {
+      return null;
+    }
+    const set = new Set(tables);
+    return [...tables, ...this.relations().filter((item) => set.has(item.source) && set.has(item.target)).map((item) => item.id)];
+  });
+
+  protected readonly secondary =
+    'inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  protected readonly primary =
+    'inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  protected readonly chip =
+    'rounded-md border border-border px-2.5 py-1 hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+
+  protected columnsOf(id: string): readonly Column[] {
+    return this.columns()[id] ?? [];
+  }
+
+  /** Adds an empty table to the right of the others; join it from the port of a column. */
+  protected addTable(): void {
+    const tables = this.tables();
+    const name = `table_${tables.length + 1}`;
+    const columns: Column[] = [
+      { name: 'id', type: 'uuid', key: 'PK' },
+      { name: 'name', type: 'text' },
+      { name: 'created_at', type: 'timestamp' },
+    ];
+    this.columns.update((all) => ({ ...all, [name]: columns }));
+    this.tables.set([...tables, table(name, Math.max(...tables.map((item) => item.x)) + 360, 0, columns)]);
+    this.shown.set('all');
+  }
+
+  protected reset(): void {
+    this.columns.set(COLUMNS);
+    this.tables.set(TABLES);
+    this.relations.set(RELATIONS);
+    this.shown.set('all');
+    this.diagram().clearHistory();
+    this.diagram().fitView();
+  }
+}
+```
+
+---
+
+# Flowchart Builder
+
+Flowchart Builder places shapes in lanes. Drag a shape from the palette onto a lane, or click it to add it in the middle of the view; snap and the alignment guides keep the steps tidy, and the flow is exported as SVG or PNG.
+
+Block of Application / Diagram. Selector: `<app-flowchart-builder-block>`. Page: /blocks/flowchart-builder.
+
+## Install
+
+```bash
+npx @cyrvane/ui add flowchart-builder
+```
+
+The CLI copies the block to src/app/blocks/flowchart-builder (or --blocks-path) and the components it uses to the components folder, imported as @ui: diagram.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### flowchart-builder.block.ts
+
+```ts
+import { Component, ElementRef, signal, viewChild } from '@angular/core';
+import { LucideDownload, LucideRotateCcw, LucideWorkflow } from '@lucide/angular';
+import {
+  CyrDiagramComponent,
+  CyrDiagramNodeDirective,
+  type CyrDiagramEdge,
+  type CyrDiagramLane,
+  type CyrDiagramNode,
+  type CyrDiagramViewport,
+} from '@ui';
+
+type ShapeKind = 'process' | 'decision' | 'terminal' | 'document';
+
+interface Shape {
+  readonly kind: ShapeKind;
+  readonly name: string;
+  readonly label: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+const SHAPES: readonly Shape[] = [
+  { kind: 'process', name: 'Process', label: 'New step', width: 160, height: 64 },
+  { kind: 'decision', name: 'Decision', label: 'Question?', width: 160, height: 96 },
+  { kind: 'terminal', name: 'Start / end', label: 'End', width: 140, height: 56 },
+  { kind: 'document', name: 'Document', label: 'Record', width: 160, height: 72 },
+];
+
+const LANES: readonly CyrDiagramLane[] = [
+  { id: 'customer', label: 'Customer', y: 0, height: 200 },
+  { id: 'desk', label: 'Support desk', y: 200, height: 200 },
+];
+
+/** A shape of the palette placed at a point of the diagram. */
+function place(kind: ShapeKind, id: string, x: number, y: number, label?: string): CyrDiagramNode {
+  const shape = SHAPES.find((item) => item.kind === kind)!;
+  return { id, x, y, type: kind, label: label ?? shape.label, width: shape.width, height: shape.height };
+}
+
+const START: readonly CyrDiagramNode[] = [
+  place('terminal', 'start', 40, 72, 'Start'),
+  place('process', 'describe', 240, 68, 'Describe the issue'),
+  place('decision', 'known', 460, 52, 'Known issue?'),
+  place('terminal', 'done', 900, 72, 'Done'),
+  place('document', 'record', 240, 264, 'Ticket record'),
+  place('process', 'fix', 680, 268, 'Fix and reply'),
+];
+
+const FLOW: readonly CyrDiagramEdge[] = [
+  { id: 'start-describe', source: 'start', target: 'describe' },
+  { id: 'describe-known', source: 'describe', target: 'known' },
+  { id: 'known-done', source: 'known', target: 'done', label: 'Yes' },
+  { id: 'known-fix', source: 'known', target: 'fix', label: 'No' },
+  { id: 'describe-record', source: 'describe', target: 'record', dashed: true },
+  { id: 'fix-done', source: 'fix', target: 'done' },
+];
+
+/** Builds a flowchart in lanes: shapes come from a palette, by dragging or with a click. */
+@Component({
+  selector: 'app-flowchart-builder-block',
+  imports: [CyrDiagramComponent, CyrDiagramNodeDirective, LucideDownload, LucideRotateCcw, LucideWorkflow],
+  host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
+  template: `
+    <header class="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4">
+      <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><svg lucideWorkflow size="20" /></span>
+      <div class="me-auto">
+        <h3 class="text-lg font-semibold">Flowchart Builder</h3>
+        <p class="text-sm text-muted-foreground">Turn a support request into a clear flow</p>
+      </div>
+      <button type="button" [class]="secondary" (click)="reset()"><svg lucideRotateCcw size="16" /> Reset</button>
+      <button type="button" [class]="secondary" (click)="diagram.exportSvg('support-flow.svg')"><svg lucideDownload size="16" /> SVG</button>
+      <button type="button" [class]="secondary" (click)="diagram.exportPng('support-flow.png')"><svg lucideDownload size="16" /> PNG</button>
+    </header>
+
+    <div class="grid md:grid-cols-[12rem_1fr]">
+      <aside class="border-b border-border p-4 md:border-e md:border-b-0" aria-labelledby="flowchart-shapes">
+        <h4 id="flowchart-shapes" class="text-sm font-semibold">Shapes</h4>
+        <p class="mt-1 text-xs text-muted-foreground">Drag onto a lane, or click to add.</p>
+        <ul class="mt-3 grid grid-cols-2 gap-2 md:grid-cols-1">
+          @for (shape of shapes; track shape.kind) {
+            <li>
+              <button
+                type="button"
+                draggable="true"
+                class="flex w-full flex-col items-center gap-2 rounded-lg border border-border p-3 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                [attr.aria-label]="'Add ' + shape.name"
+                (dragstart)="drag($event, shape.kind)"
+                (click)="add(shape.kind)"
+              >
+                <svg class="h-9 w-20" viewBox="0 0 80 36" aria-hidden="true">
+                  <path [attr.d]="outline(shape.kind, 80, 36)" fill="none" stroke="currentColor" stroke-width="1.5" />
+                </svg>
+                {{ shape.name }}
+              </button>
+            </li>
+          }
+        </ul>
+        <p class="mt-4 text-xs text-muted-foreground">Double-click a shape to rename it. Join two shapes from their ports.</p>
+      </aside>
+
+      <div>
+        <div class="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-sm">
+          <span class="font-medium">Request support</span>
+          <button type="button" [class]="chip" [attr.aria-pressed]="snap()" (click)="snap.set(!snap())">Snap and guides</button>
+        </div>
+        <div #canvas (dragover)="$event.preventDefault()" (drop)="drop($event)">
+          <cyr-diagram
+            #diagram
+            ariaLabel="Support request flowchart"
+            height="30rem"
+            class="rounded-none border-0"
+            [snap]="snap()"
+            [guides]="snap()"
+            [lanes]="lanes"
+            [(nodes)]="nodes"
+            [(edges)]="edges"
+            [(viewport)]="viewport"
+            [edgeDefaults]="{ kind: 'step' }"
+          >
+            @for (shape of shapes; track shape.kind) {
+              <ng-template [cyrDiagramNode]="shape.kind" let-node let-selected="selected">
+                <div class="relative grid h-full w-full place-items-center px-4 text-center text-sm font-medium">
+                  <svg class="absolute inset-0 size-full overflow-visible" [attr.viewBox]="'0 0 ' + (node.width ?? shape.width) + ' ' + (node.height ?? shape.height)" aria-hidden="true">
+                    <path
+                      [attr.d]="outline(shape.kind, node.width ?? shape.width, node.height ?? shape.height)"
+                      fill="var(--color-card)"
+                      [attr.stroke]="selected ? 'var(--color-primary)' : 'var(--color-foreground)'"
+                      stroke-width="1.5"
+                    />
+                  </svg>
+                  <span class="relative">{{ node.label }}</span>
+                </div>
+              </ng-template>
+            }
+          </cyr-diagram>
+        </div>
+      </div>
+    </div>
+
+    <footer class="flex flex-wrap justify-between gap-2 border-t border-border px-5 py-3 text-xs text-muted-foreground">
+      <span>Drag a shape, move a step, or edit a label.</span>
+      <span>{{ nodes().length }} shapes · {{ edges().length }} connections</span>
+    </footer>
+  `,
+})
+export class FlowchartBuilderBlock {
+  protected readonly diagram = viewChild.required<CyrDiagramComponent>('diagram');
+  private readonly canvas = viewChild.required<ElementRef<HTMLElement>>('canvas');
+  protected readonly shapes = SHAPES;
+  protected readonly lanes = LANES;
+  protected readonly nodes = signal<readonly CyrDiagramNode[]>(START);
+  protected readonly edges = signal<readonly CyrDiagramEdge[]>(FLOW);
+  protected readonly viewport = signal<CyrDiagramViewport>({ x: 0, y: 0, zoom: 1 });
+  protected readonly snap = signal(true);
+  private count = 0;
+
+  protected readonly secondary =
+    'inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  protected readonly chip =
+    'rounded-md border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+
+  /** The outline of a shape in a box of the given size. */
+  protected outline(kind: ShapeKind, width: number, height: number): string {
+    const w = width - 1;
+    const h = height - 1;
+    switch (kind) {
+      case 'decision':
+        return `M${width / 2} 1 L${w} ${height / 2} L${width / 2} ${h} L1 ${height / 2} Z`;
+      case 'terminal': {
+        const r = (h - 1) / 2;
+        return `M${1 + r} 1 H${w - r} A${r} ${r} 0 0 1 ${w - r} ${h} H${1 + r} A${r} ${r} 0 0 1 ${1 + r} 1 Z`;
+      }
+      case 'document': {
+        const wave = height * 0.16;
+        return `M1 1 H${w} V${h - wave} C${w * 0.75} ${h - wave * 2.2} ${w * 0.5} ${h + wave * 0.6} ${w * 0.25} ${h - wave * 0.4} C${w * 0.15} ${h - wave} ${w * 0.08} ${h - wave} 1 ${h - wave * 0.6} Z`;
+      }
+      default:
+        return `M1 1 H${w} V${h} H1 Z`;
+    }
+  }
+
+  protected drag(event: DragEvent, kind: ShapeKind): void {
+    event.dataTransfer?.setData('text/plain', kind);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'copy';
+    }
+  }
+
+  /** Drops a shape where the pointer is, in diagram units. */
+  protected drop(event: DragEvent): void {
+    const kind = event.dataTransfer?.getData('text/plain') as ShapeKind | undefined;
+    const shape = SHAPES.find((item) => item.kind === kind);
+    if (!shape) {
+      return;
+    }
+    event.preventDefault();
+    const rect = this.canvas().nativeElement.getBoundingClientRect();
+    const { x, y, zoom } = this.viewport();
+    this.insert(shape, (event.clientX - rect.left - x) / zoom - shape.width / 2, (event.clientY - rect.top - y) / zoom - shape.height / 2);
+  }
+
+  /** Adds a shape in the middle of the view. */
+  protected add(kind: ShapeKind): void {
+    const shape = SHAPES.find((item) => item.kind === kind)!;
+    const rect = this.canvas().nativeElement.getBoundingClientRect();
+    const { x, y, zoom } = this.viewport();
+    this.insert(shape, (rect.width / 2 - x) / zoom - shape.width / 2, (rect.height / 2 - y) / zoom - shape.height / 2);
+  }
+
+  private insert(shape: Shape, x: number, y: number): void {
+    const id = `${shape.kind}-${++this.count}`;
+    const grid = (value: number) => Math.round(value / 20) * 20;
+    this.nodes.update((nodes) => [...nodes, place(shape.kind, id, grid(x), grid(y))]);
+    this.diagram().selectedNodes.set([id]);
+  }
+
+  protected reset(): void {
+    this.nodes.set(START);
+    this.edges.set(FLOW);
+    this.diagram().clearHistory();
+    this.diagram().fitView();
+  }
+}
+```
+
+---
+
+# System Architecture
+
+System Architecture shows which services each one needs. Find a service to center it, highlight everything that depends on one that fails, read its direct dependencies in the side panel, and arrange the map in layers.
+
+Block of Application / Diagram. Selector: `<app-system-architecture-block>`. Page: /blocks/system-architecture.
+
+## Install
+
+```bash
+npx @cyrvane/ui add system-architecture
+```
+
+The CLI copies the block to src/app/blocks/system-architecture (or --blocks-path) and the components it uses to the components folder, imported as @ui: diagram.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### system-architecture.block.ts
+
+```ts
+import { Component, ElementRef, computed, signal, viewChild } from '@angular/core';
+import {
+  LucideDynamicIcon,
+  LucideDatabase,
+  LucideGlobe,
+  LucideLayers,
+  LucideMail,
+  LucideNetwork,
+  LucideRotateCcw,
+  LucideServer,
+  LucideShield,
+  LucideSlidersHorizontal,
+  LucideTable,
+  LucideUsers,
+  LucideWorkflow,
+  type LucideIcon,
+} from '@lucide/angular';
+import {
+  CyrDiagramComponent,
+  CyrDiagramNodeDirective,
+  cyrDiagramReach,
+  type CyrDiagramEdge,
+  type CyrDiagramNode,
+  type CyrDiagramViewport,
+} from '@ui';
+
+interface ServiceInfo {
+  readonly kind: 'Edge' | 'Service' | 'Data' | 'Messaging' | 'Worker';
+  readonly team: string;
+  readonly icon: LucideIcon;
+}
+
+type Service = CyrDiagramNode<ServiceInfo>;
+
+function service(id: string, label: string, x: number, y: number, info: ServiceInfo): Service {
+  return { id, label, x, y, width: 220, data: info };
+}
+
+const SERVICES: readonly Service[] = [
+  service('storefront', 'Storefront', 0, 40, { kind: 'Edge', team: 'Shop', icon: LucideGlobe }),
+  service('backoffice', 'Back office', 0, 220, { kind: 'Edge', team: 'Operations', icon: LucideUsers }),
+  service('router', 'Edge router', 300, 130, { kind: 'Edge', team: 'Platform', icon: LucideNetwork }),
+  service('signin', 'Sign-in', 600, -100, { kind: 'Service', team: 'Platform', icon: LucideShield }),
+  service('inventory', 'Inventory', 600, 60, { kind: 'Service', team: 'Shop', icon: LucideLayers }),
+  service('pricing', 'Pricing', 600, 220, { kind: 'Service', team: 'Shop', icon: LucideSlidersHorizontal }),
+  service('fulfilment', 'Fulfilment', 600, 380, { kind: 'Service', team: 'Operations', icon: LucideServer }),
+  service('accounts', 'Account store', 900, -100, { kind: 'Data', team: 'Platform', icon: LucideDatabase }),
+  service('stock', 'Stock ledger', 900, 140, { kind: 'Data', team: 'Shop', icon: LucideDatabase }),
+  service('jobs', 'Job queue', 900, 380, { kind: 'Messaging', team: 'Platform', icon: LucideWorkflow }),
+  service('reports', 'Reports', 1200, 20, { kind: 'Worker', team: 'Finance', icon: LucideTable }),
+  service('mailer', 'Mailer', 1200, 380, { kind: 'Worker', team: 'Operations', icon: LucideMail }),
+];
+
+/** Each connection points from a service to one it depends on. */
+const DEPENDENCIES: readonly CyrDiagramEdge[] = [
+  ['storefront', 'router'],
+  ['backoffice', 'router'],
+  ['router', 'signin'],
+  ['router', 'inventory'],
+  ['router', 'pricing'],
+  ['router', 'fulfilment'],
+  ['signin', 'accounts'],
+  ['inventory', 'stock'],
+  ['pricing', 'stock'],
+  ['fulfilment', 'stock'],
+  ['fulfilment', 'jobs'],
+  ['reports', 'stock'],
+  ['reports', 'accounts'],
+  ['mailer', 'jobs'],
+].map(([source, target]) => ({ id: `${source}-${target}`, source, target }));
+
+/** Explores the services of a platform: what each one needs, and what breaks when one fails. */
+@Component({
+  selector: 'app-system-architecture-block',
+  imports: [
+    CyrDiagramComponent,
+    CyrDiagramNodeDirective,
+    LucideDynamicIcon,
+    LucideLayers,
+    LucideNetwork,
+    LucideRotateCcw,
+    LucideSlidersHorizontal,
+  ],
+  host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
+  template: `
+    <header class="flex flex-wrap items-center gap-4 border-b border-border px-5 py-4">
+      <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><svg lucideNetwork size="20" /></span>
+      <div class="me-auto">
+        <h3 class="text-lg font-semibold">System Architecture</h3>
+        <p class="text-sm text-muted-foreground">Online shop / dependency explorer</p>
+      </div>
+      <button type="button" [class]="secondary" aria-label="Reset the layout" (click)="reset()"><svg lucideRotateCcw size="16" /></button>
+      <button type="button" [class]="primary" (click)="diagram.arrange()"><svg lucideLayers size="16" /> Auto arrange</button>
+    </header>
+
+    <div class="flex flex-wrap items-center gap-2 border-b border-border px-5 py-3 text-sm">
+      <label class="font-medium" for="architecture-find">Find a service</label>
+      <select id="architecture-find" [class]="field" (change)="find($event)">
+        <option value="">Choose…</option>
+        @for (item of services(); track item.id) {
+          <option [value]="item.id" [selected]="current()?.id === item.id">{{ item.label }}</option>
+        }
+      </select>
+      <span class="ms-2 font-medium">What depends on…</span>
+      @for (option of failures; track option) {
+        <button type="button" [class]="chip" [attr.aria-pressed]="failing() === option" (click)="failing.set(failing() === option ? null : option)">
+          {{ labelOf(option) }}
+        </button>
+      }
+      <button type="button" class="px-2 py-1 text-muted-foreground underline-offset-4 hover:underline disabled:no-underline disabled:opacity-60" [disabled]="!failing()" (click)="failing.set(null)">
+        Clear highlight
+      </button>
+    </div>
+
+    <div class="grid lg:grid-cols-[1fr_16rem]">
+      <cyr-diagram
+        #diagram
+        ariaLabel="Online shop services"
+        height="34rem"
+        class="rounded-none border-0"
+        [edgeToolbar]="false"
+        [(nodes)]="services"
+        [(edges)]="dependencies"
+        [(selectedNodes)]="selected"
+        [(viewport)]="viewport"
+        [highlight]="highlight()"
+        (nodeActivate)="selected.set([$event.id])"
+      >
+        <ng-template cyrDiagramNode let-node let-selected="selected">
+          <div class="h-full overflow-hidden rounded-lg border bg-card text-xs shadow-sm" [class]="selected ? 'border-primary' : 'border-border'">
+            <p class="flex justify-between px-3 pt-2 text-[11px]">
+              <span class="font-semibold text-primary">{{ info(node).kind }}</span>
+              <span class="text-muted-foreground">{{ info(node).team }}</span>
+            </p>
+            <p class="flex items-center gap-2 px-3 py-2 text-sm font-semibold">
+              <svg [lucideIcon]="info(node).icon" size="16" /> {{ node.label }}
+            </p>
+            <p class="flex justify-between border-t border-border px-3 py-1.5 text-muted-foreground">
+              <span>{{ needs(node.id).length }} {{ needs(node.id).length === 1 ? 'dependency' : 'dependencies' }}</span>
+              <span>{{ usedBy(node.id).length }} {{ usedBy(node.id).length === 1 ? 'user' : 'users' }}</span>
+            </p>
+          </div>
+        </ng-template>
+      </cyr-diagram>
+
+      <aside class="border-t border-border p-5 text-sm lg:border-s lg:border-t-0" aria-labelledby="architecture-details">
+        <h4 id="architecture-details" class="flex items-center gap-2 font-semibold"><svg lucideSlidersHorizontal size="16" /> Details</h4>
+        @if (current(); as item) {
+          <p class="mt-3 text-base font-semibold">{{ item.label }}</p>
+          <p class="text-xs text-muted-foreground">{{ info(item).kind }} · {{ info(item).team }}</p>
+          <p class="mt-4 text-xs font-medium">Depends on</p>
+          <ul class="mt-1 space-y-1">
+            @for (id of needs(item.id); track id) {
+              <li>{{ labelOf(id) }}</li>
+            } @empty {
+              <li class="text-muted-foreground">Nothing</li>
+            }
+          </ul>
+          <p class="mt-4 text-xs font-medium">Used by</p>
+          <ul class="mt-1 space-y-1">
+            @for (id of usedBy(item.id); track id) {
+              <li>{{ labelOf(id) }}</li>
+            } @empty {
+              <li class="text-muted-foreground">Nothing</li>
+            }
+          </ul>
+          <button type="button" [class]="secondary + ' mt-4'" [attr.aria-pressed]="failing() === item.id" (click)="failing.set(failing() === item.id ? null : item.id)">
+            Highlight dependents
+          </button>
+        } @else {
+          <p class="mt-3 text-muted-foreground">Select a service, or find it in the list. Arrows point to dependencies.</p>
+        }
+      </aside>
+    </div>
+
+    <footer class="flex flex-wrap justify-between gap-2 border-t border-border px-5 py-3 text-xs text-muted-foreground">
+      <span>Sample workspace · Changes stay in this demo.</span>
+      <span>Sample topology · {{ services().length }} services</span>
+    </footer>
+  `,
+})
+export class SystemArchitectureBlock {
+  protected readonly diagram = viewChild.required<CyrDiagramComponent>('diagram');
+  private readonly element = viewChild.required('diagram', { read: ElementRef<HTMLElement> });
+  protected readonly services = signal<readonly CyrDiagramNode[]>(SERVICES);
+  protected readonly dependencies = signal<readonly CyrDiagramEdge[]>(DEPENDENCIES);
+  protected readonly selected = signal<readonly string[]>([]);
+  protected readonly viewport = signal<CyrDiagramViewport>({ x: 0, y: 0, zoom: 1 });
+  protected readonly failing = signal<string | null>(null);
+  protected readonly failures = ['stock', 'jobs', 'accounts'];
+
+  /** The failing service and everything that depends on it, directly or not. */
+  protected readonly highlight = computed(() => {
+    const id = this.failing();
+    return id ? cyrDiagramReach(this.dependencies(), id, 'backward') : null;
+  });
+
+  protected readonly current = computed(() => {
+    const ids = this.selected();
+    return ids.length === 1 ? (this.services().find((item) => item.id === ids[0]) ?? null) : null;
+  });
+
+  protected readonly secondary =
+    'inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  protected readonly primary =
+    'inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  protected readonly chip =
+    'rounded-md border border-border px-2.5 py-1 hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  protected readonly field =
+    'h-9 rounded-md border border-input bg-background px-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring';
+
+  protected info(node: CyrDiagramNode): ServiceInfo {
+    return (node as Service).data ?? { kind: 'Service', team: 'Unknown', icon: LucideServer };
+  }
+
+  protected labelOf(id: string): string {
+    return this.services().find((item) => item.id === id)?.label ?? id;
+  }
+
+  protected needs(id: string): string[] {
+    return this.dependencies()
+      .filter((item) => item.source === id)
+      .map((item) => item.target);
+  }
+
+  protected usedBy(id: string): string[] {
+    return this.dependencies()
+      .filter((item) => item.target === id)
+      .map((item) => item.source);
+  }
+
+  /** Selects the chosen service and centers the view on it. */
+  protected find(event: Event): void {
+    const id = (event.target as HTMLSelectElement).value;
+    const item = this.services().find((node) => node.id === id);
+    if (!item) {
+      this.selected.set([]);
+      return;
+    }
+    this.selected.set([id]);
+    const { clientWidth, clientHeight } = this.element().nativeElement;
+    const zoom = this.viewport().zoom;
+    this.viewport.set({ x: clientWidth / 2 - (item.x + (item.width ?? 220) / 2) * zoom, y: clientHeight / 2 - (item.y + 45) * zoom, zoom });
+  }
+
+  protected reset(): void {
+    this.services.set(SERVICES);
+    this.dependencies.set(DEPENDENCIES);
+    this.selected.set([]);
+    this.failing.set(null);
+    this.diagram().clearHistory();
+    this.diagram().fitView();
+  }
+}
+```

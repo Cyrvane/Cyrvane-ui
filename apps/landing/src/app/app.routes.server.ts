@@ -2,9 +2,9 @@ import { RenderMode, type ServerRoute } from '@angular/ssr';
 import { COMPONENT_SLUGS } from './docs/docs-nav';
 import { GUIDE_SLUGS } from './docs/guides';
 import { BLOCK_SLUGS } from './docs/blocks/block-nav';
-import { COMPONENT_CATEGORY_IDS, SHOW_BLOCKS_AND_TEMPLATES } from './docs/sections';
+import { COMPONENT_CATEGORY_IDS, SHOW_BLOCKS } from './docs/sections';
 
-/** The blocks pages, only while they are public; see SHOW_BLOCKS_AND_TEMPLATES. */
+/** The blocks pages, only while they are public; see SHOW_BLOCKS. */
 const BLOCK_ROUTES: ServerRoute[] = [
   { path: 'blocks', renderMode: RenderMode.Prerender },
   {
@@ -24,7 +24,7 @@ const BLOCK_ROUTES: ServerRoute[] = [
 ];
 
 export const serverRoutes: ServerRoute[] = [
-  ...(SHOW_BLOCKS_AND_TEMPLATES ? BLOCK_ROUTES : []),
+  ...(SHOW_BLOCKS ? BLOCK_ROUTES : []),
   {
     path: '',
     renderMode: RenderMode.Prerender,

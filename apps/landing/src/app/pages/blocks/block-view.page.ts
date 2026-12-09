@@ -32,7 +32,7 @@ const LANG_KEY = 'cyrvane-lang';
   selector: 'app-block-view-page',
   imports: [NgComponentOutlet, TranslocoPipe],
   template: `
-    <main #main class="view">
+    <main #main class="view" (click)="stayOnPage($event)" (auxclick)="stayOnPage($event)">
       <h1 class="sr-only">{{ 'blocks.items.' + slug() + '.name' | transloco }}</h1>
       @if (block(); as component) {
         <ng-container *ngComponentOutlet="component" />
@@ -60,6 +60,16 @@ export class BlockViewPage {
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
   protected readonly block = signal<Type<unknown> | null>(null);
+
+  /**
+   * The links of a block point to the pages of a real app (/sign-up, /forgot-password…). In the
+   * preview they would load the site inside the frame, so a click on them does nothing here.
+   */
+  protected stayOnPage(event: MouseEvent): void {
+    if (event.target instanceof Element && event.target.closest('a[href]')) {
+      event.preventDefault();
+    }
+  }
 
   constructor() {
     effect(() => {

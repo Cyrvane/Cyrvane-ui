@@ -7,6 +7,23 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
     "id": "application",
     "categories": [
       {
+        "id": "auth",
+        "blocks": [
+          "sign-in",
+          "sign-in-split",
+          "sign-up",
+          "forgot-password",
+          "reset-password",
+          "two-factor",
+          "two-factor-setup",
+          "session-lock",
+          "magic-link",
+          "verify-email",
+          "accept-invite",
+          "onboarding"
+        ]
+      },
+      {
         "id": "diagram",
         "blocks": [
           "automation-studio",
@@ -20,6 +37,18 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
 ];
 
 export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
+  'sign-in': {"slug":"sign-in","group":"application","category":"auth","selector":"app-sign-in-block","dependencies":["button","checkbox","input-password","input-text","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["sign-in.block.ts"]},
+  'sign-in-split': {"slug":"sign-in-split","group":"application","category":"auth","selector":"app-sign-in-split-block","dependencies":["button","divider","input-password","input-text","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["sign-in-split.block.ts"]},
+  'sign-up': {"slug":"sign-up","group":"application","category":"auth","selector":"app-sign-up-block","dependencies":["button","checkbox","input-password","input-text","text"],"packages":["@lucide/angular@^1.73.0"],"files":["sign-up.block.ts"]},
+  'forgot-password': {"slug":"forgot-password","group":"application","category":"auth","selector":"app-forgot-password-block","dependencies":["button","countdown","input-text","text"],"packages":["@lucide/angular@^1.73.0"],"files":["forgot-password.block.ts"]},
+  'reset-password': {"slug":"reset-password","group":"application","category":"auth","selector":"app-reset-password-block","dependencies":["button","checkbox","input-password","text"],"packages":["@lucide/angular@^1.73.0"],"files":["reset-password.block.ts"]},
+  'two-factor': {"slug":"two-factor","group":"application","category":"auth","selector":"app-two-factor-block","dependencies":["button","countdown","input-otp","input-text","message"],"packages":["@lucide/angular@^1.73.0"],"files":["two-factor.block.ts"]},
+  'two-factor-setup': {"slug":"two-factor-setup","group":"application","category":"auth","selector":"app-two-factor-setup-block","dependencies":["button","checkbox","copy","input-otp","message","qr-code","timeline"],"packages":["@lucide/angular@^1.73.0"],"files":["two-factor-setup.block.ts"]},
+  'session-lock': {"slug":"session-lock","group":"application","category":"auth","selector":"app-session-lock-block","dependencies":["avatar","button","input-password","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["session-lock.block.ts"]},
+  'magic-link': {"slug":"magic-link","group":"application","category":"auth","selector":"app-magic-link-block","dependencies":["button","countdown","input-otp","input-text","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["magic-link.block.ts"]},
+  'verify-email': {"slug":"verify-email","group":"application","category":"auth","selector":"app-verify-email-block","dependencies":["button","countdown","input-text","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["verify-email.block.ts"]},
+  'accept-invite': {"slug":"accept-invite","group":"application","category":"auth","selector":"app-accept-invite-block","dependencies":["avatar","badge","button","input-password","input-text","text"],"packages":["@lucide/angular@^1.73.0"],"files":["accept-invite.block.ts"]},
+  'onboarding': {"slug":"onboarding","group":"application","category":"auth","selector":"app-onboarding-block","dependencies":["button","input-text","progress-bar","select","select-button","text","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["onboarding.block.ts"]},
   'automation-studio': {"slug":"automation-studio","group":"application","category":"diagram","selector":"app-automation-studio-block","dependencies":["diagram"],"packages":["@lucide/angular@^1.73.0"],"files":["automation-studio.block.ts"]},
   'data-modeler': {"slug":"data-modeler","group":"application","category":"diagram","selector":"app-data-modeler-block","dependencies":["diagram"],"packages":["@lucide/angular@^1.73.0"],"files":["data-modeler.block.ts"]},
   'flowchart-builder': {"slug":"flowchart-builder","group":"application","category":"diagram","selector":"app-flowchart-builder-block","dependencies":["diagram"],"packages":["@lucide/angular@^1.73.0"],"files":["flowchart-builder.block.ts"]},
@@ -28,6 +57,18 @@ export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
 
 /** The component of each block, in a chunk of its own. */
 export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
+  'sign-in': () => import('@cyrvane/blocks/sign-in/sign-in.block').then((m) => m.SignInBlock),
+  'sign-in-split': () => import('@cyrvane/blocks/sign-in-split/sign-in-split.block').then((m) => m.SignInSplitBlock),
+  'sign-up': () => import('@cyrvane/blocks/sign-up/sign-up.block').then((m) => m.SignUpBlock),
+  'forgot-password': () => import('@cyrvane/blocks/forgot-password/forgot-password.block').then((m) => m.ForgotPasswordBlock),
+  'reset-password': () => import('@cyrvane/blocks/reset-password/reset-password.block').then((m) => m.ResetPasswordBlock),
+  'two-factor': () => import('@cyrvane/blocks/two-factor/two-factor.block').then((m) => m.TwoFactorBlock),
+  'two-factor-setup': () => import('@cyrvane/blocks/two-factor-setup/two-factor-setup.block').then((m) => m.TwoFactorSetupBlock),
+  'session-lock': () => import('@cyrvane/blocks/session-lock/session-lock.block').then((m) => m.SessionLockBlock),
+  'magic-link': () => import('@cyrvane/blocks/magic-link/magic-link.block').then((m) => m.MagicLinkBlock),
+  'verify-email': () => import('@cyrvane/blocks/verify-email/verify-email.block').then((m) => m.VerifyEmailBlock),
+  'accept-invite': () => import('@cyrvane/blocks/accept-invite/accept-invite.block').then((m) => m.AcceptInviteBlock),
+  'onboarding': () => import('@cyrvane/blocks/onboarding/onboarding.block').then((m) => m.OnboardingBlock),
   'automation-studio': () => import('@cyrvane/blocks/automation-studio/automation-studio.block').then((m) => m.AutomationStudioBlock),
   'data-modeler': () => import('@cyrvane/blocks/data-modeler/data-modeler.block').then((m) => m.DataModelerBlock),
   'flowchart-builder': () => import('@cyrvane/blocks/flowchart-builder/flowchart-builder.block').then((m) => m.FlowchartBuilderBlock),
@@ -36,6 +77,18 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
 
 /** The text of the files of each block, loaded when its code is shown. */
 export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
+  'sign-in': () => import('./sources/sign-in').then((m) => m.SOURCES),
+  'sign-in-split': () => import('./sources/sign-in-split').then((m) => m.SOURCES),
+  'sign-up': () => import('./sources/sign-up').then((m) => m.SOURCES),
+  'forgot-password': () => import('./sources/forgot-password').then((m) => m.SOURCES),
+  'reset-password': () => import('./sources/reset-password').then((m) => m.SOURCES),
+  'two-factor': () => import('./sources/two-factor').then((m) => m.SOURCES),
+  'two-factor-setup': () => import('./sources/two-factor-setup').then((m) => m.SOURCES),
+  'session-lock': () => import('./sources/session-lock').then((m) => m.SOURCES),
+  'magic-link': () => import('./sources/magic-link').then((m) => m.SOURCES),
+  'verify-email': () => import('./sources/verify-email').then((m) => m.SOURCES),
+  'accept-invite': () => import('./sources/accept-invite').then((m) => m.SOURCES),
+  'onboarding': () => import('./sources/onboarding').then((m) => m.SOURCES),
   'automation-studio': () => import('./sources/automation-studio').then((m) => m.SOURCES),
   'data-modeler': () => import('./sources/data-modeler').then((m) => m.SOURCES),
   'flowchart-builder': () => import('./sources/flowchart-builder').then((m) => m.SOURCES),

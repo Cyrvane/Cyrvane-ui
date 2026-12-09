@@ -10,7 +10,7 @@ import { SUPPORTED_PROTOCOL_VERSIONS } from '@modelcontextprotocol/server';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const bin = path.join(packageRoot, 'bin', 'cyrvane-ui.js');
-// Blocks are exported only while they are public (SHOW_BLOCKS_AND_TEMPLATES in the landing).
+// Blocks are exported only while they are public (SHOW_BLOCKS in the landing).
 const hasBlocks = (JSON.parse(readFileSync(path.join(packageRoot, 'mcp', 'docs.json'), 'utf8')).blocks ?? []).length > 0;
 
 let child;

@@ -3,7 +3,7 @@ import { Router, RouterOutlet } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { BLOCK_NAV } from '../../docs/blocks/block-nav';
 import { DOCS_NAV } from '../../docs/docs-nav';
-import { SHOW_BLOCKS_AND_TEMPLATES } from '../../docs/sections';
+import { SHOW_BLOCKS } from '../../docs/sections';
 import { DocsSidebarComponent } from '../../shared/docs-sidebar/docs-sidebar.component';
 import { SiteHeaderComponent } from '../../shared/site-header/site-header.component';
 
@@ -95,7 +95,7 @@ import { SiteHeaderComponent } from '../../shared/site-header/site-header.compon
 })
 export class DocsShellPage {
   readonly router = inject(Router);
-  readonly nav = SHOW_BLOCKS_AND_TEMPLATES ? [...DOCS_NAV, ...BLOCK_NAV] : DOCS_NAV;
+  readonly nav = SHOW_BLOCKS ? [...DOCS_NAV, ...BLOCK_NAV] : DOCS_NAV;
 
   go(event: Event): void {
     const target = event.target;

@@ -17,7 +17,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { CyrInputTextComponent } from '@cyrvane/ui';
 import { DOCS_NAV } from '../../docs/docs-nav';
 import { BLOCK_NAV } from '../../docs/blocks/block-nav';
-import { SHOW_BLOCKS_AND_TEMPLATES, TEMPLATE_LINKS } from '../../docs/sections';
+import { SHOW_BLOCKS, SHOW_TEMPLATES, TEMPLATE_LINKS } from '../../docs/sections';
 
 type SidebarSection = 'guides' | 'components' | 'blocks' | 'templates';
 
@@ -307,12 +307,8 @@ export class DocsSidebarComponent {
   protected readonly sectionLinks: readonly { id: SidebarSection; labelKey: string; route: string }[] = [
     { id: 'guides', labelKey: 'nav.guides', route: '/installation' },
     { id: 'components', labelKey: 'nav.components', route: '/components/autocomplete' },
-    ...(SHOW_BLOCKS_AND_TEMPLATES
-      ? ([
-          { id: 'blocks', labelKey: 'nav.blocks', route: '/blocks' },
-          { id: 'templates', labelKey: 'nav.templates', route: TEMPLATE_LINKS[0].route },
-        ] as const)
-      : []),
+    ...(SHOW_BLOCKS ? ([{ id: 'blocks', labelKey: 'nav.blocks', route: '/blocks' }] as const) : []),
+    ...(SHOW_TEMPLATES ? ([{ id: 'templates', labelKey: 'nav.templates', route: TEMPLATE_LINKS[0].route }] as const) : []),
   ];
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

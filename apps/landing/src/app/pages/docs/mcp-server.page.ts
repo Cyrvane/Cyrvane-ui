@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { SHOW_BLOCKS_AND_TEMPLATES } from '../../docs/sections';
+import { SHOW_BLOCKS } from '../../docs/sections';
 import { CodeBlockComponent } from '../../shared/code-block/code-block.component';
 
 /** Guide of the MCP server: what it offers and how to connect an assistant to it. */
@@ -102,13 +102,13 @@ import { CodeBlockComponent } from '../../shared/code-block/code-block.component
 })
 export class McpServerPage {
   /** The block tools exist once the blocks are public. */
-  protected readonly showBlocks = SHOW_BLOCKS_AND_TEMPLATES;
+  protected readonly showBlocks = SHOW_BLOCKS;
   protected readonly tools = [
     'list_components',
     'get_component',
     'get_example',
     'get_install',
-    ...(SHOW_BLOCKS_AND_TEMPLATES ? (['list_blocks', 'get_block'] as const) : []),
+    ...(SHOW_BLOCKS ? (['list_blocks', 'get_block'] as const) : []),
   ] as const;
   protected readonly prompts = ['first', 'second', 'third'] as const;
 

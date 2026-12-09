@@ -3,7 +3,7 @@ import { type ActivatedRouteSnapshot, RedirectCommand, Router, type Routes } fro
 import { ComponentTexts } from './core/i18n/transloco-loader';
 import { GUIDE_SLUGS } from './docs/guides';
 import { isBlockSlug } from './docs/blocks/block-nav';
-import { COMPONENT_CATEGORY_IDS, SHOW_BLOCKS_AND_TEMPLATES, TEMPLATE_SLUGS } from './docs/sections';
+import { COMPONENT_CATEGORY_IDS, SHOW_BLOCKS, SHOW_TEMPLATES, TEMPLATE_SLUGS } from './docs/sections';
 
 /** A block alone, without the site around it: the page the preview iframe loads. */
 const BLOCK_VIEW_ROUTES: Routes = [
@@ -14,8 +14,8 @@ const BLOCK_VIEW_ROUTES: Routes = [
   },
 ];
 
-/** Pages of blocks and templates inside the docs; see SHOW_BLOCKS_AND_TEMPLATES. */
-const BLOCK_AND_TEMPLATE_ROUTES: Routes = [
+/** Pages of templates inside the docs; see SHOW_TEMPLATES. */
+const TEMPLATE_ROUTES: Routes = [
   { path: 'templates', pathMatch: 'full', redirectTo: `templates/${TEMPLATE_SLUGS[0]}` },
   {
     path: 'templates/:slug',
@@ -23,6 +23,10 @@ const BLOCK_AND_TEMPLATE_ROUTES: Routes = [
     canMatch: [(route: unknown, segments: { path: string }[]) => TEMPLATE_SLUGS.includes(segments[1]?.path ?? '')],
     loadComponent: () => import('./pages/docs/guide.page').then((m) => m.GuidePage),
   },
+];
+
+/** Pages of blocks inside the docs; see SHOW_BLOCKS. */
+const BLOCK_ROUTES: Routes = [
   {
     path: 'blocks',
     pathMatch: 'full',
@@ -52,7 +56,7 @@ export const routes: Routes = [
     ],
     loadComponent: () => import('./pages/docs/category.page').then((m) => m.CategoryPage),
   },
-  ...(SHOW_BLOCKS_AND_TEMPLATES ? BLOCK_VIEW_ROUTES : []),
+  ...(SHOW_BLOCKS ? BLOCK_VIEW_ROUTES : []),
   {
     path: '',
     loadComponent: () => import('./pages/docs/docs-shell.page').then((m) => m.DocsShellPage),
@@ -71,7 +75,8 @@ export const routes: Routes = [
         canMatch: [(route: unknown, segments: { path: string }[]) => GUIDE_SLUGS.includes(segments[1]?.path ?? '')],
         loadComponent: () => import('./pages/docs/guide.page').then((m) => m.GuidePage),
       },
-      ...(SHOW_BLOCKS_AND_TEMPLATES ? BLOCK_AND_TEMPLATE_ROUTES : []),
+      ...(SHOW_BLOCKS ? BLOCK_ROUTES : []),
+      ...(SHOW_TEMPLATES ? TEMPLATE_ROUTES : []),
       {
         path: 'components/:slug',
         // The doc of the component is a chunk of its own, loaded before the page shows, with its texts.
