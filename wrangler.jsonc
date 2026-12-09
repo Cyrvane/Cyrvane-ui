@@ -1,0 +1,11 @@
+// Cloudflare Workers: serves the static build of the documentation site.
+{
+  "name": "cyrvane-ui",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./apps/landing/dist/cyrvane-ui-landing/browser",
+    // Unknown paths get 404.html with a 404 status.
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  }
+}
