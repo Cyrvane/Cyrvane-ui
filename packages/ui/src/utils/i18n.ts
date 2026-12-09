@@ -1,0 +1,1928 @@
+import {
+  type EnvironmentProviders,
+  Injectable,
+  computed,
+  inject,
+  makeEnvironmentProviders,
+  provideEnvironmentInitializer,
+  signal,
+} from '@angular/core';
+import { type CyrConfigOptions, CyrConfig } from './config';
+import { CyrInvalidScroller } from './scroll-to-invalid';
+import { CyrRipple } from './ripple';
+
+/**
+ * Internal texts of the components (accessible labels, empty messages, buttons).
+ * `{0}`, `{1}` are replaced with `cyrFormat`.
+ */
+export interface CyrTexts {
+  common: {
+    clear: string;
+    close: string;
+    confirm: string;
+    cancel: string;
+    loading: string;
+    search: string;
+    select: string;
+    previous: string;
+    next: string;
+    expand: string;
+    collapse: string;
+    remove: string;
+    /** `{0}`: what is removed. */
+    removeItem: string;
+    moreActions: string;
+    noResults: string;
+    noOptions: string;
+    noItems: string;
+    breadcrumb: string;
+    scrollTop: string;
+    notifications: string;
+    menu: string;
+    steps: string;
+    completed: string;
+    /** `{0}`: moved item, `{1}`: reference item. */
+    movedBefore: string;
+    /** `{0}`: moved item, `{1}`: reference item. */
+    movedAfter: string;
+    /** `{0}`: moved item, `{1}`: new parent. */
+    movedInside: string;
+    pdfDocument: string;
+    openInNewTab: string;
+    download: string;
+    copy: string;
+    copied: string;
+    copyFailed: string;
+    code: string;
+    resize: string;
+    uploading: string;
+    processing: string;
+    uploadFailed: string;
+    readyToUpload: string;
+    retry: string;
+    toggleSidebar: string;
+    navigation: string;
+  };
+  countdown: {
+    days: string;
+    hours: string;
+    minutes: string;
+    seconds: string;
+    day: string;
+    hour: string;
+    minute: string;
+    second: string;
+  };
+  viewer3d: {
+    loading: string;
+    error: string;
+    unsupported: string;
+    reset: string;
+    autoRotate: string;
+    inspector: string;
+    scene: string;
+    stats: string;
+    nodes: string;
+    meshes: string;
+    triangles: string;
+    vertices: string;
+    materials: string;
+    textures: string;
+    show: string;
+    select: string;
+    hint: string;
+    ignored: string;
+    annotations: string;
+    previous: string;
+    next: string;
+    close: string;
+    point: string;
+    counter: string;
+  };
+  image: {
+    preview: string;
+    zoomIn: string;
+    zoomOut: string;
+    reset: string;
+    error: string;
+  };
+  notificationCenter: {
+    title: string;
+    trigger: string;
+    markAllRead: string;
+    markRead: string;
+    remove: string;
+    empty: string;
+    emptyDescription: string;
+    unread: string;
+  };
+  sortableList: {
+    instructions: string;
+    grabbed: string;
+    moved: string;
+    dropped: string;
+    cancelled: string;
+  };
+  tableOfContents: {
+    title: string;
+  };
+  mention: {
+    empty: string;
+    results: string;
+  };
+  options: {
+    /** Field text while the options are loading. */
+    loading: string;
+    selectAll: string;
+    unselectAll: string;
+    filter: string;
+    filterPlaceholder: string;
+    showSuggestions: string;
+    noMatches: string;
+    noneSelected: string;
+    /** `{0}`: count. */
+    resultsAvailable: string;
+    /** `{0}`: count. */
+    selectedCount: string;
+  };
+  datepicker: {
+    /** Field placeholder when `placeholder` is not passed. */
+    placeholder: string;
+    choose: string;
+    /** `{0}`: selected date. */
+    chooseWithValue: string;
+    today: string;
+    chooseMonth: string;
+    chooseYear: string;
+    years: string;
+    previousDecade: string;
+    previousYear: string;
+    previousMonth: string;
+    nextDecade: string;
+    nextYear: string;
+    nextMonth: string;
+    months: string;
+    nextHour: string;
+    previousHour: string;
+    nextMinute: string;
+    previousMinute: string;
+    nextSecond: string;
+    previousSecond: string;
+  };
+  dialog: {
+    minimize: string;
+    maximize: string;
+  };
+  number: {
+    increment: string;
+    decrement: string;
+  };
+  password: {
+    prompt: string;
+    weak: string;
+    medium: string;
+    strong: string;
+    show: string;
+    hide: string;
+    requirements: string;
+    /** `{0}`: minimum number of characters. */
+    minLength: string;
+    lowercase: string;
+    uppercase: string;
+    number: string;
+    met: string;
+    unmet: string;
+    /** `{0}`: requirements met; `{1}`: total. */
+    requirementsMet: string;
+  };
+  color: {
+    /** `{0}`: current color. */
+    choose: string;
+    area: string;
+    saturation: string;
+    /** `{0}`: percentage. */
+    saturationValue: string;
+    saturationSlider: string;
+    brightness: string;
+    /** `{0}`: percentage. */
+    brightnessValue: string;
+    hue: string;
+    /** `{0}`: degrees. */
+    hueValue: string;
+    alpha: string;
+    /** `{0}`: percentage. */
+    alphaValue: string;
+    eyeDropper: string;
+    format: string;
+    value: string;
+  };
+  otp: {
+    /** `{0}`: position. */
+    character: string;
+    allSelected: string;
+  };
+  textEditor: {
+    toolbar: string;
+    blockStyle: string;
+    paragraph: string;
+    heading1: string;
+    heading2: string;
+    heading3: string;
+    bold: string;
+    italic: string;
+    underline: string;
+    strike: string;
+    code: string;
+    textColor: string;
+    highlight: string;
+    bulletList: string;
+    orderedList: string;
+    blockquote: string;
+    alignLeft: string;
+    alignCenter: string;
+    alignRight: string;
+    alignJustify: string;
+    link: string;
+    linkUrl: string;
+    applyLink: string;
+    removeLink: string;
+    cancel: string;
+    divider: string;
+    clear: string;
+    undo: string;
+    redo: string;
+  };
+  signaturePad: {
+    /** Accessible name of the drawing area without a label. */
+    signature: string;
+    placeholder: string;
+    undo: string;
+    clear: string;
+  };
+  rating: {
+    /** `{0}`: value, singular. */
+    star: string;
+    /** `{0}`: value, plural. */
+    stars: string;
+  };
+  carousel: {
+    carousel: string;
+    slide: string;
+    slideLabel: string;
+    goToSlide: string;
+    previousSlide: string;
+    nextSlide: string;
+    play: string;
+    pause: string;
+    pagination: string;
+  };
+  slider: {
+    minimum: string;
+    maximum: string;
+  };
+  fileUpload: {
+    drop: string;
+    choose: string;
+    upload: string;
+    cancel: string;
+    noFile: string;
+    /** Accessible name of the progress bar. */
+    progress: string;
+    /** Name of the queued files list. */
+    pending: string;
+    /** Name of the uploaded files list. */
+    completed: string;
+    uploaded: string;
+    failed: string;
+    queuedOne: string;
+    /** `{0}`: count. */
+    queued: string;
+    /** `{0}`: file name. */
+    invalidTypeSummary: string;
+    /** `{0}`: allowed types. */
+    invalidTypeDetail: string;
+    /** `{0}`: file name. */
+    invalidSizeSummary: string;
+    /** `{0}`: maximum size. */
+    invalidSizeDetail: string;
+    invalidLimitSummary: string;
+    /** `{0}`: limit. */
+    invalidLimitDetail: string;
+  };
+  pickList: {
+    moveAllToTarget: string;
+    moveAllToSource: string;
+    moveToTarget: string;
+    moveToSource: string;
+    moveTop: string;
+    moveUp: string;
+    moveDown: string;
+    moveBottom: string;
+    source: string;
+    target: string;
+    filter: string;
+    empty: string;
+    emptyFilter: string;
+    /** `{0}`: number of items. */
+    moved: string;
+    reordered: string;
+  };
+  paginator: {
+    label: string;
+    first: string;
+    last: string;
+    /** `{0}`: page number. */
+    page: string;
+    /** `{0}` first row, `{1}` last row, `{2}` total. */
+    range: string;
+    rowsPerPage: string;
+    previous: string;
+    next: string;
+    firstShort: string;
+    lastShort: string;
+    previousPage: string;
+    nextPage: string;
+  };
+  table: {
+    empty: string;
+    loading: string;
+    /** `{0}`: column. */
+    sortBy: string;
+    selectAll: string;
+    /** {0}: text of the first column or row number. */
+    selectRow: string;
+    actions: string;
+    search: string;
+    /** `{0}`: column. */
+    filterBy: string;
+    clearFilter: string;
+    applyFilter: string;
+    all: string;
+    condition: string;
+    /** `{0}`: text of the first column or row number. */
+    details: string;
+    detailsColumn: string;
+    /** `{0}`: text of the first column or row number. */
+    editRow: string;
+    /** `{0}`: text of the first column or row number. */
+    saveRow: string;
+    /** `{0}`: text of the first column or row number. */
+    cancelEdit: string;
+    /** `{0}`: number of rows. */
+    groupCount: string;
+    /** `{0}`: column. */
+    resizeColumn: string;
+    /** `{0}`: text of the first column or row number. */
+    moveRow: string;
+    /** `{0}`: column or row, `{1}`: new position, `{2}`: total. */
+    moved: string;
+    moveHint: string;
+    matchContains: string;
+    matchNotContains: string;
+    matchStartsWith: string;
+    matchEndsWith: string;
+    matchEquals: string;
+    matchNotEquals: string;
+    matchLt: string;
+    matchLte: string;
+    matchGt: string;
+    matchGte: string;
+  };
+  gallery: {
+    gallery: string;
+    /** `{0}`: position, `{1}`: total. */
+    imageOf: string;
+    previous: string;
+    next: string;
+    thumbnails: string;
+    fullScreen: string;
+    close: string;
+    play: string;
+    pause: string;
+  };
+  compare: {
+    position: string;
+    before: string;
+    after: string;
+  };
+  terminal: {
+    terminal: string;
+    command: string;
+    /** `{0}`: command. */
+    notFound: string;
+  };
+  chat: {
+    messages: string;
+    message: string;
+    send: string;
+    you: string;
+    /** `{0}`: name. */
+    typing: string;
+    attach: string;
+  };
+  ai: {
+    pending: string;
+    inProgress: string;
+    completed: string;
+    failed: string;
+    thinking: string;
+    thought: string;
+    /** `{0}`: duration. */
+    thoughtFor: string;
+    /** `{0}`: seconds. */
+    seconds: string;
+    /** `{0}`: tool or command. */
+    running: string;
+    /** `{0}`: tool or command. */
+    ran: string;
+    /** `{0}`: tool or command. */
+    runFailed: string;
+    /** `{0}`: tool or command. */
+    runDenied: string;
+    /** `{0}`: tool or command. */
+    awaitingApproval: string;
+    input: string;
+    output: string;
+    error: string;
+    approve: string;
+    deny: string;
+    approved: string;
+    denied: string;
+    usedSource: string;
+    /** `{0}`: number of sources. */
+    usedSources: string;
+    opensInNewTab: string;
+    previousSource: string;
+    nextSource: string;
+    /** `{0}`: position, `{1}`: total. */
+    sourceOf: string;
+    /** `{0}`: site. */
+    citation: string;
+    /** `{0}`: number of other sources. */
+    moreSources: string;
+    suggestions: string;
+    /** `{0}`: steps done, `{1}`: total. */
+    stepsDone: string;
+    /** `{0}`: number of items. */
+    toDo: string;
+    /** `{0}`: number of items. */
+    doneCount: string;
+    restore: string;
+    checkpoint: string;
+    context: string;
+    /** `{0}`: percentage. */
+    contextUsed: string;
+    contextUsage: string;
+    /** `{0}`: used tokens, `{1}`: limit. */
+    tokensOf: string;
+    inputTokens: string;
+    outputTokens: string;
+    reasoningTokens: string;
+    cachedTokens: string;
+    cost: string;
+    /** `{0}`: error type. */
+    stackFailed: string;
+    /** `{0}`: number of frames. */
+    internalFrames: string;
+    copyError: string;
+    /** `{0}`: number of tests. */
+    ranTests: string;
+    /** `{0}`: failed tests. */
+    testsFailed: string;
+    /** `{0}`: skipped tests. */
+    testsSkipped: string;
+    /** `{0}`: number of tests. */
+    testCount: string;
+    passed: string;
+    skipped: string;
+    promptPlaceholder: string;
+    send: string;
+    stop: string;
+    attach: string;
+    /** `{0}`: file name. */
+    removeAttachment: string;
+    attachments: string;
+    scrollToBottom: string;
+    copy: string;
+    copied: string;
+    retry: string;
+    edit: string;
+    goodResponse: string;
+    badResponse: string;
+    assistant: string;
+    result: string;
+    model: string;
+    tools: string;
+  };
+  imageEditor: {
+    editor: string;
+    rotateLeft: string;
+    rotateRight: string;
+    flipHorizontal: string;
+    flipVertical: string;
+    crop: string;
+    applyCrop: string;
+    cancelCrop: string;
+    brightness: string;
+    contrast: string;
+    saturation: string;
+    grayscale: string;
+    zoom: string;
+    reset: string;
+    undo: string;
+    redo: string;
+    download: string;
+    cropArea: string;
+  };
+  pdfViewer: {
+    toolbar: string;
+    thumbnails: string;
+    /** `{0}`: page number. */
+    page: string;
+    pageNumber: string;
+    /** `{0}`: total pages. */
+    ofPages: string;
+    previousPage: string;
+    nextPage: string;
+    rotateLeft: string;
+    rotateRight: string;
+    zoomIn: string;
+    zoomOut: string;
+    zoom: string;
+    fitWidth: string;
+    fitPage: string;
+    loading: string;
+    loadError: string;
+    pages: string;
+  };
+  /** Messages for the validation errors of the form fields. */
+  chart: {
+    /** Role description read by screen readers. */
+    chart: string;
+    /** `{0}`: the title of the chart. */
+    data: string;
+    /** `{0}`: the name of the series. */
+    toggle: string;
+    total: string;
+    change: string;
+    range: string;
+    size: string;
+    share: string;
+    value: string;
+    group: string;
+    open: string;
+    high: string;
+    low: string;
+    close: string;
+    hint: string;
+  };
+  chart3d: {
+    /** Keys of the 3D charts, read by screen readers. */
+    hint: string;
+    /** Shown when the browser cannot draw in 3D. */
+    unsupported: string;
+    zoomIn: string;
+    zoomOut: string;
+    reset: string;
+  };
+  functionPlot: {
+    hint: string;
+    zoomIn: string;
+    zoomOut: string;
+    reset: string;
+  };
+  /** Errors of a math expression. `{0}`: the token at fault; `{1}`: its position, from 1. */
+  math: {
+    empty: string;
+    unexpected: string;
+    end: string;
+    unknown: string;
+    arguments: string;
+    notFunction: string;
+  };
+  diagram: {
+    /** Role description of the diagram, read by screen readers. */
+    diagram: string;
+    node: string;
+    connection: string;
+    hint: string;
+    readonlyHint: string;
+    controls: string;
+    select: string;
+    pan: string;
+    connect: string;
+    zoomIn: string;
+    zoomOut: string;
+    /** `{0}`: the zoom, as a percent. */
+    zoom: string;
+    fit: string;
+    duplicate: string;
+    delete: string;
+    undo: string;
+    redo: string;
+    /** `{0}`: the source node, `{1}`: the target node. */
+    edge: string;
+    /** `{0}`: the names of the target nodes. */
+    outgoing: string;
+    /** `{0}`: the names of the source nodes. */
+    incoming: string;
+    /** `{0}`: the title of the diagram. */
+    data: string;
+    source: string;
+    target: string;
+    label: string;
+    /** `{0}`: the node; `{1}`, `{2}`: its position. */
+    moved: string;
+    /** `{0}`: the source node. */
+    connecting: string;
+    /** `{0}`: the source node, `{1}`: the target node. */
+    connected: string;
+    /** `{0}`: the source node, `{1}`: the target node. */
+    refused: string;
+    cancelled: string;
+    /** `{0}`: the number of items. */
+    deleted: string;
+    /** `{0}`: the number of items. */
+    duplicated: string;
+    undone: string;
+    redone: string;
+    arranged: string;
+    /** `{0}`: the name of the lane. */
+    inLane: string;
+    rename: string;
+    /** Field that edits the name of a node or a connection. */
+    name: string;
+    /** `{0}`: the new name. */
+    renamed: string;
+    updated: string;
+    type: string;
+    line: string;
+    curve: string;
+    steps: string;
+    straight: string;
+    pattern: string;
+    solid: string;
+    dashed: string;
+    animated: string;
+    /** Toolbar over a selected connection. */
+    edgeToolbar: string;
+    direction: string;
+    forward: string;
+    backward: string;
+    both: string;
+    none: string;
+    resetShape: string;
+    cardinality: string;
+    oneToOne: string;
+    oneToMany: string;
+    oneToZeroOrMany: string;
+    manyToMany: string;
+    /** `{0}`: the node; `{1}`, `{2}`: its width and height. */
+    resized: string;
+  };
+  validation: {
+    required: string;
+    /** `{0}`: minimum number of characters. */
+    minLength: string;
+    /** `{0}`: maximum number of characters. */
+    maxLength: string;
+    /** `{0}`: minimum value. */
+    min: string;
+    /** `{0}`: maximum value. */
+    max: string;
+    email: string;
+    pattern: string;
+    /** A mask with empty positions (`cyrInputMask`). */
+    incomplete: string;
+    passwordRequirements: string;
+    /** Error without its own message or a known validator. */
+    invalid: string;
+  };
+}
+
+export type CyrTextsOverride = { [Group in keyof CyrTexts]?: Partial<CyrTexts[Group]> };
+
+export const CYR_TEXTS_ES: CyrTexts = {
+  common: {
+    clear: 'Limpiar',
+    close: 'Cerrar',
+    confirm: 'Confirmar',
+    cancel: 'Cancelar',
+    loading: 'Cargando',
+    search: 'Buscar',
+    select: 'Seleccionar',
+    previous: 'Anterior',
+    next: 'Siguiente',
+    expand: 'Expandir',
+    collapse: 'Contraer',
+    remove: 'Quitar',
+    removeItem: 'Quitar {0}',
+    moreActions: 'Más acciones',
+    noResults: 'Sin resultados',
+    noOptions: 'Sin opciones disponibles',
+    noItems: 'Sin elementos',
+    breadcrumb: 'Miga de pan',
+    scrollTop: 'Volver arriba',
+    notifications: 'Notificaciones',
+    menu: 'Menú',
+    steps: 'Pasos',
+    completed: 'completado',
+    movedBefore: '{0} movido antes de {1}',
+    movedAfter: '{0} movido después de {1}',
+    movedInside: '{0} movido dentro de {1}',
+    pdfDocument: 'Documento PDF',
+    openInNewTab: 'Abrir en una pestaña nueva',
+    download: 'Descargar',
+    copy: 'Copiar',
+    copied: 'Copiado',
+    copyFailed: 'No se pudo copiar',
+    code: 'Código',
+    resize: 'Cambiar tamaño',
+    uploading: 'Subiendo…',
+    processing: 'Procesando…',
+    uploadFailed: 'Error al subir',
+    readyToUpload: 'Listo para subir',
+    retry: 'Reintentar',
+    toggleSidebar: 'Mostrar u ocultar la barra lateral',
+    navigation: 'Navegación',
+  },
+  countdown: {
+    days: 'días',
+    hours: 'horas',
+    minutes: 'minutos',
+    seconds: 'segundos',
+    day: 'día',
+    hour: 'hora',
+    minute: 'minuto',
+    second: 'segundo',
+  },
+  viewer3d: {
+    loading: 'Cargando modelo…',
+    error: 'No se pudo cargar el modelo',
+    unsupported: 'Este navegador no puede mostrar gráficos 3D',
+    reset: 'Restablecer vista',
+    autoRotate: 'Girar automáticamente',
+    inspector: 'Inspector',
+    scene: 'Escena',
+    stats: 'Datos del modelo',
+    nodes: 'Nodos',
+    meshes: 'Mallas',
+    triangles: 'Triángulos',
+    vertices: 'Vértices',
+    materials: 'Materiales',
+    textures: 'Texturas',
+    show: 'Mostrar {0}',
+    select: 'Seleccionar {0}',
+    hint: 'Arrastre para girar, use la rueda para acercar y Mayús + arrastrar para desplazar. Con el foco: flechas para girar, Mayús + flechas para desplazar, + y - para acercar, 0 para restablecer. Con puntos de interés: Re Pág y Av Pág para recorrerlos, Escape para cerrar.',
+    ignored: 'Se dibuja sin: {0}',
+    annotations: 'Puntos de interés',
+    previous: 'Punto anterior',
+    next: 'Punto siguiente',
+    close: 'Cerrar punto',
+    point: '{0}. {1}',
+    counter: '{0} de {1}',
+  },
+  image: {
+    preview: 'Ver imagen ampliada',
+    zoomIn: 'Acercar',
+    zoomOut: 'Alejar',
+    reset: 'Tamaño original',
+    error: 'No se pudo cargar la imagen',
+  },
+  notificationCenter: {
+    title: 'Notificaciones',
+    trigger: 'Notificaciones, {0} sin leer',
+    markAllRead: 'Marcar todo como leído',
+    markRead: 'Marcar como leída',
+    remove: 'Quitar notificación',
+    empty: 'No hay notificaciones',
+    emptyDescription: 'Las novedades aparecerán aquí.',
+    unread: 'Sin leer',
+  },
+  sortableList: {
+    instructions: 'Pulse Espacio para tomar un elemento, las flechas para moverlo y Espacio para soltarlo. Escape cancela.',
+    grabbed: '{0} tomado. Posición {1} de {2}.',
+    moved: 'Posición {0} de {1}.',
+    dropped: '{0} soltado en la posición {1} de {2}.',
+    cancelled: 'Movimiento cancelado. {0} vuelve a la posición {1}.',
+  },
+  tableOfContents: {
+    title: 'En esta página',
+  },
+  mention: {
+    empty: 'Sin coincidencias',
+    results: '{0} sugerencias',
+  },
+  options: {
+    loading: 'Cargando…',
+    selectAll: 'Seleccionar todo',
+    unselectAll: 'Quitar todo',
+    filter: 'Filtrar opciones',
+    filterPlaceholder: 'Buscar...',
+    showSuggestions: 'Mostrar sugerencias',
+    noMatches: 'Sin coincidencias.',
+    noneSelected: 'Ninguna opción seleccionada',
+    resultsAvailable: '{0} resultados disponibles',
+    selectedCount: '{0} opciones seleccionadas',
+  },
+  datepicker: {
+    placeholder: 'DD/MM/AAAA',
+    choose: 'Elegir fecha',
+    chooseWithValue: 'Elegir fecha, {0}',
+    today: 'Hoy',
+    chooseMonth: 'Elegir mes',
+    chooseYear: 'Elegir año',
+    years: 'Años',
+    previousDecade: 'Década anterior',
+    previousYear: 'Año anterior',
+    previousMonth: 'Mes anterior',
+    nextDecade: 'Década siguiente',
+    nextYear: 'Año siguiente',
+    nextMonth: 'Mes siguiente',
+    months: 'Meses',
+    nextHour: 'Hora siguiente',
+    previousHour: 'Hora anterior',
+    nextMinute: 'Minuto siguiente',
+    previousMinute: 'Minuto anterior',
+    nextSecond: 'Segundo siguiente',
+    previousSecond: 'Segundo anterior',
+  },
+  dialog: {
+    minimize: 'Minimizar',
+    maximize: 'Maximizar',
+  },
+  number: {
+    increment: 'Incrementar',
+    decrement: 'Decrementar',
+  },
+  password: {
+    prompt: 'Ingresa una contraseña',
+    weak: 'Débil',
+    medium: 'Media',
+    strong: 'Fuerte',
+    show: 'Mostrar contraseña',
+    hide: 'Ocultar contraseña',
+    requirements: 'Requisitos de la contraseña',
+    minLength: 'Al menos {0} caracteres',
+    lowercase: 'Una letra minúscula',
+    uppercase: 'Una letra mayúscula',
+    number: 'Un número',
+    met: 'cumplido',
+    unmet: 'pendiente',
+    requirementsMet: '{0} de {1} requisitos cumplidos',
+  },
+  color: {
+    choose: 'Elegir color {0}',
+    area: 'Área de color',
+    saturation: 'Saturación y brillo',
+    saturationValue: '{0}% de saturación',
+    saturationSlider: 'Saturación',
+    brightness: 'Brillo',
+    brightnessValue: '{0}% de brillo',
+    hue: 'Matiz',
+    hueValue: '{0} grados',
+    alpha: 'Transparencia',
+    alphaValue: '{0}% de opacidad',
+    eyeDropper: 'Tomar un color de la pantalla',
+    format: 'Formato de color',
+    value: 'Valor del color',
+  },
+  otp: {
+    character: 'Carácter {0}',
+    allSelected: 'Todos los caracteres seleccionados',
+  },
+  textEditor: {
+    toolbar: 'Formato de texto',
+    blockStyle: 'Estilo de bloque',
+    paragraph: 'Párrafo',
+    heading1: 'Título 1',
+    heading2: 'Título 2',
+    heading3: 'Título 3',
+    bold: 'Negrita',
+    italic: 'Cursiva',
+    underline: 'Subrayado',
+    strike: 'Tachado',
+    code: 'Código',
+    textColor: 'Color del texto',
+    highlight: 'Resaltado',
+    bulletList: 'Lista con viñetas',
+    orderedList: 'Lista numerada',
+    blockquote: 'Cita',
+    alignLeft: 'Alinear a la izquierda',
+    alignCenter: 'Centrar',
+    alignRight: 'Alinear a la derecha',
+    alignJustify: 'Justificar',
+    link: 'Enlace',
+    linkUrl: 'URL del enlace',
+    applyLink: 'Aplicar',
+    removeLink: 'Quitar enlace',
+    cancel: 'Cancelar',
+    divider: 'Línea horizontal',
+    clear: 'Quitar formato',
+    undo: 'Deshacer',
+    redo: 'Rehacer',
+  },
+  signaturePad: {
+    signature: 'Firma',
+    placeholder: 'Firme aquí',
+    undo: 'Deshacer el último trazo',
+    clear: 'Borrar la firma',
+  },
+  rating: {
+    star: '{0} estrella',
+    stars: '{0} estrellas',
+  },
+  carousel: {
+    carousel: 'Carrusel',
+    slide: 'diapositiva',
+    slideLabel: '{0} de {1}',
+    goToSlide: 'Ir a la diapositiva {0}',
+    previousSlide: 'Diapositiva anterior',
+    nextSlide: 'Diapositiva siguiente',
+    play: 'Iniciar reproducción automática',
+    pause: 'Pausar reproducción automática',
+    pagination: 'Elegir diapositiva',
+  },
+  slider: {
+    minimum: 'Mínimo',
+    maximum: 'Máximo',
+  },
+  fileUpload: {
+    drop: 'Arrastrá archivos o elegilos desde el equipo.',
+    choose: 'Elegir archivos',
+    upload: 'Subir',
+    cancel: 'Cancelar',
+    noFile: 'Ningún archivo elegido',
+    progress: 'Progreso de la subida',
+    pending: 'Archivos pendientes',
+    completed: 'Archivos subidos',
+    uploaded: 'Subida completa',
+    failed: 'La subida falló',
+    queuedOne: '1 archivo listo para subir',
+    queued: '{0} archivos listos para subir',
+    invalidTypeSummary: '{0}: tipo de archivo no válido,',
+    invalidTypeDetail: 'tipos permitidos: {0}.',
+    invalidSizeSummary: '{0}: tamaño de archivo no válido,',
+    invalidSizeDetail: 'el tamaño máximo es {0}.',
+    invalidLimitSummary: 'Se superó la cantidad máxima de archivos,',
+    invalidLimitDetail: 'el límite es {0}.',
+  },
+  pickList: {
+    moveAllToTarget: 'Mover todo a la lista de destino',
+    moveAllToSource: 'Mover todo a la lista de origen',
+    moveToTarget: 'Mover a la lista de destino',
+    moveToSource: 'Mover a la lista de origen',
+    moveTop: 'Mover al principio',
+    moveUp: 'Subir',
+    moveDown: 'Bajar',
+    moveBottom: 'Mover al final',
+    source: 'Origen',
+    target: 'Destino',
+    filter: 'Buscar',
+    empty: 'Sin elementos',
+    emptyFilter: 'Sin resultados',
+    moved: '{0} elementos movidos.',
+    reordered: 'Orden actualizado.',
+  },
+  paginator: {
+    label: 'Paginación',
+    first: 'Primera página',
+    last: 'Última página',
+    page: 'Página {0}',
+    range: '{0}–{1} de {2}',
+    rowsPerPage: 'Filas por página',
+    previous: 'Anterior',
+    next: 'Siguiente',
+    firstShort: 'Primera',
+    lastShort: 'Última',
+    previousPage: 'Página anterior',
+    nextPage: 'Página siguiente',
+  },
+  table: {
+    empty: 'Sin resultados.',
+    loading: 'Cargando…',
+    sortBy: 'Ordenar por {0}',
+    selectAll: 'Seleccionar todas las filas',
+    selectRow: 'Seleccionar {0}',
+    actions: 'Acciones',
+    search: 'Buscar',
+    filterBy: 'Filtrar {0}',
+    clearFilter: 'Limpiar',
+    applyFilter: 'Aplicar',
+    all: 'Todos',
+    condition: 'Condición',
+    details: 'Detalles de {0}',
+    detailsColumn: 'Detalles',
+    editRow: 'Editar {0}',
+    saveRow: 'Guardar {0}',
+    cancelEdit: 'Cancelar edición de {0}',
+    groupCount: '{0} filas',
+    resizeColumn: 'Cambiar ancho de {0}',
+    moveRow: 'Mover {0}',
+    moved: '{0}: posición {1} de {2}',
+    moveHint: 'Use las flechas arriba y abajo para mover la fila.',
+    matchContains: 'Contiene',
+    matchNotContains: 'No contiene',
+    matchStartsWith: 'Empieza con',
+    matchEndsWith: 'Termina con',
+    matchEquals: 'Es igual a',
+    matchNotEquals: 'No es igual a',
+    matchLt: 'Menor que',
+    matchLte: 'Menor o igual que',
+    matchGt: 'Mayor que',
+    matchGte: 'Mayor o igual que',
+  },
+  gallery: {
+    gallery: 'Galería',
+    imageOf: 'Imagen {0} de {1}',
+    previous: 'Imagen anterior',
+    next: 'Imagen siguiente',
+    thumbnails: 'Miniaturas',
+    fullScreen: 'Ver en pantalla completa',
+    close: 'Cerrar',
+    play: 'Reproducir',
+    pause: 'Pausar',
+  },
+  compare: {
+    position: 'Posición de la comparación',
+    before: 'Antes',
+    after: 'Después',
+  },
+  terminal: {
+    terminal: 'Terminal',
+    command: 'Comando',
+    notFound: 'Comando no encontrado: {0}',
+  },
+  chat: {
+    messages: 'Mensajes',
+    message: 'Mensaje',
+    send: 'Enviar',
+    you: 'Tú',
+    typing: '{0} está escribiendo…',
+    attach: 'Adjuntar archivo',
+  },
+  ai: {
+    pending: 'Pendiente',
+    inProgress: 'En curso',
+    completed: 'Completado',
+    failed: 'Con error',
+    thinking: 'Pensando…',
+    thought: 'Razonamiento',
+    thoughtFor: 'Pensó durante {0}',
+    seconds: '{0} s',
+    running: 'Ejecutando {0}',
+    ran: 'Se ejecutó {0}',
+    runFailed: 'No se pudo ejecutar {0}',
+    runDenied: 'Se rechazó {0}',
+    awaitingApproval: 'Esperando aprobación para {0}',
+    input: 'Entrada',
+    output: 'Resultado',
+    error: 'Error',
+    approve: 'Aprobar',
+    deny: 'Rechazar',
+    approved: 'Aprobado',
+    denied: 'Rechazado',
+    usedSource: 'Se usó 1 fuente',
+    usedSources: 'Se usaron {0} fuentes',
+    opensInNewTab: '(se abre en una pestaña nueva)',
+    previousSource: 'Fuente anterior',
+    nextSource: 'Fuente siguiente',
+    sourceOf: '{0} de {1}',
+    citation: 'Cita: {0}',
+    moreSources: '+{0}',
+    suggestions: 'Sugerencias',
+    stepsDone: '{0} de {1} hechos',
+    toDo: 'Pendientes: {0}',
+    doneCount: 'Completados: {0}',
+    restore: 'Restaurar',
+    checkpoint: 'Punto de control',
+    context: 'Contexto',
+    contextUsed: '{0} % del contexto',
+    contextUsage: 'Contexto usado',
+    tokensOf: '{0} de {1} tokens',
+    inputTokens: 'Entrada',
+    outputTokens: 'Salida',
+    reasoningTokens: 'Razonamiento',
+    cachedTokens: 'En caché',
+    cost: 'Costo',
+    stackFailed: 'Falló: {0}',
+    internalFrames: 'Marcos internos: {0}',
+    copyError: 'Copiar el error',
+    ranTests: 'Pruebas ejecutadas: {0}',
+    testsFailed: 'con error: {0}',
+    testsSkipped: 'omitidas: {0}',
+    testCount: 'Pruebas: {0}',
+    passed: 'Correcta',
+    skipped: 'Omitida',
+    promptPlaceholder: 'Escriba un mensaje…',
+    send: 'Enviar',
+    stop: 'Detener',
+    attach: 'Adjuntar archivos',
+    removeAttachment: 'Quitar {0}',
+    attachments: 'Adjuntos',
+    scrollToBottom: 'Ir al último mensaje',
+    copy: 'Copiar',
+    copied: 'Copiado',
+    retry: 'Volver a generar',
+    edit: 'Editar',
+    goodResponse: 'Buena respuesta',
+    badResponse: 'Mala respuesta',
+    assistant: 'Asistente',
+    result: 'Resultado',
+    model: 'Modelo',
+    tools: 'Herramientas',
+  },
+  imageEditor: {
+    editor: 'Editor de imágenes',
+    rotateLeft: 'Girar a la izquierda',
+    rotateRight: 'Girar a la derecha',
+    flipHorizontal: 'Voltear horizontalmente',
+    flipVertical: 'Voltear verticalmente',
+    crop: 'Recortar',
+    applyCrop: 'Aplicar recorte',
+    cancelCrop: 'Cancelar recorte',
+    brightness: 'Brillo',
+    contrast: 'Contraste',
+    saturation: 'Saturación',
+    grayscale: 'Escala de grises',
+    zoom: 'Zoom',
+    reset: 'Restablecer',
+    undo: 'Deshacer',
+    redo: 'Rehacer',
+    download: 'Descargar',
+    cropArea: 'Área de recorte',
+  },
+  pdfViewer: {
+    toolbar: 'Controles del documento',
+    thumbnails: 'Miniaturas',
+    page: 'Página {0}',
+    pageNumber: 'Número de página',
+    ofPages: 'de {0}',
+    previousPage: 'Página anterior',
+    nextPage: 'Página siguiente',
+    rotateLeft: 'Girar a la izquierda',
+    rotateRight: 'Girar a la derecha',
+    zoomIn: 'Acercar',
+    zoomOut: 'Alejar',
+    zoom: 'Zoom',
+    fitWidth: 'Ajustar al ancho',
+    fitPage: 'Ajustar a la página',
+    loading: 'Cargando documento…',
+    loadError: 'No se pudo cargar el documento.',
+    pages: 'Páginas',
+  },
+  chart: {
+    chart: 'gráfico',
+    data: 'Datos de {0}',
+    toggle: 'Mostrar u ocultar {0}',
+    total: 'Total',
+    change: 'Cambio',
+    range: 'Rango',
+    size: 'Tamaño',
+    share: 'Porcentaje',
+    value: 'Valor',
+    group: 'Grupo',
+    open: 'Apertura',
+    high: 'Máximo',
+    low: 'Mínimo',
+    close: 'Cierre',
+    hint: 'Use las flechas para recorrer los datos.',
+  },
+  chart3d: {
+    hint: 'Use las flechas para recorrer los datos, Mayús + flechas para girar el gráfico, + y - para acercar o alejar, y 0 para volver a la vista inicial.',
+    unsupported: 'Este navegador no puede dibujar gráficos 3D. Los datos están disponibles como tabla para lectores de pantalla.',
+    zoomIn: 'Acercar',
+    zoomOut: 'Alejar',
+    reset: 'Volver a la vista inicial',
+  },
+  functionPlot: {
+    hint: 'Use las flechas izquierda y derecha para mover el cursor sobre x, Mayús + flechas para desplazar el gráfico, + y - para acercar o alejar, y 0 para volver a la vista inicial.',
+    zoomIn: 'Acercar',
+    zoomOut: 'Alejar',
+    reset: 'Volver a la vista inicial',
+  },
+  math: {
+    empty: 'Escriba una expresión.',
+    unexpected: 'No se esperaba "{0}" en la posición {1}.',
+    end: 'La expresión termina antes de tiempo.',
+    unknown: 'El nombre "{0}" no existe (posición {1}).',
+    arguments: 'La cantidad de argumentos de {0} no es válida, o le faltan los paréntesis.',
+    notFunction: '"{0}" no es una función (posición {1}).',
+  },
+  diagram: {
+    diagram: 'diagrama',
+    node: 'nodo',
+    connection: 'conexión',
+    hint: 'Use la rueda para acercar, Mayús + rueda para desplazar, las flechas para recorrer los nodos y las conexiones, Mayús + flechas para mover un nodo, Ctrl + Mayús + flechas para cambiar su tamaño, C para conectarlo con otro, F2 o doble clic para cambiar el nombre, Supr para eliminar, Ctrl + Z para deshacer y Ctrl + Y para rehacer.',
+    readonlyHint: 'Use las flechas para recorrer los nodos y las conexiones, e Intro para abrir uno.',
+    controls: 'Controles del diagrama',
+    select: 'Seleccionar',
+    pan: 'Mover la vista',
+    connect: 'Conectar',
+    zoomIn: 'Acercar',
+    zoomOut: 'Alejar',
+    zoom: 'Zoom: {0}. Volver al 100 %',
+    fit: 'Ajustar a la vista',
+    duplicate: 'Duplicar',
+    delete: 'Eliminar',
+    undo: 'Deshacer',
+    redo: 'Rehacer',
+    edge: 'De {0} a {1}',
+    outgoing: 'Hacia {0}',
+    incoming: 'Desde {0}',
+    data: 'Conexiones de {0}',
+    source: 'Origen',
+    target: 'Destino',
+    label: 'Etiqueta',
+    moved: '{0} movido a {1}, {2}',
+    connecting: 'Conectando {0}. Elija el destino con las flechas y pulse Intro, o Escape para cancelar.',
+    connected: '{0} conectado con {1}',
+    refused: 'No se puede conectar {0} con {1}',
+    cancelled: 'Conexión cancelada',
+    deleted: 'Elementos eliminados: {0}',
+    duplicated: 'Elementos duplicados: {0}',
+    undone: 'Cambio deshecho',
+    redone: 'Cambio rehecho',
+    arranged: 'Diagrama ordenado',
+    inLane: 'Carril {0}',
+    rename: 'Cambiar nombre',
+    name: 'Nombre',
+    renamed: 'Nombre cambiado a {0}',
+    updated: 'Conexión actualizada',
+    type: 'Tipo',
+    line: 'Línea',
+    curve: 'Curva',
+    steps: 'Escalones',
+    straight: 'Recta',
+    pattern: 'Trazo',
+    solid: 'Continuo',
+    dashed: 'Discontinuo',
+    animated: 'Animado',
+    edgeToolbar: 'Conexiones seleccionadas',
+    direction: 'Sentido',
+    forward: 'Flecha hacia el destino',
+    backward: 'Flecha hacia el origen',
+    both: 'Flechas en los dos sentidos',
+    none: 'Sin flechas',
+    resetShape: 'Restablecer la forma',
+    cardinality: 'Cardinalidad',
+    oneToOne: 'Uno a uno',
+    oneToMany: 'Uno a muchos',
+    oneToZeroOrMany: 'Uno a cero o muchos',
+    manyToMany: 'Muchos a muchos',
+    resized: '{0} con tamaño {1} × {2}',
+  },
+  validation: {
+    required: 'Este campo es obligatorio.',
+    minLength: 'Debe tener al menos {0} caracteres.',
+    maxLength: 'Debe tener como máximo {0} caracteres.',
+    min: 'El valor mínimo es {0}.',
+    max: 'El valor máximo es {0}.',
+    email: 'El email no es válido.',
+    pattern: 'El formato no es válido.',
+    incomplete: 'El valor está incompleto.',
+    passwordRequirements: 'La contraseña no cumple los requisitos.',
+    invalid: 'El valor no es válido.',
+  },
+};
+
+export const CYR_TEXTS_EN: CyrTexts = {
+  common: {
+    clear: 'Clear',
+    close: 'Close',
+    confirm: 'Confirm',
+    cancel: 'Cancel',
+    loading: 'Loading',
+    search: 'Search',
+    select: 'Select',
+    previous: 'Previous',
+    next: 'Next',
+    expand: 'Expand',
+    collapse: 'Collapse',
+    remove: 'Remove',
+    removeItem: 'Remove {0}',
+    moreActions: 'More actions',
+    noResults: 'No results',
+    noOptions: 'No options available',
+    noItems: 'No items',
+    breadcrumb: 'Breadcrumb',
+    scrollTop: 'Back to top',
+    notifications: 'Notifications',
+    menu: 'Menu',
+    steps: 'Steps',
+    completed: 'completed',
+    movedBefore: '{0} moved before {1}',
+    movedAfter: '{0} moved after {1}',
+    movedInside: '{0} moved into {1}',
+    pdfDocument: 'PDF document',
+    openInNewTab: 'Open in a new tab',
+    download: 'Download',
+    copy: 'Copy',
+    copied: 'Copied',
+    copyFailed: 'Could not copy',
+    code: 'Code',
+    resize: 'Resize',
+    uploading: 'Uploading…',
+    processing: 'Processing…',
+    uploadFailed: 'Upload failed',
+    readyToUpload: 'Ready to upload',
+    retry: 'Retry',
+    toggleSidebar: 'Toggle sidebar',
+    navigation: 'Navigation',
+  },
+  countdown: {
+    days: 'days',
+    hours: 'hours',
+    minutes: 'minutes',
+    seconds: 'seconds',
+    day: 'day',
+    hour: 'hour',
+    minute: 'minute',
+    second: 'second',
+  },
+  viewer3d: {
+    loading: 'Loading model…',
+    error: 'The model could not be loaded',
+    unsupported: 'This browser cannot show 3D graphics',
+    reset: 'Reset view',
+    autoRotate: 'Rotate automatically',
+    inspector: 'Inspector',
+    scene: 'Scene',
+    stats: 'Model data',
+    nodes: 'Nodes',
+    meshes: 'Meshes',
+    triangles: 'Triangles',
+    vertices: 'Vertices',
+    materials: 'Materials',
+    textures: 'Textures',
+    show: 'Show {0}',
+    select: 'Select {0}',
+    hint: 'Drag to rotate, use the wheel to zoom and Shift + drag to pan. With the focus: arrows rotate, Shift + arrows pan, + and - zoom, 0 resets. With points of interest: Page Up and Page Down go through them, Escape closes.',
+    ignored: 'Drawn without: {0}',
+    annotations: 'Points of interest',
+    previous: 'Previous point',
+    next: 'Next point',
+    close: 'Close point',
+    point: '{0}. {1}',
+    counter: '{0} of {1}',
+  },
+  image: {
+    preview: 'View larger image',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    reset: 'Reset zoom',
+    error: 'The image could not be loaded',
+  },
+  notificationCenter: {
+    title: 'Notifications',
+    trigger: 'Notifications, {0} unread',
+    markAllRead: 'Mark all as read',
+    markRead: 'Mark as read',
+    remove: 'Remove notification',
+    empty: 'No notifications',
+    emptyDescription: 'New activity will show up here.',
+    unread: 'Unread',
+  },
+  sortableList: {
+    instructions: 'Press Space to pick up an item, the arrows to move it and Space to drop it. Escape cancels.',
+    grabbed: '{0} picked up. Position {1} of {2}.',
+    moved: 'Position {0} of {1}.',
+    dropped: '{0} dropped at position {1} of {2}.',
+    cancelled: 'Move cancelled. {0} goes back to position {1}.',
+  },
+  tableOfContents: {
+    title: 'On this page',
+  },
+  mention: {
+    empty: 'No matches',
+    results: '{0} suggestions',
+  },
+  options: {
+    loading: 'Loading…',
+    selectAll: 'Select all',
+    unselectAll: 'Clear all',
+    filter: 'Filter options',
+    filterPlaceholder: 'Search...',
+    showSuggestions: 'Show suggestions',
+    noMatches: 'No matches.',
+    noneSelected: 'No option selected',
+    resultsAvailable: '{0} results available',
+    selectedCount: '{0} options selected',
+  },
+  datepicker: {
+    placeholder: 'DD/MM/YYYY',
+    choose: 'Choose date',
+    chooseWithValue: 'Choose date, {0}',
+    today: 'Today',
+    chooseMonth: 'Choose month',
+    chooseYear: 'Choose year',
+    years: 'Years',
+    previousDecade: 'Previous decade',
+    previousYear: 'Previous year',
+    previousMonth: 'Previous month',
+    nextDecade: 'Next decade',
+    nextYear: 'Next year',
+    nextMonth: 'Next month',
+    months: 'Months',
+    nextHour: 'Next hour',
+    previousHour: 'Previous hour',
+    nextMinute: 'Next minute',
+    previousMinute: 'Previous minute',
+    nextSecond: 'Next second',
+    previousSecond: 'Previous second',
+  },
+  dialog: {
+    minimize: 'Minimize',
+    maximize: 'Maximize',
+  },
+  number: {
+    increment: 'Increment',
+    decrement: 'Decrement',
+  },
+  password: {
+    prompt: 'Enter a password',
+    weak: 'Weak',
+    medium: 'Medium',
+    strong: 'Strong',
+    show: 'Show password',
+    hide: 'Hide password',
+    requirements: 'Password requirements',
+    minLength: 'At least {0} characters',
+    lowercase: 'One lowercase letter',
+    uppercase: 'One uppercase letter',
+    number: 'One number',
+    met: 'met',
+    unmet: 'not met',
+    requirementsMet: '{0} of {1} requirements met',
+  },
+  color: {
+    choose: 'Choose color {0}',
+    area: 'Color area',
+    saturation: 'Saturation and brightness',
+    saturationValue: '{0}% saturation',
+    saturationSlider: 'Saturation',
+    brightness: 'Brightness',
+    brightnessValue: '{0}% brightness',
+    hue: 'Hue',
+    hueValue: '{0} degrees',
+    alpha: 'Alpha',
+    alphaValue: '{0}% opacity',
+    eyeDropper: 'Pick a color from the screen',
+    format: 'Color format',
+    value: 'Color value',
+  },
+  otp: {
+    character: 'Character {0}',
+    allSelected: 'All characters selected',
+  },
+  textEditor: {
+    toolbar: 'Text formatting',
+    blockStyle: 'Block style',
+    paragraph: 'Paragraph',
+    heading1: 'Heading 1',
+    heading2: 'Heading 2',
+    heading3: 'Heading 3',
+    bold: 'Bold',
+    italic: 'Italic',
+    underline: 'Underline',
+    strike: 'Strikethrough',
+    code: 'Code',
+    textColor: 'Text color',
+    highlight: 'Highlight',
+    bulletList: 'Bullet list',
+    orderedList: 'Numbered list',
+    blockquote: 'Quote',
+    alignLeft: 'Align left',
+    alignCenter: 'Center',
+    alignRight: 'Align right',
+    alignJustify: 'Justify',
+    link: 'Link',
+    linkUrl: 'Link URL',
+    applyLink: 'Apply',
+    removeLink: 'Remove link',
+    cancel: 'Cancel',
+    divider: 'Horizontal line',
+    clear: 'Clear formatting',
+    undo: 'Undo',
+    redo: 'Redo',
+  },
+  signaturePad: {
+    signature: 'Signature',
+    placeholder: 'Sign here',
+    undo: 'Undo the last stroke',
+    clear: 'Clear the signature',
+  },
+  rating: {
+    star: '{0} star',
+    stars: '{0} stars',
+  },
+  carousel: {
+    carousel: 'Carousel',
+    slide: 'slide',
+    slideLabel: '{0} of {1}',
+    goToSlide: 'Go to slide {0}',
+    previousSlide: 'Previous slide',
+    nextSlide: 'Next slide',
+    play: 'Start automatic slide show',
+    pause: 'Pause automatic slide show',
+    pagination: 'Select a slide',
+  },
+  slider: {
+    minimum: 'Minimum',
+    maximum: 'Maximum',
+  },
+  fileUpload: {
+    drop: 'Drop files here or choose them from your device.',
+    choose: 'Choose files',
+    upload: 'Upload',
+    cancel: 'Cancel',
+    noFile: 'No file chosen',
+    progress: 'Upload progress',
+    pending: 'Pending files',
+    completed: 'Uploaded files',
+    uploaded: 'Upload complete',
+    failed: 'Upload failed',
+    queuedOne: '1 file ready to upload',
+    queued: '{0} files ready to upload',
+    invalidTypeSummary: '{0}: invalid file type,',
+    invalidTypeDetail: 'allowed file types: {0}.',
+    invalidSizeSummary: '{0}: invalid file size,',
+    invalidSizeDetail: 'maximum upload size is {0}.',
+    invalidLimitSummary: 'Maximum number of files exceeded,',
+    invalidLimitDetail: 'the limit is {0}.',
+  },
+  pickList: {
+    moveAllToTarget: 'Move all to the target list',
+    moveAllToSource: 'Move all to the source list',
+    moveToTarget: 'Move to the target list',
+    moveToSource: 'Move to the source list',
+    moveTop: 'Move to the top',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
+    moveBottom: 'Move to the bottom',
+    source: 'Source',
+    target: 'Target',
+    filter: 'Search',
+    empty: 'No items',
+    emptyFilter: 'No results',
+    moved: '{0} items moved.',
+    reordered: 'Order updated.',
+  },
+  paginator: {
+    label: 'Pagination',
+    first: 'First page',
+    last: 'Last page',
+    page: 'Page {0}',
+    range: '{0}–{1} of {2}',
+    rowsPerPage: 'Rows per page',
+    previous: 'Previous',
+    next: 'Next',
+    firstShort: 'First',
+    lastShort: 'Last',
+    previousPage: 'Previous page',
+    nextPage: 'Next page',
+  },
+  table: {
+    empty: 'No results.',
+    loading: 'Loading…',
+    sortBy: 'Sort by {0}',
+    selectAll: 'Select all rows',
+    selectRow: 'Select {0}',
+    actions: 'Actions',
+    search: 'Search',
+    filterBy: 'Filter {0}',
+    clearFilter: 'Clear',
+    applyFilter: 'Apply',
+    all: 'All',
+    condition: 'Condition',
+    details: 'Details of {0}',
+    detailsColumn: 'Details',
+    editRow: 'Edit {0}',
+    saveRow: 'Save {0}',
+    cancelEdit: 'Cancel editing {0}',
+    groupCount: '{0} rows',
+    resizeColumn: 'Resize {0}',
+    moveRow: 'Move {0}',
+    moved: '{0}: position {1} of {2}',
+    moveHint: 'Use the up and down arrow keys to move the row.',
+    matchContains: 'Contains',
+    matchNotContains: 'Does not contain',
+    matchStartsWith: 'Starts with',
+    matchEndsWith: 'Ends with',
+    matchEquals: 'Equals',
+    matchNotEquals: 'Does not equal',
+    matchLt: 'Less than',
+    matchLte: 'Less than or equal to',
+    matchGt: 'Greater than',
+    matchGte: 'Greater than or equal to',
+  },
+  gallery: {
+    gallery: 'Gallery',
+    imageOf: 'Image {0} of {1}',
+    previous: 'Previous image',
+    next: 'Next image',
+    thumbnails: 'Thumbnails',
+    fullScreen: 'View full screen',
+    close: 'Close',
+    play: 'Play',
+    pause: 'Pause',
+  },
+  compare: {
+    position: 'Comparison position',
+    before: 'Before',
+    after: 'After',
+  },
+  terminal: {
+    terminal: 'Terminal',
+    command: 'Command',
+    notFound: 'Command not found: {0}',
+  },
+  chat: {
+    messages: 'Messages',
+    message: 'Message',
+    send: 'Send',
+    you: 'You',
+    typing: '{0} is typing…',
+    attach: 'Attach file',
+  },
+  ai: {
+    pending: 'Pending',
+    inProgress: 'In progress',
+    completed: 'Completed',
+    failed: 'Failed',
+    thinking: 'Thinking…',
+    thought: 'Reasoning',
+    thoughtFor: 'Thought for {0}',
+    seconds: '{0}s',
+    running: 'Running {0}',
+    ran: 'Ran {0}',
+    runFailed: 'Failed to run {0}',
+    runDenied: 'Denied {0}',
+    awaitingApproval: 'Waiting for approval to run {0}',
+    input: 'Input',
+    output: 'Output',
+    error: 'Error',
+    approve: 'Approve',
+    deny: 'Deny',
+    approved: 'Approved',
+    denied: 'Denied',
+    usedSource: 'Used 1 source',
+    usedSources: 'Used {0} sources',
+    opensInNewTab: '(opens in a new tab)',
+    previousSource: 'Previous source',
+    nextSource: 'Next source',
+    sourceOf: '{0} of {1}',
+    citation: 'Citation: {0}',
+    moreSources: '+{0}',
+    suggestions: 'Suggestions',
+    stepsDone: '{0} of {1} done',
+    toDo: 'To do: {0}',
+    doneCount: 'Completed: {0}',
+    restore: 'Restore',
+    checkpoint: 'Checkpoint',
+    context: 'Context',
+    contextUsed: '{0}% context',
+    contextUsage: 'Context used',
+    tokensOf: '{0} of {1} tokens',
+    inputTokens: 'Input',
+    outputTokens: 'Output',
+    reasoningTokens: 'Reasoning',
+    cachedTokens: 'Cached',
+    cost: 'Cost',
+    stackFailed: 'Failed: {0}',
+    internalFrames: 'Internal frames: {0}',
+    copyError: 'Copy the error',
+    ranTests: 'Tests run: {0}',
+    testsFailed: 'failed: {0}',
+    testsSkipped: 'skipped: {0}',
+    testCount: 'Tests: {0}',
+    passed: 'Passed',
+    skipped: 'Skipped',
+    promptPlaceholder: 'Send a message…',
+    send: 'Send',
+    stop: 'Stop',
+    attach: 'Attach files',
+    removeAttachment: 'Remove {0}',
+    attachments: 'Attachments',
+    scrollToBottom: 'Scroll to the latest message',
+    copy: 'Copy',
+    copied: 'Copied',
+    retry: 'Regenerate',
+    edit: 'Edit',
+    goodResponse: 'Good response',
+    badResponse: 'Bad response',
+    assistant: 'Assistant',
+    result: 'Result',
+    model: 'Model',
+    tools: 'Tools',
+  },
+  imageEditor: {
+    editor: 'Image editor',
+    rotateLeft: 'Rotate left',
+    rotateRight: 'Rotate right',
+    flipHorizontal: 'Flip horizontally',
+    flipVertical: 'Flip vertically',
+    crop: 'Crop',
+    applyCrop: 'Apply crop',
+    cancelCrop: 'Cancel crop',
+    brightness: 'Brightness',
+    contrast: 'Contrast',
+    saturation: 'Saturation',
+    grayscale: 'Grayscale',
+    zoom: 'Zoom',
+    reset: 'Reset',
+    undo: 'Undo',
+    redo: 'Redo',
+    download: 'Download',
+    cropArea: 'Crop area',
+  },
+  pdfViewer: {
+    toolbar: 'Document controls',
+    thumbnails: 'Thumbnails',
+    page: 'Page {0}',
+    pageNumber: 'Page number',
+    ofPages: 'of {0}',
+    previousPage: 'Previous page',
+    nextPage: 'Next page',
+    rotateLeft: 'Rotate left',
+    rotateRight: 'Rotate right',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    zoom: 'Zoom',
+    fitWidth: 'Fit width',
+    fitPage: 'Fit page',
+    loading: 'Loading document…',
+    loadError: 'The document could not be loaded.',
+    pages: 'Pages',
+  },
+  chart: {
+    chart: 'chart',
+    data: 'Data of {0}',
+    toggle: 'Show or hide {0}',
+    total: 'Total',
+    change: 'Change',
+    range: 'Range',
+    size: 'Size',
+    share: 'Share',
+    value: 'Value',
+    group: 'Group',
+    open: 'Open',
+    high: 'High',
+    low: 'Low',
+    close: 'Close',
+    hint: 'Use the arrow keys to move through the data.',
+  },
+  chart3d: {
+    hint: 'Use the arrow keys to move through the data, Shift + arrows to turn the chart, + and - to zoom in or out, and 0 to go back to the starting view.',
+    unsupported: 'This browser cannot draw 3D charts. The data is available as a table for screen readers.',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    reset: 'Back to the starting view',
+  },
+  functionPlot: {
+    hint: 'Use the left and right arrows to move the cursor along x, Shift + arrows to move the plot, + and - to zoom in or out, and 0 to go back to the starting view.',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    reset: 'Back to the starting view',
+  },
+  math: {
+    empty: 'Write an expression.',
+    unexpected: 'Unexpected "{0}" at position {1}.',
+    end: 'The expression ends too soon.',
+    unknown: 'There is no name "{0}" (position {1}).',
+    arguments: 'Wrong number of arguments for {0}, or its parentheses are missing.',
+    notFunction: '"{0}" is not a function (position {1}).',
+  },
+  diagram: {
+    diagram: 'diagram',
+    node: 'node',
+    connection: 'connection',
+    hint: 'Use the wheel to zoom, Shift + wheel to pan, the arrow keys to move through the nodes and connections, Shift + arrows to move a node, Ctrl + Shift + arrows to resize it, C to connect it to another, F2 or a double click to rename, Delete to remove, Ctrl + Z to undo and Ctrl + Y to redo.',
+    readonlyHint: 'Use the arrow keys to move through the nodes and connections, and Enter to open one.',
+    controls: 'Diagram controls',
+    select: 'Select',
+    pan: 'Move the view',
+    connect: 'Connect',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    zoom: 'Zoom: {0}. Back to 100 %',
+    fit: 'Fit to view',
+    duplicate: 'Duplicate',
+    delete: 'Delete',
+    undo: 'Undo',
+    redo: 'Redo',
+    edge: '{0} to {1}',
+    outgoing: 'To {0}',
+    incoming: 'From {0}',
+    data: 'Connections of {0}',
+    source: 'Source',
+    target: 'Target',
+    label: 'Label',
+    moved: '{0} moved to {1}, {2}',
+    connecting: 'Connecting {0}. Choose the target with the arrow keys and press Enter, or Escape to cancel.',
+    connected: '{0} connected to {1}',
+    refused: '{0} cannot be connected to {1}',
+    cancelled: 'Connection cancelled',
+    deleted: 'Items deleted: {0}',
+    duplicated: 'Items duplicated: {0}',
+    undone: 'Change undone',
+    redone: 'Change redone',
+    arranged: 'Diagram arranged',
+    inLane: 'Lane {0}',
+    rename: 'Rename',
+    name: 'Name',
+    renamed: 'Renamed to {0}',
+    updated: 'Connection updated',
+    type: 'Type',
+    line: 'Line',
+    curve: 'Curve',
+    steps: 'Steps',
+    straight: 'Straight',
+    pattern: 'Pattern',
+    solid: 'Solid',
+    dashed: 'Dashed',
+    animated: 'Animated',
+    edgeToolbar: 'Selected connections',
+    direction: 'Direction',
+    forward: 'Arrow to the target',
+    backward: 'Arrow to the source',
+    both: 'Arrows both ways',
+    none: 'No arrows',
+    resetShape: 'Reset the shape',
+    cardinality: 'Cardinality',
+    oneToOne: 'One to one',
+    oneToMany: 'One to many',
+    oneToZeroOrMany: 'One to zero or many',
+    manyToMany: 'Many to many',
+    resized: '{0} resized to {1} × {2}',
+  },
+  validation: {
+    required: 'This field is required.',
+    minLength: 'Must be at least {0} characters.',
+    maxLength: 'Must be at most {0} characters.',
+    min: 'The minimum value is {0}.',
+    max: 'The maximum value is {0}.',
+    email: 'The email is not valid.',
+    pattern: 'The format is not valid.',
+    incomplete: 'The value is incomplete.',
+    passwordRequirements: 'The password does not meet the requirements.',
+    invalid: 'The value is not valid.',
+  },
+};
+
+/** Replaces `{0}`, `{1}`… with the arguments. */
+export function cyrFormat(template: string, ...args: readonly (string | number)[]): string {
+  return template.replace(/\{(\d+)\}/g, (match, index: string) => {
+    const value = args[Number(index)];
+    return value === undefined ? match : String(value);
+  });
+}
+
+function mergeTexts(base: CyrTexts, override: CyrTextsOverride): CyrTexts {
+  const merged = { ...base } as Record<keyof CyrTexts, object>;
+  for (const group of Object.keys(override) as (keyof CyrTexts)[]) {
+    merged[group] = { ...base[group], ...override[group] };
+  }
+  return merged as CyrTexts;
+}
+
+/**
+ * Language of the components. Spanish by default, with the browser locale for dates and numbers.
+ * To change it at runtime: `inject(CyrI18n).use(CYR_TEXTS_EN, 'en')`.
+ */
+@Injectable({ providedIn: 'root' })
+export class CyrI18n {
+  private readonly state = signal<{ texts: CyrTexts; locale: string | undefined }>({
+    texts: CYR_TEXTS_ES,
+    locale: undefined,
+  });
+
+  readonly texts = computed(() => this.state().texts);
+  /** BCP 47 locale for `Intl` (dates and numbers). `undefined` uses the browser's. */
+  readonly locale = computed(() => this.state().locale);
+
+  /** Applies `texts` over the Spanish texts: passing only what changes is enough. */
+  use(texts: CyrTextsOverride, locale?: string): void {
+    this.state.set({ texts: mergeTexts(CYR_TEXTS_ES, texts), locale });
+  }
+}
+
+export interface CyrvaneUiOptions extends CyrConfigOptions {
+  texts?: CyrTextsOverride;
+  locale?: string;
+}
+
+/**
+ * Global options in the application providers:
+ * `provideCyrvaneUi({ texts: CYR_TEXTS_EN, locale: 'en', ripple: true, scrollToInvalid: true })`.
+ */
+export function provideCyrvaneUi(options: CyrvaneUiOptions = {}): EnvironmentProviders {
+  return makeEnvironmentProviders([
+    provideEnvironmentInitializer(() => {
+      inject(CyrI18n).use(options.texts ?? {}, options.locale);
+      inject(CyrConfig).configure(options);
+      inject(CyrRipple).connect();
+      inject(CyrInvalidScroller).connect();
+    }),
+  ]);
+}

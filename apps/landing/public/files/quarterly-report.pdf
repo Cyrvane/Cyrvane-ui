@@ -1,0 +1,68 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 338 >>
+stream
+BT /F1 26 Tf 72 720 Td (Quarterly report) Tj ET
+BT /F1 13 Tf 72 690 Td (Cyrvane UI sample report.) Tj ET
+0.85 0.85 0.85 RG 72 670 m 540 670 l S
+BT /F1 13 Tf 72 650 Td (Page 1 of 3) Tj ET
+BT /F1 13 Tf 72 626 Td (Revenue grew 12% compared with the previous quarter.) Tj ET
+BT /F1 13 Tf 72 602 Td (Active teams: 48. New workspaces: 9.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 308 >>
+stream
+BT /F1 26 Tf 72 720 Td (Highlights) Tj ET
+0.85 0.85 0.85 RG 72 700 m 540 700 l S
+BT /F1 13 Tf 72 680 Td (Page 2 of 3) Tj ET
+BT /F1 13 Tf 72 656 Td (Launched the new docs site.) Tj ET
+BT /F1 13 Tf 72 632 Td (Reduced the bundle size by 18%.) Tj ET
+BT /F1 13 Tf 72 608 Td (Added 14 accessible components.) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 250 >>
+stream
+BT /F1 26 Tf 72 720 Td (Next steps) Tj ET
+0.85 0.85 0.85 RG 72 700 m 540 700 l S
+BT /F1 13 Tf 72 680 Td (Page 3 of 3) Tj ET
+BT /F1 13 Tf 72 656 Td (Ship the tree and stepper components.) Tj ET
+BT /F1 13 Tf 72 632 Td (Publish the theming guide.) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000586 00000 n 
+0000000712 00000 n 
+0000001071 00000 n 
+0000001197 00000 n 
+0000001498 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R /Info << /Title (Quarterly report) >> >>
+startxref
+1624
+%%EOF

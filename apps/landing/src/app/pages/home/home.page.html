@@ -1,0 +1,66 @@
+<app-site-header />
+
+<main>
+  <section class="hero" aria-labelledby="home-title">
+    <div class="planes" aria-hidden="true">
+      <span class="plane plane--a"></span>
+      <span class="plane plane--b"></span>
+      <span class="orbs"><span class="orb orb--a"></span><span class="orb orb--b"></span><span class="orb orb--c"></span></span>
+    </div>
+
+    <div class="hero__copy">
+      <p class="signage eyebrow">{{ 'home.eyebrow' | transloco }}</p>
+      <h1 id="home-title">
+        <span class="hero__brand">Cyrvane UI</span>
+        <span class="hero__headline">{{ 'home.headline' | transloco }}</span>
+      </h1>
+      <p class="lede">{{ 'home.lede' | transloco }}</p>
+      <div class="cta">
+        <a routerLink="/installation">
+          <cyr-button size="lg">{{ 'home.getStarted' | transloco }}</cyr-button>
+        </a>
+        <a routerLink="/components">
+          <cyr-button size="lg" variant="outline">{{ 'home.viewComponents' | transloco }}</cyr-button>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <ul class="stats">
+    @for (stat of stats; track stat.label) {
+      <li>
+        <span class="stats__value">{{ stat.value }}</span>
+        <span class="signage">{{ stat.label | transloco }}</span>
+      </li>
+    }
+  </ul>
+
+  <section class="areas" aria-labelledby="home-areas">
+    <div class="areas__head">
+      <div>
+        <p class="signage">{{ 'home.areas.label' | transloco }}</p>
+        <h2 id="home-areas">{{ 'home.areas.title' | transloco }}</h2>
+      </div>
+      <p class="areas__text">{{ 'home.areas.text' | transloco }}</p>
+    </div>
+    <ul class="areas__grid">
+      @for (area of areas; track area.id; let index = $index) {
+        <li>
+          <a class="area" [routerLink]="area.link">
+            <span class="signage area__meta">
+              <span>{{ index + 1 < 10 ? '0' : '' }}{{ index + 1 }}</span>
+              <span>{{ 'home.areas.count' | transloco: { count: area.count } }}</span>
+            </span>
+            <span class="area__title">{{ area.labelKey | transloco }}</span>
+            <span class="area__text">{{ 'home.areas.' + area.id | transloco }}</span>
+            <span class="area__sample">{{ area.sample }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="a11y-section" aria-labelledby="home-a11y">
+    <app-a11y-showcase />
+  </section>
+</main>

@@ -1,0 +1,22 @@
+export { CyrAutocompleteComponent } from './autocomplete.component';
+export type {
+  AutoCompleteAddEvent,
+  AutoCompleteAppendTo,
+  AutoCompleteCompleteEvent,
+  AutoCompleteDropdownClickEvent,
+  AutoCompleteDropdownMode,
+  AutoCompleteGroupTemplateContext,
+  AutoCompleteItemTemplateContext,
+  AutoCompleteLazyLoadEvent,
+  AutoCompleteLoaderTemplateContext,
+  AutoCompleteMotionOptions,
+  AutoCompleteOptionAccessor,
+  AutoCompleteOverlayOptions,
+  AutoCompleteRemoveIconTemplateContext,
+  AutoCompleteScrollerOptions,
+  AutoCompleteSelectEvent,
+  AutoCompleteSelectedItemTemplateContext,
+  AutoCompleteSize,
+  AutoCompleteUnselectEvent,
+  AutoCompleteVariant,
+} from './autocomplete.models';

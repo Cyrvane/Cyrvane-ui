@@ -1,0 +1,20 @@
+{
+  "$comment": "Groups, categories and blocks, in the order the docs show them. Each block is a folder of this directory whose main file is <slug>.block.ts. Names and descriptions live in the landing texts: blocks.groups.<group>, blocks.categories.<category> and blocks.items.<slug>. After a change run: pnpm --filter @cyrvane/ui blocks:build",
+  "groups": [
+    {
+      "id": "application",
+      "categories": [
+        {
+          "id": "diagram",
+          "blocks": ["automation-studio", "data-modeler", "flowchart-builder", "system-architecture"]
+        }
+      ]
+    },
+    { "id": "data-grid", "categories": [] },
+    { "id": "charts", "categories": [] },
+    { "id": "ai", "categories": [] },
+    { "id": "solutions", "categories": [] },
+    { "id": "ecommerce", "categories": [] },
+    { "id": "marketing", "categories": [] }
+  ]
+}

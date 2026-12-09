@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /blocks/
+Disallow: /templates/
+
+Sitemap: https://ui.cyrvane.com/sitemap.xml

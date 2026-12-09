@@ -1,0 +1,76 @@
+{
+  "name": "@cyrvane/ui",
+  "version": "0.1.0",
+  "description": "Next-gen Angular components, free and open source forever. Built on signals and Tailwind CSS; install it whole, or add components one by one with its CLI.",
+  "keywords": [
+    "angular",
+    "angular-components",
+    "ui",
+    "component-library",
+    "signals",
+    "tailwindcss",
+    "accessibility",
+    "charts",
+    "cli",
+    "mcp"
+  ],
+  "license": "MIT",
+  "author": "Cyrvane",
+  "homepage": "https://github.com/Cyrvane/Cyrvane-ui#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Cyrvane/Cyrvane-ui.git",
+    "directory": "packages/ui"
+  },
+  "bugs": {
+    "url": "https://github.com/Cyrvane/Cyrvane-ui/issues"
+  },
+  "type": "module",
+  "bin": {
+    "cyrvane-ui": "./bin/cyrvane-ui.js"
+  },
+  "style": "./src/styles.css",
+  "exports": {
+    ".": {
+      "types": "./src/public-api.ts",
+      "default": "./src/public-api.ts"
+    },
+    "./styles.css": "./src/styles.css"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "node scripts/export-docs.mjs && ng-packagr -p ng-package.json -c tsconfig.lib.json && node -e \"require('node:fs').copyFileSync('../../README.md', 'dist/README.md')\"",
+    "docs:export": "node scripts/export-docs.mjs",
+    "test:mcp": "node scripts/export-docs.mjs && node --test scripts/mcp-server.test.mjs",
+    "publish:npm": "pnpm build && npm publish ./dist --access public"
+  },
+  "peerDependencies": {
+    "@angular/common": "^22.2.0",
+    "@angular/core": "^22.2.0",
+    "@angular/forms": "^22.2.0",
+    "@angular/platform-browser": "^22.2.0",
+    "tailwindcss": ">=4.1.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.3.1",
+    "pdfjs-dist": "^6.5.438",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/common": "^22.2.0",
+    "@angular/compiler": "^22.2.0",
+    "@angular/compiler-cli": "^22.2.0",
+    "@angular/core": "^22.2.0",
+    "@angular/forms": "^22.2.0",
+    "@angular/platform-browser": "^22.2.0",
+    "ng-packagr": "^22.2.0",
+    "tailwindcss": "^4.1.12",
+    "typescript": "~6.0.2"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

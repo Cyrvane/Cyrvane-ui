@@ -1,0 +1,325 @@
+<!--
+  The page is reused from one component to the next. Keyed by slug, its content is built anew, so
+  no demo of the previous component stays behind (one not yet hydrated would leave its HTML).
+-->
+@for (current of [doc().slug]; track current) {
+  <article class="doc">
+    <div class="doc__main">
+      <header class="doc__header">
+        <p class="eyebrow">
+          <a routerLink="/components/button">{{ 'nav.components' | transloco }}</a>
+          <span aria-hidden="true">/</span>
+          <span>{{ ('nav.' + doc().category) | transloco }}</span>
+        </p>
+        <h1>{{ doc().name }}</h1>
+        <p class="lede">{{ doc().descriptionKey | transloco }}</p>
+      </header>
+
+      <section id="preview" class="doc__section">
+        <div class="preview">
+          <app-component-demo [slug]="doc().slug" />
+        </div>
+      </section>
+
+      <section id="cli" class="doc__section">
+        <h2>{{ 'docs.cli' | transloco }}</h2>
+        <p>{{ (doc().selector.startsWith('[') ? 'docs.cliBodyDirective' : 'docs.cliBody') | transloco }}</p>
+        <app-code-block [code]="cliCode()" language="bash" />
+      </section>
+
+      <section id="usage" class="doc__section">
+        <h2>{{ 'docs.usage' | transloco }}</h2>
+        <app-code-block [code]="importCode()" language="ts" />
+        <app-code-block [code]="usageCode()" language="html" />
+      </section>
+
+      @if (examples().length > 0) {
+        <section id="examples" class="doc__section">
+          <h2>{{ 'docs.examples' | transloco }}</h2>
+          @for (example of examples(); track example.id) {
+            <section [id]="example.id" class="doc__example">
+              <h3>{{ example.titleKey | transloco }}</h3>
+              <p>{{ example.descriptionKey | transloco }}</p>
+              <div class="preview">
+                <app-component-demo [slug]="doc().slug" [example]="example.id" />
+              </div>
+              <app-code-block [tabs]="exampleTabs().get(example.id) ?? []" />
+              @if (example.keyboard.length > 0) {
+                <div class="api api--pair">
+                  <div class="api__row api__row--head">
+                    <span>{{ 'docs.key' | transloco }}</span>
+                    <span>{{ 'docs.keyFunction' | transloco }}</span>
+                  </div>
+                  @for (key of example.keyboard; track key.key) {
+                    <div class="api__row">
+                      <app-key-combo [value]="key.key" />
+                      <span>{{ key.descriptionKey | transloco }}</span>
+                    </div>
+                  }
+                </div>
+              }
+            </section>
+          }
+        </section>
+      }
+
+      <section id="api" class="doc__section">
+        <h2>{{ 'docs.api' | transloco }}</h2>
+        @if (doc().api.length === 0 && !hasExtendedApi()) {
+          <p>{{ 'docs.noApi' | transloco }}</p>
+        } @else {
+          @if (doc().api.length > 0) {
+            <h3 id="api-properties" class="doc__api-heading">{{ 'docs.apiProperties' | transloco }}</h3>
+            @if (hasApiDefaults()) {
+              <div class="api api--quad">
+                <div class="api__row api__row--head">
+                  <span>{{ 'docs.apiName' | transloco }}</span>
+                  <span>{{ 'docs.apiType' | transloco }}</span>
+                  <span>{{ 'docs.apiDefault' | transloco }}</span>
+                  <span>{{ 'docs.apiDescription' | transloco }}</span>
+                </div>
+                @for (item of doc().api; track item.name) {
+                  <div class="api__row">
+                    <code>{{ item.name }}</code>
+                    <code>{{ item.type }}</code>
+                    <code>{{ item.defaultValue }}</code>
+                    <span>{{ item.descriptionKey | transloco }}</span>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="api">
+                <div class="api__row api__row--head">
+                  <span>{{ 'docs.apiName' | transloco }}</span>
+                  <span>{{ 'docs.apiType' | transloco }}</span>
+                  <span>{{ 'docs.apiDescription' | transloco }}</span>
+                </div>
+                @for (item of doc().api; track item.name) {
+                  <div class="api__row">
+                    <code>{{ item.name }}</code>
+                    <code>{{ item.type }}</code>
+                    <span>{{ item.descriptionKey | transloco }}</span>
+                  </div>
+                }
+              </div>
+            }
+          }
+
+          @if (emitters().length > 0) {
+            <h3 id="api-emitters" class="doc__api-heading">{{ 'docs.apiEmitters' | transloco }}</h3>
+            <div class="api">
+              <div class="api__row api__row--head">
+                <span>{{ 'docs.apiName' | transloco }}</span>
+                <span>{{ 'docs.apiParameters' | transloco }}</span>
+                <span>{{ 'docs.apiDescription' | transloco }}</span>
+              </div>
+              @for (emitter of emitters(); track emitter.name) {
+                <div class="api__row">
+                  <code>{{ emitter.name }}</code>
+                  <code>{{ emitter.parameters }}</code>
+                  <span>{{ emitter.descriptionKey | transloco }}</span>
+                </div>
+              }
+            </div>
+          }
+
+          @if (methods().length > 0) {
+            <h3 id="api-methods" class="doc__api-heading">{{ 'docs.apiMethods' | transloco }}</h3>
+            <div class="api">
+              <div class="api__row api__row--head">
+                <span>{{ 'docs.apiName' | transloco }}</span>
+                <span>{{ 'docs.apiParameters' | transloco }}</span>
+                <span>{{ 'docs.apiDescription' | transloco }}</span>
+              </div>
+              @for (method of methods(); track method.name) {
+                <div class="api__row">
+                  <code>{{ method.name }}</code>
+                  <code>{{ method.parameters }}</code>
+                  <span>{{ method.descriptionKey | transloco }}</span>
+                </div>
+              }
+            </div>
+          }
+
+          @if (templates().length > 0) {
+            <h3 id="api-templates" class="doc__api-heading">{{ 'docs.apiTemplates' | transloco }}</h3>
+            <div class="api">
+              <div class="api__row api__row--head">
+                <span>{{ 'docs.apiName' | transloco }}</span>
+                <span>{{ 'docs.apiType' | transloco }}</span>
+                <span>{{ 'docs.apiDescription' | transloco }}</span>
+              </div>
+              @for (tpl of templates(); track tpl.name) {
+                <div class="api__row">
+                  <code>{{ tpl.name }}</code>
+                  <code>{{ tpl.type }}</code>
+                  <span>{{ tpl.descriptionKey | transloco }}</span>
+                </div>
+              }
+            </div>
+          }
+
+          @if (interfaces().length > 0) {
+            <h3 id="api-interfaces" class="doc__api-heading">{{ 'docs.apiInterfaces' | transloco }}</h3>
+            @for (iface of interfaces(); track iface.name) {
+              <div class="api__group">
+                <h4 class="api__subtitle">{{ iface.name }}</h4>
+                <p class="api__subdesc">{{ iface.descriptionKey | transloco }}</p>
+                <div class="api">
+                  <div class="api__row api__row--head">
+                    <span>{{ 'docs.apiName' | transloco }}</span>
+                    <span>{{ 'docs.apiType' | transloco }}</span>
+                    <span>{{ 'docs.apiDescription' | transloco }}</span>
+                  </div>
+                  @for (prop of iface.props; track prop.name) {
+                    <div class="api__row">
+                      <code>{{ prop.name }}</code>
+                      <code>{{ prop.type }}</code>
+                      <span>{{ prop.descriptionKey | transloco }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          }
+
+          @if (services().length > 0) {
+            @for (service of services(); track service.name) {
+              <h3 [id]="'api-service-' + service.name" class="doc__api-heading">{{ service.name }}</h3>
+              <p>{{ service.descriptionKey | transloco }}</p>
+              <h4 class="api__subtitle">{{ 'docs.apiMethods' | transloco }}</h4>
+              <div class="api">
+                <div class="api__row api__row--head">
+                  <span>{{ 'docs.apiName' | transloco }}</span>
+                  <span>{{ 'docs.apiParameters' | transloco }}</span>
+                  <span>{{ 'docs.apiDescription' | transloco }}</span>
+                </div>
+                @for (method of service.methods; track method.name) {
+                  <div class="api__row">
+                    <code>{{ method.name }}</code>
+                    <code>{{ method.parameters }}</code>
+                    <span>{{ method.descriptionKey | transloco }}</span>
+                  </div>
+                }
+              </div>
+            }
+          }
+        }
+      </section>
+
+      <section id="accessibility" class="doc__section">
+        <h2>{{ 'docs.accessibility' | transloco }}</h2>
+        <h3>{{ 'docs.screenReader' | transloco }}</h3>
+        <p>{{ screenReaderKey() | transloco }}</p>
+        @if (accessibilitySnippet().length > 0) {
+          <app-code-block [code]="accessibilitySnippet()" language="html" />
+        }
+        @if (keyboard().length > 0) {
+          <h3>{{ keyboardTitleKey() | transloco }}</h3>
+          <div class="api api--pair">
+            <div class="api__row api__row--head">
+              <span>{{ 'docs.key' | transloco }}</span>
+              <span>{{ 'docs.keyFunction' | transloco }}</span>
+            </div>
+            @for (key of keyboard(); track key.key) {
+              <div class="api__row">
+                <app-key-combo [value]="key.key" />
+                <span>{{ key.descriptionKey | transloco }}</span>
+              </div>
+            }
+          </div>
+        }
+        @if (buttonKeyboard().length > 0) {
+          <h3>{{ buttonKeyboardTitleKey() | transloco }}</h3>
+          <div class="api api--pair">
+            <div class="api__row api__row--head">
+              <span>{{ 'docs.key' | transloco }}</span>
+              <span>{{ 'docs.keyFunction' | transloco }}</span>
+            </div>
+            @for (key of buttonKeyboard(); track key.key) {
+              <div class="api__row">
+                <app-key-combo [value]="key.key" />
+                <span>{{ key.descriptionKey | transloco }}</span>
+              </div>
+            }
+          </div>
+        }
+        @for (table of extraKeyboards(); track table.titleKey) {
+          <h3>{{ table.titleKey | transloco }}</h3>
+          <div class="api api--pair">
+            <div class="api__row api__row--head">
+              <span>{{ 'docs.key' | transloco }}</span>
+              <span>{{ 'docs.keyFunction' | transloco }}</span>
+            </div>
+            @for (key of table.keys; track key.key) {
+              <div class="api__row">
+                <app-key-combo [value]="key.key" />
+                <span>{{ key.descriptionKey | transloco }}</span>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </div>
+
+    <aside class="toc" aria-label="On this page">
+      <p>{{ 'docs.onThisPage' | transloco }}</p>
+      <a
+        [routerLink]="['/components', slug()]"
+        fragment="preview"
+        [class.is-active]="activeSection() === 'preview'"
+      >
+        {{ 'docs.preview' | transloco }}
+      </a>
+      <a [routerLink]="['/components', slug()]" fragment="cli" [class.is-active]="activeSection() === 'cli'">
+        {{ 'docs.cli' | transloco }}
+      </a>
+      <a [routerLink]="['/components', slug()]" fragment="usage" [class.is-active]="activeSection() === 'usage'">
+        {{ 'docs.usage' | transloco }}
+      </a>
+      @if (examples().length > 0) {
+        <a
+          [routerLink]="['/components', slug()]"
+          fragment="examples"
+          [class.is-active]="activeSection() === 'examples'"
+        >
+          {{ 'docs.examples' | transloco }}
+        </a>
+        @for (example of examples(); track example.id) {
+          <a
+            class="toc__child"
+            [class.is-active]="activeSection() === example.id"
+            [routerLink]="['/components', slug()]"
+            [fragment]="example.id"
+          >
+            {{ example.titleKey | transloco }}
+          </a>
+        }
+      }
+      <a [routerLink]="['/components', slug()]" fragment="api" [class.is-active]="activeSection() === 'api'">
+        {{ 'docs.api' | transloco }}
+      </a>
+      @for (item of apiToc(); track item.id) {
+        <a
+          class="toc__child"
+          [class.is-active]="activeSection() === item.id"
+          [routerLink]="['/components', slug()]"
+          [fragment]="item.id"
+        >
+          @if (item.label; as label) {
+            {{ label }}
+          } @else {
+            {{ item.labelKey | transloco }}
+          }
+        </a>
+      }
+      <a
+        [routerLink]="['/components', slug()]"
+        fragment="accessibility"
+        [class.is-active]="activeSection() === 'accessibility'"
+      >
+        {{ 'docs.accessibility' | transloco }}
+      </a>
+    </aside>
+  </article>
+}

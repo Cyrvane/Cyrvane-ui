@@ -1,0 +1,41 @@
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { Injectable, PLATFORM_ID, afterNextRender, inject, signal } from '@angular/core';
+
+export type ColorScheme = 'light' | 'dark';
+
+@Injectable({ providedIn: 'root' })
+export class ColorSchemeService {
+  private readonly document = inject(DOCUMENT);
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly storageKey = 'cyrvane-color-scheme';
+  readonly scheme = signal<ColorScheme>('light');
+
+  constructor() {
+    afterNextRender(() => {
+      this.restore();
+    });
+  }
+
+  use(scheme: ColorScheme): void {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    localStorage.setItem(this.storageKey, scheme);
+    this.apply(scheme);
+  }
+
+  /** Light ("future white") is the brand default; dark only when the visitor chose it. */
+  private restore(): void {
+    this.apply(localStorage.getItem(this.storageKey) === 'dark' ? 'dark' : 'light');
+  }
+
+  private apply(scheme: ColorScheme): void {
+    this.scheme.set(scheme);
+    const root = this.document.documentElement;
+    if (scheme === 'dark') {
+      root.classList.add('dark');
+      return;
+    }
+    root.classList.remove('dark');
+  }
+}

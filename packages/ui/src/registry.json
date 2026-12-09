@@ -1,0 +1,941 @@
+{
+  "components": {
+    "accordion": {
+      "description": "Vertical stack of headers that show and hide their panels, one or several at a time.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "alert": {
+      "description": "Callout with a title, a description and actions, for news about a whole page or section.",
+      "dependencies": [
+        "icon",
+        "message"
+      ]
+    },
+    "aspect-ratio": {
+      "description": "Keeps its content at a width-to-height ratio, for images, videos and maps.",
+      "dependencies": []
+    },
+    "attachment": {
+      "description": "File or image attached to a message or a form, with its upload state and actions.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "auto-focus": {
+      "description": "Directive that moves the focus to an element when it appears or when its binding turns true.",
+      "dependencies": [
+        "focus-trap"
+      ]
+    },
+    "auto-resize": {
+      "description": "Directive that grows a textarea with its text, with a fallback for browsers without field-sizing.",
+      "dependencies": []
+    },
+    "autocomplete": {
+      "description": "Text field that suggests options as you type, from local or remote data.",
+      "dependencies": [
+        "icon",
+        "overlay"
+      ]
+    },
+    "avatar": {
+      "description": "Represents a person or an entity with an image, initials or an icon, alone or in a group.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "badge": {
+      "description": "Small indicator for a number, a short status or a dot, alone or on top of another element.",
+      "dependencies": []
+    },
+    "bar-3d-chart": {
+      "description": "A grid of bars in three dimensions, one per cell of a table of values, drawn with WebGL2.",
+      "dependencies": [
+        "chart-3d"
+      ]
+    },
+    "bar-chart": {
+      "description": "Bars over categories or dates.",
+      "dependencies": [
+        "chart"
+      ]
+    },
+    "block-ui": {
+      "description": "Blocks a region while a task runs.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "breadcrumb": {
+      "description": "Shows where the current page sits in the hierarchy of the site.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "bubble": {
+      "description": "Framed content of a conversation.",
+      "dependencies": []
+    },
+    "button": {
+      "description": "Button built on the native element, with an icon, a badge, a loading state and style variants.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "candlestick-chart": {
+      "description": "Open, high, low and close of each period as candles, with colors for rises and falls and optional lines such as a moving average.",
+      "dependencies": [
+        "chart"
+      ]
+    },
+    "card": {
+      "description": "Groups the content of one subject in a box, with an optional title, media, actions and footer.",
+      "dependencies": []
+    },
+    "carousel": {
+      "description": "Shows slides one or several at a time, with loop, fade, drag, autoplay, responsive options and thumbnails.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "cascade-select": {
+      "description": "Selector for nested options, browsed in columns level by level.",
+      "dependencies": [
+        "country-flag",
+        "icon",
+        "overlay"
+      ]
+    },
+    "chart": {
+      "description": "Shared engine of the charts: scales, axes, tooltip, legend and annotations.",
+      "dependencies": []
+    },
+    "chart-3d": {
+      "description": "Shared engine of the 3D charts: WebGL2, orbit camera, axes and color scale.",
+      "dependencies": [
+        "chart",
+        "viewer-3d",
+        "icon"
+      ]
+    },
+    "chart-sync": {
+      "description": "Syncs the cartesian charts inside it (line, range, bar, waterfall, candlestick and combo).",
+      "dependencies": [
+        "chart"
+      ]
+    },
+    "chat": {
+      "description": "Conversation with a message box.",
+      "dependencies": [
+        "auto-resize",
+        "avatar",
+        "bubble",
+        "copy",
+        "icon"
+      ]
+    },
+    "checkbox": {
+      "description": "Box built on the native input, for yes-or-no values or picking several from a list.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "checkpoint": {
+      "description": "Restore point between the turns of a conversation.",
+      "dependencies": [
+        "button",
+        "icon"
+      ]
+    },
+    "chip": {
+      "description": "Compact element for an entity, a filter or a choice, with an optional image, icon and remove button.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "click-outside": {
+      "description": "Directive that emits when a press starts outside an element, for example to close a menu.",
+      "dependencies": []
+    },
+    "code-block": {
+      "description": "Shows code, terminal output, logs or diffs, with an optional header, line numbers and a copy button.",
+      "dependencies": [
+        "copy"
+      ]
+    },
+    "collapsible": {
+      "description": "Shows and hides a block of content.",
+      "dependencies": []
+    },
+    "color": {
+      "description": "Color conversion.",
+      "dependencies": []
+    },
+    "combo-chart": {
+      "description": "Bars, lines and areas on the same X axis, with an optional second value axis on the right for measures of another unit.",
+      "dependencies": [
+        "chart"
+      ]
+    },
+    "command-menu": {
+      "description": "Searchable list of commands.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "compare": {
+      "description": "Two layers on top of each other, split by a handle the user drags to compare them, such as a photo before and after an edit.",
+      "dependencies": []
+    },
+    "confirm-dialog": {
+      "description": "Confirmation window opened from a service, so several actions can share the same dialog.",
+      "dependencies": [
+        "button",
+        "dialog",
+        "icon"
+      ]
+    },
+    "confirm-popup": {
+      "description": "Small confirmation anchored to the element that started an action, with accept and reject buttons.",
+      "dependencies": [
+        "button",
+        "confirm-dialog",
+        "icon",
+        "overlay"
+      ]
+    },
+    "confirmation": {
+      "description": "Asks the user to approve an action of an agent before it runs; once answered it becomes a short line with the decision.",
+      "dependencies": [
+        "button",
+        "icon"
+      ]
+    },
+    "context": {
+      "description": "How much of the context window of a model is used.",
+      "dependencies": [
+        "hover-card"
+      ]
+    },
+    "context-menu": {
+      "description": "Menu that opens with a right click on an area, next to the pointer.",
+      "dependencies": [
+        "menu"
+      ]
+    },
+    "copy": {
+      "description": "Button that copies a text to the clipboard and confirms it with an icon and an announcement.",
+      "dependencies": [
+        "button",
+        "icon"
+      ]
+    },
+    "countdown": {
+      "description": "Time left until a moment, in segments or in one line.",
+      "dependencies": []
+    },
+    "counting-number": {
+      "description": "Number that counts up to its value when it enters the screen, and moves from the last value when it changes.",
+      "dependencies": []
+    },
+    "country-flag": {
+      "description": "Directive that renders a country flag on any element from its ISO-2 or ISO-3 code.",
+      "dependencies": []
+    },
+    "datepicker": {
+      "description": "Date field with a dropdown or inline calendar, with ranges, multiple dates and time.",
+      "dependencies": [
+        "icon",
+        "overlay"
+      ]
+    },
+    "description-list": {
+      "description": "Pairs of terms and values, such as the details of an order, in a native dl list.",
+      "dependencies": []
+    },
+    "diagram": {
+      "description": "Canvas of nodes joined by connections, for flows, data models and system maps.",
+      "dependencies": []
+    },
+    "dialog": {
+      "description": "Window over the page for tasks that need attention, with a header, content and footer.",
+      "dependencies": [
+        "button",
+        "icon"
+      ]
+    },
+    "divider": {
+      "description": "Separates content horizontally or vertically, with an optional label over the line.",
+      "dependencies": []
+    },
+    "dock": {
+      "description": "Bar of icon shortcuts that grow under the pointer, with the label of each one as a tooltip.",
+      "dependencies": [
+        "icon",
+        "tooltip"
+      ]
+    },
+    "drawer": {
+      "description": "Panel that slides in from an edge of the screen, for filters, details or forms that do not need a full page.",
+      "dependencies": [
+        "focus-trap",
+        "icon"
+      ]
+    },
+    "empty-state": {
+      "description": "Message for a place with nothing to show yet, such as an empty list or a search without results, with an icon and actions.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "fieldset": {
+      "description": "Groups related fields in a native fieldset with a legend.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "file-upload": {
+      "description": "File upload by click or drag and drop, with a file list, progress and validation.",
+      "dependencies": [
+        "button",
+        "icon"
+      ]
+    },
+    "focus-trap": {
+      "description": "Directive that keeps the keyboard focus inside an element.",
+      "dependencies": []
+    },
+    "function-plot": {
+      "description": "Plots functions of x on a grid with axes through the origin, from expressions such as x^2 - 2x or from code.",
+      "dependencies": [
+        "chart",
+        "math-expression",
+        "icon"
+      ]
+    },
+    "gallery": {
+      "description": "Image viewer with a strip of thumbnails, arrows, autoplay and a full screen view.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "gauge-chart": {
+      "description": "One value on an arc between a minimum and a maximum, with colored zones, ticks, a state under the value and an optional linear scale.",
+      "dependencies": [
+        "chart"
+      ]
+    },
+    "heatmap-chart": {
+      "description": "A grid of values, rows by columns, colored by size.",
+      "dependencies": [
+        "chart"
+      ]
+    },
+    "hotkeys": {
+      "description": "Keyboard shortcuts for the whole page.",
+      "dependencies": []
+    },
+    "hover-card": {
+      "description": "Card that opens while the pointer rests on its trigger or the trigger has the focus, for previews such as a profile or a citation.",
+      "dependencies": [
+        "overlay"
+      ]
+    },
+    "icon": {
+      "description": "Built-in SVG icons (cyr-builtin-icon) used by other components.",
+      "dependencies": []
+    },
+    "image": {
+      "description": "Image with a loading state, a fallback for errors and an optional full-screen view with zoom and pan.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "image-editor": {
+      "description": "Edits an image in the browser.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "inline-citation": {
+      "description": "Sentence followed by a badge with its source.",
+      "dependencies": [
+        "hover-card",
+        "icon",
+        "sources"
+      ]
+    },
+    "inplace": {
+      "description": "Shows a value or a summary that turns into an editor or richer content when clicked.",
+      "dependencies": [
+        "focus-trap",
+        "icon"
+      ]
+    },
+    "input-color": {
+      "description": "Color picker with a saturation and brightness area, a hue bar and the value as text, on the page or in a floating panel.",
+      "dependencies": [
+        "color",
+        "overlay",
+        "select"
+      ]
+    },
+    "input-group": {
+      "description": "Groups a field with add-ons on either side, such as icons, text or buttons.",
+      "dependencies": []
+    },
+    "input-mask": {
+      "description": "Directive that formats what is typed in a field with a mask.",
+      "dependencies": []
+    },
+    "input-number": {
+      "description": "Numeric field with minimum, maximum, step and currency or percent formatting.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "input-otp": {
+      "description": "Field for one-time codes, with one box per character.",
+      "dependencies": []
+    },
+    "input-password": {
+      "description": "Password field with a button to reveal it and optional strength requirements.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "input-tags": {
+      "description": "Field that turns what you type into tags, with optional suggestions.",
+      "dependencies": [
+        "chip",
+        "icon",
+        "overlay"
+      ]
+    },
+    "input-text": {
+      "description": "Single-line text field with a label, help text, icon and error state.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "kbd": {
+      "description": "Shows a keyboard key or shortcut with the semantic kbd element.",
+      "dependencies": []
+    },
+    "key-filter": {
+      "description": "Directive that limits the keys a field accepts to a pattern, such as digits only.",
+      "dependencies": []
+    },
+    "knob": {
+      "description": "Circular dial to pick a numeric value with the pointer or the keyboard.",
+      "dependencies": []
+    },
+    "label": {
+      "description": "Label of a control.",
+      "dependencies": []
+    },
+    "line-chart": {
+      "description": "Lines and areas over categories or dates.",
+      "dependencies": [
+        "chart"
+      ]
+    },
+    "listbox": {
+      "description": "Always-visible list to pick one or several options, with optional filtering.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "map": {
+      "description": "Shows a place on a map from its coordinates.",
+      "dependencies": []
+    },
+    "marker": {
+      "description": "Inline note in a feed or conversation.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "math-expression": {
+      "description": "Math expression parser without eval, with functions, constants and implicit products.",
+      "dependencies": []
+    },
+    "mega-menu": {
+      "description": "Navigation bar whose entries open a wide panel with several columns of links, for sites with many sections.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "mention": {
+      "description": "Directive that suggests people or things after a trigger character, such as @ or #, in any input or textarea.",
+      "dependencies": [
+        "overlay"
+      ]
+    },
+    "menu": {
+      "description": "List of actions, shown inline or as a popup next to the element that opens it.",
+      "dependencies": [
+        "icon",
+        "overlay"
+      ]
+    },
+    "menubar": {
+      "description": "Horizontal bar of menus, like the one at the top of a desktop app.",
+      "dependencies": [
+        "icon",
+        "menu"
+      ]
+    },
+    "message": {
+      "description": "Inline message that gives feedback about a section, a form or a field.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "meter-group": {
+      "description": "Shows several values of one total as segments of a single bar, with a legend.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "multi-select": {
+      "description": "Dropdown list to pick several options, shown as text or as chips.",
+      "dependencies": [
+        "country-flag",
+        "icon",
+        "overlay",
+        "select",
+        "tooltip"
+      ]
+    },
+    "notification-center": {
+      "description": "Bell button with the count of unread notifications and a panel that lists them, marks them as read and removes them.",
+      "dependencies": [
+        "empty-state",
+        "icon",
+        "overlay",
+        "pipes"
+      ]
+    },
+    "observers": {
+      "description": "Directives that tell when an element enters or leaves the screen (cyrIntersection) and when its size changes (cyrResize).",
+      "dependencies": []
+    },
+    "order-list": {
+      "description": "List the user sorts.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "organization-chart": {
+      "description": "Hierarchy drawn as boxes joined by lines, from the top down.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "overlay": {
+      "description": "Utility for floating panels.",
+      "dependencies": []
+    },
+    "paginator": {
+      "description": "Page navigation with three styles, first and last page, the range of rows and a rows-per-page selector.",
+      "dependencies": [
+        "icon",
+        "select"
+      ]
+    },
+    "panel": {
+      "description": "Section with a header bar for its title and actions.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "pdf-viewer": {
+      "description": "Shows a PDF with its own viewer.",
+      "dependencies": [
+        "icon"
+      ],
+      "packages": [
+        "pdfjs-dist@^6.5.438"
+      ]
+    },
+    "pick-list": {
+      "description": "Two lists to move items between and reorder, with buttons, drag and drop, keyboard, multiple selection and filters.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "pie-chart": {
+      "description": "Parts of a whole as slices of a circle.",
+      "dependencies": [
+        "chart"
+      ]
+    },
+    "pipes": {
+      "description": "Pipes that format dates, numbers, money and file sizes with the locale of the library, using the Intl API of the browser.",
+      "dependencies": []
+    },
+    "plan": {
+      "description": "Steps an agent decides before it starts, with their progress.",
+      "dependencies": [
+        "trace"
+      ]
+    },
+    "polar-chart": {
+      "description": "Sectors of equal angle whose length shows their value.",
+      "dependencies": [
+        "chart"
+      ]
+    },
+    "popover": {
+      "description": "Floating panel anchored to an element, for extra content or actions that do not need to block the page.",
+      "dependencies": [
+        "button",
+        "icon",
+        "overlay"
+      ]
+    },
+    "progress-bar": {
+      "description": "Shows how much of a process is complete, or that it is running when the amount is unknown.",
+      "dependencies": []
+    },
+    "progress-spinner": {
+      "description": "Spinning indicator for a process of unknown duration.",
+      "dependencies": []
+    },
+    "prompt-input": {
+      "description": "Message box of an assistant.",
+      "dependencies": [
+        "attachment",
+        "auto-resize",
+        "icon"
+      ]
+    },
+    "qr-code": {
+      "description": "QR Code of a text or a link, drawn as SVG.",
+      "dependencies": []
+    },
+    "queue": {
+      "description": "To-do list of an agent, split into \"To do\" and \"Completed\"; the item in progress turns a spinner while the agent works.",
+      "dependencies": [
+        "trace"
+      ]
+    },
+    "radar-chart": {
+      "description": "Several measures of one or more series on axes that start at the same center, to compare profiles at a glance.",
+      "dependencies": [
+        "chart"
+      ]
+    },
+    "radio-button": {
+      "description": "Group of options where only one can be chosen.",
+      "dependencies": []
+    },
+    "range-area-chart": {
+      "description": "Bands between a low and a high value, such as a minimum and maximum or a forecast range, usually with a line for the middle value.",
+      "dependencies": [
+        "chart"
+      ]
+    },
+    "rating": {
+      "description": "Rating with stars or other icons, with optional half stars.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "reasoning": {
+      "description": "Thoughts of a model while it answers.",
+      "dependencies": [
+        "trace"
+      ]
+    },
+    "resizable": {
+      "description": "Group of panels separated by handles that change their sizes with the pointer or the keyboard.",
+      "dependencies": []
+    },
+    "ripple": {
+      "description": "Directive that draws a wave when any element is pressed, with configurable color, duration and origin.",
+      "dependencies": []
+    },
+    "scatter-3d-chart": {
+      "description": "Points in three dimensions, drawn as shaded spheres with WebGL2.",
+      "dependencies": [
+        "chart-3d"
+      ]
+    },
+    "scatter-chart": {
+      "description": "Points on two numeric axes to compare two measures; with a size, the points become bubbles.",
+      "dependencies": [
+        "chart"
+      ]
+    },
+    "scroll-area": {
+      "description": "Box with its own scroll and a thin scrollbar that follows the theme.",
+      "dependencies": []
+    },
+    "scroll-top": {
+      "description": "Floating button that appears after scrolling and takes the user back to the top.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "select": {
+      "description": "Dropdown list to pick one option, with optional filtering, groups and free typing.",
+      "dependencies": [
+        "country-flag",
+        "icon",
+        "overlay",
+        "tooltip"
+      ]
+    },
+    "select-button": {
+      "description": "Group of buttons to pick one option, or several, in view without opening a list.",
+      "dependencies": [
+        "button"
+      ]
+    },
+    "sidebar": {
+      "description": "Application sidebar with groups and navigation.",
+      "dependencies": [
+        "drawer",
+        "icon",
+        "tooltip"
+      ]
+    },
+    "signature-pad": {
+      "description": "Area to sign with the mouse, a finger or a pen.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "skeleton": {
+      "description": "Placeholder shape that holds the place of content while it loads.",
+      "dependencies": []
+    },
+    "slider": {
+      "description": "Slider to pick a value or a range.",
+      "dependencies": []
+    },
+    "sortable-list": {
+      "description": "List that the user reorders by dragging, with mouse, pen or touch, or with the keyboard.",
+      "dependencies": []
+    },
+    "sources": {
+      "description": "\"Used 3 sources\" line that opens the links an answer is based on.",
+      "dependencies": [
+        "icon",
+        "trace"
+      ]
+    },
+    "speed-dial": {
+      "description": "Floating button that opens a short list of actions, in a line or around the button.",
+      "dependencies": [
+        "icon",
+        "tooltip"
+      ]
+    },
+    "split-button": {
+      "description": "Button with a primary action and a menu of secondary actions.",
+      "dependencies": [
+        "button",
+        "icon",
+        "overlay",
+        "tooltip"
+      ]
+    },
+    "stack-trace": {
+      "description": "An error and the functions it went through.",
+      "dependencies": [
+        "copy",
+        "icon",
+        "trace"
+      ]
+    },
+    "stat-card": {
+      "description": "Key figure with its label and its change against a previous period.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "stepper": {
+      "description": "Shows the progress through a sequence of steps and the content of the active one.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "subagent": {
+      "description": "Work delegated to another agent.",
+      "dependencies": [
+        "tool",
+        "trace"
+      ]
+    },
+    "suggestion": {
+      "description": "Row of ready-made prompts.",
+      "dependencies": []
+    },
+    "surface-chart": {
+      "description": "A surface z = f(x, y) in three dimensions, drawn with WebGL2.",
+      "dependencies": [
+        "chart-3d",
+        "math-expression"
+      ]
+    },
+    "tab-nav": {
+      "description": "Bar of links that looks like tabs, for sections with their own address.",
+      "dependencies": []
+    },
+    "table": {
+      "description": "Data table with sorting, filters, pagination, selection, per-column templates and server-side loading.",
+      "dependencies": [
+        "icon",
+        "overlay",
+        "paginator",
+        "progress-spinner",
+        "skeleton"
+      ]
+    },
+    "table-of-contents": {
+      "description": "Links to the headings of a page, with the section in view marked as you scroll.",
+      "dependencies": []
+    },
+    "tabs": {
+      "description": "Organizes content in panels and shows one at a time.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "tag": {
+      "description": "Short label that classifies or highlights content, such as a status or a category.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "task": {
+      "description": "Work an agent does step by step, when the steps are not known in advance.",
+      "dependencies": [
+        "icon",
+        "trace"
+      ]
+    },
+    "terminal": {
+      "description": "Text console.",
+      "dependencies": []
+    },
+    "test-results": {
+      "description": "A test run.",
+      "dependencies": [
+        "code-block",
+        "trace"
+      ]
+    },
+    "text-editor": {
+      "description": "Rich text editor with a configurable formatting toolbar.",
+      "dependencies": []
+    },
+    "textarea": {
+      "description": "Multi-line text field that can grow with its content.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "tiered-menu": {
+      "description": "Menu whose items open submenus beside them, level after level.",
+      "dependencies": [
+        "menu"
+      ]
+    },
+    "timeline": {
+      "description": "Shows a sequence of events along a line, such as the steps of an order or the history of a project.",
+      "dependencies": []
+    },
+    "toast": {
+      "description": "Short notification that appears over the page and closes by itself.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "toggle-button": {
+      "description": "Button that stays pressed or not, to turn an option on.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "toggle-switch": {
+      "description": "Switch to turn on or off an option that takes effect immediately.",
+      "dependencies": []
+    },
+    "tool": {
+      "description": "A tool call of an agent from its input to its result.",
+      "dependencies": [
+        "code-block",
+        "confirmation",
+        "trace"
+      ]
+    },
+    "toolbar": {
+      "description": "Groups related controls in a bar with start, center and end areas.",
+      "dependencies": []
+    },
+    "tooltip": {
+      "description": "Directive that shows contextual help when hovering or focusing an element.",
+      "dependencies": [
+        "overlay"
+      ]
+    },
+    "trace": {
+      "description": "List of status lines that open to show their detail.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "tree": {
+      "description": "Hierarchy of nodes that expand and collapse, with optional single or multiple selection.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "tree-select": {
+      "description": "Dropdown list to pick one or several nodes from a tree.",
+      "dependencies": [
+        "icon",
+        "overlay"
+      ]
+    },
+    "tree-table": {
+      "description": "Table whose rows nest.",
+      "dependencies": [
+        "icon",
+        "overlay",
+        "paginator",
+        "progress-spinner",
+        "skeleton",
+        "table"
+      ]
+    },
+    "treemap-chart": {
+      "description": "Parts of a whole as nested rectangles whose area follows their value.",
+      "dependencies": [
+        "chart"
+      ]
+    },
+    "viewer-3d": {
+      "description": "Viewer for glTF and GLB models drawn with WebGL2.",
+      "dependencies": [
+        "icon"
+      ]
+    },
+    "virtual-scroller": {
+      "description": "Scroll container that renders only the items in view, so lists of thousands of rows stay fast.",
+      "dependencies": []
+    },
+    "waterfall-chart": {
+      "description": "How a starting value becomes an ending value through positive and negative changes.",
+      "dependencies": [
+        "chart"
+      ]
+    }
+  }
+}

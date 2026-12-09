@@ -1,0 +1,23 @@
+export { CyrSelectComponent } from './select.component';
+export type {
+  SelectAppendTo,
+  SelectChangeEvent,
+  SelectFilterCallbackOptions,
+  SelectFilterEvent,
+  SelectFilterMatchMode,
+  SelectFilterTemplateContext,
+  SelectGroupTemplateContext,
+  SelectHeaderTemplateContext,
+  SelectIconTemplateContext,
+  SelectItemTemplateContext,
+  SelectLazyLoadEvent,
+  SelectLoaderTemplateContext,
+  SelectMotionOptions,
+  SelectOptionDisabled,
+  SelectOverlayOptions,
+  SelectScrollerOptions,
+  SelectSelectedItemTemplateContext,
+  SelectSize,
+  SelectTooltipPosition,
+  SelectVariant,
+} from './select.models';

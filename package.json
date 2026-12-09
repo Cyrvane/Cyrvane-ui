@@ -1,0 +1,21 @@
+{
+  "name": "cyrvane-ui-monorepo",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Cyrvane/Cyrvane-ui.git"
+  },
+  "scripts": {
+    "dev": "pnpm --filter cyrvane-ui-landing start",
+    "start": "pnpm --filter cyrvane-ui-landing start",
+    "build:ui": "pnpm --filter @cyrvane/ui build",
+    "build:landing": "pnpm --filter cyrvane-ui-landing build",
+    "test:landing": "pnpm --filter cyrvane-ui-landing test",
+    "test:e2e": "pnpm --filter cyrvane-ui-landing test:e2e"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@10.28.2"
+}

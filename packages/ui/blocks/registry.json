@@ -1,0 +1,64 @@
+{
+  "blocks": {
+    "automation-studio": {
+      "description": "Automation Studio dibuja una automatización como pasos unidos por condiciones. Siga un recorrido para resaltar su camino, agregue un paso después del seleccionado y edite su nombre, descripción y tipo en el panel lateral.",
+      "group": "application",
+      "category": "diagram",
+      "selector": "app-automation-studio-block",
+      "dependencies": [
+        "diagram"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "automation-studio.block.ts"
+      ]
+    },
+    "data-modeler": {
+      "description": "Data Modeler dibuja las tablas de una base de datos con sus columnas y une una clave primaria con una foránea con su cardinalidad. Las vistas resaltan las tablas de un área, y la barra cambia la cardinalidad de las relaciones seleccionadas.",
+      "group": "application",
+      "category": "diagram",
+      "selector": "app-data-modeler-block",
+      "dependencies": [
+        "diagram"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "data-modeler.block.ts"
+      ]
+    },
+    "flowchart-builder": {
+      "description": "Flowchart Builder ubica figuras en carriles. Arrastre una figura de la paleta a un carril, o haga clic en ella para agregarla en el centro de la vista; snap y las guías de alineación mantienen ordenados los pasos, y el flujo se exporta como SVG o PNG.",
+      "group": "application",
+      "category": "diagram",
+      "selector": "app-flowchart-builder-block",
+      "dependencies": [
+        "diagram"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "flowchart-builder.block.ts"
+      ]
+    },
+    "system-architecture": {
+      "description": "System Architecture muestra qué servicios necesita cada uno. Busque un servicio para centrarlo, resalte todo lo que depende de uno que falla, lea sus dependencias directas en el panel lateral y ordene el mapa en capas.",
+      "group": "application",
+      "category": "diagram",
+      "selector": "app-system-architecture-block",
+      "dependencies": [
+        "diagram"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "system-architecture.block.ts"
+      ]
+    }
+  }
+}

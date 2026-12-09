@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cyrvane UI</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600&family=Geist:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Inter:wght@500;600&family=JetBrains+Mono:wght@500&family=Michroma&family=Noto+Sans:wght@500;600&family=Playfair+Display:wght@600&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var stored = localStorage.getItem('cyrvane-color-scheme');
+        // Light ("future white") is the default; dark only when the visitor chose it.
+        if (stored === 'dark') {
+          root.classList.add('dark');
+        }
+        var vars = localStorage.getItem('cyrvane-theme-vars');
+        if (vars !== null) {
+          var parsed = JSON.parse(vars);
+          for (var key in parsed) {
+            if (Object.prototype.hasOwnProperty.call(parsed, key)) {
+              root.style.setProperty(key, parsed[key]);
+            }
+          }
+        }
+        var config = localStorage.getItem('cyrvane-theme-config');
+        if (config !== null) {
+          var theme = JSON.parse(config);
+          var styles = ['steel', 'clay', 'basalt', 'carbon', 'pearl', 'concrete', 'linen'];
+          if (styles.indexOf(theme.style) !== -1) {
+            root.classList.add('cyr-' + theme.style);
+          }
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <app-root></app-root>
+  </body>
+</html>

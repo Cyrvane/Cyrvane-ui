@@ -1,0 +1,89 @@
+import { inject } from '@angular/core';
+import { type ActivatedRouteSnapshot, RedirectCommand, Router, type Routes } from '@angular/router';
+import { GUIDE_SLUGS } from './docs/guides';
+import { BLOCK_SLUGS, COMPONENT_CATEGORY_IDS, SHOW_BLOCKS_AND_TEMPLATES, TEMPLATE_SLUGS } from './docs/sections';
+
+/** Pages of blocks and templates; see SHOW_BLOCKS_AND_TEMPLATES. */
+const BLOCK_AND_TEMPLATE_ROUTES: Routes = [
+  { path: 'templates', pathMatch: 'full', redirectTo: `templates/${TEMPLATE_SLUGS[0]}` },
+  {
+    path: 'templates/:slug',
+    data: { section: 'template' },
+    canMatch: [(route: unknown, segments: { path: string }[]) => TEMPLATE_SLUGS.includes(segments[1]?.path ?? '')],
+    loadComponent: () => import('./pages/docs/guide.page').then((m) => m.GuidePage),
+  },
+  { path: 'blocks', pathMatch: 'full', redirectTo: `blocks/${BLOCK_SLUGS[0]}` },
+  {
+    path: 'blocks/diagram',
+    loadComponent: () => import('./pages/docs/diagram-blocks.page').then((m) => m.DiagramBlocksPage),
+  },
+  {
+    path: 'blocks/:slug',
+    data: { section: 'block' },
+    canMatch: [(route: unknown, segments: { path: string }[]) => BLOCK_SLUGS.includes(segments[1]?.path ?? '')],
+    loadComponent: () => import('./pages/docs/guide.page').then((m) => m.GuidePage),
+  },
+];
+
+export const routes: Routes = [
+  {
+    path: '',
+    loadComponent: () => import('./pages/home/home.page').then((m) => m.HomePage),
+  },
+  {
+    path: 'components',
+    pathMatch: 'full',
+    loadComponent: () => import('./pages/docs/catalog.page').then((m) => m.CatalogPage),
+  },
+  {
+    path: 'categories/:id',
+    canMatch: [
+      (route: unknown, segments: { path: string }[]) => COMPONENT_CATEGORY_IDS.includes(segments[1]?.path ?? ''),
+    ],
+    loadComponent: () => import('./pages/docs/category.page').then((m) => m.CategoryPage),
+  },
+  {
+    path: '',
+    loadComponent: () => import('./pages/docs/docs-shell.page').then((m) => m.DocsShellPage),
+    children: [
+      {
+        path: 'installation',
+        data: { slug: 'installation' },
+        loadComponent: () => import('./pages/docs/guide.page').then((m) => m.GuidePage),
+      },
+      {
+        path: 'guides/mcp-server',
+        loadComponent: () => import('./pages/docs/mcp-server.page').then((m) => m.McpServerPage),
+      },
+      {
+        path: 'guides/:slug',
+        canMatch: [(route: unknown, segments: { path: string }[]) => GUIDE_SLUGS.includes(segments[1]?.path ?? '')],
+        loadComponent: () => import('./pages/docs/guide.page').then((m) => m.GuidePage),
+      },
+      ...(SHOW_BLOCKS_AND_TEMPLATES ? BLOCK_AND_TEMPLATE_ROUTES : []),
+      {
+        path: 'components/:slug',
+        // The doc of the component is a chunk of its own, loaded before the page shows.
+        resolve: {
+          doc: async (route: ActivatedRouteSnapshot) => {
+            const router = inject(Router);
+            const { loadComponentDoc } = await import('./docs/docs-nav');
+            const doc = await loadComponentDoc(route.paramMap.get('slug') ?? '');
+            return doc ?? new RedirectCommand(router.parseUrl('/components'));
+          },
+        },
+        loadComponent: () =>
+          import('./pages/docs/component-doc.page').then((m) => m.ComponentDocPage),
+      },
+    ],
+  },
+  // Prerendered and copied to 404.html, which the host serves for unknown paths.
+  {
+    path: '404',
+    loadComponent: () => import('./pages/not-found/not-found.page').then((m) => m.NotFoundPage),
+  },
+  {
+    path: '**',
+    loadComponent: () => import('./pages/not-found/not-found.page').then((m) => m.NotFoundPage),
+  },
+];

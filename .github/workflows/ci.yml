@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod
+      - run: pnpm build:ui
+      - run: pnpm --filter @cyrvane/ui test:mcp
+      - run: pnpm --filter cyrvane-ui-landing exec ng test --watch=false
+      - run: pnpm build:landing
+      - uses: actions/upload-artifact@v4
+        with:
+          name: landing-dist
+          path: apps/landing/dist
+          retention-days: 3
+
+  e2e:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: landing-dist
+          path: apps/landing/dist
+      - run: pnpm --filter cyrvane-ui-landing exec playwright install --with-deps ${{ matrix.browser }}
+      - name: Serve the static build
+        working-directory: apps/landing
+        run: |
+          python3 -m http.server 4201 --directory dist/cyrvane-ui-landing/browser &
+          for i in $(seq 1 60); do curl -sf http://localhost:4201 > /dev/null && exit 0; sleep 1; done
+          echo "Server did not start" && exit 1
+      - run: pnpm --filter cyrvane-ui-landing exec playwright test --project=${{ matrix.browser }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results-${{ matrix.browser }}
+          path: apps/landing/e2e-results
+          retention-days: 7

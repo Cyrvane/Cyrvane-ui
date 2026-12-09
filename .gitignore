@@ -1,0 +1,16 @@
+node_modules/
+dist/
+out-tsc/
+.angular/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.history/
+__screenshots__/
+coverage/
+tmp/
+package-lock.json
+apps/landing/pnpm-lock.yaml
+
+packages/ui/mcp/docs.json

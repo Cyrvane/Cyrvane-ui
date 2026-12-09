@@ -1,0 +1,333 @@
+// Live examples of the layout pages. The code of each class is the one shown in the docs.
+import { Component, input, signal } from '@angular/core';
+import {
+  CyrButtonComponent,
+  CyrHotkeyDirective,
+  CyrImageComponent,
+  CyrKbdComponent,
+  CyrNotificationCenterComponent,
+  CyrSortableListComponent,
+  CyrTabNavComponent,
+  CyrTabNavLinkDirective,
+  CyrTableOfContentsComponent,
+  type CyrNotification,
+  type CyrSortableMoveEvent,
+  cyrHotkeyLabel,
+  CyrMegaMenuComponent,
+  CyrMegaMenuPanelDirective,
+  type CyrMenuItem,
+} from '@cyrvane/ui';
+
+@Component({
+  selector: 'app-hotkeys-basic-demo',
+  imports: [CyrHotkeyDirective, CyrButtonComponent, CyrKbdComponent],
+  template: `
+    <div class="flex flex-wrap items-center gap-3">
+      <cyr-button label="New note" outlined cyrHotkey="alt+n" hotkeyDescription="Create a note" (hotkey)="notes.set(notes() + 1)" (click)="notes.set(notes() + 1)" />
+      <cyr-kbd [keys]="keys" />
+      <span class="text-sm text-muted-foreground" role="status">Notes: {{ notes() }}</span>
+    </div>
+  `,
+})
+export class HotkeysBasicDemo {
+  readonly keys = cyrHotkeyLabel('alt+n');
+  readonly notes = signal(0);
+}
+
+@Component({
+  selector: 'app-hotkeys-toggle-demo',
+  imports: [CyrHotkeyDirective, CyrButtonComponent, CyrKbdComponent],
+  template: `
+    <label class="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" [checked]="paused()" (change)="paused.set(!paused())" /> Pause the shortcut</label>
+    <div class="flex flex-wrap items-center gap-3">
+      <cyr-button label="Next" outlined cyrHotkey="alt+arrowright" [hotkeyDisabled]="paused()" (hotkey)="page.set(page() + 1)" (click)="page.set(page() + 1)" />
+      <cyr-kbd [keys]="keys" />
+      <span class="text-sm text-muted-foreground" role="status">Page {{ page() }}</span>
+    </div>
+  `,
+})
+export class HotkeysToggleDemo {
+  readonly keys = cyrHotkeyLabel('alt+right');
+  readonly paused = signal(false);
+  readonly page = signal(1);
+}
+
+@Component({
+  selector: 'app-hotkeys-demo',
+  imports: [HotkeysBasicDemo, HotkeysToggleDemo],
+  host: { class: 'block w-full' },
+  template: `
+    @switch (example()) {
+      @case ('toggle') {
+        <app-hotkeys-toggle-demo />
+      }
+      @default {
+        <app-hotkeys-basic-demo />
+      }
+    }
+  `,
+})
+export class HotkeysDemoComponent {
+  readonly example = input('preview');
+}
+
+@Component({
+  selector: 'app-table-of-contents-basic-demo',
+  imports: [CyrTableOfContentsComponent],
+  template: `
+    <div class="grid gap-6 md:grid-cols-[1fr_12rem]">
+      <div #article class="text-sm text-muted-foreground">
+        <h2 class="mt-0 text-lg font-semibold text-foreground">Getting started</h2>
+        <p class="h-40">Create an account and pick a plan that fits your team.</p>
+        <h3 class="text-base font-semibold text-foreground">Invite people</h3>
+        <p class="h-40">Send invites by email; they join with the role you choose.</p>
+        <h2 class="text-lg font-semibold text-foreground">Billing</h2>
+        <p class="h-40">Invoices arrive on the first day of each month.</p>
+        <h2 class="text-lg font-semibold text-foreground">Security</h2>
+        <p class="h-40">Turn on two-step sign in for every member.</p>
+      </div>
+      <cyr-table-of-contents class="md:sticky md:top-20 md:self-start" [container]="article" />
+    </div>
+  `,
+})
+export class TableOfContentsBasicDemo {}
+
+@Component({
+  selector: 'app-table-of-contents-demo',
+  imports: [TableOfContentsBasicDemo],
+  host: { class: 'block w-full' },
+  template: `
+    @switch (example()) {
+
+      @default {
+        <app-table-of-contents-basic-demo />
+      }
+    }
+  `,
+})
+export class TableOfContentsDemoComponent {
+  readonly example = input('preview');
+}
+
+@Component({
+  selector: 'app-tab-nav-basic-demo',
+  imports: [CyrTabNavComponent, CyrTabNavLinkDirective],
+  template: `
+    <cyr-tab-nav ariaLabel="Project sections">
+      @for (tab of tabs; track tab) {
+        <a cyrTabNavLink [href]="'#' + tab" [active]="current() === tab" (click)="$event.preventDefault(); current.set(tab)">{{ tab }}</a>
+      }
+    </cyr-tab-nav>
+    <p class="m-0 mt-3 text-sm text-muted-foreground">Showing {{ current() }}.</p>
+  `,
+})
+export class TabNavBasicDemo {
+  readonly tabs = ['Overview', 'Activity', 'Settings'];
+  readonly current = signal('Overview');
+}
+
+@Component({
+  selector: 'app-tab-nav-pills-demo',
+  imports: [CyrTabNavComponent, CyrTabNavLinkDirective],
+  template: `
+    <cyr-tab-nav ariaLabel="Report period" variant="pills">
+      @for (tab of tabs; track tab) {
+        <a cyrTabNavLink [href]="'#' + tab" [active]="current() === tab" [disabled]="tab === 'Year'" (click)="$event.preventDefault(); current.set(tab)">{{ tab }}</a>
+      }
+    </cyr-tab-nav>
+  `,
+})
+export class TabNavPillsDemo {
+  readonly tabs = ['Day', 'Week', 'Month', 'Year'];
+  readonly current = signal('Week');
+}
+
+@Component({
+  selector: 'app-tab-nav-demo',
+  imports: [TabNavBasicDemo, TabNavPillsDemo],
+  host: { class: 'block w-full' },
+  template: `
+    @switch (example()) {
+      @case ('pills') {
+        <app-tab-nav-pills-demo />
+      }
+      @default {
+        <app-tab-nav-basic-demo />
+      }
+    }
+  `,
+})
+export class TabNavDemoComponent {
+  readonly example = input('preview');
+}
+
+@Component({
+  selector: 'app-sortable-list-basic-demo',
+  imports: [CyrSortableListComponent],
+  template: `
+    <cyr-sortable-list class="max-w-xs" ariaLabel="Morning routine" [(items)]="steps" />
+    <p class="m-0 mt-3 text-sm text-muted-foreground">Order: {{ steps().join(', ') }}</p>
+  `,
+})
+export class SortableListBasicDemo {
+  readonly steps = signal(['Stretch', 'Shower', 'Breakfast', 'Read the news', 'Walk the dog']);
+}
+
+@Component({
+  selector: 'app-sortable-list-template-demo',
+  imports: [CyrSortableListComponent],
+  template: `
+    <cyr-sortable-list class="max-w-sm" ariaLabel="Sprint backlog" [(items)]="tasks" [itemLabel]="label" (moved)="last.set($event.item.title + ' moved to ' + ($event.to + 1))">
+      <ng-template #item let-task>
+        <div class="flex items-center gap-3">
+          <span cyrSortableHandle class="cursor-grab text-muted-foreground" aria-hidden="true">⋮⋮</span>
+          <span class="flex-1 text-sm">{{ task.title }}</span>
+          <span class="rounded bg-muted px-1.5 text-xs">{{ task.points }} pts</span>
+        </div>
+      </ng-template>
+    </cyr-sortable-list>
+    <p class="m-0 mt-3 text-sm text-muted-foreground">{{ last() }}</p>
+  `,
+})
+export class SortableListTemplateDemo {
+  readonly tasks = signal([
+    { title: 'Login page', points: 3 },
+    { title: 'Export to CSV', points: 5 },
+    { title: 'Fix date filter', points: 2 },
+  ]);
+  readonly last = signal('');
+  readonly label = (task: { title: string }) => task.title;
+}
+
+@Component({
+  selector: 'app-sortable-list-demo',
+  imports: [SortableListBasicDemo, SortableListTemplateDemo],
+  host: { class: 'block w-full' },
+  template: `
+    @switch (example()) {
+      @case ('template') {
+        <app-sortable-list-template-demo />
+      }
+      @default {
+        <app-sortable-list-basic-demo />
+      }
+    }
+  `,
+})
+export class SortableListDemoComponent {
+  readonly example = input('preview');
+}
+
+@Component({
+  selector: 'app-image-basic-demo',
+  imports: [CyrImageComponent],
+  template: `
+    <cyr-image src="/images/lagoon.png" alt="Lagoon between green hills" width="320px" height="200px" preview />
+  `,
+})
+export class ImageBasicDemo {}
+
+@Component({
+  selector: 'app-image-gallery-demo',
+  imports: [CyrImageComponent],
+  template: `
+    <div class="grid max-w-lg grid-cols-3 gap-3">
+      <cyr-image src="/images/meadow.png" alt="Meadow with flowers" height="120px" preview />
+      <cyr-image src="/images/ember.png" alt="Orange sky at dusk" height="120px" preview />
+      <cyr-image src="/images/not-found.png" alt="Missing photo" height="120px" />
+    </div>
+  `,
+})
+export class ImageGalleryDemo {}
+
+@Component({
+  selector: 'app-image-demo',
+  imports: [ImageBasicDemo, ImageGalleryDemo],
+  host: { class: 'block w-full' },
+  template: `
+    @switch (example()) {
+      @case ('gallery') {
+        <app-image-gallery-demo />
+      }
+      @default {
+        <app-image-basic-demo />
+      }
+    }
+  `,
+})
+export class ImageDemoComponent {
+  readonly example = input('preview');
+}
+
+@Component({
+  selector: 'app-notification-center-basic-demo',
+  imports: [CyrNotificationCenterComponent],
+  template: `
+    <div class="flex items-center gap-3">
+      <cyr-notification-center [(notifications)]="notifications" (itemClick)="opened.set($event.title)" />
+      <span class="text-sm text-muted-foreground" role="status">{{ opened() ? 'Opened: ' + opened() : '' }}</span>
+    </div>
+  `,
+})
+export class NotificationCenterBasicDemo {
+  readonly notifications = signal<CyrNotification[]>([
+    { id: '1', title: 'Ana commented on Roadmap', body: 'Can we move the beta to May?', date: Date.now() - 5 * 60_000, icon: 'pencil', severity: 'info' },
+    { id: '2', title: 'Deploy finished', body: 'Version 2.8.0 is live.', date: Date.now() - 2 * 3_600_000, icon: 'check', severity: 'success' },
+    { id: '3', title: 'Storage almost full', body: '92% of 50 GB used.', date: Date.now() - 26 * 3_600_000, icon: 'warning', severity: 'warn', read: true },
+  ]);
+  readonly opened = signal('');
+}
+
+@Component({
+  selector: 'app-notification-center-demo',
+  imports: [NotificationCenterBasicDemo],
+  host: { class: 'block w-full' },
+  template: `
+    @switch (example()) {
+
+      @default {
+        <app-notification-center-basic-demo />
+      }
+    }
+  `,
+})
+export class NotificationCenterDemoComponent {
+  readonly example = input('preview');
+}
+
+@Component({
+  selector: 'app-mega-menu-custom-demo',
+  imports: [CyrMegaMenuComponent, CyrMegaMenuPanelDirective, CyrButtonComponent],
+  host: { class: 'flex w-full justify-center pb-80' },
+  template: `
+    <cyr-mega-menu ariaLabel="Store" [items]="items" class="w-full max-w-2xl">
+      <ng-template cyrMegaMenuPanel="shop" let-close="close">
+        <div class="grid gap-4 sm:grid-cols-[14rem_1fr]">
+          <a href="#new" class="flex flex-col justify-end rounded-md bg-primary p-4 text-primary-foreground no-underline">
+            <span class="text-xs uppercase opacity-80">New</span>
+            <span class="text-lg font-semibold">Trail runner 3</span>
+            <span class="text-sm opacity-90">Lighter, with a wider sole.</span>
+          </a>
+          <div class="flex flex-col gap-3">
+            <label class="text-sm font-medium" for="mega-search">Search the store</label>
+            <input id="mega-search" class="h-9 rounded-md border border-border bg-background px-3 text-sm" placeholder="Shoes, bags..." />
+            <ul class="m-0 grid list-none grid-cols-2 gap-1 p-0 text-sm">
+              @for (link of links; track link) {
+                <li><a [href]="'#' + link" class="block rounded-md px-2 py-1.5 hover:bg-accent">{{ link }}</a></li>
+              }
+            </ul>
+            <cyr-button label="See all offers" size="sm" outlined (click)="close()" />
+          </div>
+        </div>
+      </ng-template>
+    </cyr-mega-menu>
+  `,
+})
+export class MegaMenuCustomDemo {
+  readonly items: CyrMenuItem[] = [
+    { id: 'shop', label: 'Shop' },
+    { label: 'Help', items: [{ label: 'Support', items: [{ label: 'Shipping', url: '#shipping' }, { label: 'Returns', url: '#returns' }] }] },
+    { label: 'Stores', url: '#stores' },
+  ];
+  readonly links = ['Running', 'Hiking', 'Bags', 'Socks'];
+}

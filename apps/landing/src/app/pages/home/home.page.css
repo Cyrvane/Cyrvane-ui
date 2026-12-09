@@ -1,0 +1,353 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 60% 40% at 70% 0%, var(--site-card), transparent 70%),
+    linear-gradient(180deg, var(--site-card) 0%, var(--site-paper) 38%, var(--site-frame) 100%);
+}
+
+main {
+  /* Near-square controls, like the rest of the brand. */
+  --radius: 0.25rem;
+  max-width: 1480px;
+  margin: 0 auto;
+}
+
+/* Signage: small monospaced labels with wide tracking. */
+.signage {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--site-muted);
+}
+
+/* Hero */
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(4rem, 12vh, 8rem) clamp(1.25rem, 4vw, 3rem) clamp(4rem, 10vh, 6.5rem);
+}
+
+.planes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.plane {
+  position: absolute;
+  inset: 0;
+}
+
+/* Architectural planes and diffuse light, as in a white corridor. */
+.plane--a {
+  background: linear-gradient(160deg, var(--site-plane), color-mix(in oklab, var(--site-line) 45%, transparent));
+  clip-path: polygon(60% 0, 100% 0, 100% 42%, 82% 100%, 69% 100%, 90% 38%);
+}
+
+.plane--b {
+  border-top: 1px solid var(--site-line);
+  clip-path: polygon(0 86%, 100% 64%, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--site-plane) 60%, transparent), transparent 40%);
+}
+
+.orbs {
+  position: absolute;
+  left: 56%;
+  top: 10%;
+  width: min(38rem, 62vw);
+  height: 24rem;
+}
+
+/* Soft orbs that drift slowly around where the glow used to be. */
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--site-glow), transparent);
+  filter: blur(10px);
+  will-change: transform;
+}
+
+.orb--a {
+  left: 18%;
+  top: 22%;
+  width: 18rem;
+  height: 18rem;
+  animation: orbit-a 9s ease-in-out infinite alternate;
+}
+
+.orb--b {
+  left: 52%;
+  top: 8%;
+  width: 11rem;
+  height: 11rem;
+  opacity: 0.8;
+  animation: orbit-b 7s ease-in-out infinite alternate;
+}
+
+.orb--c {
+  left: 40%;
+  top: 52%;
+  width: 8rem;
+  height: 8rem;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--site-ink) 10%, transparent), transparent);
+  animation: orbit-c 11s ease-in-out infinite alternate;
+}
+
+@keyframes orbit-a {
+  50% { transform: translate(5rem, 2.5rem) scale(1.08); }
+  100% { transform: translate(-2rem, 4rem) scale(0.95); }
+}
+
+@keyframes orbit-b {
+  50% { transform: translate(-6rem, 5rem) scale(1.15); }
+  100% { transform: translate(3rem, 8rem) scale(0.9); }
+}
+
+@keyframes orbit-c {
+  50% { transform: translate(6rem, -4rem) scale(1.2); }
+  100% { transform: translate(-4rem, -6rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb {
+    animation: none;
+  }
+}
+
+.hero__copy {
+  position: relative;
+  max-width: 46rem;
+  animation: rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  margin-bottom: 1.9rem;
+}
+
+.eyebrow::before {
+  content: '';
+  width: 1.75rem;
+  height: 1px;
+  background: currentColor;
+}
+
+h1 {
+  margin: 0;
+  display: grid;
+  gap: 1.35rem;
+  color: var(--site-ink);
+}
+
+.hero__brand {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 6.4vw, 4.4rem);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+}
+
+.hero__headline {
+  max-width: 22ch;
+  font-family: var(--font-title);
+  font-size: clamp(1.45rem, 2.8vw, 1.9rem);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.lede {
+  margin: 1.25rem 0 0;
+  max-width: 36ch;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--site-muted);
+}
+
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2.5rem;
+}
+
+.cta a {
+  text-decoration: none;
+}
+
+/* Stats band */
+.stats {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--site-line);
+}
+
+.stats li {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1.6rem clamp(1.25rem, 4vw, 3rem);
+  border-right: 1px solid var(--site-line);
+  border-bottom: 1px solid var(--site-line);
+}
+
+.stats__value {
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  line-height: 1;
+  color: var(--site-ink);
+}
+
+/* Areas */
+.a11y-section {
+  padding: 0 clamp(1.25rem, 4vw, 3rem) 6rem;
+}
+
+.areas {
+  padding: clamp(3.5rem, 8vh, 5.5rem) clamp(1.25rem, 4vw, 3rem) 6rem;
+}
+
+.areas__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 2.25rem;
+}
+
+.areas__head h2 {
+  margin: 0.7rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3vw, 2.15rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: var(--site-ink);
+}
+
+.areas__text {
+  max-width: 24rem;
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: var(--site-muted);
+}
+
+.areas__grid {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--site-line);
+  border: 1px solid var(--site-line);
+}
+
+.area {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+  min-height: 13rem;
+  padding: 1.5rem;
+  text-decoration: none;
+  background: var(--site-card);
+  transition: background-color 0.2s;
+}
+
+.area:hover {
+  background: color-mix(in oklab, var(--site-card) 70%, var(--site-paper));
+}
+
+.area:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.area__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1.75rem;
+}
+
+.area__title {
+  font-family: var(--font-title);
+  font-size: 1.2rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--site-ink);
+}
+
+.area__text {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--site-muted);
+}
+
+/* Preview of the category: a few component names, pinned to the bottom of the card. */
+.area__sample {
+  margin-top: auto;
+  padding-top: 1.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--site-ink-soft);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__copy {
+    animation: none;
+  }
+}
+
+@media (min-width: 560px) {
+  .areas__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 900px) {
+  .areas__grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1200px) {
+  .areas__grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (min-width: 960px) {
+  .stats {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .stats li {
+    border-bottom: 0;
+  }
+
+  .stats li:last-child {
+    border-right: 0;
+  }
+}

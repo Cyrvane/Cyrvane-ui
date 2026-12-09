@@ -1,0 +1,217 @@
+# Cyrvane UI
+
+> Angular component library: more than 130 standalone components, directives and services, styled with Tailwind CSS and themed with CSS variables. Install the package or copy the source with the CLI.
+
+Components are standalone and use signals. Import them from `@cyrvane/ui` (or from `@ui/<name>` after `npx @cyrvane/ui add <name>`). Global options go in `provideCyrvaneUi(...)`. Every page below has the API, live examples and accessibility notes.
+
+## Guides
+
+- [Installation](/installation): Add the components to an Angular project: copy their source with the CLI, or install the package.
+- [Configuration](/guides/configuration): Global options of the components, set once in the application providers and changeable at runtime.
+- [Theming](/guides/theming): Colors, dark mode, style presets and the tokens behind them. Everything is a CSS variable, so a theme is a few lines of CSS.
+- [Custom Icons](/guides/custom-icons): Use the icons that come with the library, an icon font, or your own SVG. No icon library is required.
+- [MCP Server](/guides/mcp-server): Connect an AI assistant to the documentation of Cyrvane UI. It can look up the components, their inputs and complete examples while it writes code, instead of guessing them.
+- [LLMs.txt](/guides/llms-txt): The documentation in plain text files that language models can read: an index and the full reference.
+- [Accessibility](/guides/accessibility): How the components meet WCAG 2.2 AA, and what remains your part: names, contrast of your own colors and testing.
+- [Animations](/guides/animations): The motion of the components, how to change its speed and how it respects users who prefer less motion.
+- [RTL Support](/guides/rtl): Use the components in right-to-left languages such as Arabic or Hebrew.
+- [SSR and Hydration](/guides/ssr): Render the components on the server with Angular SSR and hydrate them in the browser.
+- [i18n](/guides/i18n): Change the language of the texts inside the components, and the formats of dates and numbers.
+- [Forms and Validation](/guides/forms): Use the form components with the forms API of Angular, show validation errors and guide the user to them.
+- [Testing](/guides/testing): How to test screens built with the components: setup, finding elements, interacting and end-to-end checks.
+- [Performance](/guides/performance): How to keep the bundle small and long lists fast: deferred loading, virtualization and server data.
+
+## Form
+
+- [Autocomplete](/components/autocomplete): Text field that suggests options as you type, from local or remote data.
+- [Cascade Select](/components/cascade-select): Selector for nested options, browsed in columns level by level.
+- [Checkbox](/components/checkbox): Box built on the native input, for yes-or-no values or picking several from a list. Supports an indeterminate state and forms.
+- [Datepicker](/components/datepicker): Date field with a dropdown or inline calendar, with ranges, multiple dates and time.
+- [File Upload](/components/file-upload): File upload by click or drag and drop, with a file list, progress and validation.
+- [Input Color](/components/input-color): Color picker with a saturation and brightness area, a hue bar and the value as text, on the page or in a floating panel.
+- [Input Group](/components/input-group): Groups a field with add-ons on either side, such as icons, text or buttons.
+- [Input Mask](/components/input-mask): Directive that formats what is typed in a field with a mask.
+- [Input Number](/components/input-number): Numeric field with minimum, maximum, step and currency or percent formatting.
+- [Input OTP](/components/input-otp): Field for one-time codes, with one box per character.
+- [Input Password](/components/input-password): Password field with a button to reveal it and optional strength requirements.
+- [Input Tags](/components/input-tags): Field that turns what you type into tags, with optional suggestions.
+- [Input Text](/components/input-text): Single-line text field with a label, help text, icon and error state.
+- [Key Filter](/components/key-filter): Directive that limits the keys a field accepts to a pattern, such as digits only.
+- [Knob](/components/knob): Circular dial to pick a numeric value with the pointer or the keyboard.
+- [Listbox](/components/listbox): Always-visible list to pick one or several options, with optional filtering.
+- [Mention](/components/mention): Directive that suggests people or things after a trigger character, such as @ or #, in any input or textarea. It works with forms and with remote data through search.
+- [Multi Select](/components/multi-select): Dropdown list to pick several options, shown as text or as chips.
+- [Radio Button](/components/radio-button): Group of options where only one can be chosen.
+- [Rating](/components/rating): Rating with stars or other icons, with optional half stars.
+- [Select](/components/select): Dropdown list to pick one option, with optional filtering, groups and free typing.
+- [Select Button](/components/select-button): Group of buttons to pick one option, or several, in view without opening a list.
+- [Signature Pad](/components/signature-pad): Area to sign with the mouse, a finger or a pen. The value is the signature as an image, and it works with Angular forms like the other fields.
+- [Slider](/components/slider): Slider to pick a value or a range.
+- [Text Editor](/components/text-editor): Rich text editor with a configurable formatting toolbar.
+- [Textarea](/components/textarea): Multi-line text field that can grow with its content.
+- [Toggle Button](/components/toggle-button): Button that stays pressed or not, to turn an option on.
+- [Toggle Switch](/components/toggle-switch): Switch to turn on or off an option that takes effect immediately.
+- [Tree Select](/components/tree-select): Dropdown list to pick one or several nodes from a tree.
+
+## Button
+
+- [Button](/components/button): Button built on the native element, with an icon, a badge, a loading state and style variants.
+- [Copy](/components/copy): Button that copies a text to the clipboard and confirms it with an icon and an announcement.
+- [Scroll Top](/components/scroll-top): Floating button that appears after scrolling and takes the user back to the top.
+- [Speed Dial](/components/speed-dial): Floating button that opens a short list of actions, in a line or around the button.
+- [Split Button](/components/split-button): Button with a primary action and a menu of secondary actions.
+
+## Navigation
+
+- [Breadcrumb](/components/breadcrumb): Shows where the current page sits in the hierarchy of the site.
+- [Context Menu](/components/context-menu): Menu that opens with a right click on an area, next to the pointer.
+- [Dock](/components/dock): Bar of icon shortcuts that grow under the pointer, with the label of each one as a tooltip.
+- [Mega Menu](/components/mega-menu): Navigation bar whose entries open a wide panel with several columns of links, for sites with many sections.
+- [Menu](/components/menu): List of actions, shown inline or as a popup next to the element that opens it.
+- [Menubar](/components/menubar): Horizontal bar of menus, like the one at the top of a desktop app. On narrow screens it turns into a button that opens the menu.
+- [Paginator](/components/paginator): Page navigation with three styles, first and last page, the range of rows and a rows-per-page selector.
+- [Sidebar](/components/sidebar): Application sidebar with groups and navigation. It collapses to icons or hides on wide screens and opens as a drawer on narrow ones.
+- [Stepper](/components/stepper): Shows the progress through a sequence of steps and the content of the active one.
+- [Tab Nav](/components/tab-nav): Bar of links that looks like tabs, for sections with their own address. It works with any router: active marks the current link.
+- [Table of Contents](/components/table-of-contents): Links to the headings of a page, with the section in view marked as you scroll. It reads the headings of a container and gives an id to those without one.
+- [Tabs](/components/tabs): Organizes content in panels and shows one at a time.
+- [Tiered Menu](/components/tiered-menu): Menu whose items open submenus beside them, level after level. It sits in the page or floats as a popup next to the element that opens it.
+
+## Layout
+
+- [Accordion](/components/accordion): Vertical stack of headers that show and hide their panels, one or several at a time.
+- [Aspect Ratio](/components/aspect-ratio): Keeps its content at a width-to-height ratio, for images, videos and maps. Its direct children fill the box.
+- [Card](/components/card): Groups the content of one subject in a box, with an optional title, media, actions and footer.
+- [Collapsible](/components/collapsible): Shows and hides a block of content. It brings the behavior and leaves the look to you.
+- [Divider](/components/divider): Separates content horizontally or vertically, with an optional label over the line.
+- [Fieldset](/components/fieldset): Groups related fields in a native fieldset with a legend. It can collapse and disable the whole group.
+- [Inplace](/components/inplace): Shows a value or a summary that turns into an editor or richer content when clicked.
+- [Panel](/components/panel): Section with a header bar for its title and actions. It can collapse its content.
+- [Resizable](/components/resizable): Group of panels separated by handles that change their sizes with the pointer or the keyboard.
+- [Scroll Area](/components/scroll-area): Box with its own scroll and a thin scrollbar that follows the theme. It keeps the native scroll, so touch, wheel and keyboard work as usual.
+- [Toolbar](/components/toolbar): Groups related controls in a bar with start, center and end areas.
+
+## Overlay
+
+- [Command Menu](/components/command-menu): Searchable list of commands. As a dialog it opens with Ctrl + K or ⌘ + K; inline it is part of the page.
+- [Confirm Dialog](/components/confirm-dialog): Confirmation window opened from a service, so several actions can share the same dialog.
+- [Confirm Popup](/components/confirm-popup): Small confirmation anchored to the element that started an action, with accept and reject buttons.
+- [Dialog](/components/dialog): Window over the page for tasks that need attention, with a header, content and footer.
+- [Drawer](/components/drawer): Panel that slides in from an edge of the screen, for filters, details or forms that do not need a full page.
+- [Hover Card](/components/hover-card): Card that opens while the pointer rests on its trigger or the trigger has the focus, for previews such as a profile or a citation.
+- [Notification Center](/components/notification-center): Bell button with the count of unread notifications and a panel that lists them, marks them as read and removes them.
+- [Popover](/components/popover): Floating panel anchored to an element, for extra content or actions that do not need to block the page.
+- [Tooltip](/components/tooltip): Directive that shows contextual help when hovering or focusing an element.
+
+## Data
+
+- [Description List](/components/description-list): Pairs of terms and values, such as the details of an order, in a native dl list. It stacks them, places them side by side or in a grid.
+- [Diagram](/components/diagram): Canvas of nodes joined by connections, for flows, data models and system maps. Nodes are dragged, joined, duplicated and deleted, with undo, export and full keyboard support.
+- [Order List](/components/order-list): List the user sorts: select items and move them with the buttons, the keyboard or by dragging.
+- [Organization Chart](/components/organization-chart): Hierarchy drawn as boxes joined by lines, from the top down: teams, family trees or decision trees.
+- [Pick List](/components/pick-list): Two lists to move items between and reorder, with buttons, drag and drop, keyboard, multiple selection and filters.
+- [Sortable List](/components/sortable-list): List that the user reorders by dragging, with mouse, pen or touch, or with the keyboard. Each step is announced to screen readers.
+- [Stat Card](/components/stat-card): Key figure with its label and its change against a previous period. The color of the change says whether it is good.
+- [Table](/components/table): Data table with sorting, filters, pagination, selection, per-column templates and server-side loading.
+- [Timeline](/components/timeline): Shows a sequence of events along a line, such as the steps of an order or the history of a project. The events can have any shape: templates decide what each part shows.
+- [Tree](/components/tree): Hierarchy of nodes that expand and collapse, with optional single or multiple selection.
+- [Tree Table](/components/tree-table): Table whose rows nest: each row can expand to show its child rows, with columns, sorting and selection.
+- [Virtual Scroller](/components/virtual-scroller): Scroll container that renders only the items in view, so lists of thousands of rows stay fast. Every item has the same size along the scroll direction.
+
+## Charts
+
+- [Bar 3D Chart](/components/bar-3d-chart): A grid of bars in three dimensions, one per cell of a table of values, drawn with WebGL2. The bars take the color of their height, or of their row with a legend that hides rows.
+- [Bar Chart](/components/bar-chart): Bars over categories or dates: grouped side by side, stacked by series, with negative values and reference lines.
+- [Candlestick Chart](/components/candlestick-chart): Open, high, low and close of each period as candles, with colors for rises and falls and optional lines such as a moving average.
+- [Chart Sync](/components/chart-sync): Syncs the cartesian charts inside it (line, range, bar, waterfall, candlestick and combo): hovering or moving with the keyboard in one of them shows the crosshair and the tooltip of the same slot in all of them. The charts should share their labels.
+- [Combo Chart](/components/combo-chart): Bars, lines and areas on the same X axis, with an optional second value axis on the right for measures of another unit.
+- [Function Plot](/components/function-plot): Plots functions of x on a grid with axes through the origin, from expressions such as x^2 - 2x or from code. Drag to move it, use the wheel or the buttons to zoom, and read every function at the cursor, also with the keyboard.
+- [Gauge Chart](/components/gauge-chart): One value on an arc between a minimum and a maximum, with colored zones, ticks, a state under the value and an optional linear scale. Changes of the value are animated.
+- [Heatmap Chart](/components/heatmap-chart): A grid of values, rows by columns, colored by size: a scale between two colors or color bands that the legend shows and hides. The values are written in the cells when they fit.
+- [Line Chart](/components/line-chart): Lines and areas over categories or dates: smooth, straight or stepped curves, stacked areas, dashed lines, annotations and a second value axis.
+- [Pie Chart](/components/pie-chart): Parts of a whole as slices of a circle. With an inner radius it becomes a donut, with a readout in the middle that follows the active slice.
+- [Polar Chart](/components/polar-chart): Sectors of equal angle whose length shows their value. Several series are stacked from the center out, and the hole in the middle can show a readout.
+- [Radar Chart](/components/radar-chart): Several measures of one or more series on axes that start at the same center, to compare profiles at a glance.
+- [Range Area Chart](/components/range-area-chart): Bands between a low and a high value, such as a minimum and maximum or a forecast range, usually with a line for the middle value.
+- [Scatter 3D Chart](/components/scatter-3d-chart): Points in three dimensions, drawn as shaded spheres with WebGL2. Drag to turn it and use the wheel or the buttons to zoom; the points take the color of their series or of their height.
+- [Scatter Chart](/components/scatter-chart): Points on two numeric axes to compare two measures; with a size, the points become bubbles. Each point can carry extra rows for the tooltip.
+- [Surface Chart](/components/surface-chart): A surface z = f(x, y) in three dimensions, drawn with WebGL2: from a table of values or from an expression such as sin(x) * cos(y). Filled with a color ramp by height, as a mesh of lines, or both.
+- [Treemap Chart](/components/treemap-chart): Parts of a whole as nested rectangles whose area follows their value. Nodes with children are groups: they take a color of the palette, show their name and hold their children in lighter shades.
+- [Waterfall Chart](/components/waterfall-chart): How a starting value becomes an ending value through positive and negative changes. Each change starts where the last one ended; totals are drawn from zero.
+
+## Display
+
+- [Avatar](/components/avatar): Represents a person or an entity with an image, initials or an icon, alone or in a group.
+- [Chip](/components/chip): Compact element for an entity, a filter or a choice, with an optional image, icon and remove button.
+- [Code Block](/components/code-block): Shows code, terminal output, logs or diffs, with an optional header, line numbers and a copy button.
+- [Countdown](/components/countdown): Time left until a moment, in segments or in one line. It ticks every second and emits when it reaches zero.
+- [Counting Number](/components/counting-number): Number that counts up to its value when it enters the screen, and moves from the last value when it changes.
+- [Country Flag](/components/country-flag): Directive that renders a country flag on any element from its ISO-2 or ISO-3 code.
+- [Kbd](/components/kbd): Shows a keyboard key or shortcut with the semantic kbd element.
+- [Marker](/components/marker): Inline note in a feed or conversation: a status, a system message or a labeled separator.
+- [QR Code](/components/qr-code): QR Code of a text or a link, drawn as SVG. The encoder is part of the library, so it needs no script or service.
+- [Terminal](/components/terminal): Text console: the user types commands and the app answers them, with history and a built-in clear command.
+
+## Media
+
+- [3D Viewer](/components/viewer-3d): Viewer for glTF and GLB models drawn with WebGL2: orbit camera with mouse, touch and keyboard, physically based materials lit by an environment, soft shadows, numbered points of interest, and an inspector with the model data and its node tree.
+- [Carousel](/components/carousel): Shows slides one or several at a time, with loop, fade, drag, autoplay, responsive options and thumbnails.
+- [Compare](/components/compare): Two layers on top of each other, split by a handle the user drags to compare them, such as a photo before and after an edit.
+- [Gallery](/components/gallery): Image viewer with a strip of thumbnails, arrows, autoplay and a full screen view.
+- [Image](/components/image): Image with a loading state, a fallback for errors and an optional full-screen view with zoom and pan.
+- [Image Editor](/components/image-editor): Edits an image in the browser: rotate, flip, crop and adjust its colors, with undo and redo. The result is read as a file or downloaded.
+- [Map](/components/map): Shows a place on a map from its coordinates. It embeds the page of a map service, so it needs no script, and the service can be swapped for any other, with or without an API key.
+- [PDF Viewer](/components/pdf-viewer): Shows a PDF with its own viewer: thumbnails, page navigation, zoom and rotation. The pages are drawn by the built-in engine, based on PDF.js (Apache 2.0) and loaded only when a PDF is shown; native uses the viewer of the browser instead.
+
+## Feedback
+
+- [Alert](/components/alert): Callout with a title, a description and actions, for news about a whole page or section. It shares the colors of Message, its one-line version.
+- [Badge](/components/badge): Small indicator for a number, a short status or a dot, alone or on top of another element.
+- [Block UI](/components/block-ui): Blocks a region while a task runs: the content stops responding and a mask covers it.
+- [Empty State](/components/empty-state): Message for a place with nothing to show yet, such as an empty list or a search without results, with an icon and actions.
+- [Message](/components/message): Inline message that gives feedback about a section, a form or a field.
+- [Meter Group](/components/meter-group): Shows several values of one total as segments of a single bar, with a legend.
+- [Progress Bar](/components/progress-bar): Shows how much of a process is complete, or that it is running when the amount is unknown.
+- [Progress Spinner](/components/progress-spinner): Spinning indicator for a process of unknown duration.
+- [Skeleton](/components/skeleton): Placeholder shape that holds the place of content while it loads.
+- [Tag](/components/tag): Short label that classifies or highlights content, such as a status or a category.
+- [Toast](/components/toast): Short notification that appears over the page and closes by itself. Place a single cyr-toast at the root of the app and send messages with CyrToastService.
+
+## Chat & AI
+
+- [AI Chat](/components/ai-chat): Conversation with an assistant: the chat with layout="assistant", where answers take the full width with copy, rating and regenerate actions, composed with the prompt input and the other AI components.
+- [Attachment](/components/attachment): File or image attached to a message or a form, with its upload state and actions.
+- [Bubble](/components/bubble): Framed content of a conversation: a message, a quoted reply or a suggestion, with optional reactions.
+- [Chat](/components/chat): Conversation with a message box: it groups consecutive messages of each person, keeps the newest one in view and shows who is typing.
+- [Checkpoint](/components/checkpoint): Restore point between the turns of a conversation: a line with a label and a button that goes back to that moment.
+- [Confirmation](/components/confirmation): Asks the user to approve an action of an agent before it runs; once answered it becomes a short line with the decision.
+- [Context](/components/context): How much of the context window of a model is used: a ring with the percentage that opens a card with the tokens by kind and the cost.
+- [Inline Citation](/components/inline-citation): Sentence followed by a badge with its source. Resting on the badge or focusing it opens a card with the title, the link and the quoted passage.
+- [Plan](/components/plan): Steps an agent decides before it starts, with their progress. Actions sit beside the title.
+- [Prompt Input](/components/prompt-input): Message box of an assistant: a growing text area, attached files, a slot for tools and a send button that turns into a stop button while the answer streams.
+- [Queue](/components/queue): To-do list of an agent, split into "To do" and "Completed"; the item in progress turns a spinner while the agent works.
+- [Reasoning](/components/reasoning): Thoughts of a model while it answers: it reads "Thinking…" and opens while the text streams, then closes and shows how long it took.
+- [Sources](/components/sources): "Used 3 sources" line that opens the links an answer is based on.
+- [Stack Trace](/components/stack-trace): An error and the functions it went through: it opens to show the message and the frames, and folds the frames of dependencies.
+- [Subagent](/components/subagent): Work delegated to another agent: it opens to show the task it got, its tool calls, its result and badges with the model and the tools.
+- [Suggestion](/components/suggestion): Row of ready-made prompts. When it is wider than its space it scrolls sideways and fades on the side that has more.
+- [Task](/components/task): Work an agent does step by step, when the steps are not known in advance. It opens while it runs and closes when it ends.
+- [Test Results](/components/test-results): A test run: a summary that opens the suites, and suites that open their tests. Suites with failures start open.
+- [Tool](/components/tool): A tool call of an agent from its input to its result: "Running…", "Ran…", "Failed to run…" or "Denied…". With a result it opens to show the input and the output.
+- [Trace](/components/trace): List of status lines that open to show their detail: the base of the reasoning, tool, task, plan, queue and test result components.
+
+## Utilities
+
+- [Auto Focus](/components/auto-focus): Directive that moves the focus to an element when it appears or when its binding turns true. Unlike FocusTrap, it moves the focus only once and does not keep it inside.
+- [Click Outside](/components/click-outside): Directive that emits when a press starts outside an element, for example to close a menu.
+- [Focus Trap](/components/focus-trap): Directive that keeps the keyboard focus inside an element: Tab and Shift + Tab wrap around and the focus cannot leave until it is turned off. Unlike an autofocus, which only moves the focus once, the trap keeps it inside.
+- [Hotkeys](/components/hotkeys): Keyboard shortcuts for the whole page: a directive that lives with its element and a service to register them in code. mod means Cmd on Apple systems and Ctrl elsewhere.
+- [Infinite Scroll](/components/infinite-scroll): Asks for more items when the end of a list comes near. It goes on an element after the last item.
+- [Observers](/components/observers): Directives that tell when an element enters or leaves the screen (cyrIntersection) and when its size changes (cyrResize). They do nothing on the server.
+- [Overlay](/components/overlay): Utility for floating panels: it renders a template in the body (or another container), places it next to an anchor, flips it to the other side when it does not fit, follows the anchor on scroll and resize and reports presses outside. The selects, pickers, popovers and menus of the library use it; use it for your own panels.
+- [Pipes](/components/pipes): Pipes that format dates, numbers, money and file sizes with the locale of the library, using the Intl API of the browser.
+- [Ripple](/components/ripple): Directive that draws a wave when any element is pressed, with configurable color, duration and origin. It does not appear on disabled elements or when reduced motion is requested.
+
+## Optional
+
+- [Full reference](/llms-full.txt): every component with its API, examples and accessibility notes, in one file.
