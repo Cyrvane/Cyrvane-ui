@@ -17,7 +17,8 @@ Angular component library styled with Tailwind CSS, in a pnpm monorepo.
 - Angular: standalone components, signals, `input()` / `output()` / `model()`, `host` object instead of `@HostBinding` / `@HostListener`, native control flow.
 - Accessibility is required: AXE clean and WCAG AA, with keyboard support and visible focus, in light and dark themes.
 - Visible text comes from the library's texts (`packages/ui/src/utils/i18n.ts`) and the site's translations, in English and Spanish. Docs are written in English first; the Spanish is neutral and formal (`usted`).
-- No new runtime dependencies. Do not name third-party libraries, products or services in code, docs or examples.
+- No new runtime dependencies. Do not name third-party libraries, products or services in code, docs or examples, except the approved ones: Lucide (icons), PDF.js (PDF viewer engine) and the official MCP SDK (MCP server).
+- Icons come from Lucide, first and everywhere. In the docs site, use `@lucide/angular` (`<svg lucideZap></svg>`). Library components use `<cyr-builtin-icon>`, a built-in set based on Lucide; new built-in icons take the shape of the matching Lucide icon.
 - Generated files are not edited by hand: `component-index.ts`, `component-catalog.ts`, `public/i18n/`, `mcp/docs.json`, `llms.txt` and `llms-full.txt`. Regenerate them with the scripts named in the guide.
 
 ## Commands

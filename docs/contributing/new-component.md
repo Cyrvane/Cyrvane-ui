@@ -8,7 +8,8 @@ In the examples below, the new component is `video`: slug `video`, selector `cyr
 
 - **One responsibility.** If the component overlaps an existing one, extend that one instead.
 - **No new runtime dependencies.** The library works with Angular and Tailwind CSS only (see [CONTRIBUTING.md](../../CONTRIBUTING.md#dependencies)). Prefer platform APIs (native `<dialog>`, `<video>`, `IntersectionObserver`, ...).
-- **Do not name third-party libraries, products or services** in code, comments, docs or examples, unless they are an approved dependency of the project.
+- **Do not name third-party libraries, products or services** in code, comments, docs or examples. The only exceptions are the approved ones: Lucide (icons), PDF.js (the PDF viewer engine) and the official MCP SDK (the MCP server).
+- **Icons come from Lucide.** Use it first, everywhere; see the icon notes in steps 1 and 3.2.
 - **Agree on the public API first** (inputs, outputs, slots, keyboard behavior) when the component is not trivial. It is far cheaper to change before the docs exist.
 
 ## 1. The component (`packages/ui/src/<slug>/`)
@@ -29,7 +30,7 @@ Then add `export * from './<slug>/public-api';` to [`packages/ui/src/public-api.
 - **Inputs:** boolean inputs use `{ transform: booleanAttribute }` so `<cyr-x preview />` works; numeric ones use `numberAttribute`. Accept a `class` input and merge it with `cn()` from `../utils/cn`, so consumers can extend the styles.
 - **SSR safe:** no `window` / `document` at construction time. Use `afterNextRender`, `DestroyRef` and `inject(DOCUMENT)`.
 - **Styles:** Tailwind utility classes with the theme tokens only (`bg-background`, `text-muted-foreground`, `border-border`, `ring-ring`, ...), never raw colors. Use the scale-aware utilities for spacing and text inside controls: `p-ui-*`, `gap-ui-*`, `text-ui-*`, `h-ui-control-md`, so the style presets can resize them. Animations get `motion-reduce:` fallbacks.
-- **Icons:** use `<cyr-builtin-icon icon="..." sizeClass="size-4" />` (`../icon/builtin-icon.component`). The available names are in [`icon.models.ts`](../../packages/ui/src/icon/icon.models.ts); add a new built-in icon there only if none fits.
+- **Icons:** Lucide is the icon set of the project. The library has no runtime dependency on it, so components draw their icons with `<cyr-builtin-icon icon="..." sizeClass="size-4" />` (`../icon/builtin-icon.component`), a small built-in set based on Lucide. The available names are in [`icon.models.ts`](../../packages/ui/src/icon/icon.models.ts). If none fits, add one there, taking the shape of the matching Lucide icon (24 × 24, `stroke-width="2"`, round caps and joins); draw your own only when Lucide has nothing similar.
 - **Overlays:** reuse the helpers in `../overlay` (`cyrPlaceOverlay`, `CyrOverlayRef`, `cyrHideWithAnchor`) instead of positioning panels by hand.
 - **IDs:** use a module-level counter (`let nextId = 0;` ... `cyr-video-${nextId++}`), never `Math.random`.
 - **JSDoc:** one short comment on the class and on each non-obvious input. These comments are copied into users' projects by the CLI.
@@ -126,6 +127,7 @@ Each example `id` needs a live demo whose template is identical to its `usageHtm
 
   Components with a heavy runtime are imported from their own entry, `@cyrvane/ui/<slug>/public-api`, so they stay out of the main bundle.
 
+- Icons in the docs site (demos, pages, blocks) always come from `@lucide/angular`: `<svg lucideZap></svg>` or `<svg [lucideIcon]="icon"></svg>`. Never paste SVG paths by hand or add a custom icon component.
 - Demo data and text are in English. Assets go in `apps/landing/public/` (`images/`, `files/`, ...) and must be made for the project or be free to redistribute. Never hotlink third-party media.
 - A small demo that should be centered goes in the list at the end of [`apps/landing/src/styles.css`](../../apps/landing/src/styles.css) (`app-image-basic-demo`, ...).
 
