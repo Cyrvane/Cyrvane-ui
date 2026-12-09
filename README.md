@@ -6,7 +6,7 @@ Built on signals and Tailwind CSS. Install the whole package, or copy only the c
 
 **Documentation:** [ui.cyrvane.com](https://ui.cyrvane.com)
 
-- 155 components: forms, navigation, overlays, data tables, charts (2D and 3D), media, feedback, AI chat and utilities.
+- 156 components: forms, navigation, overlays, data tables, charts (2D and 3D), media, feedback, AI chat and utilities.
 - Two ways to use them: as a package that you update, or as source code that you own.
 - Themes made of CSS variables, a dark mode and eight style presets.
 - Texts in English and Spanish, and right-to-left support.

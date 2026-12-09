@@ -7644,6 +7644,116 @@
         "tab": "Recorre los mensajes, el cuadro y el botón."
       }
     },
+    "video": {
+      "name": "Video",
+      "description": "Reproductor de video con controles propios: línea de tiempo, volumen, subtítulos, velocidad, ventana flotante y pantalla completa, todos usables con el teclado.",
+      "api": {
+        "src": "Dirección del video, o varios archivos en distintos formatos; el navegador reproduce el primero que admite.",
+        "label": "Nombre accesible del reproductor, como el título del video.",
+        "poster": "Imagen que se muestra antes de reproducir.",
+        "tracks": "Subtítulos, como archivos WebVTT.",
+        "autoplay": "Empieza a reproducir al cargar. Los navegadores solo lo permiten sin sonido, por lo que el video empieza silenciado.",
+        "loop": "Vuelve a empezar al terminar.",
+        "preload": "Cuánto carga el navegador antes de reproducir.",
+        "crossorigin": "Necesario para cargar subtítulos de otro origen.",
+        "aspectRatio": "Proporción entre ancho y alto del marco, como valor CSS.",
+        "controls": "Muestra los controles. Sin ellos, el video se reproduce solo y queda fuera del orden de tabulación.",
+        "native": "Usa los controles del navegador en lugar de los del componente.",
+        "playbackRates": "Velocidades que ofrece el menú de configuración. Una lista vacía o con una sola velocidad oculta la opción.",
+        "pictureInPicture": "Muestra el botón de ventana flotante, si el navegador lo admite.",
+        "fullscreen": "Muestra el botón de pantalla completa.",
+        "biasLighting": "Agrega iluminación ambiental: una copia desenfocada del video detrás del reproductor proyecta sus colores alrededor. El navegador decodifica el video dos veces.",
+        "biasLightingOpacity": "Intensidad de la iluminación ambiental, de 0 a 1.",
+        "biasLightingBlur": "Cuánto se extiende la iluminación ambiental: el radio de desenfoque, en píxeles.",
+        "playing": "Si el video se está reproduciendo. Cámbielo para reproducir o pausar.",
+        "muted": "Si el sonido está apagado.",
+        "volume": "Volumen, de 0 a 1.",
+        "class": "Clases que se agregan al marco.",
+        "videoClass": "Clases que se agregan al elemento de video.",
+        "theaterButton": "Muestra el botón de modo cine y activa la tecla T.",
+        "theater": "Modo cine. Enlácelo con [(theater)] y ensanche el diseño alrededor del reproductor; el reproductor limita su altura a la pantalla.",
+        "controlsGradient": "Agrega un degradado oscuro detrás de los controles. Por defecto, cada grupo de controles tiene su propio fondo.",
+        "projection": "Cómo se dibujan los cuadros. equirectangular muestra un video 360° que el usuario recorre arrastrando o con las flechas. Necesita WebGL, y un video de otro origen necesita CORS (crossorigin). native siempre muestra el cuadro plano."
+      },
+      "emitters": {
+        "timeUpdate": "Cambió la posición, en segundos, durante la reproducción o después de un salto.",
+        "ended": "El video llegó al final.",
+        "loadError": "No se pudo cargar el video.",
+        "biasLightingChange": "El usuario activó o desactivó la iluminación ambiental desde el menú de configuración.",
+        "theaterChange": "Se activó o desactivó el modo cine."
+      },
+      "methods": {
+        "play": "Empieza a reproducir. La promesa se rechaza si el navegador no lo permite.",
+        "pause": "Pausa el video.",
+        "toggle": "Reproduce o pausa.",
+        "seek": "Salta a una posición, en segundos.",
+        "toggleFullscreen": "Entra o sale de pantalla completa.",
+        "togglePictureInPicture": "Abre o cierra la ventana flotante.",
+        "toggleTheater": "Activa o desactiva el modo cine.",
+        "lookAt": "Gira la vista 360°: yaw hacia la derecha y pitch hacia arriba, en grados, y opcionalmente el campo de visión."
+      },
+      "interfaces": {
+        "CyrVideoSource": {
+          "description": "Un archivo del video.",
+          "src": "Dirección del archivo.",
+          "type": "Tipo MIME, como video/webm o video/mp4, para que el navegador omita los archivos que no puede reproducir."
+        },
+        "CyrVideoTrack": {
+          "description": "Un archivo WebVTT con subtítulos.",
+          "src": "Dirección del archivo.",
+          "srclang": "Idioma de la pista, como en o es.",
+          "label": "Nombre que ven los usuarios, como Español.",
+          "kind": "captions también describe los sonidos; subtitles traduce los diálogos. Por defecto, subtitles.",
+          "default": "Muestra esta pista desde el inicio."
+        }
+      },
+      "examples": {
+        "360": {
+          "title": "Video 360°",
+          "description": "projection=\"equirectangular\" convierte un video 360° (un cuadro 2:1 que cubre toda la esfera) en una vista que se arrastra o se mueve con las flechas. Los mismos controles, subtítulos y menú de configuración siguen funcionando."
+        },
+        "bias-lighting": {
+          "title": "Iluminación ambiental",
+          "description": "biasLighting coloca detrás del reproductor una copia desenfocada y sin sonido del video, sincronizada con él, para que sus colores se proyecten alrededor del marco. biasLightingOpacity y biasLightingBlur regulan su intensidad y su alcance."
+        },
+        "basic": {
+          "title": "Básico",
+          "description": "Haga clic en el video o use los controles. Haga clic en el tiempo para ver cuánto falta, y en el engranaje para el modo ambiente, la velocidad y los subtítulos. Los controles se ocultan durante la reproducción y vuelven con el puntero o el foco."
+        },
+        "theater": {
+          "title": "Modo cine",
+          "description": "theaterButton agrega el botón y [(theater)] permite que la página ensanche el reproductor. El reproductor solo limita su altura; el diseño alrededor depende de la página."
+        },
+        "captions": {
+          "title": "Subtítulos",
+          "description": "Elija el idioma en el menú de configuración; el botón de subtítulos los enciende y apaga y, con varias pistas, recorre cada idioma."
+        },
+        "state": {
+          "title": "Control desde afuera",
+          "description": "playing funciona en ambos sentidos, y timeUpdate informa la posición."
+        },
+        "native": {
+          "title": "Controles del navegador",
+          "description": "native conserva los mismos archivos y subtítulos con los controles del navegador."
+        }
+      },
+      "accessibility": {
+        "screenReader": "El reproductor es una región con el nombre de label y recibe el foco. Cada control es un botón con su nombre y estado; la línea de tiempo y el volumen son deslizadores que leen el tiempo y el porcentaje, y el botón del tiempo indica si muestra el tiempo restante. El engranaje abre un menú: las flechas recorren sus opciones, la flecha derecha abre una página y la izquierda vuelve, y Escape lo cierra y devuelve el foco al engranaje. Las teclas de abajo funcionan con el foco dentro del reproductor; las flechas, Inicio y Fin funcionan sobre el reproductor o sobre sus deslizadores. Con native, el navegador aporta los controles y su accesibilidad.",
+        "space": "Reproduce o pausa, con el foco en el reproductor.",
+        "k": "Reproduce o pausa.",
+        "arrowsHorizontal": "Retrocede o avanza 5 segundos. En un video 360°, gira la vista; use J y L o la línea de tiempo para moverse por el video.",
+        "jl": "Retrocede o avanza 10 segundos.",
+        "arrowsVertical": "Sube o baja el volumen. En un video 360°, mira hacia arriba o hacia abajo.",
+        "homeEnd": "Va al inicio o al final.",
+        "m": "Apaga o enciende el sonido.",
+        "c": "Enciende o apaga los subtítulos, o cambia su idioma.",
+        "f": "Entra o sale de pantalla completa.",
+        "t": "Activa o desactiva el modo cine, con theaterButton.",
+        "look": "Mira alrededor, con el foco en un video 360°.",
+        "zoom": "Acerca o aleja.",
+        "center": "Vuelve a la vista inicial."
+      }
+    },
     "image": {
       "name": "Image",
       "description": "Imagen con estado de carga, alternativa para errores y una vista a pantalla completa opcional con zoom y desplazamiento.",
@@ -7661,13 +7771,19 @@
         "lazy": "Carga el archivo cuando se acerca a la pantalla.",
         "preview": "Agrega un botón que abre la vista a pantalla completa.",
         "class": "Clases que se agregan al marco.",
-        "imageClass": "Clases que se agregan a la imagen."
+        "imageClass": "Clases que se agregan a la imagen.",
+        "projection": "equirectangular muestra una imagen 360° (una foto 2:1 de toda la esfera) que el usuario recorre arrastrando o con las flechas. Necesita WebGL; sin él, la imagen se muestra plana.",
+        "crossorigin": "Necesario para una imagen 360° de otro origen, porque WebGL solo puede leer imágenes con CORS."
       },
       "emitters": {
         "opened": "Se abrió la vista a pantalla completa.",
         "closed": "Se cerró la vista a pantalla completa."
       },
       "examples": {
+        "360": {
+          "title": "Imagen 360°",
+          "description": "projection=\"equirectangular\" convierte la imagen en una vista que se arrastra o se mueve con las flechas. Con preview, la vista a pantalla completa también gira, y sus botones acercan y alejan."
+        },
         "basic": {
           "title": "Vista previa",
           "description": "preview agrega un botón sobre la imagen; adentro, use los botones, la rueda o un doble clic para el zoom, y arrastre para moverla."
@@ -7678,11 +7794,14 @@
         }
       },
       "accessibility": {
+        "0": "Vuelve al tamaño original.",
         "screenReader": "El botón de vista previa lleva el nombre de la imagen. La vista es un diálogo modal nativo: el foco queda adentro, Escape lo cierra y el foco vuelve al botón. Más, menos y 0 cambian el zoom, y las flechas mueven una imagen ampliada.",
         "+": "Acerca, en la vista completa.",
         "-": "Aleja.",
-        "0": "Vuelve al tamaño original.",
-        "escape": "Cierra la vista completa."
+        "escape": "Cierra la vista completa.",
+        "look": "Mira alrededor, con el foco en la imagen 360° o en su vista a pantalla completa.",
+        "zoom360": "Acerca o aleja.",
+        "center": "Vuelve a la vista inicial."
       }
     },
     "image-editor": {

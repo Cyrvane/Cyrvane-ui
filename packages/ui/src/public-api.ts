@@ -134,6 +134,7 @@ export * from './sortable-list/public-api';
 export * from './viewer-3d/public-api';
 export * from './virtual-scroller/public-api';
 export * from './image/public-api';
+export * from './video/public-api';
 export * from './notification-center/public-api';
 export * from './mention/public-api';
 export * from './auto-resize/public-api';

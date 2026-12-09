@@ -56,6 +56,7 @@ export type ThumbKind =
   | 'qr'
   | 'flag'
   | 'image'
+  | 'video'
   | 'carousel'
   | 'compare'
   | 'map'

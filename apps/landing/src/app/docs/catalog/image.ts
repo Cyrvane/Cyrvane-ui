@@ -21,6 +21,8 @@ export const DOC: ComponentDoc = {
     { name: 'fit', type: `'cover' | 'contain'`, defaultValue: `'cover'`, descriptionKey: 'components.image.api.fit' },
     { name: 'lazy', type: `boolean`, defaultValue: `true`, descriptionKey: 'components.image.api.lazy' },
     { name: 'preview', type: `boolean`, defaultValue: `false`, descriptionKey: 'components.image.api.preview' },
+    { name: 'projection', type: `'flat' | 'equirectangular'`, defaultValue: `'flat'`, descriptionKey: 'components.image.api.projection' },
+    { name: 'crossorigin', type: `'anonymous' | 'use-credentials' | undefined`, defaultValue: `undefined`, descriptionKey: 'components.image.api.crossorigin' },
     { name: 'class', type: `string`, defaultValue: `''`, descriptionKey: 'components.image.api.class' },
     { name: 'imageClass', type: `string`, defaultValue: `''`, descriptionKey: 'components.image.api.imageClass' },
   ],
@@ -66,6 +68,19 @@ import { CyrImageComponent } from '@cyrvane/ui';
 export class ImageGalleryExample {}
 `,
       keyboard: [],
+    },
+    {
+      id: '360',
+      titleKey: 'components.image.examples.360.title',
+      descriptionKey: 'components.image.examples.360.description',
+      usageHtml: `<div class="w-full max-w-xl">
+  <cyr-image projection="equirectangular" src="/images/horizon-360.jpg" alt="360° view of a horizon at dusk" class="w-full" preview />
+</div>`,
+      keyboard: [
+        { key: 'ArrowLeft / ArrowRight / ArrowUp / ArrowDown', descriptionKey: 'components.image.accessibility.look' },
+        { key: '+ / -', descriptionKey: 'components.image.accessibility.zoom360' },
+        { key: '0', descriptionKey: 'components.image.accessibility.center' },
+      ],
     },
   ],
   accessibility: {

@@ -105,6 +105,36 @@ export interface CyrTexts {
     zoomOut: string;
     reset: string;
     error: string;
+    /** Kind of image read by screen readers, such as "360° image". */
+    panorama: string;
+    /** How to look around a 360° image. */
+    view360: string;
+  };
+  video: {
+    play: string;
+    pause: string;
+    replay: string;
+    mute: string;
+    unmute: string;
+    volume: string;
+    seek: string;
+    /** Current time and duration: `{0} of {1}`. */
+    timeOf: string;
+    captions: string;
+    speed: string;
+    pictureInPicture: string;
+    fullscreen: string;
+    exitFullscreen: string;
+    remainingTime: string;
+    settings: string;
+    ambientMode: string;
+    normalSpeed: string;
+    off: string;
+    theater: string;
+    exitTheater: string;
+    /** Description of a 360° video and how to look around. */
+    view360: string;
+    error: string;
   };
   notificationCenter: {
     title: string;
@@ -788,6 +818,32 @@ export const CYR_TEXTS_ES: CyrTexts = {
     zoomOut: 'Alejar',
     reset: 'Tamaño original',
     error: 'No se pudo cargar la imagen',
+    panorama: 'imagen 360°',
+    view360: 'Arrastre o use las flechas para mirar alrededor; más y menos acercan y alejan, y 0 vuelve al inicio.',
+  },
+  video: {
+    play: 'Reproducir',
+    pause: 'Pausar',
+    replay: 'Volver a reproducir',
+    mute: 'Silenciar',
+    unmute: 'Activar sonido',
+    volume: 'Volumen',
+    seek: 'Posición del video',
+    timeOf: '{0} de {1}',
+    captions: 'Subtítulos',
+    speed: 'Velocidad de reproducción',
+    pictureInPicture: 'Ventana flotante',
+    fullscreen: 'Pantalla completa',
+    exitFullscreen: 'Salir de pantalla completa',
+    remainingTime: 'Tiempo restante',
+    settings: 'Configuración',
+    ambientMode: 'Modo ambiente',
+    normalSpeed: 'Normal',
+    off: 'Desactivados',
+    theater: 'Modo cine',
+    exitTheater: 'Salir del modo cine',
+    view360: 'Video 360°. Arrastre o use las flechas para mirar alrededor; más y menos acercan y alejan, y 0 vuelve al centro.',
+    error: 'No se pudo cargar el video',
   },
   notificationCenter: {
     title: 'Notificaciones',
@@ -1372,6 +1428,32 @@ export const CYR_TEXTS_EN: CyrTexts = {
     zoomOut: 'Zoom out',
     reset: 'Reset zoom',
     error: 'The image could not be loaded',
+    panorama: '360° image',
+    view360: 'Drag or use the arrow keys to look around; plus and minus zoom, and 0 goes back to the start.',
+  },
+  video: {
+    play: 'Play',
+    pause: 'Pause',
+    replay: 'Replay',
+    mute: 'Mute',
+    unmute: 'Unmute',
+    volume: 'Volume',
+    seek: 'Video position',
+    timeOf: '{0} of {1}',
+    captions: 'Captions',
+    speed: 'Playback speed',
+    pictureInPicture: 'Picture in picture',
+    fullscreen: 'Full screen',
+    exitFullscreen: 'Exit full screen',
+    remainingTime: 'Remaining time',
+    settings: 'Settings',
+    ambientMode: 'Ambient mode',
+    normalSpeed: 'Normal',
+    off: 'Off',
+    theater: 'Theater mode',
+    exitTheater: 'Exit theater mode',
+    view360: '360° video. Drag or use the arrow keys to look around; plus and minus zoom, and 0 goes back to the center.',
+    error: 'The video could not be loaded',
   },
   notificationCenter: {
     title: 'Notifications',

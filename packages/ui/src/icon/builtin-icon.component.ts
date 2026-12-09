@@ -449,6 +449,58 @@ import { BUILTIN_ICON_KINDS, type BuiltinIconKind } from './icon.models';
             <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
           </svg>
         }
+        @case ('volume') {
+          <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5 6 9H3v6h3l5 4z" />
+            <path d="M15.5 9a4.2 4.2 0 0 1 0 6" />
+            <path d="M18.5 6.5a8 8 0 0 1 0 11" />
+          </svg>
+        }
+        @case ('volume-off') {
+          <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5 6 9H3v6h3l5 4z" />
+            <path d="m16 9.5 5 5" />
+            <path d="m21 9.5-5 5" />
+          </svg>
+        }
+        @case ('captions') {
+          <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="M7 11h3" />
+            <path d="M13 11h4" />
+            <path d="M7 15h6" />
+            <path d="M16 15h1" />
+          </svg>
+        }
+        @case ('picture-in-picture') {
+          <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5" />
+            <rect x="13" y="14" width="9" height="6" rx="1" />
+          </svg>
+        }
+        @case ('ambient') {
+          <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="7" y="8" width="10" height="8" rx="1" />
+            <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </svg>
+        }
+        @case ('gauge') {
+          <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.9 19a9 9 0 1 1 14.2 0" />
+            <path d="m12 14 4-5" />
+            <circle cx="12" cy="14" r="1.2" />
+          </svg>
+        }
+        @case ('theater') {
+          <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="6" width="20" height="12" rx="2" />
+          </svg>
+        }
+        @case ('theater-exit') {
+          <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="8" width="14" height="8" rx="1.5" />
+          </svg>
+        }
       }
     }
   `,

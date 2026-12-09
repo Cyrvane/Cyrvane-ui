@@ -154,6 +154,7 @@ import { DOC as treeSelectDoc } from './catalog/tree-select';
 import { DOC as treeTableDoc } from './catalog/tree-table';
 import { DOC as treeDoc } from './catalog/tree';
 import { DOC as treemapChartDoc } from './catalog/treemap-chart';
+import { DOC as videoDoc } from './catalog/video';
 import { DOC as viewer3dDoc } from './catalog/viewer-3d';
 import { DOC as virtualScrollerDoc } from './catalog/virtual-scroller';
 import { DOC as waterfallChartDoc } from './catalog/waterfall-chart';
@@ -315,6 +316,7 @@ export const COMPONENT_DOCS: readonly ComponentDoc[] = [
   treeTableDoc,
   treeDoc,
   treemapChartDoc,
+  videoDoc,
   viewer3dDoc,
   virtualScrollerDoc,
   waterfallChartDoc,

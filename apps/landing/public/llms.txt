@@ -165,6 +165,7 @@ Components are standalone and use signals. Import them from `@cyrvane/ui` (or fr
 - [Image Editor](/components/image-editor): Edits an image in the browser: rotate, flip, crop and adjust its colors, with undo and redo. The result is read as a file or downloaded.
 - [Map](/components/map): Shows a place on a map from its coordinates. It embeds the page of a map service, so it needs no script, and the service can be swapped for any other, with or without an API key.
 - [PDF Viewer](/components/pdf-viewer): Shows a PDF with its own viewer: thumbnails, page navigation, zoom and rotation. The pages are drawn by the built-in engine, based on PDF.js (Apache 2.0) and loaded only when a PDF is shown; native uses the viewer of the browser instead.
+- [Video](/components/video): Video player with its own controls: timeline, volume, captions, playback speed, picture in picture and full screen, all usable with the keyboard.
 
 ## Feedback
 

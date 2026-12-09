@@ -361,6 +361,12 @@ import { thumbKind } from './component-thumb';
           <circle class="a2" cx="158" cy="52" r="10" />
           <path class="area" d="M44 112l40-40 30 28 22-18 60 42H44z" />
         }
+        @case ('video') {
+          <rect class="o" x="44" y="26" width="152" height="98" rx="1.5" />
+          <path class="k" d="M110 58v26l22-13z" />
+          <path class="s" d="M56 112h128" />
+          <path class="a2" d="M56 110.5h52v3H56z" />
+        }
         @case ('carousel') {
           <rect class="a" x="22" y="38" width="40" height="72" rx="1.5" />
           <rect class="o" x="70" y="30" width="100" height="88" rx="1.5" />

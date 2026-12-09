@@ -4,6 +4,9 @@ import {
   CyrButtonComponent,
   CyrHotkeyDirective,
   CyrImageComponent,
+  CyrVideoComponent,
+  CyrSliderComponent,
+  type CyrVideoTrack,
   CyrKbdComponent,
   CyrNotificationCenterComponent,
   CyrSortableListComponent,
@@ -241,13 +244,27 @@ export class ImageBasicDemo {}
 export class ImageGalleryDemo {}
 
 @Component({
+  selector: 'app-image-360-demo',
+  imports: [CyrImageComponent],
+  template: `
+    <div class="w-full max-w-xl">
+      <cyr-image projection="equirectangular" src="/images/horizon-360.jpg" alt="360° view of a horizon at dusk" class="w-full" preview />
+    </div>
+  `,
+})
+export class Image360Demo {}
+
+@Component({
   selector: 'app-image-demo',
-  imports: [ImageBasicDemo, ImageGalleryDemo],
+  imports: [ImageBasicDemo, ImageGalleryDemo, Image360Demo],
   host: { class: 'block w-full' },
   template: `
     @switch (example()) {
       @case ('gallery') {
         <app-image-gallery-demo />
+      }
+      @case ('360') {
+        <app-image-360-demo />
       }
       @default {
         <app-image-basic-demo />
@@ -256,6 +273,140 @@ export class ImageGalleryDemo {}
   `,
 })
 export class ImageDemoComponent {
+  readonly example = input('preview');
+}
+
+@Component({
+  selector: 'app-video-basic-demo',
+  imports: [CyrVideoComponent],
+  template: `
+    <div class="w-full max-w-xl">
+      <cyr-video src="/videos/dusk.webm" poster="/videos/dusk-poster.jpg" label="Dusk over the hills" />
+    </div>
+  `,
+})
+export class VideoBasicDemo {}
+
+@Component({
+  selector: 'app-video-bias-lighting-demo',
+  imports: [CyrVideoComponent, CyrSliderComponent],
+  template: `
+    <div class="flex w-full max-w-xl flex-col gap-4">
+      <div class="p-6">
+        <cyr-video biasLighting [biasLightingOpacity]="glowOpacity()" [biasLightingBlur]="glowBlur()" src="/videos/dusk.webm" poster="/videos/dusk-poster.jpg" label="Dusk over the hills, with bias lighting" />
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <cyr-slider [(value)]="glowOpacity" label="Glow strength" [min]="0" [max]="1" [step]="0.05" />
+        <cyr-slider [(value)]="glowBlur" label="Glow spread" [min]="16" [max]="128" [step]="8" />
+      </div>
+    </div>
+  `,
+})
+export class VideoBiasLightingDemo {
+  readonly glowOpacity = signal(0.7);
+  readonly glowBlur = signal(64);
+}
+
+@Component({
+  selector: 'app-video-theater-demo',
+  imports: [CyrVideoComponent],
+  template: `
+    <div class="w-full transition-[max-width] duration-300 motion-reduce:transition-none" [class.max-w-xl]="!theater()">
+      <cyr-video theaterButton [(theater)]="theater" src="/videos/dusk.webm" poster="/videos/dusk-poster.jpg" label="Dusk over the hills, with theater mode" />
+    </div>
+  `,
+})
+export class VideoTheaterDemo {
+  readonly theater = signal(false);
+}
+
+@Component({
+  selector: 'app-video-360-demo',
+  imports: [CyrVideoComponent],
+  template: `
+    <div class="w-full max-w-xl">
+      <cyr-video projection="equirectangular" src="/videos/horizon-360.webm" poster="/videos/horizon-360-poster.jpg" label="360° view of a horizon at dusk" />
+    </div>
+  `,
+})
+export class Video360Demo {}
+
+@Component({
+  selector: 'app-video-captions-demo',
+  imports: [CyrVideoComponent],
+  template: `
+    <div class="w-full max-w-xl">
+      <cyr-video src="/videos/dusk.webm" poster="/videos/dusk-poster.jpg" label="Dusk over the hills, with captions" [tracks]="tracks" />
+    </div>
+  `,
+})
+export class VideoCaptionsDemo {
+  readonly tracks: CyrVideoTrack[] = [
+    { src: '/videos/dusk.en.vtt', srclang: 'en', label: 'English', kind: 'captions', default: true },
+    { src: '/videos/dusk.es.vtt', srclang: 'es', label: 'Español', kind: 'captions' },
+  ];
+}
+
+@Component({
+  selector: 'app-video-state-demo',
+  imports: [CyrVideoComponent, CyrButtonComponent],
+  template: `
+    <div class="flex w-full max-w-xl flex-col gap-3">
+      <cyr-video src="/videos/dusk.webm" poster="/videos/dusk-poster.jpg" label="Dusk over the hills, controlled from outside" [(playing)]="videoPlaying" (timeUpdate)="videoTime.set($event)" />
+      <div class="flex items-center gap-3">
+        <cyr-button [label]="videoPlaying() ? 'Pause' : 'Play'" outlined (click)="videoPlaying.set(!videoPlaying())" />
+        <span class="text-sm text-muted-foreground">Position: {{ videoTime().toFixed(1) }} s</span>
+      </div>
+    </div>
+  `,
+})
+export class VideoStateDemo {
+  readonly videoPlaying = signal(false);
+  readonly videoTime = signal(0);
+}
+
+@Component({
+  selector: 'app-video-native-demo',
+  imports: [CyrVideoComponent],
+  template: `
+    <div class="w-full max-w-xl">
+      <cyr-video native src="/videos/dusk.webm" poster="/videos/dusk-poster.jpg" label="Dusk over the hills, with the browser controls" />
+    </div>
+  `,
+})
+export class VideoNativeDemo {}
+
+@Component({
+  selector: 'app-video-demo',
+  imports: [VideoBasicDemo, VideoBiasLightingDemo, VideoTheaterDemo, Video360Demo, VideoCaptionsDemo, VideoStateDemo, VideoNativeDemo],
+  host: { class: 'block w-full' },
+  template: `
+    @switch (example()) {
+      @case ('bias-lighting') {
+        <app-video-bias-lighting-demo />
+      }
+      @case ('theater') {
+        <app-video-theater-demo />
+      }
+      @case ('360') {
+        <app-video-360-demo />
+      }
+      @case ('captions') {
+        <app-video-captions-demo />
+      }
+      @case ('state') {
+        <app-video-state-demo />
+      }
+      @case ('native') {
+        <app-video-native-demo />
+      }
+      @default {
+        <app-video-basic-demo />
+      }
+    }
+  `,
+})
+export class VideoDemoComponent {
   readonly example = input('preview');
 }
 

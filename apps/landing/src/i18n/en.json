@@ -7644,6 +7644,116 @@
         "tab": "Moves between the messages, the box and the button."
       }
     },
+    "video": {
+      "name": "Video",
+      "description": "Video player with its own controls: timeline, volume, captions, playback speed, picture in picture and full screen, all usable with the keyboard.",
+      "api": {
+        "src": "Address of the video, or several files in different formats; the browser plays the first one it supports.",
+        "label": "Accessible name of the player, such as the title of the video.",
+        "poster": "Image shown before the video plays.",
+        "tracks": "Subtitles or captions, as WebVTT files.",
+        "autoplay": "Starts playing on load. Browsers allow it only without sound, so the video starts muted.",
+        "loop": "Starts again when it ends.",
+        "preload": "How much the browser loads before the video plays.",
+        "crossorigin": "Needed to load tracks from another origin.",
+        "aspectRatio": "Width-to-height ratio of the frame, as a CSS value.",
+        "controls": "Shows the controls. Without them, the video plays alone and is left out of the tab order.",
+        "native": "Uses the controls of the browser instead of the ones of the component.",
+        "playbackRates": "Speeds offered in the settings menu. An empty list or a single speed hides the option.",
+        "pictureInPicture": "Shows the picture in picture button, where the browser supports it.",
+        "fullscreen": "Shows the full screen button.",
+        "biasLighting": "Adds bias lighting: a blurred copy of the video behind the player spills its colors around it. The browser decodes the video twice.",
+        "biasLightingOpacity": "Strength of the bias lighting, from 0 to 1.",
+        "biasLightingBlur": "How far the bias lighting spreads: the blur radius, in pixels.",
+        "playing": "Whether the video is playing. Set it to play or pause.",
+        "muted": "Whether the sound is off.",
+        "volume": "Volume, from 0 to 1.",
+        "class": "Classes added to the frame.",
+        "videoClass": "Classes added to the video element.",
+        "theaterButton": "Shows the theater mode button and turns on the T key.",
+        "theater": "Theater mode. Bind it with [(theater)] and widen the layout around the player; the player limits its height to the screen.",
+        "controlsGradient": "Adds a dark gradient behind the controls. By default, each group of controls has its own background.",
+        "projection": "How the frames are drawn. equirectangular shows a 360° video that the user looks around by dragging or with the arrow keys. It needs WebGL, and a video from another origin needs CORS (crossorigin). native always shows the flat frame."
+      },
+      "emitters": {
+        "timeUpdate": "The position changed, in seconds, while playing or after a seek.",
+        "ended": "The video reached the end.",
+        "loadError": "The video could not be loaded.",
+        "biasLightingChange": "The user turned bias lighting on or off from the settings menu.",
+        "theaterChange": "Theater mode turned on or off."
+      },
+      "methods": {
+        "play": "Starts playing. The promise is rejected if the browser does not allow it.",
+        "pause": "Pauses the video.",
+        "toggle": "Plays or pauses.",
+        "seek": "Moves to a position, in seconds.",
+        "toggleFullscreen": "Enters or leaves full screen.",
+        "togglePictureInPicture": "Opens or closes the floating window.",
+        "toggleTheater": "Turns theater mode on or off.",
+        "lookAt": "Turns the 360° view: yaw to the right and pitch up, in degrees, and optionally the field of view."
+      },
+      "interfaces": {
+        "CyrVideoSource": {
+          "description": "One file of the video.",
+          "src": "Address of the file.",
+          "type": "MIME type, such as video/webm or video/mp4, so the browser skips files it cannot play."
+        },
+        "CyrVideoTrack": {
+          "description": "A WebVTT file with subtitles or captions.",
+          "src": "Address of the file.",
+          "srclang": "Language of the track, such as en or es.",
+          "label": "Name shown to users, such as English.",
+          "kind": "captions also describe sounds; subtitles translate the dialogue. By default, subtitles.",
+          "default": "Shows this track from the start."
+        }
+      },
+      "examples": {
+        "360": {
+          "title": "360° video",
+          "description": "projection=\"equirectangular\" turns a 360° video (a 2:1 frame that covers the whole sphere) into a view you can drag or move with the arrow keys. The same controls, captions and settings menu keep working."
+        },
+        "bias-lighting": {
+          "title": "Bias lighting",
+          "description": "biasLighting places a blurred, muted copy of the video behind the player, in sync with it, so its colors glow around the frame. biasLightingOpacity and biasLightingBlur set its strength and spread."
+        },
+        "basic": {
+          "title": "Basic",
+          "description": "Click the video or use the controls. Click the time to see what is left, and the gear for ambient mode, speed and captions. The controls hide while the video plays and come back with the pointer or the focus."
+        },
+        "theater": {
+          "title": "Theater mode",
+          "description": "theaterButton adds the button, and [(theater)] lets the page widen the player. The player only limits its height; the layout around it is up to the page."
+        },
+        "captions": {
+          "title": "Captions",
+          "description": "Choose the language in the settings menu; the captions button turns them on and off and, with several tracks, goes through each language."
+        },
+        "state": {
+          "title": "Controlled from outside",
+          "description": "playing works in both directions, and timeUpdate reports the position."
+        },
+        "native": {
+          "title": "Browser controls",
+          "description": "native keeps the same sources and tracks with the controls of the browser."
+        }
+      },
+      "accessibility": {
+        "screenReader": "The player is a region named after label, and it takes the focus. Each control is a button with its name and state; the timeline and the volume are sliders that read the time and the percentage, and the time button says whether it shows the remaining time. The gear opens a menu: the arrows move through its items, the right arrow opens a page and the left arrow goes back, and Escape closes it and returns the focus to the gear. The keys below work while the focus is in the player; the arrows, Home and End work on the player itself or on its sliders. With native, the browser provides the controls and their accessibility.",
+        "space": "Plays or pauses, with the focus on the player.",
+        "k": "Plays or pauses.",
+        "arrowsHorizontal": "Goes back or forward 5 seconds. In a 360° video, turns the view; use J and L or the timeline to move through the video.",
+        "jl": "Goes back or forward 10 seconds.",
+        "arrowsVertical": "Turns the volume up or down. In a 360° video, looks up or down.",
+        "homeEnd": "Goes to the start or the end.",
+        "m": "Turns the sound off or on.",
+        "c": "Turns the captions on or off, or changes their language.",
+        "f": "Enters or leaves full screen.",
+        "t": "Turns theater mode on or off, with theaterButton.",
+        "look": "Looks around, with the focus on a 360° video.",
+        "zoom": "Zooms in or out.",
+        "center": "Goes back to the starting view."
+      }
+    },
     "image": {
       "name": "Image",
       "description": "Image with a loading state, a fallback for errors and an optional full-screen view with zoom and pan.",
@@ -7661,13 +7771,19 @@
         "lazy": "Loads the file when it gets close to the screen.",
         "preview": "Adds a button that opens the full-screen view.",
         "class": "Classes added to the frame.",
-        "imageClass": "Classes added to the image."
+        "imageClass": "Classes added to the image.",
+        "projection": "equirectangular shows a 360° image (a 2:1 picture of the whole sphere) that the user looks around by dragging or with the arrow keys. It needs WebGL; without it, the image shows flat.",
+        "crossorigin": "Needed for a 360° image from another origin, since WebGL can only read images with CORS."
       },
       "emitters": {
         "opened": "The full-screen view opened.",
         "closed": "The full-screen view closed."
       },
       "examples": {
+        "360": {
+          "title": "360° image",
+          "description": "projection=\"equirectangular\" turns the image into a view you can drag or move with the arrow keys. With preview, the full-screen view turns too, and its buttons zoom."
+        },
         "basic": {
           "title": "Preview",
           "description": "preview adds a button on the image; inside, zoom with the buttons, the wheel or a double click, and drag to move."
@@ -7678,11 +7794,14 @@
         }
       },
       "accessibility": {
+        "0": "Goes back to the original size.",
         "screenReader": "The preview button is named after the image. The view is a native modal dialog: the focus stays inside, Escape closes it and the focus goes back to the button. Plus, minus and 0 change the zoom, and the arrows move a zoomed image.",
         "+": "Zooms in, in the full-screen view.",
         "-": "Zooms out.",
-        "0": "Goes back to the original size.",
-        "escape": "Closes the full-screen view."
+        "escape": "Closes the full-screen view.",
+        "look": "Looks around, with the focus on the 360° image or in its full-screen view.",
+        "zoom360": "Zooms in or out.",
+        "center": "Goes back to the starting view."
       }
     },
     "image-editor": {

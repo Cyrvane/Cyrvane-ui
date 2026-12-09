@@ -66,7 +66,15 @@ export type BuiltinIconKind =
   | 'book-open'
   | 'history'
   | 'bookmark'
-  | 'bell';
+  | 'bell'
+  | 'volume'
+  | 'volume-off'
+  | 'captions'
+  | 'picture-in-picture'
+  | 'ambient'
+  | 'gauge'
+  | 'theater'
+  | 'theater-exit';
 
 export const BUILTIN_ICON_KINDS: readonly BuiltinIconKind[] = [
   'check',
@@ -137,4 +145,12 @@ export const BUILTIN_ICON_KINDS: readonly BuiltinIconKind[] = [
   'history',
   'bookmark',
   'bell',
+  'volume',
+  'volume-off',
+  'captions',
+  'picture-in-picture',
+  'ambient',
+  'gauge',
+  'theater',
+  'theater-exit',
 ];

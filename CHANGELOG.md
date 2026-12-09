@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Video component (`cyr-video`): a player with its own controls for the timeline, volume, picture in picture, theater mode and full screen, a settings menu for ambient mode (bias lighting), playback speed and captions, and 360° videos, all usable with the keyboard.
+- 360° images in `cyr-image` with `projection="equirectangular"`, inline and in the full-screen view.
+
 ## [0.1.0] - 2026-12-09
 
 First public version.

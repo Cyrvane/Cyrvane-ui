@@ -50,6 +50,7 @@ import {
   TabNavDemoComponent,
   SortableListDemoComponent,
   ImageDemoComponent,
+  VideoDemoComponent,
   NotificationCenterDemoComponent,
   MegaMenuCustomDemo,
 } from './medium-demo.component';
@@ -311,6 +312,7 @@ interface CascadeDemoOption {
     TabNavDemoComponent,
     SortableListDemoComponent,
     ImageDemoComponent,
+    VideoDemoComponent,
     NotificationCenterDemoComponent,
       AlertDemoComponent,
     CountdownDemoComponent,
@@ -6478,6 +6480,13 @@ interface CascadeDemoOption {
         @case ('image') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-image-demo [example]="example()" />
+          } @placeholder {
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
+          }
+        }
+        @case ('video') {
+          @defer (on viewport; prefetch on idle; hydrate on viewport) {
+            <app-video-demo [example]="example()" />
           } @placeholder {
             <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }

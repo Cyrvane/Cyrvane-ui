@@ -925,6 +925,12 @@
         "chart"
       ]
     },
+    "video": {
+      "description": "Video player with its own controls: timeline, volume, captions, playback speed, picture in picture and full screen, all usable with the keyboard.",
+      "dependencies": [
+        "icon"
+      ]
+    },
     "viewer-3d": {
       "description": "Viewer for glTF and GLB models drawn with WebGL2.",
       "dependencies": [

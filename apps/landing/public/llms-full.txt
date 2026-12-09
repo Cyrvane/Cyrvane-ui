@@ -4590,6 +4590,8 @@ import { CyrImageComponent } from '@cyrvane/ui';
 | `fit` | `'cover' \| 'contain'` | 'cover' | How the image fills the frame. |
 | `lazy` | `boolean` | true | Loads the file when it gets close to the screen. |
 | `preview` | `boolean` | false | Adds a button that opens the full-screen view. |
+| `projection` | `'flat' \| 'equirectangular'` | 'flat' | equirectangular shows a 360° image (a 2:1 picture of the whole sphere) that the user looks around by dragging or with the arrow keys. It needs WebGL; without it, the image shows flat. |
+| `crossorigin` | `'anonymous' \| 'use-credentials' \| undefined` | undefined | Needed for a 360° image from another origin, since WebGL can only read images with CORS. |
 | `class` | `string` | '' | Classes added to the frame. |
 | `imageClass` | `string` | '' | Classes added to the image. |
 
@@ -4606,6 +4608,7 @@ Full code with get_example.
 
 - `basic`: Preview. preview adds a button on the image; inside, zoom with the buttons, the wheel or a double click, and drag to move.
 - `gallery`: Gallery and error. Each image keeps its frame while loading; a file that fails shows a notice.
+- `360`: 360° image. projection="equirectangular" turns the image into a view you can drag or move with the arrow keys. With preview, the full-screen view turns too, and its buttons zoom.
 
 ## Accessibility
 
@@ -12518,6 +12521,126 @@ The chart is a figure with its title as caption. The drawing is a focusable grou
 | End | Moves to the last rectangle. |
 | Enter | Emits itemClick for the active rectangle. |
 | Escape | Hides the tooltip. |
+
+---
+
+# Video
+
+Video player with its own controls: timeline, volume, captions, playback speed, picture in picture and full screen, all usable with the keyboard.
+
+Selector: `cyr-video`. Category: media. CLI: `npx @cyrvane/ui add video`.
+
+```ts
+import { CyrVideoComponent } from '@cyrvane/ui';
+```
+
+```html
+<cyr-video src="/videos/intro.webm" poster="/videos/intro.jpg" label="Product tour" />
+```
+
+## Inputs
+
+| Name | Type | Default | Description |
+| --- | --- | --- | --- |
+| `src` | `string \| CyrVideoSource[]` | — | Address of the video, or several files in different formats; the browser plays the first one it supports. |
+| `label` | `string` | — | Accessible name of the player, such as the title of the video. |
+| `poster` | `string \| undefined` | undefined | Image shown before the video plays. |
+| `tracks` | `CyrVideoTrack[]` | [] | Subtitles or captions, as WebVTT files. |
+| `autoplay` | `boolean` | false | Starts playing on load. Browsers allow it only without sound, so the video starts muted. |
+| `loop` | `boolean` | false | Starts again when it ends. |
+| `preload` | `'none' \| 'metadata' \| 'auto'` | 'metadata' | How much the browser loads before the video plays. |
+| `crossorigin` | `'anonymous' \| 'use-credentials' \| undefined` | undefined | Needed to load tracks from another origin. |
+| `aspectRatio` | `string` | '16 / 9' | Width-to-height ratio of the frame, as a CSS value. |
+| `controls` | `boolean` | true | Shows the controls. Without them, the video plays alone and is left out of the tab order. |
+| `native` | `boolean` | false | Uses the controls of the browser instead of the ones of the component. |
+| `playbackRates` | `number[]` | [0.5, 1, 1.25, 1.5, 2] | Speeds offered in the settings menu. An empty list or a single speed hides the option. |
+| `pictureInPicture` | `boolean` | true | Shows the picture in picture button, where the browser supports it. |
+| `fullscreen` | `boolean` | true | Shows the full screen button. |
+| `biasLighting` | `boolean` | false | Adds bias lighting: a blurred copy of the video behind the player spills its colors around it. The browser decodes the video twice. |
+| `biasLightingOpacity` | `number` | 0.7 | Strength of the bias lighting, from 0 to 1. |
+| `biasLightingBlur` | `number` | 64 | How far the bias lighting spreads: the blur radius, in pixels. |
+| `theaterButton` | `boolean` | false | Shows the theater mode button and turns on the T key. |
+| `theater` | `boolean` | false | Theater mode. Bind it with [(theater)] and widen the layout around the player; the player limits its height to the screen. |
+| `projection` | `'flat' \| 'equirectangular'` | 'flat' | How the frames are drawn. equirectangular shows a 360° video that the user looks around by dragging or with the arrow keys. It needs WebGL, and a video from another origin needs CORS (crossorigin). native always shows the flat frame. |
+| `controlsGradient` | `boolean` | false | Adds a dark gradient behind the controls. By default, each group of controls has its own background. |
+| `playing` | `boolean (model)` | false | Whether the video is playing. Set it to play or pause. |
+| `muted` | `boolean (model)` | false | Whether the sound is off. |
+| `volume` | `number (model)` | 1 | Volume, from 0 to 1. |
+| `class` | `string` | '' | Classes added to the frame. |
+| `videoClass` | `string` | '' | Classes added to the video element. |
+
+## Outputs
+
+| Name | Parameters | Description |
+| --- | --- | --- |
+| `timeUpdate` | `number` | The position changed, in seconds, while playing or after a seek. |
+| `ended` | `void` | The video reached the end. |
+| `loadError` | `MediaError \| null` | The video could not be loaded. |
+| `biasLightingChange` | `boolean` | The user turned bias lighting on or off from the settings menu. |
+| `theaterChange` | `boolean` | Theater mode turned on or off. |
+
+## Methods
+
+| Name | Parameters | Description |
+| --- | --- | --- |
+| `play` | `(): Promise<void>` | Starts playing. The promise is rejected if the browser does not allow it. |
+| `pause` | `(): void` | Pauses the video. |
+| `toggle` | `(): void` | Plays or pauses. |
+| `seek` | `(seconds: number): void` | Moves to a position, in seconds. |
+| `toggleFullscreen` | `(): void` | Enters or leaves full screen. |
+| `togglePictureInPicture` | `(): void` | Opens or closes the floating window. |
+| `toggleTheater` | `(): void` | Turns theater mode on or off. |
+| `lookAt` | `(yaw: number, pitch: number, fov?: number): void` | Turns the 360° view: yaw to the right and pitch up, in degrees, and optionally the field of view. |
+
+## CyrVideoSource
+
+One file of the video.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `src` | `string` | Address of the file. |
+| `type` | `string \| undefined` | MIME type, such as video/webm or video/mp4, so the browser skips files it cannot play. |
+
+## CyrVideoTrack
+
+A WebVTT file with subtitles or captions.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `src` | `string` | Address of the file. |
+| `srclang` | `string` | Language of the track, such as en or es. |
+| `label` | `string` | Name shown to users, such as English. |
+| `kind` | `'subtitles' \| 'captions' \| undefined` | captions also describe sounds; subtitles translate the dialogue. By default, subtitles. |
+| `default` | `boolean \| undefined` | Shows this track from the start. |
+
+## Examples
+
+Full code with get_example.
+
+- `basic`: Basic. Click the video or use the controls. Click the time to see what is left, and the gear for ambient mode, speed and captions. The controls hide while the video plays and come back with the pointer or the focus.
+- `bias-lighting`: Bias lighting. biasLighting places a blurred, muted copy of the video behind the player, in sync with it, so its colors glow around the frame. biasLightingOpacity and biasLightingBlur set its strength and spread.
+- `theater`: Theater mode. theaterButton adds the button, and [(theater)] lets the page widen the player. The player only limits its height; the layout around it is up to the page.
+- `360`: 360° video. projection="equirectangular" turns a 360° video (a 2:1 frame that covers the whole sphere) into a view you can drag or move with the arrow keys. The same controls, captions and settings menu keep working.
+- `captions`: Captions. Choose the language in the settings menu; the captions button turns them on and off and, with several tracks, goes through each language.
+- `state`: Controlled from outside. playing works in both directions, and timeUpdate reports the position.
+- `native`: Browser controls. native keeps the same sources and tracks with the controls of the browser.
+
+## Accessibility
+
+The player is a region named after label, and it takes the focus. Each control is a button with its name and state; the timeline and the volume are sliders that read the time and the percentage, and the time button says whether it shows the remaining time. The gear opens a menu: the arrows move through its items, the right arrow opens a page and the left arrow goes back, and Escape closes it and returns the focus to the gear. The keys below work while the focus is in the player; the arrows, Home and End work on the player itself or on its sliders. With native, the browser provides the controls and their accessibility.
+
+| Key | Action |
+| --- | --- |
+| Space | Plays or pauses, with the focus on the player. |
+| K | Plays or pauses. |
+| ArrowLeft / ArrowRight | Goes back or forward 5 seconds. In a 360° video, turns the view; use J and L or the timeline to move through the video. |
+| J / L | Goes back or forward 10 seconds. |
+| ArrowUp / ArrowDown | Turns the volume up or down. In a 360° video, looks up or down. |
+| Home / End | Goes to the start or the end. |
+| M | Turns the sound off or on. |
+| C | Turns the captions on or off, or changes their language. |
+| F | Enters or leaves full screen. |
+| T | Turns theater mode on or off, with theaterButton. |
 
 ---
 
