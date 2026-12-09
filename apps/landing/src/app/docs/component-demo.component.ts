@@ -549,7 +549,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('autocomplete') {
@@ -720,7 +720,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('avatar') {
@@ -777,7 +777,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('badge') {
@@ -835,7 +835,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('breadcrumb') {
@@ -873,7 +873,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('button') {
@@ -1082,7 +1082,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('carousel') {
@@ -1225,7 +1225,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('checkbox') {
@@ -1304,7 +1304,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('chip') {
@@ -1360,7 +1360,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('confirm-dialog') {
@@ -1472,7 +1472,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('confirm-popup') {
@@ -1506,7 +1506,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('context-menu') {
@@ -1541,7 +1541,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('datepicker') {
@@ -1665,7 +1665,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('dialog') {
@@ -1729,7 +1729,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('divider') {
@@ -1783,7 +1783,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('file-upload') {
@@ -1840,7 +1840,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('input-number') {
@@ -1929,7 +1929,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('input-otp') {
@@ -2007,7 +2007,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('input-password') {
@@ -2104,7 +2104,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('input-text') {
@@ -2183,7 +2183,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('focus-trap') {
@@ -2216,7 +2216,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('auto-focus') {
@@ -2245,7 +2245,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('menu') {
@@ -2282,7 +2282,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('message') {
@@ -2344,7 +2344,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('paginator') {
@@ -2439,7 +2439,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('pdf-viewer') {
@@ -2475,7 +2475,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('pick-list') {
@@ -2552,7 +2552,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('popover') {
@@ -2598,7 +2598,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('progress-bar') {
@@ -2643,7 +2643,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('progress-spinner') {
@@ -2669,7 +2669,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('radio-button') {
@@ -2748,7 +2748,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('scroll-top') {
@@ -2786,7 +2786,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('select') {
@@ -2886,7 +2886,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('select-button') {
@@ -2934,7 +2934,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('skeleton') {
@@ -2990,7 +2990,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('split-button') {
@@ -3080,7 +3080,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('stepper') {
@@ -3132,7 +3132,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('table') {
@@ -3300,7 +3300,7 @@ interface CascadeDemoOption {
               }
             </div>
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('tabs') {
@@ -3410,7 +3410,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('kbd') {
@@ -3437,7 +3437,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('inplace') {
@@ -3479,7 +3479,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('meter-group') {
@@ -3518,7 +3518,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('block-ui') {
@@ -3573,7 +3573,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('timeline') {
@@ -3664,7 +3664,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('copy') {
@@ -3693,7 +3693,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('code-block') {
@@ -3756,7 +3756,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('bubble') {
@@ -3817,7 +3817,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('attachment') {
@@ -3886,7 +3886,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('resizable') {
@@ -3954,7 +3954,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('speed-dial') {
@@ -4072,7 +4072,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('marker') {
@@ -4100,7 +4100,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('drawer') {
@@ -4186,7 +4186,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('sidebar') {
@@ -4519,7 +4519,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('tiered-menu') {
@@ -4550,7 +4550,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('menubar') {
@@ -4576,7 +4576,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('mega-menu') {
@@ -4586,7 +4586,7 @@ interface CascadeDemoOption {
                 @defer (on viewport; prefetch on idle; hydrate on viewport) {
                   <app-mega-menu-custom-demo />
                 } @placeholder {
-                  <div class="min-h-40 w-full" aria-hidden="true"></div>
+                  <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
                 }
               }
               @case ('hover') {
@@ -4601,7 +4601,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('dock') {
@@ -4629,7 +4629,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('command-menu') {
@@ -4660,7 +4660,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('order-list') {
@@ -4693,7 +4693,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('organization-chart') {
@@ -4727,7 +4727,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('tree-table') {
@@ -4841,7 +4841,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('gallery') {
@@ -4869,7 +4869,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('compare') {
@@ -4905,7 +4905,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('terminal') {
@@ -4923,7 +4923,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('chat') {
@@ -4946,7 +4946,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('image-editor') {
@@ -4964,7 +4964,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('tag') {
@@ -5010,7 +5010,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('textarea') {
@@ -5061,7 +5061,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('text-editor') {
@@ -5097,7 +5097,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('toast') {
@@ -5147,7 +5147,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('toggle-button') {
@@ -5191,7 +5191,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('toggle-switch') {
@@ -5231,7 +5231,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('cascade-select') {
@@ -5354,7 +5354,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('input-color') {
@@ -5401,7 +5401,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('input-group') {
@@ -5525,7 +5525,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('input-mask') {
@@ -5585,7 +5585,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('input-tags') {
@@ -5648,7 +5648,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('country-flag') {
@@ -5685,7 +5685,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('key-filter') {
@@ -5722,7 +5722,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('knob') {
@@ -5754,7 +5754,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('listbox') {
@@ -5802,7 +5802,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('multi-select') {
@@ -5875,7 +5875,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('signature-pad') {
@@ -5914,7 +5914,7 @@ interface CascadeDemoOption {
               }
             </div>
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('rating') {
@@ -5956,7 +5956,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('slider') {
@@ -5991,7 +5991,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('tree-select') {
@@ -6061,7 +6061,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('toolbar') {
@@ -6118,7 +6118,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('tooltip') {
@@ -6235,7 +6235,7 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('tree') {
@@ -6288,350 +6288,350 @@ interface CascadeDemoOption {
               }
             }
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('overlay') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-overlay-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('card') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-card-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('panel') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-panel-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('fieldset') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-fieldset-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('collapsible') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-collapsible-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('click-outside') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-click-outside-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('scroll-area') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-scroll-area-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('aspect-ratio') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-aspect-ratio-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('empty-state') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-empty-state-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('description-list') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-description-list-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('stat-card') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-stat-card-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('alert') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-alert-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('countdown') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-countdown-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('counting-number') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-counting-number-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('qr-code') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-qr-code-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('infinite-scroll') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-infinite-scroll-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('observers') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-observers-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('pipes') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-pipes-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('hotkeys') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-hotkeys-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('table-of-contents') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-table-of-contents-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('tab-nav') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-tab-nav-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('sortable-list') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-sortable-list-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('image') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-image-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('notification-center') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-notification-center-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('mention') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-mention-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('virtual-scroller') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-virtual-scroller-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('viewer-3d') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-viewer-3d-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('ripple') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-ripple-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('line-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-line-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('range-area-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-range-area-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('bar-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-bar-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('waterfall-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-waterfall-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('scatter-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-scatter-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('combo-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-combo-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('pie-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-pie-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('gauge-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-gauge-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('radar-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-radar-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('polar-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-polar-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('heatmap-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-heatmap-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('treemap-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-treemap-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('candlestick-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-candlestick-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('chart-sync') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-chart-sync-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('scatter-3d-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-scatter-3d-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('bar-3d-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-bar-3d-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('surface-chart') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-surface-chart-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('function-plot') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-function-plot-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('diagram') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-diagram-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @case ('map') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-map-demo [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
         @default {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-ai-demo [slug]="slug()" [example]="example()" />
           } @placeholder {
-            <div class="min-h-40 w-full" aria-hidden="true"></div>
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }
         }
       }
