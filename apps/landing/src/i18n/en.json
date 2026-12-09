@@ -8467,7 +8467,9 @@
       "functions": {
         "description": "The pieces of CyrOverlayRef, for panels that need only some of them.",
         "cyrComputeOverlayPlacement": "Pure placement: the position of a panel next to an anchor, without the DOM.",
-        "cyrPlaceOverlay": "Measures the panel and the anchor, places the panel and returns where it went.",
+        "cyrPlaceOverlay": "Measures the panel and the anchor, places the panel and returns where it went. Also hides the panel while the anchor cannot be seen.",
+        "cyrAnchorHidden": "Whether nothing of an anchor can be seen: scrolled out of view or covered, for example by a sticky header.",
+        "cyrHideWithAnchor": "Hides a panel while its anchor cannot be seen and shows it again when it can.",
         "cyrListenOverlay": "Listens to presses outside and to scrolls and resizes; returns the function that stops it.",
         "cyrAttachPortal": "Renders a template inside another element, attached to the view of the component.",
         "cyrResolveOverlayContainer": "Element that an appendTo value refers to: body, self or an element."

@@ -8467,7 +8467,9 @@
       "functions": {
         "description": "Las piezas de CyrOverlayRef, para paneles que necesitan solo algunas.",
         "cyrComputeOverlayPlacement": "Colocación pura: la posición de un panel junto a un ancla, sin el DOM.",
-        "cyrPlaceOverlay": "Mide el panel y el ancla, coloca el panel y devuelve dónde quedó.",
+        "cyrPlaceOverlay": "Mide el panel y el ancla, coloca el panel y devuelve dónde quedó. También oculta el panel mientras no se ve el ancla.",
+        "cyrAnchorHidden": "Indica si no se ve nada de un ancla: quedó fuera de la vista o tapada, por ejemplo por un encabezado fijo.",
+        "cyrHideWithAnchor": "Oculta un panel mientras no se ve su ancla y lo vuelve a mostrar cuando se ve.",
         "cyrListenOverlay": "Escucha las pulsaciones fuera y los desplazamientos y cambios de tamaño; devuelve la función que lo detiene.",
         "cyrAttachPortal": "Renderiza una plantilla dentro de otro elemento, unida a la vista del componente.",
         "cyrResolveOverlayContainer": "Elemento al que se refiere un valor de appendTo: body, self o un elemento."

@@ -1,7 +1,9 @@
 export {
   CyrOverlayRef,
+  cyrAnchorHidden,
   cyrAttachPortal,
   cyrComputeOverlayPlacement,
+  cyrHideWithAnchor,
   cyrListenOverlay,
   cyrPlaceOverlay,
   cyrResolveOverlayContainer,

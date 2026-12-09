@@ -177,6 +177,59 @@ function viewportSize(document: Document): CyrOverlaySize {
 }
 
 /**
+ * Whether nothing of `anchor` can be seen: it scrolled out of the viewport or out of a scrolling
+ * container, or something else is painted over it, such as a sticky header. Samples its center
+ * and four points near its corners. Elements in `ignore` (the panel itself) never count as
+ * covering it. An anchor without a size is never reported hidden.
+ */
+export function cyrAnchorHidden(anchor: Element, ignore: readonly (Element | null | undefined)[] = []): boolean {
+  const rect = anchor.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) {
+    return false;
+  }
+  const document = anchor.ownerDocument;
+  const { width, height } = viewportSize(document);
+  const insetX = Math.min(2, rect.width / 2);
+  const insetY = Math.min(2, rect.height / 2);
+  const points: readonly (readonly [number, number])[] = [
+    [rect.left + rect.width / 2, rect.top + rect.height / 2],
+    [rect.left + insetX, rect.top + insetY],
+    [rect.right - insetX, rect.top + insetY],
+    [rect.left + insetX, rect.bottom - insetY],
+    [rect.right - insetX, rect.bottom - insetY],
+  ];
+  for (const [x, y] of points) {
+    if (x < 0 || y < 0 || x > width || y > height) {
+      continue;
+    }
+    const hit = document.elementFromPoint(x, y);
+    if (hit === null) {
+      continue;
+    }
+    if (anchor.contains(hit) || hit.contains(anchor) || ignore.some((element) => element?.contains(hit))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Hides a panel while its anchor cannot be seen and shows it again when it can, so it does not
+ * float over a header or another part of the page, detached from the anchor that opened it. Only
+ * touches the visibility it set itself.
+ */
+export function cyrHideWithAnchor(panel: HTMLElement, anchor: Element): void {
+  const hidden = cyrAnchorHidden(anchor, [panel]);
+  if (hidden && !panel.hasAttribute('data-anchor-hidden')) {
+    panel.setAttribute('data-anchor-hidden', '');
+    panel.style.visibility = 'hidden';
+  } else if (!hidden && panel.hasAttribute('data-anchor-hidden')) {
+    panel.removeAttribute('data-anchor-hidden');
+    panel.style.visibility = '';
+  }
+}
+
+/**
  * Places a panel next to an anchor and returns where it went. With a container other than the
  * body the panel is absolutely positioned inside it, so its coordinates become relative to the
  * container and its scroll. The size is measured without transforms, so an enter animation that
@@ -211,6 +264,9 @@ export function cyrPlaceOverlay(
     panel.style.minWidth = `${anchorRect.width}px`;
   } else if (options.matchWidth === 'equal') {
     panel.style.width = `${anchorRect.width}px`;
+  }
+  if (anchor instanceof HTMLElement) {
+    cyrHideWithAnchor(panel, anchor);
   }
   return placement;
 }
@@ -393,6 +449,7 @@ export class CyrOverlayRef<C = unknown> {
     }
     const container = this.container(document);
     if (this.config.place?.(panel, anchor, container) === true) {
+      cyrHideWithAnchor(panel, anchor);
       this.config.placed?.(undefined);
       return;
     }

@@ -1,4 +1,4 @@
-import { cyrComputeOverlayPlacement } from '../overlay/overlay';
+import { cyrComputeOverlayPlacement, cyrHideWithAnchor } from '../overlay/overlay';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   Directive,
@@ -551,6 +551,7 @@ export class CyrTooltipDirective implements OnDestroy {
 
     popup.style.top = `${finalTop}px`;
     popup.style.left = `${finalLeft}px`;
+    cyrHideWithAnchor(popup, this.host.nativeElement);
   }
 
   private bindViewport(): void {

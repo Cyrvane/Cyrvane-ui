@@ -62,6 +62,8 @@ export const DOC: ComponentDoc = {
       methods: [
         { name: 'cyrComputeOverlayPlacement', parameters: `anchor: CyrOverlayRect, panel: CyrOverlaySize, viewport: CyrOverlaySize, options?`, descriptionKey: 'components.overlay.functions.cyrComputeOverlayPlacement' },
         { name: 'cyrPlaceOverlay', parameters: `panel: HTMLElement, anchor: HTMLElement | CyrOverlayRect, options?`, descriptionKey: 'components.overlay.functions.cyrPlaceOverlay' },
+        { name: 'cyrAnchorHidden', parameters: `anchor: Element, ignore?: readonly (Element | null | undefined)[]`, descriptionKey: 'components.overlay.functions.cyrAnchorHidden' },
+        { name: 'cyrHideWithAnchor', parameters: `panel: HTMLElement, anchor: Element`, descriptionKey: 'components.overlay.functions.cyrHideWithAnchor' },
         { name: 'cyrListenOverlay', parameters: `document: Document, listeners: CyrOverlayListeners`, descriptionKey: 'components.overlay.functions.cyrListenOverlay' },
         { name: 'cyrAttachPortal', parameters: `viewContainer, template, container, context?`, descriptionKey: 'components.overlay.functions.cyrAttachPortal' },
         { name: 'cyrResolveOverlayContainer', parameters: `target: CyrAppendToTarget, self: HTMLElement, document: Document, fallback?: 'body' | 'self'`, descriptionKey: 'components.overlay.functions.cyrResolveOverlayContainer' },

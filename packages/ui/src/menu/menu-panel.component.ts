@@ -1,4 +1,4 @@
-import { cyrComputeOverlayPlacement } from '../overlay/overlay';
+import { cyrComputeOverlayPlacement, cyrHideWithAnchor } from '../overlay/overlay';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
@@ -320,6 +320,7 @@ export class CyrMenuPanelComponent {
         : { side: 'bottom', align: 'start', gap: 4, margin: 8, rtl });
       left = placed.left;
       top = side ? rect.top - 5 : placed.top;
+      cyrHideWithAnchor(panel, anchor);
     } else if (anchor) {
       left = anchor.x;
       top = anchor.y;

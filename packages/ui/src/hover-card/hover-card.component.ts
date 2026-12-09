@@ -19,7 +19,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { cn } from '../utils/cn';
-import { cyrComputeOverlayPlacement, cyrListenOverlay } from '../overlay/overlay';
+import { cyrComputeOverlayPlacement, cyrHideWithAnchor, cyrListenOverlay } from '../overlay/overlay';
 
 let hoverCardSequence = 0;
 
@@ -210,6 +210,7 @@ export class CyrHoverCardComponent {
       { side: this.side(), align: this.align(), gap: 6, rtl: getComputedStyle(anchor).direction === 'rtl' },
     );
     this.position.set({ top: placement.top, left: placement.left, ready: true });
+    cyrHideWithAnchor(panel, anchor);
   }
 
   private unlisten(): void {
