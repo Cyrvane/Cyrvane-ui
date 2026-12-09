@@ -4,10 +4,14 @@ import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { SUPPORTED_PROTOCOL_VERSIONS } from '@modelcontextprotocol/server';
 
-const bin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'cyrvane-ui.js');
+const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const bin = path.join(packageRoot, 'bin', 'cyrvane-ui.js');
+// Blocks are exported only while they are public (SHOW_BLOCKS_AND_TEMPLATES in the landing).
+const hasBlocks = (JSON.parse(readFileSync(path.join(packageRoot, 'mcp', 'docs.json'), 'utf8')).blocks ?? []).length > 0;
 
 let child;
 let buffer = '';
@@ -63,9 +67,10 @@ before(async () => {
 
 after(() => child.kill());
 
-test('lists the four read-only tools', async () => {
+test('lists the read-only tools', async () => {
   const { tools } = await request('tools/list', {});
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['get_component', 'get_example', 'get_install', 'list_components']);
+  const expected = ['get_component', 'get_example', 'get_install', 'list_components', ...(hasBlocks ? ['get_block', 'list_blocks'] : [])];
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), expected.sort());
   for (const tool of tools) {
     assert.equal(tool.inputSchema.type, 'object');
     assert.equal(tool.annotations.readOnlyHint, true);
@@ -117,4 +122,16 @@ test('rejects arguments outside the schema', async () => {
     content: [{ text: error.message }],
   }));
   assert.equal(result.isError, true);
+});
+
+test('list_blocks and get_block return the blocks with their code', { skip: !hasBlocks && 'blocks are not public' }, async () => {
+  const list = await call('list_blocks', { lang: 'es' });
+  assert.match(list.text, /`data-modeler`/);
+  const block = await call('get_block', { block: 'Data Modeler' });
+  assert.equal(block.error, false);
+  assert.match(block.text, /npx @cyrvane\/ui add data-modeler/);
+  assert.match(block.text, /### data-modeler\.block\.ts/);
+  assert.match(block.text, /from '@ui'/);
+  const missing = await call('get_block', { block: 'nope' });
+  assert.equal(missing.error, true);
 });

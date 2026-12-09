@@ -41,6 +41,7 @@
   "scripts": {
     "build": "node scripts/export-docs.mjs && ng-packagr -p ng-package.json -c tsconfig.lib.json && node -e \"require('node:fs').copyFileSync('../../README.md', 'dist/README.md')\"",
     "docs:export": "node scripts/export-docs.mjs",
+    "blocks:build": "node scripts/build-blocks.mjs",
     "test:mcp": "node scripts/export-docs.mjs && node --test scripts/mcp-server.test.mjs",
     "publish:npm": "pnpm build && npm publish ./dist --access public"
   },

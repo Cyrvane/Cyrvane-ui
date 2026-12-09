@@ -74,7 +74,8 @@ interface NodeView {
   readonly selected: boolean;
   readonly dimmed: boolean;
   readonly linking: boolean;
-  readonly aria: string;
+  /** Lane and connections, read after the name, which is the text the node shows. */
+  readonly description: string;
   readonly template: TemplateRef<CyrDiagramNodeContext>;
   readonly context: CyrDiagramNodeContext;
   readonly ports: readonly PortView[];
@@ -323,7 +324,7 @@ let nextId = 0;
           }
         </svg>
 
-        @for (view of nodeViews(); track view.key) {
+        @for (view of nodeViews(); track view.key; let index = $index) {
           <div
             #nodeElement
             role="button"
@@ -342,7 +343,7 @@ let nextId = 0;
             [attr.data-key]="view.key"
             [attr.tabindex]="tabStop() === view.key ? 0 : -1"
             [attr.aria-roledescription]="texts().node"
-            [attr.aria-label]="view.aria"
+            [attr.aria-describedby]="view.description ? id + '-node-' + index : null"
             [attr.aria-pressed]="view.selected"
             (focus)="focusKey.set(view.key)"
             (dblclick)="nodeActivate.emit(view.node)"
@@ -359,6 +360,9 @@ let nextId = 0;
               ></span>
             }
           </div>
+          @if (view.description) {
+            <span hidden [id]="id + '-node-' + index">{{ view.description }}</span>
+          }
         }
 
         @for (view of edgeViews(); track view.key) {
@@ -972,7 +976,9 @@ export class CyrDiagramComponent {
           shown: !!port.visible || (connectMode && connectable),
         };
       });
-      const parts = [node.description ? `${node.label}, ${node.description}` : node.label];
+      // The name of the node is the text its template shows (WCAG 2.5.3, label in name); the
+      // description adds what the drawing tells: its lane and its connections.
+      const parts: string[] = [];
       const box = boxes.get(node.id)!;
       const lane = lanes.find((item) => box.y + box.height / 2 >= item.y && box.y + box.height / 2 < item.y + item.height);
       if (lane) {
@@ -991,7 +997,7 @@ export class CyrDiagramComponent {
         selected: isSelected,
         dimmed: highlighted === false,
         linking: linking?.source === node.id || magnet === node.id,
-        aria: parts.map((part) => (/[.!?…]$/.test(part) ? part : `${part}.`)).join(' '),
+        description: parts.map((part) => (/[.!?…]$/.test(part) ? part : `${part}.`)).join(' '),
         template: (node.type ? templates.find((item) => item.type() === node.type)?.template : undefined) ?? fallback,
         context: { $implicit: node, selected: isSelected, highlighted },
         ports: connectable ? ports : ports.filter((port) => port.shown),

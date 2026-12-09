@@ -9,7 +9,8 @@ const { routes } = JSON.parse(readFileSync(join(dist, 'prerendered-routes.json')
 const today = new Date().toISOString().slice(0, 10);
 
 const urls = Object.keys(routes)
-  .filter((route) => route !== '/404' && !route.startsWith('/blocks') && !route.startsWith('/templates'))
+  // The page of a block alone is what its preview frame loads; the block page is the one indexed.
+  .filter((route) => route !== '/404' && !route.startsWith('/blocks/view/') && !route.startsWith('/templates'))
   .sort()
   .map((route) => `  <url><loc>${SITE_URL}${route === '/' ? '' : route}</loc><lastmod>${today}</lastmod></url>`);
 

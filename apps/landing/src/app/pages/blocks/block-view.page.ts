@@ -1,0 +1,130 @@
+import { DOCUMENT, NgComponentOutlet, isPlatformBrowser } from '@angular/common';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  PLATFORM_ID,
+  type Type,
+  afterNextRender,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { cyrStyles } from '@cyrvane/ui';
+import { BLOCK_HEIGHT_MESSAGE } from '../../docs/blocks/block-frame';
+import { BLOCK_LOADERS } from '../../docs/blocks/block-index';
+
+/** Keys of the site settings the frame follows while the page around it changes them. */
+const SCHEME_KEY = 'cyrvane-color-scheme';
+const VARS_KEY = 'cyrvane-theme-vars';
+const CONFIG_KEY = 'cyrvane-theme-config';
+const LANG_KEY = 'cyrvane-lang';
+
+/**
+ * A block alone, without the header and menu of the site: the page the preview iframe of the
+ * block page loads, also opened in a new tab. It runs in the browser only, as the blocks are
+ * interactive applications.
+ */
+@Component({
+  selector: 'app-block-view-page',
+  imports: [NgComponentOutlet, TranslocoPipe],
+  template: `
+    <main #main class="view">
+      <h1 class="sr-only">{{ 'blocks.items.' + slug() + '.name' | transloco }}</h1>
+      @if (block(); as component) {
+        <ng-container *ngComponentOutlet="component" />
+      }
+    </main>
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+
+    .view {
+      display: flow-root;
+    }
+  `,
+})
+export class BlockViewPage {
+  /** From the route; the route only matches known blocks. */
+  readonly slug = input.required<string>();
+
+  private readonly document = inject(DOCUMENT);
+  private readonly transloco = inject(TranslocoService);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+
+  protected readonly block = signal<Type<unknown> | null>(null);
+
+  constructor() {
+    effect(() => {
+      const slug = this.slug();
+      if (this.browser) {
+        void BLOCK_LOADERS[slug]?.().then((component) => {
+          if (this.slug() === slug) {
+            this.block.set(component);
+          }
+        });
+      }
+    });
+
+    afterNextRender(() => {
+      const view = this.document.defaultView;
+      if (view == null) {
+        return;
+      }
+      // The page that frames the block sizes the frame to it.
+      const observer = new ResizeObserver(() => this.reportHeight());
+      observer.observe(this.main().nativeElement);
+      const onStorage = (event: StorageEvent) => this.follow(event);
+      view.addEventListener('storage', onStorage);
+      this.destroyRef.onDestroy(() => {
+        observer.disconnect();
+        view.removeEventListener('storage', onStorage);
+      });
+    });
+  }
+
+  private reportHeight(): void {
+    const view = this.document.defaultView;
+    if (view == null || view.parent === view) {
+      return;
+    }
+    const height = this.main().nativeElement.getBoundingClientRect().height;
+    view.parent.postMessage({ type: BLOCK_HEIGHT_MESSAGE, height }, view.location.origin);
+  }
+
+  /** Mode, theme and language chosen in the page around the frame, which shares the storage. */
+  private follow(event: StorageEvent): void {
+    const root = this.document.documentElement;
+    switch (event.key) {
+      case SCHEME_KEY:
+        root.classList.toggle('dark', event.newValue === 'dark');
+        break;
+      case VARS_KEY: {
+        const vars = JSON.parse(event.newValue ?? '{}') as Record<string, string>;
+        for (const [key, value] of Object.entries(vars)) {
+          root.style.setProperty(key, value);
+        }
+        break;
+      }
+      case CONFIG_KEY: {
+        const style = (JSON.parse(event.newValue ?? '{}') as { style?: string }).style;
+        for (const name of cyrStyles) {
+          root.classList.toggle(`cyr-${name}`, name === style && name !== 'quartz');
+        }
+        break;
+      }
+      case LANG_KEY:
+        if (event.newValue === 'en' || event.newValue === 'es') {
+          this.transloco.setActiveLang(event.newValue);
+        }
+        break;
+    }
+  }
+}

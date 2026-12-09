@@ -9,6 +9,9 @@
     "src/**/*.ts",
     "src/**/*.css",
     "src/registry.json",
+    "blocks/**/*.ts",
+    "blocks/**/*.css",
+    "blocks/registry.json",
     "mcp/**/*"
   ],
   "allowedNonPeerDependencies": [

@@ -1,5 +1,6 @@
 // MCP server of the library: lets an assistant read the documentation of every component
-// (API, examples, accessibility) and how to install it. It speaks over stdin/stdout.
+// (API, examples, accessibility), the blocks built with them, and how to install them.
+// It speaks over stdin/stdout.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { McpServer, fromJsonSchema } from "@modelcontextprotocol/server";
@@ -12,8 +13,27 @@ export async function startMcpServer(packageRoot) {
   const registry = JSON.parse(
     await readFile(path.join(packageRoot, "src", "registry.json"), "utf8"),
   );
-  const server = createServer(docs, registry);
+  const server = createServer(docs, registry, blockFiles(packageRoot));
   await server.connect(new StdioServerTransport());
+}
+
+/** Reads the registry and the files of the blocks from the blocks folder of the package. */
+function blockFiles(packageRoot) {
+  const root = path.join(packageRoot, "blocks");
+  let registry;
+  return {
+    async entry(slug) {
+      registry ??= JSON.parse(await readFile(path.join(root, "registry.json"), "utf8"));
+      return registry.blocks[slug];
+    },
+    async files(slug, names) {
+      const files = {};
+      for (const name of names) {
+        files[name] = (await readFile(path.join(root, slug, name), "utf8")).replace(/\r\n/g, "\n");
+      }
+      return files;
+    },
+  };
 }
 
 async function readDocs(packageRoot) {
@@ -30,14 +50,19 @@ async function readDocs(packageRoot) {
   }
 }
 
-export function createServer(docs, registry) {
+export function createServer(docs, registry, blockSource) {
+  const blocks = blockSource === undefined ? [] : (docs.blocks ?? []);
   const server = new McpServer(
     { name: "cyrvane-ui", title: "Cyrvane UI", version: docs.version },
     {
       instructions:
         "Documentation of @cyrvane/ui, an Angular component library. Use list_components to find a component, " +
         "get_component for its API and accessibility, get_example for complete code, and get_install for the setup " +
-        "and the CLI command that copies its source into a project. Prefer these tools over guessing inputs or selectors.",
+        "and the CLI command that copies its source into a project. " +
+        (blocks.length > 0
+          ? "Use list_blocks and get_block for ready-made screens built with the components, with their code. "
+          : "") +
+        "Prefer these tools over guessing inputs or selectors.",
     },
   );
   const categories = Object.keys(docs.categories);
@@ -239,7 +264,97 @@ export function createServer(docs, registry) {
     },
   );
 
+  if (blocks.length > 0) {
+    registerBlockTools(server, blocks, blockSource, { lang, readOnly });
+  }
+
   return server;
+}
+
+function registerBlockTools(server, blocks, blockSource, { lang, readOnly }) {
+  const categories = [...new Set(blocks.map((block) => block.category))];
+
+  server.registerTool(
+    "list_blocks",
+    {
+      title: "List blocks",
+      description:
+        "Lists the blocks: ready-made screens and sections built with the components, by group and category, " +
+        "with their slug and a short description.",
+      inputSchema: fromJsonSchema({
+        type: "object",
+        properties: {
+          category: { type: "string", enum: categories, description: "Only this category." },
+          lang,
+        },
+        additionalProperties: false,
+      }),
+      annotations: readOnly,
+    },
+    async ({ category, lang: language }) => {
+      const l = pickLang(language);
+      const groups = categories
+        .filter((id) => category === undefined || id === category)
+        .map((id) => {
+          const items = blocks.filter((block) => block.category === id);
+          const first = items[0];
+          const lines = items.map((block) => `- ${t(block.name, l)} (\`${block.slug}\`): ${t(block.description, l)}`);
+          return `## ${t(first.groupName, l)} / ${t(first.categoryName, l)} (${id})\n${t(first.categoryDescription, l)}\n\n${lines.join("\n")}`;
+        });
+      return text(`${blocks.length} blocks. Full code with get_block.\n\n${groups.join("\n\n")}`);
+    },
+  );
+
+  server.registerTool(
+    "get_block",
+    {
+      title: "Get block",
+      description:
+        "One block: what it does, the CLI command that copies it into a project, the components and packages it uses, " +
+        "its selector and the full code of its files.",
+      inputSchema: fromJsonSchema({
+        type: "object",
+        properties: {
+          block: { type: "string", description: "Slug or name of the block, such as data-modeler." },
+          lang,
+        },
+        required: ["block"],
+        additionalProperties: false,
+      }),
+      annotations: readOnly,
+    },
+    async ({ block: query, lang: language }) => {
+      const wanted = normalize(query);
+      const block = blocks.find((item) => item.slug === wanted || normalize(t(item.name, "en")) === wanted);
+      if (block === undefined) {
+        return error(`No block "${query}". Blocks: ${blocks.map((item) => item.slug).join(", ")}.`);
+      }
+      const entry = await blockSource.entry(block.slug);
+      const files = await blockSource.files(block.slug, entry.files);
+      return text(renderBlock(block, entry, files, pickLang(language)));
+    },
+  );
+}
+
+/** A block as Markdown: description, install and the code of its files. */
+export function renderBlock(block, entry, files, lang) {
+  const parts = [
+    `# ${t(block.name, lang)}`,
+    t(block.description, lang),
+    `Block of ${t(block.groupName, lang)} / ${t(block.categoryName, lang)}. Selector: \`<${entry.selector}>\`. Page: /blocks/${block.slug}.`,
+    "## Install",
+    `\`\`\`bash\nnpx @cyrvane/ui add ${block.slug}\n\`\`\``,
+    `The CLI copies the block to src/app/blocks/${block.slug} (or --blocks-path) and the components it uses to the components folder, imported as @ui: ${entry.dependencies.join(", ")}.`,
+  ];
+  if ((entry.packages ?? []).length > 0) {
+    parts.push(`Extra packages, installed by the CLI: ${entry.packages.join(", ")}.`);
+  }
+  parts.push("## Code");
+  for (const [name, code] of Object.entries(files)) {
+    const language = name.endsWith(".css") ? "css" : "ts";
+    parts.push(`### ${name}\n\n\`\`\`${language}\n${code.trim()}\n\`\`\``);
+  }
+  return parts.filter(Boolean).join("\n\n");
 }
 
 function cliCommand(names) {

@@ -35,6 +35,8 @@ const texts = {
   es: JSON.parse(await readFile(path.join(landing, 'src', 'i18n', 'es.json'), 'utf8')),
 };
 const registry = JSON.parse(await readFile(path.join(sourceRoot, 'registry.json'), 'utf8'));
+const { SHOW_BLOCKS_AND_TEMPLATES } = await import(pathToFileURL(path.join(docsDir, 'sections.ts')).href);
+const blockRegistry = JSON.parse(await readFile(path.join(packageRoot, 'blocks', 'registry.json'), 'utf8'));
 const owners = await exportOwners();
 
 const missing = new Set();
@@ -170,18 +172,33 @@ const components = catalog.COMPONENT_DOCS.map((doc) => ({
         },
 }));
 
+// Blocks, only once they are public (SHOW_BLOCKS_AND_TEMPLATES in the landing). Their code is not
+// copied here: the MCP server reads it from the blocks folder of the package.
+const blocks = SHOW_BLOCKS_AND_TEMPLATES
+  ? Object.entries(blockRegistry.blocks).map(([slug, block]) => ({
+      slug,
+      name: text(`blocks.items.${slug}.name`),
+      description: text(`blocks.items.${slug}.description`),
+      group: block.group,
+      groupName: text(`blocks.groups.${block.group}`),
+      category: block.category,
+      categoryName: text(`blocks.categories.${block.category}.name`),
+      categoryDescription: text(`blocks.categories.${block.category}.description`),
+    }))
+  : [];
+
 const packageJson = JSON.parse(await readFile(path.join(packageRoot, 'package.json'), 'utf8'));
 await mkdir(path.dirname(output), { recursive: true });
 await writeFile(
   output,
-  `${JSON.stringify({ version: packageJson.version, categories, components }, null, 1)}\n`,
+  `${JSON.stringify({ version: packageJson.version, categories, components, blocks }, null, 1)}\n`,
 );
 
-console.log(`docs: ${components.length} components -> ${path.relative(packageRoot, output)}`);
+console.log(`docs: ${components.length} components, ${blocks.length} blocks -> ${path.relative(packageRoot, output)}`);
 
 // llms.txt and llms-full.txt of the landing: an index of the docs and the whole reference in one
 // file, written for language models. English only; links are relative to the site.
-const { renderComponent } = await import(pathToFileURL(path.join(packageRoot, 'bin', 'mcp-server.js')).href);
+const { renderBlock, renderComponent } = await import(pathToFileURL(path.join(packageRoot, 'bin', 'mcp-server.js')).href);
 const en = (key) => lookup('en', key);
 const guides = catalog.DOCS_NAV.find((category) => category.id === 'guides')?.links ?? [];
 const intro = en('llms.summary') ?? '';
@@ -206,10 +223,26 @@ const index = [
       .map((doc) => `- [${doc.name}](/components/${doc.slug}): ${doc.description?.en ?? ''}`)
       .join('\n'),
   ]),
+  ...(blocks.length > 0
+    ? [
+        '## Blocks',
+        `Screens built with the components, copied into a project with \`npx @cyrvane/ui add <block>\`. Index: [Blocks](/blocks).`,
+        blocks.map((block) => `- [${block.name.en}](/blocks/${block.slug}): ${block.description.en}`).join('\n'),
+      ]
+    : []),
   '## Optional',
-  '- [Full reference](/llms-full.txt): every component with its API, examples and accessibility notes, in one file.',
+  `- [Full reference](/llms-full.txt): every component with its API, examples and accessibility notes${blocks.length > 0 ? ', and every block with its code' : ''}, in one file.`,
 ].join('\n\n');
-const full = [`# Cyrvane UI\n\n> ${intro}`, ...components.map((doc) => renderComponent(doc, 'en'))].join('\n\n---\n\n');
+const blockSources = await Promise.all(
+  blocks.map(async (block) => {
+    const files = {};
+    for (const file of blockRegistry.blocks[block.slug].files) {
+      files[file] = (await readFile(path.join(packageRoot, 'blocks', block.slug, file), 'utf8')).replace(/\r\n/g, '\n');
+    }
+    return renderBlock(block, blockRegistry.blocks[block.slug], files, 'en');
+  }),
+);
+const full = [`# Cyrvane UI\n\n> ${intro}`, ...components.map((doc) => renderComponent(doc, 'en')), ...blockSources].join('\n\n---\n\n');
 await writeFile(path.join(landing, 'public', 'llms.txt'), `${index}\n`);
 await writeFile(path.join(landing, 'public', 'llms-full.txt'), `${full}\n`);
 console.log('docs: llms.txt and llms-full.txt -> apps/landing/public');

@@ -59,6 +59,8 @@ describe('diagram', () => {
     const root = fixture.nativeElement as HTMLElement;
     const host = fixture.componentInstance;
     const node = (id: string, diagram = 'editable') => root.querySelector<HTMLElement>(`#${diagram} [data-node-id="${id}"]`)!;
+    /** The text of the element that describes a node: its lane and its connections. */
+    const description = (element: HTMLElement) => document.getElementById(element.getAttribute('aria-describedby')!)!.textContent!.trim();
     const press = (key: string, init: KeyboardEventInit = {}) => {
       const target = document.activeElement as HTMLElement;
       target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
@@ -66,15 +68,16 @@ describe('diagram', () => {
       fixture.detectChanges();
     };
     const live = () => root.querySelector('#editable [aria-live]')!.textContent!.trim();
-    return { fixture, root, host, node, press, live };
+    return { fixture, root, host, node, description, press, live };
   }
 
   it('draws the nodes with their templates and names them with their connections', async () => {
-    const { root, node } = await setup();
+    const { root, node, description } = await setup();
     expect(node('a').querySelector('.card')?.textContent).toBe('Start');
     expect(node('b').textContent).toContain('Check it.');
-    expect(node('a').getAttribute('aria-label')).toBe('Start. To Review.');
-    expect(node('b').getAttribute('aria-label')).toBe('Review, Check it. From Start.');
+    expect(node('a').hasAttribute('aria-label')).toBe(false);
+    expect(description(node('a'))).toBe('To Review.');
+    expect(description(node('b'))).toBe('From Start.');
     expect(root.querySelector('#editable [data-edge-id="a-b"][role="button"]')?.getAttribute('aria-label')).toBe('Send: Start to Review');
     const rows = [...root.querySelectorAll('#editable tbody tr')].map((row) => [...row.children].map((cell) => cell.textContent!.trim()));
     expect(rows).toEqual([['Start', 'Review', 'Send']]);
@@ -162,9 +165,9 @@ describe('diagram', () => {
     expect(cyrDiagramReach(edges, 'z', 'backward').sort()).toEqual(['w', 'w-z', 'x', 'x-y', 'y', 'y-z', 'z']);
   });
   it('names the lane of each node and exports the diagram as SVG', async () => {
-    const { fixture, node } = await setup();
-    expect(node('a', 'readonly').getAttribute('aria-label')).toBe('Start. Lane Team. To Review.');
-    expect(node('c', 'readonly').getAttribute('aria-label')).toBe('Done. Lane Bots.');
+    const { fixture, node, description } = await setup();
+    expect(description(node('a', 'readonly'))).toBe('Lane Team. To Review.');
+    expect(description(node('c', 'readonly'))).toBe('Lane Bots.');
     const diagram = fixture.debugElement.children[1].componentInstance as CyrDiagramComponent;
     const svg = diagram.toSvg();
     expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);

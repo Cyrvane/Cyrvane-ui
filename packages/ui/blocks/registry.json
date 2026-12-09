@@ -1,7 +1,7 @@
 {
   "blocks": {
     "automation-studio": {
-      "description": "Automation Studio dibuja una automatización como pasos unidos por condiciones. Siga un recorrido para resaltar su camino, agregue un paso después del seleccionado y edite su nombre, descripción y tipo en el panel lateral.",
+      "description": "Automation Studio lays out an automation as steps joined by conditions. Trace a journey to highlight its path, add a step after the selected one, and edit its name, description and kind in the side panel.",
       "group": "application",
       "category": "diagram",
       "selector": "app-automation-studio-block",
@@ -16,7 +16,7 @@
       ]
     },
     "data-modeler": {
-      "description": "Data Modeler dibuja las tablas de una base de datos con sus columnas y une una clave primaria con una foránea con su cardinalidad. Las vistas resaltan las tablas de un área, y la barra cambia la cardinalidad de las relaciones seleccionadas.",
+      "description": "Data Modeler draws the tables of a database with their columns and joins a primary key to a foreign key with its cardinality. The views highlight the tables of one area, and the toolbar changes the cardinality of the selected relations.",
       "group": "application",
       "category": "diagram",
       "selector": "app-data-modeler-block",
@@ -31,7 +31,7 @@
       ]
     },
     "flowchart-builder": {
-      "description": "Flowchart Builder ubica figuras en carriles. Arrastre una figura de la paleta a un carril, o haga clic en ella para agregarla en el centro de la vista; snap y las guías de alineación mantienen ordenados los pasos, y el flujo se exporta como SVG o PNG.",
+      "description": "Flowchart Builder places shapes in lanes. Drag a shape from the palette onto a lane, or click it to add it in the middle of the view; snap and the alignment guides keep the steps tidy, and the flow is exported as SVG or PNG.",
       "group": "application",
       "category": "diagram",
       "selector": "app-flowchart-builder-block",
@@ -46,7 +46,7 @@
       ]
     },
     "system-architecture": {
-      "description": "System Architecture muestra qué servicios necesita cada uno. Busque un servicio para centrarlo, resalte todo lo que depende de uno que falla, lea sus dependencias directas en el panel lateral y ordene el mapa en capas.",
+      "description": "System Architecture shows which services each one needs. Find a service to center it, highlight everything that depends on one that fails, read its direct dependencies in the side panel, and arrange the map in layers.",
       "group": "application",
       "category": "diagram",
       "selector": "app-system-architecture-block",

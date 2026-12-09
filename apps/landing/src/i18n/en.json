@@ -171,7 +171,10 @@
       "list_components": "Lists the components with their selector and a short description. It filters by group or by a word, such as upload or date.",
       "get_component": "The documentation of one component: import, selector, inputs with types and defaults, outputs, methods, related types, examples and keyboard behavior.",
       "get_example": "The complete code of an example: the template and a standalone component that uses it.",
-      "get_install": "How to add components: the package or the CLI command that copies their source, with the components they depend on and the imports."
+      "get_install": "How to add components: the package or the CLI command that copies their source, with the components they depend on and the imports.",
+      "bodyWithBlocks": "The server offers six tools. All of them only read the documentation; none of them changes files.",
+      "list_blocks": "Lists the blocks, screens built with the components, by category and with a short description.",
+      "get_block": "One block: what it does, the CLI command that copies it, the components it uses and the complete code of its files."
     },
     "requirements": {
       "title": "Requirements",
@@ -423,7 +426,7 @@
         }
       },
       "accessibility": {
-        "screenReader": "The canvas is a group with the role description \"diagram\" and a hint with the keys. Only one item is in the tab order: nodes and connections are buttons with the role descriptions \"node\" and \"connection\", whose names list where they lead and where they come from, and aria-pressed tells if they are selected. A polite live region reads moves, connections, deletions and undo. The drawing of the lines is hidden, and screen readers get the connections as a table. The toolbar is a toolbar: the arrow keys move between its buttons, and the tools use aria-pressed. Nodes should not hold interactive controls: nodeActivate opens them. The minimap and the handles that move the ends of a connection are pointer shortcuts hidden from screen readers: the arrow keys reach every part of the diagram, and a connection is moved by deleting it and making a new one with C. The handles that resize a node and bend a curve are pointer shortcuts too: Ctrl + Shift + arrows resize, and the toolbar of the connections changes their shape and resets it.",
+        "screenReader": "The canvas is a group with the role description \"diagram\" and a hint with the keys. Only one item is in the tab order: nodes and connections are buttons with the role descriptions \"node\" and \"connection\". A node is named by the text it shows and described by its lane and its connections; a connection is named by where it leads from and to. aria-pressed tells if they are selected. A polite live region reads moves, connections, deletions and undo. The drawing of the lines is hidden, and screen readers get the connections as a table. The toolbar is a toolbar: the arrow keys move between its buttons, and the tools use aria-pressed. Nodes should not hold interactive controls: nodeActivate opens them. The minimap and the handles that move the ends of a connection are pointer shortcuts hidden from screen readers: the arrow keys reach every part of the diagram, and a connection is moved by deleting it and making a new one with C. The handles that resize a node and bend a curve are pointer shortcuts too: Ctrl + Shift + arrows resize, and the toolbar of the connections changes their shape and resets it.",
         "arrowright": "Moves to the nearest node or connection to the right and selects it. With Shift, moves the node, or the selection that holds it, one grid step. With Ctrl, moves without selecting.",
         "arrowleft": "The same, to the left.",
         "arrowdown": "The same, downwards.",
@@ -9578,7 +9581,8 @@
       "lede": "Ready-made sections and screens built with the library's components. Preview them at every width, read their code and copy them into your project with the CLI.",
       "countOne": "1 block",
       "countOther": "{{count}} blocks",
-      "browse": "Blocks by category"
+      "browse": "Blocks by category",
+      "all": "All blocks"
     },
     "groups": {
       "application": "Application",
@@ -9627,7 +9631,9 @@
       "cliBody": "Copy the block and the components it uses into your project with the CLI.",
       "uses": "Uses",
       "loading": "Loading the code…",
-      "files": "Files of {{name}}"
+      "files": "Files of {{name}}",
+      "packages": "Packages",
+      "newTab": "New tab"
     }
   },
   "notFound": {

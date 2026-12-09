@@ -1,9 +1,30 @@
 import { RenderMode, type ServerRoute } from '@angular/ssr';
 import { COMPONENT_SLUGS } from './docs/docs-nav';
 import { GUIDE_SLUGS } from './docs/guides';
-import { COMPONENT_CATEGORY_IDS } from './docs/sections';
+import { BLOCK_SLUGS } from './docs/blocks/block-nav';
+import { COMPONENT_CATEGORY_IDS, SHOW_BLOCKS_AND_TEMPLATES } from './docs/sections';
+
+/** The blocks pages, only while they are public; see SHOW_BLOCKS_AND_TEMPLATES. */
+const BLOCK_ROUTES: ServerRoute[] = [
+  { path: 'blocks', renderMode: RenderMode.Prerender },
+  {
+    path: 'blocks/view/:slug',
+    renderMode: RenderMode.Prerender,
+    async getPrerenderParams() {
+      return BLOCK_SLUGS.map((slug) => ({ slug }));
+    },
+  },
+  {
+    path: 'blocks/:slug',
+    renderMode: RenderMode.Prerender,
+    async getPrerenderParams() {
+      return BLOCK_SLUGS.map((slug) => ({ slug }));
+    },
+  },
+];
 
 export const serverRoutes: ServerRoute[] = [
+  ...(SHOW_BLOCKS_AND_TEMPLATES ? BLOCK_ROUTES : []),
   {
     path: '',
     renderMode: RenderMode.Prerender,

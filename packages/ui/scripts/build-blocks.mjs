@@ -37,14 +37,14 @@ function lookup(lang, key) {
   return typeof value === 'string' ? value : undefined;
 }
 
-/** Checks that a text exists in both languages and returns the Spanish one, as the CLI speaks it. */
+/** Checks that a text exists in both languages and returns the English one, as the CLI speaks it. */
 function requireText(key) {
   for (const lang of ['en', 'es']) {
     if (lookup(lang, key) === undefined) {
       problems.push(`missing text ${key} (${lang})`);
     }
   }
-  return lookup('es', key) ?? '';
+  return lookup('en', key) ?? '';
 }
 
 /** Folder of the library that exports each class, type, function and constant. */
@@ -120,6 +120,11 @@ for (const group of manifest.groups) {
       const { slug } = entry;
       if (!SLUG.test(slug) || seen.has(slug)) {
         problems.push(`block "${slug}" has an invalid or repeated slug`);
+        continue;
+      }
+      // `cyrvane-ui add <name>` takes components and blocks alike.
+      if (registry.components[slug] !== undefined) {
+        problems.push(`block "${slug}" has the name of a component`);
         continue;
       }
       seen.add(slug);

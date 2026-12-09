@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { SHOW_BLOCKS_AND_TEMPLATES } from '../../docs/sections';
 import { CodeBlockComponent } from '../../shared/code-block/code-block.component';
 
 /** Guide of the MCP server: what it offers and how to connect an assistant to it. */
@@ -16,7 +17,7 @@ import { CodeBlockComponent } from '../../shared/code-block/code-block.component
 
       <section id="tools" class="doc__section" aria-labelledby="mcp-tools-title">
         <h2 id="mcp-tools-title">{{ 'mcpServer.tools.title' | transloco }}</h2>
-        <p>{{ 'mcpServer.tools.body' | transloco }}</p>
+        <p>{{ (showBlocks ? 'mcpServer.tools.bodyWithBlocks' : 'mcpServer.tools.body') | transloco }}</p>
         <dl class="tools">
           @for (tool of tools; track tool) {
             <div class="tools__row">
@@ -100,7 +101,15 @@ import { CodeBlockComponent } from '../../shared/code-block/code-block.component
   `,
 })
 export class McpServerPage {
-  protected readonly tools = ['list_components', 'get_component', 'get_example', 'get_install'] as const;
+  /** The block tools exist once the blocks are public. */
+  protected readonly showBlocks = SHOW_BLOCKS_AND_TEMPLATES;
+  protected readonly tools = [
+    'list_components',
+    'get_component',
+    'get_example',
+    'get_install',
+    ...(SHOW_BLOCKS_AND_TEMPLATES ? (['list_blocks', 'get_block'] as const) : []),
+  ] as const;
   protected readonly prompts = ['first', 'second', 'third'] as const;
 
   protected readonly config = `{

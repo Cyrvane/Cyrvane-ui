@@ -11,12 +11,13 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { type IsActiveMatchOptions, NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { CyrInputTextComponent } from '@cyrvane/ui';
 import { DOCS_NAV } from '../../docs/docs-nav';
-import { BLOCK_LINKS, SHOW_BLOCKS_AND_TEMPLATES, TEMPLATE_LINKS } from '../../docs/sections';
+import { BLOCK_NAV } from '../../docs/blocks/block-nav';
+import { SHOW_BLOCKS_AND_TEMPLATES, TEMPLATE_LINKS } from '../../docs/sections';
 
 type SidebarSection = 'guides' | 'components' | 'blocks' | 'templates';
 
@@ -94,13 +95,13 @@ function normalize(value: string): string {
       >
         @for (category of visible(); track category.id) {
           <section class="group">
-            @if (section() === 'components') {
+            @if (section() === 'components' || (section() === 'blocks' && category.id !== 'overview')) {
               <h2>{{ category.labelKey | transloco }}</h2>
             }
             <ul>
               @for (link of category.links; track link.slug) {
                 <li>
-                  <a [routerLink]="link.route" routerLinkActive="is-active">{{
+                  <a [routerLink]="link.route" routerLinkActive="is-active" [routerLinkActiveOptions]="activeOptions">{{
                     link.labelKey | transloco
                   }}</a>
                 </li>
@@ -297,16 +298,18 @@ export class DocsSidebarComponent {
   private readonly guideRoutes = new Set(
     this.guides.flatMap((category) => category.links.map((link) => link.route)),
   );
-  /** Templates and blocks have a single list without a title. */
+  /** Templates have a single list without a title; blocks, the index and one list per category. */
   private readonly templates = [{ id: 'templates', labelKey: 'nav.templates', links: TEMPLATE_LINKS }];
-  private readonly blocks = [{ id: 'blocks', labelKey: 'nav.blocks', links: BLOCK_LINKS }];
+  private readonly blocks = BLOCK_NAV;
+  /** Only the link of the page itself: /blocks is not active on the page of a block. */
+  protected readonly activeOptions: IsActiveMatchOptions = { paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' };
 
   protected readonly sectionLinks: readonly { id: SidebarSection; labelKey: string; route: string }[] = [
     { id: 'guides', labelKey: 'nav.guides', route: '/installation' },
     { id: 'components', labelKey: 'nav.components', route: '/components/autocomplete' },
     ...(SHOW_BLOCKS_AND_TEMPLATES
       ? ([
-          { id: 'blocks', labelKey: 'nav.blocks', route: BLOCK_LINKS[0].route },
+          { id: 'blocks', labelKey: 'nav.blocks', route: '/blocks' },
           { id: 'templates', labelKey: 'nav.templates', route: TEMPLATE_LINKS[0].route },
         ] as const)
       : []),

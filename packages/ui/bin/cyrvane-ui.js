@@ -16,6 +16,8 @@ const packageRoot = path.resolve(
   "..",
 );
 const sourceRoot = path.join(packageRoot, "src");
+const blocksRoot = path.join(packageRoot, "blocks");
+const DEFAULT_BLOCKS_PATH = "src/app/blocks";
 
 const command = process.argv[2];
 const commandArgs = process.argv.slice(3);
@@ -60,14 +62,15 @@ function printHelp() {
   console.log(`cyrvane-ui
 
   cyrvane-ui init [--path src/app/shared/ui]
-  cyrvane-ui add <component...> [--all] [--overwrite] [--path src/app/shared/ui]
+  cyrvane-ui add <component|block...> [--all] [--overwrite] [--path src/app/shared/ui] [--blocks-path src/app/blocks]
   cyrvane-ui list
   cyrvane-ui mcp
 
 init prepares Tailwind, the @ui alias and the dependencies.
 add copies the source of the components into the project, with their dependencies.
---all copies the whole catalog.
-list shows the components that can be added.
+A block is copied to its own folder under --blocks-path, with the components it uses.
+--all copies the whole catalog of components.
+list shows the components and the blocks that can be added.
 mcp starts the MCP server with the documentation, for AI assistants.
 `);
 }
@@ -75,9 +78,23 @@ mcp starts the MCP server with the documentation, for AI assistants.
 async function list() {
   const registry = await readRegistry();
   const names = Object.keys(registry.components).sort();
+  console.log("Components\n");
   for (const name of names) {
     const component = registry.components[name];
-    console.log(`${name.padEnd(18)} ${component.description}`);
+    console.log(`${name.padEnd(22)} ${component.description}`);
+  }
+  const blocks = Object.entries((await readBlockRegistry()).blocks);
+  if (blocks.length === 0) {
+    return;
+  }
+  console.log("\nBlocks");
+  let category = "";
+  for (const [slug, block] of blocks) {
+    if (block.category !== category) {
+      category = block.category;
+      console.log(`\n  ${block.group} / ${category}\n`);
+    }
+    console.log(`${slug.padEnd(22)} ${block.description}`);
   }
 }
 
@@ -96,22 +113,37 @@ async function init(args) {
 async function add(args) {
   const projectRoot = await findProjectRoot(process.cwd());
   const parsed = parseArgs(args);
-  const config = await resolveConfig(projectRoot, parsed.path);
+  const config = await resolveConfig(projectRoot, parsed.path, parsed.blocksPath);
   const registry = await readRegistry();
+  const blockRegistry = await readBlockRegistry();
   const requested = parsed.all
     ? Object.keys(registry.components)
     : parsed.names;
   if (requested.length === 0) {
-    throw new Error("Name at least one component, or use --all.");
+    throw new Error("Name at least one component or block, or use --all.");
   }
+  // A name is a component or a block; a block brings the components it uses.
+  const blocks = requested.filter(
+    (name) => registry.components[name] === undefined && blockRegistry.blocks[name] !== undefined,
+  );
+  const components = [
+    ...requested.filter((name) => !blocks.includes(name)),
+    ...blocks.flatMap((name) => blockRegistry.blocks[name].dependencies),
+  ];
   const ordered = [];
   const seen = new Set();
-  for (const name of requested) {
+  for (const name of components) {
     resolveComponent(name, registry, ordered, seen);
   }
   const packages = [
-    ...new Set(ordered.flatMap((name) => registry.components[name].packages ?? [])),
+    ...new Set([
+      ...ordered.flatMap((name) => registry.components[name].packages ?? []),
+      ...blocks.flatMap((name) => blockRegistry.blocks[name].packages ?? []),
+    ]),
   ];
+  if (blocks.length > 0 && config.blocksPath === undefined) {
+    config.blocksPath = DEFAULT_BLOCKS_PATH;
+  }
   await ensureDependencies(projectRoot, packages);
   await ensurePaths(projectRoot, config.path);
   await copySupport(projectRoot, config.path, parsed.overwrite);
@@ -120,13 +152,21 @@ async function add(args) {
     await copyComponent(name, destinationRoot, parsed.overwrite);
   }
   await updateBarrel(destinationRoot, ordered);
+  for (const name of blocks) {
+    await copyBlock(name, blockRegistry.blocks[name], path.join(projectRoot, config.blocksPath), parsed.overwrite);
+  }
   await ensureStyleImport(projectRoot, config);
   await writeConfig(projectRoot, config);
   console.log(`Added: ${ordered.join(", ")}`);
+  for (const name of blocks) {
+    const block = blockRegistry.blocks[name];
+    const folder = `${config.blocksPath.replaceAll("\\", "/")}/${name}`;
+    console.log(`Block ${name}: ${folder}/${block.files[0]}, selector <${block.selector}>`);
+  }
 }
 
 function parseArgs(args) {
-  const parsed = { all: false, overwrite: false, path: "", names: [] };
+  const parsed = { all: false, overwrite: false, path: "", blocksPath: "", names: [] };
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
     if (arg === "--all") {
@@ -146,6 +186,15 @@ function parseArgs(args) {
       index += 1;
       continue;
     }
+    if (arg === "--blocks-path") {
+      const value = args[index + 1];
+      if (value === undefined || value.startsWith("--")) {
+        throw new Error("--blocks-path needs a value.");
+      }
+      parsed.blocksPath = value;
+      index += 1;
+      continue;
+    }
     if (arg.startsWith("--")) {
       throw new Error(`Unknown option: ${arg}`);
     }
@@ -159,6 +208,15 @@ async function readRegistry() {
   return JSON.parse(text);
 }
 
+/** The blocks, from blocks/registry.json; none when the package has no blocks. */
+async function readBlockRegistry() {
+  const file = path.join(blocksRoot, "registry.json");
+  if (!(await exists(file))) {
+    return { blocks: {} };
+  }
+  return JSON.parse(await readFile(file, "utf8"));
+}
+
 function resolveComponent(name, registry, ordered, seen) {
   if (seen.has(name)) {
     return;
@@ -166,7 +224,7 @@ function resolveComponent(name, registry, ordered, seen) {
   const component = registry.components[name];
   if (component === undefined) {
     throw new Error(
-      `There is no component "${name}". Run cyrvane-ui list to see them.`,
+      `There is no component or block "${name}". Run cyrvane-ui list to see them.`,
     );
   }
   seen.add(name);
@@ -192,7 +250,7 @@ async function findProjectRoot(start) {
   }
 }
 
-async function resolveConfig(projectRoot, pathOverride) {
+async function resolveConfig(projectRoot, pathOverride, blocksPathOverride = "") {
   const configPath = path.join(projectRoot, "cyrvane-ui.json");
   let stored = { path: "src/app/shared/ui", style: "src/styles.css" };
   if (await exists(configPath)) {
@@ -200,6 +258,9 @@ async function resolveConfig(projectRoot, pathOverride) {
   }
   if (pathOverride.length > 0) {
     stored.path = pathOverride;
+  }
+  if (blocksPathOverride.length > 0) {
+    stored.blocksPath = blocksPathOverride;
   }
   if (typeof stored.path !== "string" || stored.path.length === 0) {
     throw new Error("cyrvane-ui.json has no path.");
@@ -328,6 +389,16 @@ async function copySupport(projectRoot, cyrPath, overwrite) {
   const barrel = path.join(destinationRoot, "index.ts");
   if (!(await exists(barrel))) {
     await writeFile(barrel, "");
+  }
+}
+
+/** Copies the files of a block to <blocks path>/<name>; they import the components from @ui. */
+async function copyBlock(name, block, destinationRoot, overwrite) {
+  const destination = path.join(destinationRoot, name);
+  for (const file of block.files) {
+    const target = path.join(destination, file);
+    await mkdir(path.dirname(target), { recursive: true });
+    await copyFileIfNeeded(path.join(blocksRoot, name, file), target, overwrite);
   }
 }
 

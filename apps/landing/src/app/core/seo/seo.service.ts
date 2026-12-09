@@ -82,8 +82,21 @@ export class SeoService {
 
   /** Title and description of a route, from the same texts the page shows. */
   private page(path: string): PageSeo {
-    const [, first = '', second = ''] = path.split('/');
+    const [, first = '', second = '', third = ''] = path.split('/');
     switch (first) {
+      case 'blocks':
+        if (second === '') {
+          return { title: this.t('blocks.index.title'), description: this.t('blocks.index.lede') };
+        }
+        // The page the preview iframe loads stays out of search results; the block page is indexed.
+        if (second === 'view') {
+          return {
+            title: this.t(`blocks.items.${third}.name`),
+            description: this.t(`blocks.items.${third}.description`),
+            noindex: true,
+          };
+        }
+        return { title: this.t(`blocks.items.${second}.name`), description: this.t(`blocks.items.${second}.description`) };
       case '':
         return { title: null, description: this.t('home.lede') };
       case 'components':

@@ -149,7 +149,7 @@ let nextCodeBlockId = 0;
     }
 
     :host ::ng-deep .tok-attr {
-      color: #7a5af8;
+      color: #6d4ae8;
     }
 
     :host ::ng-deep .tok-type {
@@ -157,7 +157,7 @@ let nextCodeBlockId = 0;
     }
 
     :host ::ng-deep .tok-comment {
-      color: #8b8f98;
+      color: #6b7079;
       font-style: italic;
     }
 
@@ -167,6 +167,35 @@ let nextCodeBlockId = 0;
 
     :host ::ng-deep .tok-plain {
       color: var(--site-ink);
+    }
+
+    /* Lighter tones of the same hues, with AA contrast on the dark card. */
+    :host-context(.dark) ::ng-deep .tok-keyword {
+      color: #f09a88;
+    }
+
+    :host-context(.dark) ::ng-deep .tok-string {
+      color: #5fd0bd;
+    }
+
+    :host-context(.dark) ::ng-deep .tok-tag {
+      color: #a9cf6a;
+    }
+
+    :host-context(.dark) ::ng-deep .tok-attr {
+      color: #b7a3ff;
+    }
+
+    :host-context(.dark) ::ng-deep .tok-type {
+      color: #8fb3ff;
+    }
+
+    :host-context(.dark) ::ng-deep .tok-comment {
+      color: #9aa1ab;
+    }
+
+    :host-context(.dark) ::ng-deep .tok-punct {
+      color: #a3a9b3;
     }
   `,
 })

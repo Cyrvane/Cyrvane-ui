@@ -2,9 +2,19 @@ import { inject } from '@angular/core';
 import { type ActivatedRouteSnapshot, RedirectCommand, Router, type Routes } from '@angular/router';
 import { ComponentTexts } from './core/i18n/transloco-loader';
 import { GUIDE_SLUGS } from './docs/guides';
-import { BLOCK_SLUGS, COMPONENT_CATEGORY_IDS, SHOW_BLOCKS_AND_TEMPLATES, TEMPLATE_SLUGS } from './docs/sections';
+import { isBlockSlug } from './docs/blocks/block-nav';
+import { COMPONENT_CATEGORY_IDS, SHOW_BLOCKS_AND_TEMPLATES, TEMPLATE_SLUGS } from './docs/sections';
 
-/** Pages of blocks and templates; see SHOW_BLOCKS_AND_TEMPLATES. */
+/** A block alone, without the site around it: the page the preview iframe loads. */
+const BLOCK_VIEW_ROUTES: Routes = [
+  {
+    path: 'blocks/view/:slug',
+    canMatch: [(route: unknown, segments: { path: string }[]) => isBlockSlug(segments[2]?.path)],
+    loadComponent: () => import('./pages/blocks/block-view.page').then((m) => m.BlockViewPage),
+  },
+];
+
+/** Pages of blocks and templates inside the docs; see SHOW_BLOCKS_AND_TEMPLATES. */
 const BLOCK_AND_TEMPLATE_ROUTES: Routes = [
   { path: 'templates', pathMatch: 'full', redirectTo: `templates/${TEMPLATE_SLUGS[0]}` },
   {
@@ -13,16 +23,15 @@ const BLOCK_AND_TEMPLATE_ROUTES: Routes = [
     canMatch: [(route: unknown, segments: { path: string }[]) => TEMPLATE_SLUGS.includes(segments[1]?.path ?? '')],
     loadComponent: () => import('./pages/docs/guide.page').then((m) => m.GuidePage),
   },
-  { path: 'blocks', pathMatch: 'full', redirectTo: `blocks/${BLOCK_SLUGS[0]}` },
   {
-    path: 'blocks/diagram',
-    loadComponent: () => import('./pages/docs/diagram-blocks.page').then((m) => m.DiagramBlocksPage),
+    path: 'blocks',
+    pathMatch: 'full',
+    loadComponent: () => import('./pages/blocks/blocks-index.page').then((m) => m.BlocksIndexPage),
   },
   {
     path: 'blocks/:slug',
-    data: { section: 'block' },
-    canMatch: [(route: unknown, segments: { path: string }[]) => BLOCK_SLUGS.includes(segments[1]?.path ?? '')],
-    loadComponent: () => import('./pages/docs/guide.page').then((m) => m.GuidePage),
+    canMatch: [(route: unknown, segments: { path: string }[]) => isBlockSlug(segments[1]?.path)],
+    loadComponent: () => import('./pages/blocks/block.page').then((m) => m.BlockPage),
   },
 ];
 
@@ -43,6 +52,7 @@ export const routes: Routes = [
     ],
     loadComponent: () => import('./pages/docs/category.page').then((m) => m.CategoryPage),
   },
+  ...(SHOW_BLOCKS_AND_TEMPLATES ? BLOCK_VIEW_ROUTES : []),
   {
     path: '',
     loadComponent: () => import('./pages/docs/docs-shell.page').then((m) => m.DocsShellPage),
