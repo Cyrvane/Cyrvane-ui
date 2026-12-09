@@ -1,5 +1,5 @@
-import en from '../../../public/i18n/en.json';
-import es from '../../../public/i18n/es.json';
+import en from '../../i18n/en.json';
+import es from '../../i18n/es.json';
 import { COMPONENT_DOCS } from './component-catalog';
 
 type Tree = { [key: string]: string | Tree };

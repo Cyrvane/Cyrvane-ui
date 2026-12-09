@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { type ActivatedRouteSnapshot, RedirectCommand, Router, type Routes } from '@angular/router';
+import { ComponentTexts } from './core/i18n/transloco-loader';
 import { GUIDE_SLUGS } from './docs/guides';
 import { BLOCK_SLUGS, COMPONENT_CATEGORY_IDS, SHOW_BLOCKS_AND_TEMPLATES, TEMPLATE_SLUGS } from './docs/sections';
 
@@ -63,12 +64,17 @@ export const routes: Routes = [
       ...(SHOW_BLOCKS_AND_TEMPLATES ? BLOCK_AND_TEMPLATE_ROUTES : []),
       {
         path: 'components/:slug',
-        // The doc of the component is a chunk of its own, loaded before the page shows.
+        // The doc of the component is a chunk of its own, loaded before the page shows, with its texts.
         resolve: {
           doc: async (route: ActivatedRouteSnapshot) => {
             const router = inject(Router);
-            const { loadComponentDoc } = await import('./docs/docs-nav');
-            const doc = await loadComponentDoc(route.paramMap.get('slug') ?? '');
+            const texts = inject(ComponentTexts);
+            const { COMPONENT_SLUGS, loadComponentDoc } = await import('./docs/docs-nav');
+            const slug = route.paramMap.get('slug') ?? '';
+            if (!COMPONENT_SLUGS.includes(slug)) {
+              return new RedirectCommand(router.parseUrl('/components'));
+            }
+            const [doc] = await Promise.all([loadComponentDoc(slug), texts.load(slug)]);
             return doc ?? new RedirectCommand(router.parseUrl('/components'));
           },
         },

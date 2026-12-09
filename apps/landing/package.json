@@ -3,11 +3,12 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve -o",
-    "build": "ng build && node scripts/sitemap.mjs",
+    "start": "node scripts/i18n.mjs && ng serve -o",
+    "build": "node scripts/i18n.mjs && ng build && node scripts/sitemap.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "i18n": "node scripts/i18n.mjs"
   },
   "private": true,
   "dependencies": {

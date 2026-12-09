@@ -20,6 +20,8 @@ Components are standalone and use signals. Import them from `@cyrvane/ui` (or fr
 - [Forms and Validation](/guides/forms): Use the form components with the forms API of Angular, show validation errors and guide the user to them.
 - [Testing](/guides/testing): How to test screens built with the components: setup, finding elements, interacting and end-to-end checks.
 - [Performance](/guides/performance): How to keep the bundle small and long lists fast: deferred loading, virtualization and server data.
+- [Versioning and Migrations](/guides/versioning): How Cyrvane UI numbers its versions, which Angular versions each one supports and how to update.
+- [Changelog](/guides/changelog): Every change to Cyrvane UI, version by version.
 
 ## Form
 

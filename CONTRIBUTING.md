@@ -41,7 +41,7 @@ The documentation site opens at `http://localhost:4201` and uses the components 
 - Follow the conventions of the existing components: standalone, `input()` and `output()`, signals, the `cyr-` prefix and Tailwind classes.
 - Every component must pass AXE checks and meet WCAG AA: keyboard support, visible focus, color contrast and ARIA attributes.
 - Texts shown to users come from the library's text set, in English and Spanish.
-- A new component also needs its entry in `packages/ui/src/registry.json`, its page and examples in the documentation site, and its texts in `apps/landing/public/i18n` (`en.json` and `es.json`).
+- A new component also needs its entry in `packages/ui/src/registry.json`, its page and examples in the documentation site, and its texts in `apps/landing/src/i18n` (`en.json` and `es.json`). The site loads them split by `pnpm --filter cyrvane-ui-landing i18n`, which `start` and `build` run.
 
 ### Dependencies
 

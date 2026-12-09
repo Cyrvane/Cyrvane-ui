@@ -23,8 +23,8 @@ const registry = JSON.parse(await readFile(path.join(sourceRoot, 'registry.json'
 const landingPackage = JSON.parse(await readFile(path.join(landing, 'package.json'), 'utf8'));
 const versions = { ...landingPackage.devDependencies, ...landingPackage.dependencies };
 const texts = {
-  en: JSON.parse(await readFile(path.join(landing, 'public', 'i18n', 'en.json'), 'utf8')),
-  es: JSON.parse(await readFile(path.join(landing, 'public', 'i18n', 'es.json'), 'utf8')),
+  en: JSON.parse(await readFile(path.join(landing, 'src', 'i18n', 'en.json'), 'utf8')),
+  es: JSON.parse(await readFile(path.join(landing, 'src', 'i18n', 'es.json'), 'utf8')),
 };
 const owners = await exportOwners();
 const problems = [];

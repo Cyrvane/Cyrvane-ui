@@ -31,8 +31,8 @@ registerHooks({
 const catalog = await import(pathToFileURL(path.join(docsDir, 'component-catalog.ts')).href);
 const { buildExampleTs } = await import(pathToFileURL(path.join(docsDir, 'example-ts.ts')).href);
 const texts = {
-  en: JSON.parse(await readFile(path.join(landing, 'public', 'i18n', 'en.json'), 'utf8')),
-  es: JSON.parse(await readFile(path.join(landing, 'public', 'i18n', 'es.json'), 'utf8')),
+  en: JSON.parse(await readFile(path.join(landing, 'src', 'i18n', 'en.json'), 'utf8')),
+  es: JSON.parse(await readFile(path.join(landing, 'src', 'i18n', 'es.json'), 'utf8')),
 };
 const registry = JSON.parse(await readFile(path.join(sourceRoot, 'registry.json'), 'utf8'));
 const owners = await exportOwners();
