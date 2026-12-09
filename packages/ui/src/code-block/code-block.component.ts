@@ -2,7 +2,7 @@ import { Component, booleanAttribute, computed, inject, input, numberAttribute }
 import { CyrCopyComponent } from '../copy/copy.component';
 import { cn } from '../utils/cn';
 import { CyrI18n } from '../utils/i18n';
-import { CYR_CODE_TOKEN_CLASS, type CyrCodeToken, cyrTokenizeCodeLine } from './code-highlight';
+import { CYR_CODE_TOKEN_CLASS, CYR_CODE_TOKEN_CLASS_HIGHLIGHTED, type CyrCodeToken, cyrTokenizeCodeLine } from './code-highlight';
 
 export type CyrCodeLineKind = 'default' | 'added' | 'removed' | 'highlighted';
 export type CyrCodeBlockSize = 'sm' | 'md';
@@ -52,7 +52,7 @@ const LINE_SIGN: Record<CyrCodeLineKind, string> = { default: ' ', added: '+', r
           [style.max-height]="maxHeight() ?? null"
           tabindex="0"
           [attr.aria-label]="title() ?? language() ?? texts().common.code"
-        ><code class="block min-w-fit">@for (line of lines(); track $index) {<span [class]="lineClasses(line)">@if (lineNumbers()) {<span class="sticky start-0 inline-block w-10 shrink-0 select-none pe-ui-3 text-end text-muted-foreground/70" aria-hidden="true">{{ line.number }}</span>}@if (diff()) {<span class="inline-block w-4 shrink-0 select-none text-muted-foreground">{{ sign(line) }}</span>}<span [class]="wrap() ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'">@if (line.tokens; as tokens) {@for (token of tokens; track $index) {<span [class]="tokenClass[token.kind]">{{ token.text }}</span>}@if (tokens.length === 0) { }} @else {{{ line.text || ' ' }}}</span></span>}</code></pre>
+        ><code class="block min-w-fit">@for (line of lines(); track $index) {<span [class]="lineClasses(line)">@if (lineNumbers()) {<span class="sticky start-0 inline-block w-10 shrink-0 select-none pe-ui-3 text-end text-muted-foreground" aria-hidden="true">{{ line.number }}</span>}@if (diff()) {<span class="inline-block w-4 shrink-0 select-none text-muted-foreground">{{ sign(line) }}</span>}<span [class]="wrap() ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'">@if (line.tokens; as tokens) {@for (token of tokens; track $index) {<span [class]="(line.kind === 'highlighted' ? strongTokenClass : tokenClass)[token.kind]">{{ token.text }}</span>}@if (tokens.length === 0) { }} @else {{{ line.text || ' ' }}}</span></span>}</code></pre>
       </div>
       <ng-content />
     </figure>
@@ -85,6 +85,7 @@ export class CyrCodeBlockComponent {
 
   protected readonly texts = inject(CyrI18n).texts;
   protected readonly tokenClass = CYR_CODE_TOKEN_CLASS;
+  protected readonly strongTokenClass = CYR_CODE_TOKEN_CLASS_HIGHLIGHTED;
 
   protected readonly lines = computed<CodeLine[]>(() => {
     const highlighted = new Set(this.highlightLines());

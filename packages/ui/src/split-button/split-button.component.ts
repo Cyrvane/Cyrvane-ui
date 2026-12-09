@@ -745,7 +745,7 @@ export class CyrSplitButtonComponent {
       return 'bg-secondary text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/70';
     }
     if (this.variant() === 'destructive') {
-      return 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80';
+      return 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 dark:bg-red-600 dark:hover:bg-red-600/90 dark:active:bg-red-600/80';
     }
     if (isOutline) {
       return 'border border-border bg-background hover:bg-accent active:bg-foreground/10 hover:text-accent-foreground';
@@ -777,25 +777,25 @@ export class CyrSplitButtonComponent {
       if (isGhost) {
         return 'text-destructive hover:bg-destructive/10 active:bg-destructive/20';
       }
-      return 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80';
+      return 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 dark:bg-red-600 dark:hover:bg-red-600/90 dark:active:bg-red-600/80';
     }
     if (sev === 'success') {
       if (isOutline) {
-        return 'border border-emerald-600 bg-background text-emerald-700 hover:bg-emerald-500/10 active:bg-emerald-500/20 dark:border-emerald-400 dark:text-emerald-300';
+        return 'border border-green-600 bg-background text-green-700 hover:bg-green-500/10 active:bg-green-500/20 dark:border-green-400 dark:text-green-300';
       }
       if (isGhost) {
-        return 'text-emerald-700 hover:bg-emerald-500/10 active:bg-emerald-500/20 dark:text-emerald-300';
+        return 'text-green-700 hover:bg-green-500/10 active:bg-green-500/20 dark:text-green-300';
       }
-      return 'bg-emerald-600 text-white hover:bg-emerald-600/90 active:bg-emerald-600/80 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-500/90 dark:active:bg-emerald-500/80';
+      return 'bg-green-700 text-white hover:bg-green-700/90 active:bg-green-700/80';
     }
     if (sev === 'info') {
       if (isOutline) {
-        return 'border border-sky-600 bg-background text-sky-700 hover:bg-sky-500/10 active:bg-sky-500/20 dark:border-sky-400 dark:text-sky-300';
+        return 'border border-blue-600 bg-background text-blue-700 hover:bg-blue-500/10 active:bg-blue-500/20 dark:border-blue-400 dark:text-blue-300';
       }
       if (isGhost) {
-        return 'text-sky-700 hover:bg-sky-500/10 active:bg-sky-500/20 dark:text-sky-300';
+        return 'text-blue-700 hover:bg-blue-500/10 active:bg-blue-500/20 dark:text-blue-300';
       }
-      return 'bg-sky-600 text-white hover:bg-sky-600/90 active:bg-sky-600/80 dark:bg-sky-500 dark:text-sky-950 dark:hover:bg-sky-500/90 dark:active:bg-sky-500/80';
+      return 'bg-blue-600 text-white hover:bg-blue-600/90 active:bg-blue-600/80';
     }
     if (sev === 'warn') {
       if (isOutline) {
@@ -808,12 +808,12 @@ export class CyrSplitButtonComponent {
     }
     if (sev === 'help') {
       if (isOutline) {
-        return 'border border-purple-600 bg-background text-purple-700 hover:bg-purple-500/10 active:bg-purple-500/20 dark:border-purple-400 dark:text-purple-300';
+        return 'border border-violet-600 bg-background text-violet-700 hover:bg-violet-500/10 active:bg-violet-500/20 dark:border-violet-400 dark:text-violet-300';
       }
       if (isGhost) {
-        return 'text-purple-700 hover:bg-purple-500/10 active:bg-purple-500/20 dark:text-purple-300';
+        return 'text-violet-700 hover:bg-violet-500/10 active:bg-violet-500/20 dark:text-violet-300';
       }
-      return 'bg-purple-600 text-white hover:bg-purple-600/90 active:bg-purple-600/80 dark:bg-purple-500 dark:text-purple-950 dark:hover:bg-purple-500/90 dark:active:bg-purple-500/80';
+      return 'bg-violet-600 text-white hover:bg-violet-600/90 active:bg-violet-600/80';
     }
     if (sev === 'contrast') {
       if (isOutline) {

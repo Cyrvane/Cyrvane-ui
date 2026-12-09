@@ -9,8 +9,8 @@ export type CyrAlertVariant = 'soft' | 'accent';
 const accentClass: Record<CyrMessageSeverity, string> = {
   primary: 'border-s-primary',
   secondary: 'border-s-muted-foreground',
-  success: 'border-s-emerald-600 dark:border-s-emerald-400',
-  info: 'border-s-sky-600 dark:border-s-sky-400',
+  success: 'border-s-green-600 dark:border-s-green-400',
+  info: 'border-s-blue-600 dark:border-s-blue-400',
   warn: 'border-s-amber-500 dark:border-s-amber-400',
   danger: 'border-s-red-600 dark:border-s-red-400',
   contrast: 'border-s-foreground',

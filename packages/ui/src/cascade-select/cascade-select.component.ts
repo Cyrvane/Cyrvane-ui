@@ -86,7 +86,7 @@ let nextId = 0;
           [attr.aria-expanded]="open()"
           [attr.aria-controls]="panelId"
           [disabled]="isDisabled()"
-          [attr.aria-label]="ariaLabel()"
+          [attr.aria-label]="ariaLabel() ?? placeholderName()"
           [attr.aria-labelledby]="labelledBy()"
           [attr.aria-describedby]="resolvedAriaDescribedBy()"
           [attr.aria-invalid]="isInvalid() ? true : null"
@@ -388,6 +388,9 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
   readonly isDisabled = computed(() => this.disabled() || this.formDisabled());
   readonly triggerId = nextCyrFieldId('cyr-cascade-select');
   readonly labelId = nextCyrFieldId('cyr-cascade-select-label');
+  /** Without a label, the placeholder names the trigger, as it does for a native input. */
+  protected readonly placeholderName = computed(() => (this.labelledBy() === null ? this.placeholder() || null : null));
+
   readonly labelledBy = computed<string | null>(() => {
     const external = this.ariaLabelledBy();
     if (external !== undefined && external.length > 0) {

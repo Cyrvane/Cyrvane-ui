@@ -423,7 +423,7 @@
         }
       },
       "accessibility": {
-        "screenReader": "The canvas is a group with the role description \"diagram\" and a hint with the keys. Only one item is in the tab order: nodes and connections are buttons with the role descriptions \"node\" and \"connection\", whose names list where they lead and where they come from, and aria-pressed tells if they are selected. A polite live region reads moves, connections, deletions and undo. The drawing of the lines is hidden, and screen readers get the connections as a table. The toolbar is a toolbar: the arrow keys move between its buttons, and the tools use aria-pressed. Nodes should not hold interactive controls: nodeActivate opens them. The minimap and the handles that move the ends of a connection are pointer shortcuts hidden from screen readers: the arrow keys reach every part of the diagram, and a connection is moved by deleting it and making a new one with C. The handles that resize a node and bend a curve are pointer shortcuts too: Ctrl + Shift + arrows resize, and the toolbar of the connections changes their shape and resets it.",
+        "screenReader": "The canvas is a group with the role description \"diagram\" and a hint with the keys. Only one item is in the tab order: nodes and connections are buttons with the role descriptions \"node\" and \"connection\", named by their visible content followed by where they lead and where they come from, and aria-pressed tells if they are selected. A polite live region reads moves, connections, deletions and undo. The drawing of the lines is hidden, and screen readers get the connections as a table. The toolbar is a toolbar: the arrow keys move between its buttons, and the tools use aria-pressed. Nodes should not hold interactive controls: nodeActivate opens them. The minimap and the handles that move the ends of a connection are pointer shortcuts hidden from screen readers: the arrow keys reach every part of the diagram, and a connection is moved by deleting it and making a new one with C. The handles that resize a node and bend a curve are pointer shortcuts too: Ctrl + Shift + arrows resize, and the toolbar of the connections changes their shape and resets it.",
         "arrowright": "Moves to the nearest node or connection to the right and selects it. With Shift, moves the node, or the selection that holds it, one grid step. With Ctrl, moves without selecting.",
         "arrowleft": "The same, to the left.",
         "arrowdown": "The same, downwards.",
@@ -1135,7 +1135,7 @@
         }
       },
       "accessibility": {
-        "screenReader": "The label input renders a label element already associated with the input. Without a visible label, the accessible name is provided with ariaLabelledBy or ariaLabel. The input has the combobox role along with aria-autocomplete, aria-haspopup and aria-expanded. The relation with the popup is set with aria-controls, and aria-activedescendant tells the screen reader which option to read during keyboard navigation. In multiple mode the chip list uses the listbox role and each chip has the option role with aria-label set to its label. The popup has the listbox role and an id that matches the input aria-controls; each option has the option role and an id that matches aria-activedescendant. The icon set with icon, iconPos or the #icon template is decorative: it is hidden with aria-hidden and does not replace the label.",
+        "screenReader": "The label input renders a label element already associated with the input. Without a visible label, the accessible name is provided with ariaLabelledBy or ariaLabel. The input has the combobox role along with aria-autocomplete, aria-haspopup and aria-expanded. The relation with the popup is set with aria-controls, and aria-activedescendant tells the screen reader which option to read during keyboard navigation. In multiple mode the chips and the input are items of one list, so screen readers announce how many chips there are. The popup has the listbox role and an id that matches the input aria-controls; each option has the option role and an id that matches aria-activedescendant. The icon set with icon, iconPos or the #icon template is decorative: it is hidden with aria-hidden and does not replace the label.",
         "tab": "Moves focus to the input when the popup is closed. If the popup is open and an item is highlighted, it selects the item, closes the popup and focus moves to the next focusable element.",
         "up": "Highlights the previous item if the popup is visible.",
         "down": "Highlights the next item if the popup is visible; opens it when closed.",
@@ -2352,7 +2352,7 @@
         }
       },
       "accessibility": {
-        "screenReader": "The divider has the separator role and aria-orientation with the layout value. The lines are hidden with aria-hidden. The projected content stays in the separator; keep it short and use a heading instead when it names a section. The component is not interactive, so it has no keyboard support."
+        "screenReader": "The first line has the separator role and aria-orientation with the layout value; the other one is hidden with aria-hidden. The projected content stays outside the separator, so a text is read and a button can be used; keep it short and use a heading instead when it names a section. The component is not interactive, so it has no keyboard support."
       }
     },
     "empty-state": {
@@ -5044,7 +5044,7 @@
         }
       },
       "accessibility": {
-        "screenReader": "The tags are rendered in a horizontal listbox; each tag is an option with aria-label, aria-setsize and aria-posinset, so screen readers announce \"angular, 1 of 2\". The text input is labelled by label or ariaLabel and linked to helpText with aria-describedby. With typeahead, the suggestions use the listbox and option roles. The icon set with icon, iconPos or the #icon template is decorative: it is hidden with aria-hidden and does not replace the label.",
+        "screenReader": "The tags are rendered in a list named by label or ariaLabel, so screen readers announce how many there are; each item holds the tag and its remove button. The text input is labelled by label or ariaLabel and linked to helpText with aria-describedby. With typeahead, the suggestions use the listbox and option roles. The icon set with icon, iconPos or the #icon template is decorative: it is hidden with aria-hidden and does not replace the label.",
         "keyboardTitle": "Input Keyboard Support",
         "enter": "Adds the typed text as a tag, or the highlighted suggestion.",
         "backspace": "Removes the last tag when the input is empty.",
@@ -5905,7 +5905,7 @@
         "active": "Whether the content is shown. Supports two-way binding.",
         "disabled": "Prevents activating it.",
         "closable": "Adds a button next to the content to go back to the display.",
-        "ariaLabel": "Name of the display button when its content does not describe the action."
+        "ariaLabel": "Hidden text read after the display content, to say what the button does."
       },
       "emitters": {
         "activeChange": "Emits when the content is shown or hidden."

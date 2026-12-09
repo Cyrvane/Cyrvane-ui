@@ -42,8 +42,8 @@ export const cyrPanelClass =
   'z-50 min-w-48 rounded-md border border-border bg-popover p-ui-1 text-popover-foreground shadow-md';
 
 export const cyrSeverityClass: Record<CyrSeverity, string> = {
-  info: 'border-sky-200 bg-sky-50 text-sky-950',
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-950',
+  info: 'border-blue-200 bg-blue-50 text-blue-950',
+  success: 'border-green-200 bg-green-50 text-green-950',
   warning: 'border-amber-200 bg-amber-50 text-amber-950',
   danger: 'border-red-200 bg-red-50 text-red-950',
 };
@@ -55,8 +55,8 @@ export type CyrStatusSeverity = 'primary' | 'secondary' | 'success' | 'info' | '
 export const cyrSoftSeverityClass: Record<CyrStatusSeverity, string> = {
   primary: 'bg-primary/15 text-primary',
   secondary: 'bg-secondary text-secondary-foreground',
-  success: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
-  info: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
+  success: 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300',
+  info: 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300',
   warn: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   danger: 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300',
   contrast: 'bg-foreground text-background',
@@ -66,9 +66,9 @@ export const cyrSoftSeverityClass: Record<CyrStatusSeverity, string> = {
 export const cyrSolidSeverityClass: Record<CyrStatusSeverity, string> = {
   primary: 'bg-primary text-primary-foreground',
   secondary: 'bg-secondary text-secondary-foreground',
-  success: 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-emerald-950',
-  info: 'bg-sky-600 text-white dark:bg-sky-500 dark:text-sky-950',
+  success: 'bg-green-700 text-white',
+  info: 'bg-blue-600 text-white',
   warn: 'bg-amber-400 text-amber-950',
-  danger: 'bg-destructive text-white',
+  danger: 'bg-destructive text-white dark:bg-red-600',
   contrast: 'bg-foreground text-background',
 };

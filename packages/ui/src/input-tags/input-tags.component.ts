@@ -77,35 +77,27 @@ interface InputTagsRow<TOption> {
   template: `
     <div #root [class]="shellClass()">
       @if (label().length > 0) {
-        <label [class]="computedLabelClass()">{{ label() }}@if (isRequired()) {<span aria-hidden="true" class="ms-0.5 text-destructive">*</span>}</label>
+        <label [class]="computedLabelClass()" [attr.for]="inputId">{{ label() }}@if (isRequired()) {<span aria-hidden="true" class="ms-0.5 text-destructive">*</span>}</label>
       }
-      <div
-        [class]="fieldClasses()"
-        role="listbox"
-        aria-orientation="horizontal"
-        [attr.aria-label]="ariaLabel()"
-        [attr.aria-invalid]="ariaInvalidAttr()"
-        (click)="focus()"
-      >
+      <div [class]="fieldClasses()" (click)="focus()">
         @if (hasIconLeft()) {
           <cyr-field-icon class="mr-ui-1" [icon]="icon()" [template]="iconTemplate()" />
         }
-        @for (tag of value(); track tag + '-' + $index; let index = $index) {
-          <span
-            #tagEl
-            role="option"
-            tabindex="-1"
-            aria-selected="true"
-            [attr.aria-label]="tag"
-            [attr.aria-setsize]="value().length"
-            [attr.aria-posinset]="index + 1"
-            (keydown)="onTagKeydown($event, index)"
-          >
-            <cyr-chip [label]="tag" [removable]="!isDisabled() && !readonly()" (removed)="remove(index)" />
-          </span>
+        <!-- A list beside the input, not around it: "contents" keeps the tags and the input on the same lines. -->
+        @if (value().length > 0) {
+          <ul class="contents" [attr.aria-label]="ariaLabel() ?? (label() || null)">
+            @for (tag of value(); track tag + '-' + $index; let index = $index) {
+              <li #tagEl class="list-none rounded-full" tabindex="-1" (keydown)="onTagKeydown($event, index)">
+                <cyr-chip [label]="tag" [removable]="!isDisabled() && !readonly()" (removed)="remove(index)" />
+              </li>
+            }
+          </ul>
         }
         <input
           #inputEl
+          [id]="inputId"
+          [attr.aria-label]="label() ? null : (ariaLabel() ?? null)"
+          [attr.aria-invalid]="ariaInvalidAttr()"
           class="min-w-24 flex-1 cursor-text bg-transparent text-ui outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
           [attr.name]="name()"
           [attr.placeholder]="inputPlaceholder()"
@@ -245,6 +237,7 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
   readonly highlighted = signal(-1);
   readonly panelId = `cyr-input-tags-${++inputTagsSequence}`;
   readonly helpTextId = `cyr-input-tags-help-${inputTagsSequence}`;
+  readonly inputId = `cyr-input-tags-input-${inputTagsSequence}`;
   readonly helpTextClass = cyrHelpTextClass;
   readonly invalidTextId = `${this.helpTextId}-invalid`;
   readonly invalidTextClass = cyrInvalidTextClass;

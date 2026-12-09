@@ -562,7 +562,7 @@ export class CyrInputPasswordComponent implements ControlValueAccessor, Validato
   readonly meterFillClass = computed(() => {
     const level = this.strength();
     if (level === 'strong') {
-      return 'h-full w-full rounded-full bg-emerald-500 transition-all';
+      return 'h-full w-full rounded-full bg-green-500 transition-all';
     }
     if (level === 'medium') {
       return 'h-full w-2/3 rounded-full bg-amber-500 transition-all';
@@ -715,7 +715,7 @@ export class CyrInputPasswordComponent implements ControlValueAccessor, Validato
   requirementClass(met: boolean): string {
     let tone = 'text-muted-foreground';
     if (met) {
-      tone = 'text-emerald-700 dark:text-emerald-300';
+      tone = 'text-green-700 dark:text-green-300';
     } else if (this.isInvalid()) {
       tone = 'text-destructive';
     }

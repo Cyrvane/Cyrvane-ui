@@ -73,8 +73,11 @@ describe('diagram', () => {
     const { root, node } = await setup();
     expect(node('a').querySelector('.card')?.textContent).toBe('Start');
     expect(node('b').textContent).toContain('Check it.');
-    expect(node('a').getAttribute('aria-label')).toBe('Start. To Review.');
-    expect(node('b').getAttribute('aria-label')).toBe('Review, Check it. From Start.');
+    // The visible content names a node; its connections follow as hidden text.
+    const relations = (element: Element) => element.querySelector('.sr-only')?.textContent?.trim();
+    expect(node('a').getAttribute('aria-label')).toBeNull();
+    expect(relations(node('a'))).toBe('To Review.');
+    expect(relations(node('b'))).toBe('From Start.');
     expect(root.querySelector('#editable [data-edge-id="a-b"][role="button"]')?.getAttribute('aria-label')).toBe('Send: Start to Review');
     const rows = [...root.querySelectorAll('#editable tbody tr')].map((row) => [...row.children].map((cell) => cell.textContent!.trim()));
     expect(rows).toEqual([['Start', 'Review', 'Send']]);
@@ -163,8 +166,9 @@ describe('diagram', () => {
   });
   it('names the lane of each node and exports the diagram as SVG', async () => {
     const { fixture, node } = await setup();
-    expect(node('a', 'readonly').getAttribute('aria-label')).toBe('Start. Lane Team. To Review.');
-    expect(node('c', 'readonly').getAttribute('aria-label')).toBe('Done. Lane Bots.');
+    const relations = (element: Element) => element.querySelector('.sr-only')?.textContent?.trim();
+    expect(relations(node('a', 'readonly'))).toBe('Lane Team. To Review.');
+    expect(relations(node('c', 'readonly'))).toBe('Lane Bots.');
     const diagram = fixture.debugElement.children[1].componentInstance as CyrDiagramComponent;
     const svg = diagram.toSvg();
     expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);

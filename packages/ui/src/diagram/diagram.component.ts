@@ -74,7 +74,8 @@ interface NodeView {
   readonly selected: boolean;
   readonly dimmed: boolean;
   readonly linking: boolean;
-  readonly aria: string;
+  /** Lane and connections, read after the visible content of the node. */
+  readonly relations: string;
   readonly template: TemplateRef<CyrDiagramNodeContext>;
   readonly context: CyrDiagramNodeContext;
   readonly ports: readonly PortView[];
@@ -342,12 +343,15 @@ let nextId = 0;
             [attr.data-key]="view.key"
             [attr.tabindex]="tabStop() === view.key ? 0 : -1"
             [attr.aria-roledescription]="texts().node"
-            [attr.aria-label]="view.aria"
             [attr.aria-pressed]="view.selected"
             (focus)="focusKey.set(view.key)"
             (dblclick)="nodeActivate.emit(view.node)"
           >
+            <!-- The visible content names the node, so voice users can say what they see. -->
             <ng-container *ngTemplateOutlet="view.template; context: view.context" />
+            @if (view.relations) {
+              <span class="sr-only">{{ view.relations }}</span>
+            }
             @for (port of view.ports; track port.id + $index) {
               <span
                 class="absolute z-10 size-3 -translate-x-1/2 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-primary bg-background transition-opacity duration-150 before:absolute before:-inset-2 before:content-['']"
@@ -972,7 +976,7 @@ export class CyrDiagramComponent {
           shown: !!port.visible || (connectMode && connectable),
         };
       });
-      const parts = [node.description ? `${node.label}, ${node.description}` : node.label];
+      const parts: string[] = [];
       const box = boxes.get(node.id)!;
       const lane = lanes.find((item) => box.y + box.height / 2 >= item.y && box.y + box.height / 2 < item.y + item.height);
       if (lane) {
@@ -991,7 +995,7 @@ export class CyrDiagramComponent {
         selected: isSelected,
         dimmed: highlighted === false,
         linking: linking?.source === node.id || magnet === node.id,
-        aria: parts.map((part) => (/[.!?…]$/.test(part) ? part : `${part}.`)).join(' '),
+        relations: parts.map((part) => (/[.!?…]$/.test(part) ? part : `${part}.`)).join(' '),
         template: (node.type ? templates.find((item) => item.type() === node.type)?.template : undefined) ?? fallback,
         context: { $implicit: node, selected: isSelected, highlighted },
         ports: connectable ? ports : ports.filter((port) => port.shown),

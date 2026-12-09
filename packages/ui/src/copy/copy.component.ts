@@ -59,7 +59,7 @@ export class CyrCopyComponent {
       this.label() == null
         ? this.size() === 'sm' ? 'size-7 p-0' : 'size-ui-control-md p-0'
         : this.size() === 'sm' ? 'h-7 px-ui-2 text-ui-xs' : 'h-ui-control-md px-ui-3',
-      this.state() === 'copied' && 'text-emerald-600 dark:text-emerald-400',
+      this.state() === 'copied' && 'text-green-600 dark:text-green-400',
     ),
   );
 

@@ -887,7 +887,26 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
     return (size - count) * this.rowHeight();
   });
 
+  /** Rendered widths of the columns, in pixels, by key. */
+  private readonly measuredWidths = signal<Readonly<Record<string, number>>>({});
+
   constructor() {
+    // Rendered width of each column, so a resize separator reports its value before any resize.
+    afterRenderEffect(() => {
+      this.shownColumns();
+      this.columnWidths();
+      if (!this.resizableColumns()) {
+        return;
+      }
+      const widths: Record<string, number> = {};
+      for (const cell of this.tableRef().nativeElement.querySelectorAll<HTMLElement>('thead th[data-fixed-key]')) {
+        widths[cell.dataset['fixedKey'] ?? ''] = Math.round(cell.getBoundingClientRect().width);
+      }
+      if (JSON.stringify(widths) !== JSON.stringify(this.measuredWidths())) {
+        this.measuredWidths.set(widths);
+      }
+    });
+
     // Restore the saved state once per key, then save every change.
     let restoredKey: string | null = null;
     effect(() => {
@@ -1212,7 +1231,10 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
   }
 
   protected sortLabel(column: CyrTableColumn<TData>): string {
-    return cyrFormat(this.texts().table.sortBy, column.header);
+    // The priority badge is visible, so it is part of the name too ("Sort by Name, 2").
+    const priority = this.sortPriority(column);
+    const label = cyrFormat(this.texts().table.sortBy, column.header);
+    return priority ? `${label}, ${priority}` : label;
   }
 
   /**
@@ -1747,9 +1769,10 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
     return cyrFormat(this.texts().table.resizeColumn, column.header);
   }
 
+  /** Width of the column for its separator: the one set by resizing, or else the rendered one. */
   protected widthValue(column: CyrTableColumn<TData>): number | null {
     const width = this.columnWidths()[column.key];
-    return width?.endsWith('px') ? Math.round(Number.parseFloat(width)) : null;
+    return width?.endsWith('px') ? Math.round(Number.parseFloat(width)) : (this.measuredWidths()[column.key] ?? null);
   }
 
   private headerCell(key: string): HTMLElement | null {

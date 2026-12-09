@@ -423,7 +423,7 @@
         }
       },
       "accessibility": {
-        "screenReader": "El lienzo es un grupo con la descripción de rol \"diagrama\" y una pista con las teclas. Solo un elemento está en el orden de tabulación: los nodos y las conexiones son botones con las descripciones de rol \"nodo\" y \"conexión\", cuyos nombres dicen hacia dónde llevan y desde dónde vienen, y aria-pressed indica si están seleccionados. Una región viva cortés lee los movimientos, las conexiones, las eliminaciones y el deshacer. El dibujo de las líneas está oculto, y los lectores de pantalla reciben las conexiones como una tabla. La barra de herramientas es un toolbar: las flechas pasan entre sus botones, y las herramientas usan aria-pressed. Los nodos no deberían contener controles interactivos: nodeActivate los abre. El minimapa y las manijas que mueven los extremos de una conexión son atajos de puntero ocultos para los lectores de pantalla: las flechas llegan a todas las partes del diagrama, y una conexión se mueve eliminándola y creando otra con C. Las manijas que cambian el tamaño de un nodo y doblan una curva también son atajos de puntero: Ctrl + Mayús + flechas cambian el tamaño, y la barra de las conexiones cambia su forma y la restablece.",
+        "screenReader": "El lienzo es un grupo con la descripción de rol \"diagrama\" y una pista con las teclas. Solo un elemento está en el orden de tabulación: los nodos y las conexiones son botones con las descripciones de rol \"nodo\" y \"conexión\", cuyo nombre es su contenido visible seguido de hacia dónde llevan y desde dónde vienen, y aria-pressed indica si están seleccionados. Una región viva cortés lee los movimientos, las conexiones, las eliminaciones y el deshacer. El dibujo de las líneas está oculto, y los lectores de pantalla reciben las conexiones como una tabla. La barra de herramientas es un toolbar: las flechas pasan entre sus botones, y las herramientas usan aria-pressed. Los nodos no deberían contener controles interactivos: nodeActivate los abre. El minimapa y las manijas que mueven los extremos de una conexión son atajos de puntero ocultos para los lectores de pantalla: las flechas llegan a todas las partes del diagrama, y una conexión se mueve eliminándola y creando otra con C. Las manijas que cambian el tamaño de un nodo y doblan una curva también son atajos de puntero: Ctrl + Mayús + flechas cambian el tamaño, y la barra de las conexiones cambia su forma y la restablece.",
         "arrowright": "Pasa al nodo o la conexión más cercanos hacia la derecha y los selecciona. Con Mayús, mueve el nodo, o la selección que lo contiene, un paso de la grilla. Con Ctrl, se mueve sin seleccionar.",
         "arrowleft": "Lo mismo, hacia la izquierda.",
         "arrowdown": "Lo mismo, hacia abajo.",
@@ -1135,7 +1135,7 @@
         }
       },
       "accessibility": {
-        "screenReader": "La propiedad label genera un elemento label ya asociado al input. Sin label visible, el nombre accesible se define con ariaLabelledBy o ariaLabel. El input tiene role combobox junto con aria-autocomplete, aria-haspopup y aria-expanded. La relación con el panel se indica con aria-controls, y aria-activedescendant le dice al lector qué opción leer mientras se navega con el teclado. En modo multiple, la lista de chips usa role listbox y cada chip tiene role option con aria-label igual a su texto. El panel tiene role listbox y un id que coincide con el aria-controls del input; cada opción tiene role option y un id que coincide con aria-activedescendant. El icono que se define con icon, iconPos o el template #icon es decorativo: se oculta con aria-hidden y no reemplaza a la etiqueta.",
+        "screenReader": "La propiedad label genera un elemento label ya asociado al input. Sin label visible, el nombre accesible se define con ariaLabelledBy o ariaLabel. El input tiene role combobox junto con aria-autocomplete, aria-haspopup y aria-expanded. La relación con el panel se indica con aria-controls, y aria-activedescendant le dice al lector qué opción leer mientras se navega con el teclado. En modo multiple, los chips y el input son elementos de una misma lista, así que los lectores de pantalla anuncian cuántos chips hay. El panel tiene role listbox y un id que coincide con el aria-controls del input; cada opción tiene role option y un id que coincide con aria-activedescendant. El icono que se define con icon, iconPos o el template #icon es decorativo: se oculta con aria-hidden y no reemplaza a la etiqueta.",
         "tab": "Mueve el foco al input si el panel está cerrado. Si está abierto y hay una opción resaltada, la selecciona, cierra el panel y el foco pasa al siguiente elemento.",
         "up": "Resalta la opción anterior si el panel está abierto.",
         "down": "Resalta la opción siguiente si el panel está abierto; si está cerrado, lo abre.",
@@ -2352,7 +2352,7 @@
         }
       },
       "accessibility": {
-        "screenReader": "El divisor tiene el rol separator y aria-orientation con el valor de layout. Las líneas se ocultan con aria-hidden. El contenido proyectado queda dentro del separador; conviene que sea breve y usar un encabezado cuando nombra una sección. El componente no es interactivo, por lo que no tiene soporte de teclado."
+        "screenReader": "La primera línea tiene el rol separator y aria-orientation con el valor de layout; la otra se oculta con aria-hidden. El contenido proyectado queda fuera del separador, así que un texto se lee y un botón se puede usar; conviene que sea breve y usar un encabezado cuando nombra una sección. El componente no es interactivo, por lo que no tiene soporte de teclado."
       }
     },
     "empty-state": {
@@ -5044,7 +5044,7 @@
         }
       },
       "accessibility": {
-        "screenReader": "Las etiquetas se muestran en un listbox horizontal; cada etiqueta es un option con aria-label, aria-setsize y aria-posinset, así que los lectores de pantalla anuncian \"angular, 1 de 2\". El input de texto se etiqueta con label o ariaLabel y se vincula con helpText mediante aria-describedby. Con typeahead, las sugerencias usan los roles listbox y option. El icono que se define con icon, iconPos o el template #icon es decorativo: se oculta con aria-hidden y no reemplaza a la etiqueta.",
+        "screenReader": "Las etiquetas se muestran en una lista con el nombre de label o ariaLabel, así que los lectores de pantalla anuncian cuántas hay; cada elemento contiene la etiqueta y su botón para quitarla. El input de texto se etiqueta con label o ariaLabel y se vincula con helpText mediante aria-describedby. Con typeahead, las sugerencias usan los roles listbox y option. El icono que se define con icon, iconPos o el template #icon es decorativo: se oculta con aria-hidden y no reemplaza a la etiqueta.",
         "keyboardTitle": "Soporte de teclado del input",
         "enter": "Agrega el texto escrito como etiqueta, o la sugerencia resaltada.",
         "backspace": "Quita la última etiqueta cuando el input está vacío.",
@@ -5905,7 +5905,7 @@
         "active": "Si el contenido se muestra. Admite enlace bidireccional.",
         "disabled": "Impide activarlo.",
         "closable": "Agrega un botón junto al contenido para volver a la vista inicial.",
-        "ariaLabel": "Nombre del botón de la vista inicial cuando su contenido no describe la acción."
+        "ariaLabel": "Texto oculto que se lee después del contenido de la vista inicial, para indicar qué hace el botón."
       },
       "emitters": {
         "activeChange": "Se emite al mostrar u ocultar el contenido."

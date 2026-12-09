@@ -111,9 +111,8 @@ let autoCompleteLayerSequence = 1050;
           <cyr-field-icon class="pl-ui-3" [icon]="icon()" [template]="iconTemplate()" />
         }
         @if (multiple()) {
+          <!-- A plain list: the chosen chips, then the input as its last item. -->
           <ul
-            role="listbox"
-            aria-orientation="horizontal"
             [attr.aria-label]="ariaLabel()"
             [class]="multipleListClasses()"
             (click)="focus()"
@@ -121,10 +120,7 @@ let autoCompleteLayerSequence = 1050;
             @for (chipVal of selectedMultipleItems(); track $index) {
               <li
                 #chipEl
-                role="option"
                 tabindex="-1"
-                aria-selected="true"
-                [attr.aria-label]="chipDisplayLabel(chipVal)"
                 class="inline-flex items-center gap-ui-1 rounded-md bg-secondary px-ui-2 py-0.5 text-ui-xs text-secondary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 (keydown)="onChipKeydown($event, $index)"
               >
