@@ -42,6 +42,7 @@ The documentation site opens at `http://localhost:4201` and uses the components 
 - Every component must pass AXE checks and meet WCAG AA: keyboard support, visible focus, color contrast and ARIA attributes.
 - Texts shown to users come from the library's text set, in English and Spanish.
 - A new component also needs its entry in `packages/ui/src/registry.json`, its page and examples in the documentation site, and its texts in `apps/landing/src/i18n` (`en.json` and `es.json`). The site loads them split by `pnpm --filter cyrvane-ui-landing i18n`, which `start` and `build` run.
+- [Adding a component](docs/contributing/new-component.md) walks through every file to touch, step by step. AI coding assistants find it through [AGENTS.md](AGENTS.md).
 
 ### Dependencies
 
