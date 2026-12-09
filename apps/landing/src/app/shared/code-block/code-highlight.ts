@@ -54,10 +54,12 @@ function highlightTypeScript(source: string): string {
   return parts.join('');
 }
 
+// Each tokenizer ends with a single-character case, so text it does not recognize, such as a
+// lone slash, is kept instead of skipped.
 function highlightHtml(source: string): string {
   const parts: string[] = [];
   const tokenizer =
-    /(<\/?)([A-Za-z][\w.-]*)|(\/?>)|(\s+)|(\[?\(?\*?(?:[(.)\w:-]+)?\)?\]?=)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\[?\(?\*?(?:[(.)\w:-]+)?\)?\])|([^\s<>"'=\/]+)/g;
+    /(<\/?)([A-Za-z][\w.-]*)|(\/?>)|(\s+)|(\[?\(?\*?(?:[(.)\w:-]+)?\)?\]?=)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\[?\(?\*?(?:[(.)\w:-]+)?\)?\])|([^\s<>"'=\/]+)|([\s\S])/g;
 
   for (const match of source.matchAll(tokenizer)) {
     const token = match[0];
@@ -115,7 +117,7 @@ function highlightBash(source: string): string {
       continue;
     }
     const tokenizer =
-      /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\b(?:npm|npx|pnpm|yarn|ng|cd|mkdir|rm|cp|mv|sudo|export|echo)\b)|([|&;]+)|(\s+)|([^\s"'|&;]+)/g;
+      /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\b(?:npm|npx|pnpm|yarn|ng|cd|mkdir|rm|cp|mv|sudo|export|echo)\b)|([|&;]+)|(\s+)|([^\s"'|&;]+)|([\s\S])/g;
     let commandSeen = false;
     for (const match of rest.matchAll(tokenizer)) {
       const token = match[0];
@@ -152,7 +154,7 @@ function highlightBash(source: string): string {
 function highlightCss(source: string): string {
   const parts: string[] = [];
   const tokenizer =
-    /(\/\*[\s\S]*?\*\/)|(@[A-Za-z-]+)|([{}:;,])|([.#][A-Za-z_-][\w-]*)|([A-Za-z_-][\w-]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|([^\s{}:;,/"'#.]+)|(\s+)/g;
+    /(\/\*[\s\S]*?\*\/)|(@[A-Za-z-]+)|([{}:;,])|([.#][A-Za-z_-][\w-]*)|([A-Za-z_-][\w-]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|([^\s{}:;,/"'#.]+)|(\s+)|([\s\S])/g;
 
   for (const match of source.matchAll(tokenizer)) {
     const token = match[0];
