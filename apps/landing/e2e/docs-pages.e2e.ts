@@ -18,6 +18,8 @@ const ignored = [
   // Firefox also reports errors from third-party iframes (the Map embed) as page errors; headless CI has no WebGL.
   /webglcontextcreationerror|Failed to initialize WebGL/,
   /NetworkError when attempting to fetch resource/,
+  // The embed cancels its own requests when the Places example moves it to another city.
+  /The operation was aborted/,
 ];
 
 /** Brings the example into view, waits for its deferred demo and checks it in light and dark. */
