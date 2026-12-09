@@ -280,7 +280,7 @@ interface MaskSegment {
             <button
               type="button"
               class="min-w-0 flex-1 cursor-pointer truncate rounded-md px-ui-2 py-ui-1 text-center font-ui capitalize hover:bg-accent"
-              [attr.aria-label]="headerActionLabel()"
+              [attr.aria-label]="headerLabel() + ', ' + headerActionLabel()"
               (click)="drillHeader($event)"
             >
               {{ headerLabel() }}

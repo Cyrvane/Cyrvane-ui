@@ -66,11 +66,14 @@ export class CyrInplaceContentDirective {
         type="button"
         class="inline-flex cursor-pointer items-center gap-ui-2 rounded-md px-ui-2 py-ui-1 text-left text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
         [disabled]="disabled()"
-        [attr.aria-label]="ariaLabel()"
         (click)="open()"
       >
         @if (displayTemplate(); as tpl) {
           <ng-container *ngTemplateOutlet="tpl.template" />
+        }
+        <!-- Read after the visible content, so the name still starts with what is on screen. -->
+        @if (ariaLabel(); as label) {
+          <span class="sr-only">{{ label }}</span>
         }
       </button>
     }
@@ -83,7 +86,7 @@ export class CyrInplaceComponent {
   readonly disabled = input(false, { transform: booleanAttribute });
   /** Adds a close button next to the content. */
   readonly closable = input(false, { transform: booleanAttribute });
-  /** Name of the display button when its content is not descriptive. */
+  /** Hidden text read after the display content, to say what the button does ("Edit project name"). */
   readonly ariaLabel = input<string | undefined>(undefined);
 
   protected readonly texts = inject(CyrI18n).texts;

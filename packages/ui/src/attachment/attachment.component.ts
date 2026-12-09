@@ -157,6 +157,6 @@ export class CyrAttachmentComponent {
   );
 
   protected readonly descriptionClasses = computed(() =>
-    cn('truncate text-ui-xs', this.state() === 'error' ? 'text-destructive' : 'text-muted-foreground'),
+    cn('truncate text-ui-xs', this.state() === 'error' ? 'text-red-700 dark:text-destructive' : 'text-muted-foreground'),
   );
 }

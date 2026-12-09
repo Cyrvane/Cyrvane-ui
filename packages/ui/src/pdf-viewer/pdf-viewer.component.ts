@@ -82,7 +82,7 @@ let defaultEngine: CyrPdfEngine | null = null;
                 [class.bg-accent]="thumbnails()"
                 [attr.aria-label]="texts().pdfViewer.thumbnails"
                 [attr.aria-pressed]="thumbnails()"
-                [attr.aria-controls]="id + '-thumbs'"
+                [attr.aria-controls]="thumbnails() && thumbnailsAvailable() ? id + '-thumbs' : null"
                 (click)="thumbnails.set(!thumbnails())"
               >
                 <cyr-builtin-icon icon="panel-left" sizeClass="size-4" aria-hidden="true" />

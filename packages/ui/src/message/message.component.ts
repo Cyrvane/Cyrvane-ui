@@ -11,8 +11,8 @@ export type CyrMessageSize = 'sm' | 'md' | 'lg';
 export const cyrMessageSoftClass: Record<CyrMessageSeverity, string> = {
   primary: 'border-primary/30 bg-primary/10 text-foreground',
   secondary: 'border-border bg-secondary text-secondary-foreground',
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200',
-  info: 'border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200',
+  success: 'border-green-200 bg-green-50 text-green-900 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-200',
+  info: 'border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200',
   warn: 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200',
   danger: 'border-red-200 bg-red-50 text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200',
   contrast: 'border-foreground bg-foreground text-background',
@@ -21,8 +21,8 @@ export const cyrMessageSoftClass: Record<CyrMessageSeverity, string> = {
 const textClass: Record<CyrMessageSeverity, string> = {
   primary: 'border-primary text-primary',
   secondary: 'border-border text-muted-foreground',
-  success: 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300',
-  info: 'border-sky-600 text-sky-700 dark:border-sky-400 dark:text-sky-300',
+  success: 'border-green-600 text-green-700 dark:border-green-400 dark:text-green-300',
+  info: 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300',
   warn: 'border-amber-500 text-amber-700 dark:border-amber-400 dark:text-amber-300',
   danger: 'border-red-600 text-red-700 dark:border-red-400 dark:text-red-300',
   contrast: 'border-foreground text-foreground',

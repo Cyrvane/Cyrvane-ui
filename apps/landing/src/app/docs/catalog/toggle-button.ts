@@ -69,7 +69,7 @@ export const DOC: ComponentDoc = {
       id: 'template',
       titleKey: 'components.toggle-button.examples.template.title',
       descriptionKey: 'components.toggle-button.examples.template.description',
-      usageHtml: `<cyr-toggle-button [(value)]="favorite" ariaLabel="Favorite">
+      usageHtml: `<cyr-toggle-button [(value)]="favorite">
   <ng-template #content let-pressed>
     <cyr-builtin-icon [fallback]="pressed ? 'star' : 'star-off'" [filled]="pressed" />
     <span>{{ pressed ? 'Saved' : 'Save' }}</span>

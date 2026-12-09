@@ -2,9 +2,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   Directive,
-  ElementRef,
+  InjectionToken,
   TemplateRef,
-  afterNextRender,
   booleanAttribute,
   computed,
   contentChild,
@@ -21,10 +20,14 @@ import { type CyrTraceStatus } from './trace.models';
 
 let traceSequence = 0;
 
+/** Closest trace container of a line: the list itself, or another line whose content holds it. */
+const CYR_TRACE_PARENT = new InjectionToken<'list' | 'item'>('CYR_TRACE_PARENT');
+
 /** List of trace lines: the steps, tool calls and thoughts of an agent. */
 @Component({
   selector: 'cyr-trace',
   template: `<ng-content />`,
+  providers: [{ provide: CYR_TRACE_PARENT, useValue: 'list' }],
   host: {
     class: 'cyr-chrome flex flex-col font-theme text-ui text-foreground',
     role: 'list',
@@ -47,6 +50,7 @@ export class CyrTraceContentDirective {
  */
 @Component({
   selector: 'cyr-trace-item',
+  providers: [{ provide: CYR_TRACE_PARENT, useValue: 'item' }],
   imports: [NgTemplateOutlet, CyrBuiltinIconComponent],
   template: `
     <div class="flex min-h-7 items-center gap-ui-2">
@@ -125,14 +129,12 @@ export class CyrTraceItemComponent {
 
   protected readonly content = contentChild(CyrTraceContentDirective);
   protected readonly texts = inject(CyrI18n).texts;
-  /** A direct child of cyr-trace is one of its list items. */
-  protected readonly inTrace = signal(false);
-  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-
-  constructor() {
-    // Views inside @if are attached after creation, so the parent is read once rendered.
-    afterNextRender(() => this.inTrace.set(this.element.parentElement?.tagName === 'CYR-TRACE'));
-  }
+  /**
+   * Directly inside a cyr-trace the line is one of its list items; inside another line's content
+   * it is not. Read from the injector rather than the DOM, so the role is also in the
+   * server-rendered HTML before the page hydrates.
+   */
+  protected readonly inTrace = signal(inject(CYR_TRACE_PARENT, { optional: true, skipSelf: true }) === 'list');
   private readonly id = ++traceSequence;
   protected readonly headerId = `cyr-trace-${this.id}-header`;
   protected readonly contentId = `cyr-trace-${this.id}-content`;

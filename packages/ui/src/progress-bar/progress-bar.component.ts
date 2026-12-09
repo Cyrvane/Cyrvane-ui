@@ -13,10 +13,10 @@ export interface CyrProgressBarValueContext {
 const fillClass: Record<CyrStatusSeverity, string> = {
   primary: 'bg-primary text-primary-foreground',
   secondary: 'bg-muted-foreground text-background',
-  success: 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-emerald-950',
-  info: 'bg-sky-600 text-white dark:bg-sky-500 dark:text-sky-950',
+  success: 'bg-green-700 text-white',
+  info: 'bg-blue-600 text-white',
   warn: 'bg-amber-400 text-amber-950',
-  danger: 'bg-destructive text-white',
+  danger: 'bg-destructive text-white dark:bg-red-600',
   contrast: 'bg-foreground text-background',
 };
 

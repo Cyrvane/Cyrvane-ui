@@ -805,7 +805,10 @@
 .cyr-org-chart-children > .cyr-org-chart-item:only-child::after {
   display: none;
 }
-.cyr-org-chart-item:focus-visible > div {
+.cyr-org-chart-item > [role="treeitem"] {
+  outline: none;
+}
+.cyr-org-chart-item > [role="treeitem"]:focus-visible {
   outline: 2px solid var(--color-ring);
   outline-offset: 2px;
 }

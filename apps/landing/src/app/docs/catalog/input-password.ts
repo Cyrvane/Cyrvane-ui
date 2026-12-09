@@ -164,9 +164,9 @@ export class InputPasswordCustomRequirementsDemo {
       id: 'size',
       titleKey: 'components.shared.examples.size.title',
       descriptionKey: 'components.shared.examples.size.description',
-      usageHtml: `<cyr-input-password size="small" />
-<cyr-input-password />
-<cyr-input-password size="large" />`,
+      usageHtml: `<cyr-input-password size="small" placeholder="Small" />
+<cyr-input-password placeholder="Normal" />
+<cyr-input-password size="large" placeholder="Large" />`,
       keyboard: [],
     },
     {

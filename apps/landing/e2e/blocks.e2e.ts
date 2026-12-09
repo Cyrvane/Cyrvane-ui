@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { BLOCKS } from '../src/app/docs/blocks/block-index';
 import { BLOCK_SLUGS } from '../src/app/docs/blocks/block-nav';
 import { SHOW_BLOCKS_AND_TEMPLATES } from '../src/app/docs/sections';
-import { accessibilityViolations } from './axe';
+import { checkA11y } from './axe';
 
 // The blocks pages exist only while SHOW_BLOCKS_AND_TEMPLATES is true.
 test.skip(!SHOW_BLOCKS_AND_TEMPLATES, 'blocks are not public');
@@ -33,7 +33,7 @@ for (const scheme of SCHEMES) {
     for (const slug of BLOCK_SLUGS) {
       await expect(page.locator(`article a[href="/blocks/${slug}"]`)).toBeVisible();
     }
-    expect(await accessibilityViolations(page, 'article')).toEqual([]);
+    expect(await checkA11y(page, 'article', page.url())).toEqual([]);
     expect(problems).toEqual([]);
   });
 }
@@ -63,7 +63,7 @@ for (const slug of BLOCK_SLUGS) {
       }
       await expect(page.locator('#install ~ app-code-block')).toContainText(`npx @cyrvane/ui add ${slug}`);
 
-      expect(await accessibilityViolations(page, 'article')).toEqual([]);
+      expect(await checkA11y(page, 'article', page.url())).toEqual([]);
       expect(problems).toEqual([]);
     });
 
@@ -71,7 +71,7 @@ for (const slug of BLOCK_SLUGS) {
       const problems = await open(page, `/blocks/view/${slug}`, scheme);
       await expect(page.locator(entry.selector)).toBeVisible({ timeout: 20_000 });
       await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
-      expect(await accessibilityViolations(page)).toEqual([]);
+      expect(await checkA11y(page, 'body', page.url())).toEqual([]);
       expect(problems).toEqual([]);
     });
   }

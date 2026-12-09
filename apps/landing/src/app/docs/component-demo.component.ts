@@ -2073,9 +2073,9 @@ interface CascadeDemoOption {
               }
               @case ('size') {
                 <div class="stack w-72">
-                  <cyr-input-password autocomplete="new-password" size="small" />
-                  <cyr-input-password autocomplete="new-password" />
-                  <cyr-input-password autocomplete="new-password" size="large" />
+                  <cyr-input-password autocomplete="new-password" size="small" placeholder="Small" />
+                  <cyr-input-password autocomplete="new-password" placeholder="Normal" />
+                  <cyr-input-password autocomplete="new-password" size="large" placeholder="Large" />
                 </div>
               }
               @case ('filled') {
@@ -5160,7 +5160,7 @@ interface CascadeDemoOption {
                 <cyr-toggle-button [(value)]="pinned" onIcon="map-pin" offIcon="map" ariaLabel="Pin location" />
               }
               @case ('template') {
-                <cyr-toggle-button [(value)]="favorite" ariaLabel="Favorite">
+                <cyr-toggle-button [(value)]="favorite">
                   <ng-template #content let-pressed>
                     <cyr-builtin-icon [fallback]="pressed ? 'star' : 'star-off'" [filled]="pressed" />
                     <span>{{ pressed ? 'Saved' : 'Save' }}</span>

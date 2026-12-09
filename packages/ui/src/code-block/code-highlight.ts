@@ -122,3 +122,18 @@ export const CYR_CODE_TOKEN_CLASS: Record<CyrCodeTokenKind, string> = {
   tag: 'text-rose-700 dark:text-rose-300',
   attribute: 'text-amber-700 dark:text-amber-200',
 };
+
+/** Same colors on a highlighted line: one step darker in light, so they keep 4.5:1 on its tint. */
+export const CYR_CODE_TOKEN_CLASS_HIGHLIGHTED: Record<CyrCodeTokenKind, string> = {
+  ...CYR_CODE_TOKEN_CLASS,
+  string: 'text-emerald-800 dark:text-emerald-300',
+  number: 'text-orange-800 dark:text-orange-300',
+  keyword: 'text-violet-800 dark:text-violet-300',
+  literal: 'text-orange-800 dark:text-orange-300',
+  function: 'text-sky-800 dark:text-sky-300',
+  type: 'text-amber-800 dark:text-amber-200',
+  property: 'text-rose-800 dark:text-rose-300',
+  operator: 'text-cyan-800 dark:text-cyan-300',
+  tag: 'text-rose-800 dark:text-rose-300',
+  attribute: 'text-amber-800 dark:text-amber-200',
+};

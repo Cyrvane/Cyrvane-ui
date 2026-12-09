@@ -24,7 +24,7 @@ import { CyrI18n, cyrFormat } from '../utils/i18n';
           type="button"
           cyrHoverCardTrigger
           class="inline-flex h-5 max-w-40 cursor-pointer items-center gap-1 rounded-full bg-secondary px-2 align-baseline text-ui-xs font-medium text-secondary-foreground outline-none hover:bg-secondary/80 focus-visible:ring-2 focus-visible:ring-ring"
-          [attr.aria-label]="badgeLabel()"
+          [attr.aria-label]="triggerLabel()"
         >
           <span class="min-w-0 truncate">{{ host(unique()[0].url) }}</span>
           @if (unique().length > 1) {
@@ -91,6 +91,12 @@ export class CyrInlineCitationComponent {
   protected readonly badgeLabel = computed(() => {
     const sites = this.unique().map((source) => cyrSourceHost(source.url));
     return cyrFormat(this.texts().ai.citation, sites.join(', '));
+  });
+  /** Name of the badge: its visible text ("site +2"), so voice users can say what they see. */
+  protected readonly triggerLabel = computed(() => {
+    const sources = this.unique();
+    const visible = sources.length > 1 ? `${this.host(sources[0].url)} ${this.more()}` : this.host(sources[0]?.url ?? '');
+    return cyrFormat(this.texts().ai.citation, visible);
   });
 
   protected host(url: string): string {

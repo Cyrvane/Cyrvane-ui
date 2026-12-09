@@ -39,7 +39,7 @@ export const buttonVariants = cyrVariants(
         outline:
           'border border-border bg-background hover:bg-accent active:bg-foreground/10 hover:text-accent-foreground',
         ghost: 'hover:bg-accent active:bg-foreground/10 hover:text-accent-foreground',
-        destructive: 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80',
+        destructive: 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 dark:bg-red-600 dark:hover:bg-red-600/90 dark:active:bg-red-600/80',
         link: 'text-primary underline-offset-4 hover:underline active:opacity-80',
       },
       size: {
@@ -60,13 +60,12 @@ type ResolvedVisualMode = 'solid' | 'outline' | 'ghost' | 'link';
 const solidSeverityClasses: Record<ButtonSeverity, string> = {
   primary: 'bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80',
   secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/70',
-  danger: 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80',
-  destructive: 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80',
-  success:
-    'bg-emerald-600 text-white hover:bg-emerald-600/90 active:bg-emerald-600/80 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-500/90 dark:active:bg-emerald-500/80',
-  info: 'bg-sky-600 text-white hover:bg-sky-600/90 active:bg-sky-600/80 dark:bg-sky-500 dark:text-sky-950 dark:hover:bg-sky-500/90 dark:active:bg-sky-500/80',
+  danger: 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 dark:bg-red-600 dark:hover:bg-red-600/90 dark:active:bg-red-600/80',
+  destructive: 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 dark:bg-red-600 dark:hover:bg-red-600/90 dark:active:bg-red-600/80',
+  success: 'bg-green-700 text-white hover:bg-green-700/90 active:bg-green-700/80',
+  info: 'bg-blue-600 text-white hover:bg-blue-600/90 active:bg-blue-600/80',
   warn: 'bg-amber-500 text-amber-950 hover:bg-amber-500/90 active:bg-amber-500/80 dark:bg-amber-400 dark:text-amber-950 dark:hover:bg-amber-400/90 dark:active:bg-amber-400/80',
-  help: 'bg-purple-600 text-white hover:bg-purple-600/90 active:bg-purple-600/80 dark:bg-purple-500 dark:text-purple-950 dark:hover:bg-purple-500/90 dark:active:bg-purple-500/80',
+  help: 'bg-violet-600 text-white hover:bg-violet-600/90 active:bg-violet-600/80',
   contrast: 'bg-foreground text-background hover:bg-foreground/90 active:bg-foreground/80',
 };
 
@@ -78,10 +77,10 @@ const outlineSeverityClasses: Record<ButtonSeverity, string> = {
   destructive:
     'border border-destructive bg-background text-destructive hover:bg-destructive/10 active:bg-destructive/20',
   success:
-    'border border-emerald-600 bg-background text-emerald-700 hover:bg-emerald-500/10 active:bg-emerald-500/20 dark:border-emerald-400 dark:text-emerald-300',
-  info: 'border border-sky-600 bg-background text-sky-700 hover:bg-sky-500/10 active:bg-sky-500/20 dark:border-sky-400 dark:text-sky-300',
+    'border border-green-600 bg-background text-green-700 hover:bg-green-500/10 active:bg-green-500/20 dark:border-green-400 dark:text-green-300',
+  info: 'border border-blue-600 bg-background text-blue-700 hover:bg-blue-500/10 active:bg-blue-500/20 dark:border-blue-400 dark:text-blue-300',
   warn: 'border border-amber-500 bg-background text-amber-700 hover:bg-amber-500/10 active:bg-amber-500/20 dark:border-amber-400 dark:text-amber-300',
-  help: 'border border-purple-600 bg-background text-purple-700 hover:bg-purple-500/10 active:bg-purple-500/20 dark:border-purple-400 dark:text-purple-300',
+  help: 'border border-violet-600 bg-background text-violet-700 hover:bg-violet-500/10 active:bg-violet-500/20 dark:border-violet-400 dark:text-violet-300',
   contrast: 'border border-foreground bg-background text-foreground hover:bg-foreground/10 active:bg-foreground/20',
 };
 
@@ -90,19 +89,19 @@ const ghostSeverityClasses: Record<ButtonSeverity, string> = {
   secondary: 'text-secondary-foreground hover:bg-secondary/60 active:bg-foreground/10',
   danger: 'text-destructive hover:bg-destructive/10 active:bg-destructive/20',
   destructive: 'text-destructive hover:bg-destructive/10 active:bg-destructive/20',
-  success: 'text-emerald-700 hover:bg-emerald-500/10 active:bg-emerald-500/20 dark:text-emerald-300',
-  info: 'text-sky-700 hover:bg-sky-500/10 active:bg-sky-500/20 dark:text-sky-300',
+  success: 'text-green-700 hover:bg-green-500/10 active:bg-green-500/20 dark:text-green-300',
+  info: 'text-blue-700 hover:bg-blue-500/10 active:bg-blue-500/20 dark:text-blue-300',
   warn: 'text-amber-700 hover:bg-amber-500/10 active:bg-amber-500/20 dark:text-amber-300',
-  help: 'text-purple-700 hover:bg-purple-500/10 active:bg-purple-500/20 dark:text-purple-300',
+  help: 'text-violet-700 hover:bg-violet-500/10 active:bg-violet-500/20 dark:text-violet-300',
   contrast: 'text-foreground hover:bg-foreground/10 active:bg-foreground/20',
 };
 
 const badgeSeverityClasses: Record<ButtonBadgeSeverity, string> = {
   secondary: 'bg-secondary text-secondary-foreground',
-  info: 'bg-sky-500 text-white',
-  success: 'bg-emerald-500 text-white',
+  info: 'bg-blue-600 text-white',
+  success: 'bg-green-700 text-white',
   warn: 'bg-amber-400 text-amber-950',
-  danger: 'bg-destructive text-white',
+  danger: 'bg-destructive text-white dark:bg-red-600',
   contrast: 'bg-foreground text-background',
 };
 
@@ -343,20 +342,18 @@ export class CyrButtonComponent implements AfterViewInit {
     return null;
   });
 
+  /**
+   * Name for assistive technology. Visible text names the button on its own; an explicit name, or
+   * the label when a custom template replaces the text, also carries the badge so it is not lost.
+   */
   readonly resolvedAriaLabel = computed<string | null>(() => {
-    const direct = this.ariaLabel();
-    if (direct !== undefined) {
-      return direct;
+    const explicit = this.ariaLabel() ?? this.buttonProps()?.ariaLabel;
+    const name = explicit ?? (this.contentTemplate() ? this.resolvedLabel() : undefined);
+    if (name === undefined) {
+      return null;
     }
-    const props = this.buttonProps();
-    if (props !== undefined && props.ariaLabel !== undefined) {
-      return props.ariaLabel;
-    }
-    const textLabel = this.resolvedLabel();
-    if (textLabel !== undefined) {
-      return textLabel;
-    }
-    return null;
+    const badge = this.resolvedBadge();
+    return badge && !name.includes(badge) ? `${name}, ${badge}` : name;
   });
 
   readonly resolvedAutofocus = computed(() => {

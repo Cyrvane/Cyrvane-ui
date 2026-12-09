@@ -16,12 +16,12 @@ const LINE_STYLE: Record<DividerType, string> = {
   selector: 'cyr-divider',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    role: 'separator',
-    '[attr.aria-orientation]': 'layout()',
     '[class]': 'hostClass()',
   },
+  // The separator is the first line, not the host: a separator hides its children from assistive
+  // technology, and the content (a text or a button) must stay readable and usable.
   template: `
-    <span aria-hidden="true" [class]="beforeClass()"></span>
+    <span role="separator" [attr.aria-orientation]="layout()" [class]="beforeClass()"></span>
     <span [class]="contentClass()"><ng-content /></span>
     <span aria-hidden="true" [class]="afterClass()"></span>
   `,

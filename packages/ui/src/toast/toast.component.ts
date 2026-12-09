@@ -72,8 +72,8 @@ export class CyrToastService {
 const severityClass: Record<CyrToastSeverity, string> = {
   primary: 'border-primary/40 bg-[color-mix(in_oklab,var(--color-primary)_14%,var(--color-background))] [--ui-toast-accent:var(--color-primary)]',
   secondary: 'border-border bg-muted [--ui-toast-accent:var(--color-muted-foreground)]',
-  success: 'border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950 [--ui-toast-accent:var(--color-emerald-600)] dark:[--ui-toast-accent:var(--color-emerald-400)]',
-  info: 'border-sky-500/40 bg-sky-50 dark:bg-sky-950 [--ui-toast-accent:var(--color-sky-600)] dark:[--ui-toast-accent:var(--color-sky-400)]',
+  success: 'border-green-500/40 bg-green-50 dark:bg-green-950 [--ui-toast-accent:var(--color-green-600)] dark:[--ui-toast-accent:var(--color-green-400)]',
+  info: 'border-blue-500/40 bg-blue-50 dark:bg-blue-950 [--ui-toast-accent:var(--color-blue-600)] dark:[--ui-toast-accent:var(--color-blue-400)]',
   warn: 'border-amber-500/40 bg-amber-50 dark:bg-amber-950 [--ui-toast-accent:var(--color-amber-600)] dark:[--ui-toast-accent:var(--color-amber-400)]',
   danger: 'border-red-500/40 bg-red-50 dark:bg-red-950 [--ui-toast-accent:var(--color-red-600)] dark:[--ui-toast-accent:var(--color-red-400)]',
   contrast: 'border-foreground bg-foreground text-background [--ui-toast-accent:var(--color-background)]',

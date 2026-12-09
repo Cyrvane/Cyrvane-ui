@@ -139,7 +139,7 @@ let selectLayerSequence = 1050;
             [attr.aria-expanded]="open()"
             [attr.aria-controls]="ariaControlsAttr()"
             [attr.aria-activedescendant]="activeDescendantAttr()"
-            [attr.aria-label]="ariaLabel()"
+            [attr.aria-label]="ariaLabel() ?? placeholderName()"
             [attr.aria-labelledby]="resolvedAriaLabelledBy()"
             [attr.aria-describedby]="resolvedAriaDescribedBy()"
             [attr.aria-invalid]="ariaInvalidAttr()"
@@ -164,7 +164,7 @@ let selectLayerSequence = 1050;
             [attr.aria-expanded]="open()"
             [attr.aria-controls]="ariaControlsAttr()"
             [attr.aria-activedescendant]="activeDescendantAttr()"
-            [attr.aria-label]="ariaLabel()"
+            [attr.aria-label]="ariaLabel() ?? placeholderName()"
             [attr.aria-labelledby]="resolvedAriaLabelledBy()"
             [attr.aria-describedby]="resolvedAriaDescribedBy()"
             [attr.aria-invalid]="ariaInvalidAttr()"
@@ -640,6 +640,9 @@ export class CyrSelectComponent<TValue = string, TOption = CyrOption>
       this.helpText().length > 0 ? this.helpTextId : null,
     );
   });
+
+  /** Without a label, the placeholder names the trigger, as it does for a native input. */
+  protected readonly placeholderName = computed(() => (this.resolvedAriaLabelledBy() === null ? this.placeholder() || null : null));
 
   readonly resolvedAriaLabelledBy = computed<string | null>(() => {
     const explicit = this.ariaLabelledBy();

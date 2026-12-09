@@ -99,7 +99,7 @@ let treeSelectSequence = 0;
           [attr.aria-expanded]="open()"
           [attr.aria-controls]="open() ? treeId : null"
           [disabled]="isDisabled()"
-          [attr.aria-label]="ariaLabel()"
+          [attr.aria-label]="ariaLabel() ?? placeholderName()"
           [attr.aria-labelledby]="resolvedAriaLabelledBy()"
           [attr.aria-describedby]="resolvedAriaDescribedBy()"
           [attr.aria-invalid]="isInvalid() ? true : null"
@@ -531,6 +531,9 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
     const explicit = this.inputId();
     return explicit !== undefined && explicit.length > 0 ? explicit : this.generatedInputId;
   });
+  /** Without a label, the placeholder names the trigger, as it does for a native input. */
+  protected readonly placeholderName = computed(() => (this.resolvedAriaLabelledBy() === null ? this.placeholder() || null : null));
+
   readonly resolvedAriaLabelledBy = computed<string | null>(() => {
     const explicit = this.ariaLabelledBy();
     if (explicit !== undefined && explicit.length > 0) {

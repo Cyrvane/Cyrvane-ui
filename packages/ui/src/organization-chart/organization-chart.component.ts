@@ -81,20 +81,24 @@ let nextId = 0;
     <ng-template #branch let-node let-level="level">
       @let open = isExpanded(node);
       @let chosen = isSelected(node);
-      <li
-        role="treeitem"
-        class="cyr-org-chart-item"
-        [id]="id + '-' + node.key"
-        [attr.data-key]="node.key"
-        [attr.aria-level]="level"
-        [attr.aria-expanded]="node.children?.length ? open : null"
-        [attr.aria-selected]="selectionMode() !== 'none' && node.selectable !== false ? chosen : null"
-        [attr.aria-label]="node.label ?? null"
-        [tabindex]="focusKey() === node.key ? 0 : -1"
-        (focus)="focusKey.set(node.key)"
-        (click)="onNodeClick($event, node)"
-      >
-        <div [class]="boxClasses(node, chosen)">
+      <!--
+        The box is the tree item, so its visible text is its name; the branch below is not part of
+        it in the DOM and joins it through aria-owns.
+      -->
+      <li role="none" class="cyr-org-chart-item">
+        <div
+          role="treeitem"
+          [class]="boxClasses(node, chosen)"
+          [id]="id + '-' + node.key"
+          [attr.data-key]="node.key"
+          [attr.aria-level]="level"
+          [attr.aria-expanded]="node.children?.length ? open : null"
+          [attr.aria-selected]="selectionMode() !== 'none' && node.selectable !== false ? chosen : null"
+          [attr.aria-owns]="node.children?.length && open ? id + '-' + node.key + '-group' : null"
+          [tabindex]="focusKey() === node.key ? 0 : -1"
+          (focus)="focusKey.set(node.key)"
+          (click)="onNodeClick($event, node)"
+        >
           @if (nodeTemplate(); as custom) {
             <ng-container
               [ngTemplateOutlet]="custom.template"
@@ -119,7 +123,7 @@ let nextId = 0;
           }
         </div>
         @if (node.children?.length && open) {
-          <ul role="group" class="cyr-org-chart-children flex justify-center">
+          <ul role="group" class="cyr-org-chart-children flex justify-center" [id]="id + '-' + node.key + '-group'">
             @for (child of node.children; track child.key) {
               <ng-container [ngTemplateOutlet]="branch" [ngTemplateOutletContext]="{ $implicit: child, level: level + 1 }" />
             }
