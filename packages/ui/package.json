@@ -27,7 +27,7 @@
   },
   "type": "module",
   "bin": {
-    "cyrvane-ui": "./bin/cyrvane-ui.js"
+    "cyrvane-ui": "bin/cyrvane-ui.js"
   },
   "style": "./src/styles.css",
   "exports": {
