@@ -28,8 +28,40 @@ interface ParsedError {
 
 type FrameGroup = { internal: false; frame: CyrStackFrame } | { internal: true; frames: CyrStackFrame[]; key: number };
 
-const V8_FRAME = /^\s*at\s+(?:(.*?)\s+\()?(.*?)(?::(\d+))?(?::(\d+))?\)?\s*$/;
-const GECKO_FRAME = /^\s*(.*?)@(.*?)(?::(\d+))?(?::(\d+))?\s*$/;
+/** Line and column at the end of a location, such as `:12:5` in `app.js:12:5`. */
+const POSITION = /:(\d+)(?::(\d+))?$/;
+
+/**
+ * Name, file, line and column of one frame: V8 (`at name (file:1:2)` or `at file:1:2`) or Gecko
+ * (`name@file:1:2`). Split with indexOf instead of one regular expression with several lazy
+ * groups, which backtracks a lot on long lines.
+ */
+function parseFrame(line: string): [name: string, file: string, line?: string, column?: string] | null {
+  const text = line.trim();
+  let name = '';
+  let location: string;
+  if (/^at\s/.test(text)) {
+    location = text.slice(3).trim();
+    const open = location.indexOf(' (');
+    if (open >= 0) {
+      name = location.slice(0, open);
+      location = location.slice(open + 2);
+    }
+    if (location.endsWith(')')) {
+      location = location.slice(0, -1);
+    }
+  } else {
+    const at = text.indexOf('@');
+    if (at < 0) {
+      return null;
+    }
+    name = text.slice(0, at);
+    location = text.slice(at + 1);
+  }
+  const position = POSITION.exec(location);
+  const file = position ? location.slice(0, position.index) : location;
+  return file ? [name, file, position?.[1], position?.[2]] : null;
+}
 
 /** Reads the type, the message and the frames of a stack in the V8 or Gecko format. */
 export function cyrParseStackTrace(error: CyrStackTraceError): ParsedError {
@@ -38,14 +70,14 @@ export function cyrParseStackTrace(error: CyrStackTraceError): ParsedError {
   const frames: CyrStackFrame[] = [];
   const head: string[] = [];
   for (const line of lines) {
-    const match = /^\s*at\s/.test(line) ? V8_FRAME.exec(line) : line.includes('@') ? GECKO_FRAME.exec(line) : null;
-    if (match && match[2]) {
-      const file = match[2];
+    const match = parseFrame(line);
+    if (match) {
+      const [name, file, lineNumber, column] = match;
       frames.push({
-        name: (match[1] ?? '').trim(),
+        name: name.trim(),
         file,
-        line: match[3] ? Number(match[3]) : undefined,
-        column: match[4] ? Number(match[4]) : undefined,
+        line: lineNumber ? Number(lineNumber) : undefined,
+        column: column ? Number(column) : undefined,
         internal: /node_modules|^node:|^internal\/|^native$|<anonymous>/.test(file),
         raw: line.trim(),
       });

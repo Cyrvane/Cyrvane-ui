@@ -306,7 +306,8 @@ function resolveRegistry(names, registry) {
 }
 
 function cell(value) {
-  return String(value ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
+  // Backslashes first, so the one added before a pipe is not escaped again.
+  return String(value ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ");
 }
 
 function table(headers, rows) {

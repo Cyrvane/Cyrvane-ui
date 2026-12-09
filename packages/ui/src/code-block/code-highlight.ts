@@ -35,10 +35,11 @@ const LITERALS = new Set(['true', 'false', 'null', 'undefined', 'None', 'True', 
 
 /**
  * One regular expression with a named group per kind. Order matters: comments and strings
- * first so their content is not split into other tokens.
+ * first so their content is not split into other tokens. A comment left open runs to the end of
+ * the line, so an unclosed `/*` or `<!--` is matched once instead of rescanned at each position.
  */
 const TOKEN =
-  /(?<comment>\/\/.*|\/\*.*?\*\/|<!--.*?-->|#(?![\w-]*\s*[{:(]).*)|(?<string>"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|(?<tag><\/?[A-Za-z][\w-]*|\/?>)|(?<number>\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?(?:e[+-]?\d+)?)\b)|(?<word>[A-Za-z_$][\w$-]*)|(?<operator>=>|===?|!==?|<=|>=|&&|\|\||\?\?|\?\.|[+\-*\/%=!<>&|^~?:])|(?<punctuation>[{}()[\];,.@])/g;
+  /(?<comment>\/\/.*|\/\*.*?(?:\*\/|$)|<!--.*?(?:--!?>|$)|#(?![\w-]*\s*[{:(]).*)|(?<string>"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|(?<tag><\/?[A-Za-z][\w-]*|\/?>)|(?<number>\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?(?:e[+-]?\d+)?)\b)|(?<word>[A-Za-z_$][\w$-]*)|(?<operator>=>|===?|!==?|<=|>=|&&|\|\||\?\?|\?\.|[+\-*\/%=!<>&|^~?:])|(?<punctuation>[{}()[\];,.@])/g;
 
 /** Splits one line of code into tokens. Language-agnostic: tuned for C-like code, shell, CSS and HTML. */
 export function cyrTokenizeCodeLine(line: string): CyrCodeToken[] {

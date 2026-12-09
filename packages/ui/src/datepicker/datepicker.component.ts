@@ -2304,16 +2304,13 @@ export class CyrDatepickerComponent<TValue = string>
   }
 
   private splitDateAndTime(text: string): { datePart: string; timePart: string | undefined } {
-    const match = /^(.*?)(?:\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?))?$/i.exec(text.trim());
+    const trimmed = text.trim();
+    // Only the time at the end is matched, so the date before it is never backtracked over.
+    const match = /\s(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?)$/i.exec(trimmed);
     if (match === null) {
-      return { datePart: text.trim(), timePart: undefined };
+      return { datePart: trimmed, timePart: undefined };
     }
-    const datePart = match[1];
-    const timePart = match[2];
-    if (datePart === undefined) {
-      return { datePart: text.trim(), timePart: undefined };
-    }
-    return { datePart: datePart.trim(), timePart };
+    return { datePart: trimmed.slice(0, match.index).trim(), timePart: match[1] };
   }
 
   private parseTimeOnto(date: Date, text: string): Date | null {

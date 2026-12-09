@@ -30,7 +30,8 @@ export function cyrSlugify(text: string): string {
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    // The previous step leaves single dashes only.
+    .replace(/^-|-$/g, '');
 }
 
 /**

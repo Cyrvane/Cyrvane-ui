@@ -61,6 +61,9 @@ interface CascadeNode<TOption> {
   disabled: boolean;
 }
 
+/** Counter for the ids of each instance, unique within the page. */
+let nextId = 0;
+
 @Component({
   selector: 'cyr-cascade-select',
   exportAs: 'cyrCascadeSelect',
@@ -263,8 +266,8 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
   readonly activePath = signal<readonly CascadeNode<TOption>[]>([]);
   /** Item with visual focus (keyboard / hover), independent of the open groups. */
   readonly focusedItem = signal<{ node: CascadeNode<TOption>; level: number } | null>(null);
-  readonly panelId = `cyr-cascade-select-${Math.random().toString(36).slice(2)}`;
-  readonly helpTextId = `cyr-cascade-select-help-${Math.random().toString(36).slice(2)}`;
+  readonly panelId = `cyr-cascade-select-${nextId}`;
+  readonly helpTextId = `cyr-cascade-select-help-${nextId++}`;
   readonly helpTextClass = cyrHelpTextClass;
   readonly invalidTextId = `${this.helpTextId}-invalid`;
   readonly invalidTextClass = cyrInvalidTextClass;

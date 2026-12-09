@@ -27,6 +27,9 @@ import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cn } from '../utils/cn';
 import { type RatingIconTemplateContext, type RatingOrientation, type RatingRateEvent } from './rating.models';
 
+/** Counter for the ids of each instance, unique within the page. */
+let nextId = 0;
+
 @Component({
   selector: 'cyr-rating',
   exportAs: 'cyrRating',
@@ -132,7 +135,7 @@ export class CyrRatingComponent implements ControlValueAccessor, AfterViewInit {
   private readonly radios = viewChildren<ElementRef<HTMLInputElement>>('radio');
   private readonly platformId = inject(PLATFORM_ID);
   private readonly formDisabled = signal(false);
-  private readonly generatedName = `cyr-rating-${Math.random().toString(36).slice(2)}`;
+  private readonly generatedName = `cyr-rating-${nextId++}`;
   private cvaChange: (value: number | null) => void = () => undefined;
   private cvaTouched: () => void = () => undefined;
 

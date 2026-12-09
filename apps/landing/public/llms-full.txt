@@ -7255,7 +7255,9 @@ The pieces of CyrOverlayRef, for panels that need only some of them.
 | Method | Parameters | Description |
 | --- | --- | --- |
 | `cyrComputeOverlayPlacement` | `anchor: CyrOverlayRect, panel: CyrOverlaySize, viewport: CyrOverlaySize, options?` | Pure placement: the position of a panel next to an anchor, without the DOM. |
-| `cyrPlaceOverlay` | `panel: HTMLElement, anchor: HTMLElement \| CyrOverlayRect, options?` | Measures the panel and the anchor, places the panel and returns where it went. |
+| `cyrPlaceOverlay` | `panel: HTMLElement, anchor: HTMLElement \| CyrOverlayRect, options?` | Measures the panel and the anchor, places the panel and returns where it went. Also hides the panel while the anchor cannot be seen. |
+| `cyrAnchorHidden` | `anchor: Element, ignore?: readonly (Element \| null \| undefined)[]` | Whether nothing of an anchor can be seen: scrolled out of view or covered, for example by a sticky header. |
+| `cyrHideWithAnchor` | `panel: HTMLElement, anchor: Element` | Hides a panel while its anchor cannot be seen and shows it again when it can. |
 | `cyrListenOverlay` | `document: Document, listeners: CyrOverlayListeners` | Listens to presses outside and to scrolls and resizes; returns the function that stops it. |
 | `cyrAttachPortal` | `viewContainer, template, container, context?` | Renders a template inside another element, attached to the view of the component. |
 | `cyrResolveOverlayContainer` | `target: CyrAppendToTarget, self: HTMLElement, document: Document, fallback?: 'body' \| 'self'` | Element that an appendTo value refers to: body, self or an element. |

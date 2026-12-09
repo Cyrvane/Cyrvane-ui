@@ -85,11 +85,15 @@ interface ResolvedPoint {
 
 const ease = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
+/** Counter for the ids of each instance, unique within the page. */
+let nextId = 0;
+
 /**
  * Viewer for glTF and GLB models, drawn with WebGL2: orbit camera with mouse, touch and keyboard,
  * physically based materials with textures, numbered points of interest, and an optional inspector
  * with the node tree.
  */
+
 @Component({
   selector: 'cyr-viewer-3d',
   imports: [NgTemplateOutlet, CyrBuiltinIconComponent],
@@ -320,7 +324,7 @@ export class CyrViewer3dComponent {
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly markers = viewChildren<ElementRef<HTMLElement>>('marker');
   private readonly card = viewChild<ElementRef<HTMLElement>>('card');
-  private readonly uid = Math.random().toString(36).slice(2, 8);
+  private readonly uid = nextId++;
   protected readonly hintId = `cyr-viewer-3d-hint-${this.uid}`;
   protected readonly cardId = `cyr-viewer-3d-card-${this.uid}`;
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
