@@ -153,6 +153,7 @@ Components are standalone and use signals. Import them from `@cyrvane/ui` (or fr
 - [Marker](/components/marker): Inline note in a feed or conversation: a status, a system message or a labeled separator.
 - [QR Code](/components/qr-code): QR Code of a text or a link, drawn as SVG. The encoder is part of the library, so it needs no script or service.
 - [Terminal](/components/terminal): Text console: the user types commands and the app answers them, with history and a built-in clear command.
+- [Text](/components/text): Directives that highlight the links of a text. cyrText goes on the element that holds the text and styles every link inside it; cyrLink styles one link on its own.
 
 ## Media
 

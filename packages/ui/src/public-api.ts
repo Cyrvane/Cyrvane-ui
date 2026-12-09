@@ -83,6 +83,7 @@ export * from './compare/public-api';
 export * from './terminal/public-api';
 export * from './chat/public-api';
 export * from './image-editor/public-api';
+export * from './text/public-api';
 export * from './textarea/public-api';
 export * from './timeline/public-api';
 export * from './toast/public-api';

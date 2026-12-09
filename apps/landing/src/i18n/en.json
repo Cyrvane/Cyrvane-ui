@@ -4390,6 +4390,35 @@
         "screenReader": "A tag is plain text inside a span, so screen readers read its text as part of the surrounding content. The color is decorative: the text must convey the meaning by itself, since color alone does not reach every user. Add context with visually hidden text when the tag alone is ambiguous. Icons are hidden from assistive technologies."
       }
     },
+    "text": {
+      "name": "Text",
+      "description": "Directives that highlight the links of a text. cyrText goes on the element that holds the text and styles every link inside it; cyrLink styles one link on its own.",
+      "api": {
+        "linkVariant": "Style of the links inside the text: default keeps the color of the text with a medium weight, underline underlines them always, primary uses the primary color and secondary the muted color with an underline.",
+        "variant": "Style of a link with cyrLink, with the same values as linkVariant. Inside a cyrText the link keeps its own variant."
+      },
+      "examples": {
+        "basic": {
+          "title": "Basic",
+          "description": "Every link inside a cyrText stands out from the text around it, with no class on the link."
+        },
+        "variants": {
+          "title": "Link variants",
+          "description": "linkVariant chooses how the links stand out: default, underline, primary or secondary."
+        },
+        "link": {
+          "title": "Link on its own",
+          "description": "cyrLink styles a single link. Inside a cyrText, a link with cyrLink keeps its own variant."
+        }
+      },
+      "accessibility": {
+        "screenReader": "The directives only change the look: the links stay native a elements, so screen readers announce them as links with their text. Use a text that says where the link goes, not \"click here\". The default and primary variants underline the link on hover and every variant shows a focus ring; when the color of the link is close to the color of the text, prefer underline so the link is not told apart by its color alone.",
+        "keyboard": {
+          "tab": "Moves the focus to the next link.",
+          "enter": "Opens the link."
+        }
+      }
+    },
     "textarea": {
       "name": "Textarea",
       "description": "Multi-line text field that can grow with its content.",

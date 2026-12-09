@@ -139,6 +139,7 @@ import { DOC as taskDoc } from './catalog/task';
 import { DOC as terminalDoc } from './catalog/terminal';
 import { DOC as testResultsDoc } from './catalog/test-results';
 import { DOC as textEditorDoc } from './catalog/text-editor';
+import { DOC as textDoc } from './catalog/text';
 import { DOC as textareaDoc } from './catalog/textarea';
 import { DOC as tieredMenuDoc } from './catalog/tiered-menu';
 import { DOC as timelineDoc } from './catalog/timeline';
@@ -299,6 +300,7 @@ export const COMPONENT_DOCS: readonly ComponentDoc[] = [
   terminalDoc,
   testResultsDoc,
   textEditorDoc,
+  textDoc,
   textareaDoc,
   tieredMenuDoc,
   timelineDoc,

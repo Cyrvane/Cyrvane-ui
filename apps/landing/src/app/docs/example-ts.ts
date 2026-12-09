@@ -9,6 +9,8 @@ const DIRECTIVES: Readonly<Record<string, string>> = {
   cyrTableExpansion: 'CyrTableExpansionDirective',
   cyrFocusTrap: 'CyrFocusTrapDirective',
   cyrAutoFocus: 'CyrAutoFocusDirective',
+  cyrText: 'CyrTextDirective',
+  cyrLink: 'CyrLinkDirective',
   cyrInplaceDisplay: 'CyrInplaceDisplayDirective',
   cyrInplaceContent: 'CyrInplaceContentDirective',
   cyrBlockUiMask: 'CyrBlockUiMaskDirective',

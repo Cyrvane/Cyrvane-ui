@@ -141,6 +141,7 @@ import { CyrCountryFlagDirective } from '@cyrvane/ui/country-flag/public-api';
 import { CyrDatepickerComponent } from '@cyrvane/ui/datepicker/public-api';
 import { CyrDialogComponent } from '@cyrvane/ui/dialog/public-api';
 import { CyrDividerComponent } from '@cyrvane/ui/divider/public-api';
+import { CyrLinkDirective, CyrTextDirective } from '@cyrvane/ui/text/public-api';
 import { CyrDockComponent } from '@cyrvane/ui/dock/public-api';
 import { CyrDrawerComponent, CyrDrawerFooterDirective, CyrDrawerHeaderDirective } from '@cyrvane/ui/drawer/public-api';
 import { CyrFileUploadComponent } from '@cyrvane/ui/file-upload/public-api';
@@ -352,6 +353,8 @@ interface CascadeDemoOption {
     CyrDatepickerComponent,
     CyrDialogComponent,
     CyrDividerComponent,
+    CyrLinkDirective,
+    CyrTextDirective,
     CyrFileUploadComponent,
     CyrInputColorComponent,
     CyrInputGroupAddonComponent,
@@ -1730,6 +1733,33 @@ interface CascadeDemoOption {
             }
           } @placeholder {
             <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
+          }
+        }
+        @case ('text') {
+          @switch (example()) {
+            @case ('variants') {
+              <div class="grid gap-2 text-sm text-muted-foreground">
+                <p cyrText linkVariant="default">Default: <a href="/installation">installation guide</a></p>
+                <p cyrText linkVariant="underline">Underline: <a href="/installation">installation guide</a></p>
+                <p cyrText linkVariant="primary">Primary: <a href="/installation">installation guide</a></p>
+                <p cyrText linkVariant="secondary">Secondary: <a href="/installation">installation guide</a></p>
+              </div>
+            }
+            @case ('link') {
+              <div class="grid justify-items-start gap-3 text-sm">
+                <a cyrLink variant="primary" href="/installation">Get started</a>
+                <p cyrText linkVariant="primary" class="text-muted-foreground">
+                  New here? <a href="/installation">Install the library</a> or
+                  <a cyrLink variant="secondary" href="/components">browse the components</a>.
+                </p>
+              </div>
+            }
+            @default {
+              <p cyrText class="text-sm text-muted-foreground">
+                Read the <a href="/installation">installation guide</a> first, then add the
+                <a href="/components/button">button</a> to a page.
+              </p>
+            }
           }
         }
         @case ('divider') {

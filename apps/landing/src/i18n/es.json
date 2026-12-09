@@ -4390,6 +4390,35 @@
         "screenReader": "Una etiqueta es texto dentro de un span, así que los lectores de pantalla leen su texto junto con el contenido que la rodea. El color es decorativo: el texto debe transmitir el significado por sí solo, porque el color no llega a todos los usuarios. Agrega contexto con texto visualmente oculto cuando la etiqueta sola sea ambigua. Los íconos se ocultan a las tecnologías de asistencia."
       }
     },
+    "text": {
+      "name": "Text",
+      "description": "Directivas que destacan los enlaces de un texto. cyrText va en el elemento que contiene el texto y da estilo a cada enlace que tiene dentro; cyrLink da estilo a un enlace suelto.",
+      "api": {
+        "linkVariant": "Estilo de los enlaces dentro del texto: default mantiene el color del texto con un peso medio, underline los subraya siempre, primary usa el color primario y secondary el color atenuado con subrayado.",
+        "variant": "Estilo de un enlace con cyrLink, con los mismos valores que linkVariant. Dentro de un cyrText el enlace conserva su propia variante."
+      },
+      "examples": {
+        "basic": {
+          "title": "Básico",
+          "description": "Cada enlace dentro de un cyrText se destaca del texto que lo rodea, sin ninguna clase en el enlace."
+        },
+        "variants": {
+          "title": "Variantes de enlace",
+          "description": "linkVariant elige cómo se destacan los enlaces: default, underline, primary o secondary."
+        },
+        "link": {
+          "title": "Enlace suelto",
+          "description": "cyrLink da estilo a un solo enlace. Dentro de un cyrText, un enlace con cyrLink conserva su propia variante."
+        }
+      },
+      "accessibility": {
+        "screenReader": "Las directivas solo cambian el aspecto: los enlaces siguen siendo elementos a nativos, así que los lectores de pantalla los anuncian como enlaces con su texto. Use un texto que diga adónde lleva el enlace, no \"haga clic aquí\". Las variantes default y primary subrayan el enlace al pasar el puntero y todas muestran un anillo de foco; cuando el color del enlace se parece al del texto, prefiera underline para que el enlace no se distinga solo por el color.",
+        "keyboard": {
+          "tab": "Mueve el foco al siguiente enlace.",
+          "enter": "Abre el enlace."
+        }
+      }
+    },
     "textarea": {
       "name": "Textarea",
       "description": "Campo de texto de varias líneas que puede crecer con el contenido.",
