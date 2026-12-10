@@ -66,7 +66,10 @@ interface SurfaceOption {
   template: `
     <header class="site-header" [class.site-header--solid]="solid()">
       <a class="brand" routerLink="/">
-        <span class="brand__mark" aria-hidden="true"></span>
+        <!-- The mark: four cells of the site's triangle grid, three solid and the centre one empty. -->
+        <svg class="brand__mark" viewBox="0 0 21 24" aria-hidden="true">
+          <path fill-rule="evenodd" d="M0 0 20.78 12 0 24Z M0 12 10.39 18 10.39 6Z" />
+        </svg>
         <span class="brand__name">cyrvane</span>
         <span class="brand__product">UI</span>
       </a>
@@ -286,19 +289,10 @@ interface SurfaceOption {
       color: var(--site-ink);
     }
 
-    /* Placeholder mark until the logo exists: an outlined square with a solid core. */
     .brand__mark {
-      position: relative;
-      width: 0.85rem;
-      height: 0.85rem;
-      border: 1.5px solid currentColor;
-    }
-
-    .brand__mark::after {
-      content: '';
-      position: absolute;
-      inset: 2.5px;
-      background: currentColor;
+      width: 0.95rem;
+      height: 1.1rem;
+      fill: currentColor;
     }
 
     .brand__name {
