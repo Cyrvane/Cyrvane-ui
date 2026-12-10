@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
+### Added
+
+- Sixteen authentication blocks, ready to copy with `npx @cyrvane/ui add <block>`: sign in (centered and split), single sign-on, choose account, sign up, forgot password, reset password, two-factor, two-factor setup, passkey setup, session lock, magic link, verify email, accept invite, workspace picker and onboarding. Their forms validate with Signal Forms.
+- `animate` input in `cyr-message`: `false` shows and hides the message at once, without the entrance and exit animations, for a notice that is part of the page.
+
+### Changed
+
+- The MCP server links each block to its page, where the variants of one screen share a page (for example `/blocks/sign-in#split`).
+
 ## [0.2.0] - 2026-12-09
 
 ### Added
@@ -35,6 +46,7 @@ First public version.
 - CLI (`init`, `add`, `list`) to copy components into a project.
 - MCP server and `llms.txt` with the documentation for AI assistants.
 
-[Unreleased]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Cyrvane/Cyrvane-ui/releases/tag/v0.1.0

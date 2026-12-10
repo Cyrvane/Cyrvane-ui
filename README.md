@@ -182,7 +182,7 @@ Node.js 22 or later and pnpm 10 are required.
 
 ## Changelog
 
-Changes are listed in [CHANGELOG.md](CHANGELOG.md) and in the GitHub releases. While the version is 0.x, a minor version may include breaking changes; pin the minor version (for example `~0.2.0`) to update safely.
+Changes are listed in [CHANGELOG.md](CHANGELOG.md) and in the GitHub releases. While the version is 0.x, a minor version may include breaking changes; pin the minor version (for example `~0.3.0`) to update safely.
 
 ## Contributing
 

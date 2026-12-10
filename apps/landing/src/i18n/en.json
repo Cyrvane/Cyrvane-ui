@@ -9701,7 +9701,7 @@
       "zero": {
         "title": "Before 1.0",
         "body": "The library is in 0.x while the API settles. In this stage a minor version (0.1 → 0.2) may include breaking changes, always listed in the [changelog](/guides/changelog). Version 1.0 will arrive once blocks and templates are complete and tested in real applications.",
-        "pin": "While in 0.x, pin the minor version in your `package.json` (for example `~0.2.0`) so an update never breaks your build unexpectedly."
+        "pin": "While in 0.x, pin the minor version in your `package.json` (for example `~0.3.0`) so an update never breaks your build unexpectedly."
       },
       "compatibility": {
         "title": "Angular compatibility",
@@ -9742,6 +9742,12 @@
       "releases": {
         "title": "Versions",
         "body": "Each version with its changes. The full notes are in `CHANGELOG.md` and the GitHub releases.",
+        "v030": {
+          "title": "0.3.0 · December 10, 2026",
+          "blocks": "Added: sixteen authentication [blocks](/blocks), from sign in and sign up to two-factor, passkeys and onboarding, ready to copy with `npx @cyrvane/ui add <block>`.",
+          "animate": "Added: `animate` input in [Message](/components/message), to show and hide it without animations.",
+          "mcp": "Changed: the [MCP server](/guides/mcp-server) links each block to its page, where the variants of one screen share a page."
+        },
         "v020": {
           "title": "0.2.0 · December 9, 2026",
           "video": "Added: [Video](/components/video), a player with its own controls, captions, theater mode, ambient mode and 360° videos.",

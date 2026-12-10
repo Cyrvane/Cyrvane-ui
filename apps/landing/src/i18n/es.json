@@ -9701,7 +9701,7 @@
       "zero": {
         "title": "Antes de la 1.0",
         "body": "La librería está en 0.x mientras la API se estabiliza. En esta etapa una versión menor (0.1 → 0.2) puede incluir cambios que rompen, siempre detallados en el [changelog](/guides/changelog). La versión 1.0 llegará cuando los bloques y las plantillas estén completos y probados en aplicaciones reales.",
-        "pin": "Mientras esté en 0.x, fije la versión menor en su `package.json` (por ejemplo `~0.2.0`) para que una actualización no rompa su build de forma inesperada."
+        "pin": "Mientras esté en 0.x, fije la versión menor en su `package.json` (por ejemplo `~0.3.0`) para que una actualización no rompa su build de forma inesperada."
       },
       "compatibility": {
         "title": "Compatibilidad con Angular",
@@ -9742,6 +9742,12 @@
       "releases": {
         "title": "Versiones",
         "body": "Cada versión con sus cambios. Las notas completas están en `CHANGELOG.md` y en los releases de GitHub.",
+        "v030": {
+          "title": "0.3.0 · 10 de diciembre de 2026",
+          "blocks": "Agregado: dieciséis [bloques](/blocks) de autenticación, del inicio de sesión y el registro a la verificación en dos pasos, las llaves de acceso y la bienvenida, listos para copiar con `npx @cyrvane/ui add <bloque>`.",
+          "animate": "Agregado: entrada `animate` en [Message](/components/message), para mostrarlo y ocultarlo sin animaciones.",
+          "mcp": "Cambiado: el [servidor MCP](/guides/mcp-server) enlaza cada bloque con su página, donde las variantes de una misma pantalla comparten página."
+        },
         "v020": {
           "title": "0.2.0 · 9 de diciembre de 2026",
           "video": "Agregado: [Video](/components/video), un reproductor con controles propios, subtítulos, modo teatro, modo ambiente y videos 360°.",
