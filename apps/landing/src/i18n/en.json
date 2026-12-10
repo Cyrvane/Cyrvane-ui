@@ -3482,9 +3482,11 @@
         "option": "cyr-radio-button: value that the radio represents.",
         "modelValue": "cyr-radio-button: value of a standalone radio (without cyr-radio-group); supports two-way binding.",
         "binary": "cyr-radio-button: with no group, modelValue becomes true when the radio is selected.",
-        "orientation": "vertical shows one option per line; horizontal puts them side by side, wrapping when they do not fit."
+        "orientation": "vertical shows one option per line; horizontal puts them side by side, wrapping when they do not fit.",
+        "controlled": "cyr-radio-group: controlled mode. Picking an option only emits onChange, and value changes only when you pass it."
       },
       "emitters": {
+        "onChange": "cyr-radio-group: emitted when the user picks an option, with its value.",
         "onClick": "cyr-radio-button: emitted when the radio is clicked.",
         "onFocus": "cyr-radio-button: emitted when the radio receives focus.",
         "onBlur": "cyr-radio-button: emitted when the radio loses focus."
@@ -3498,12 +3500,21 @@
           "title": "Content",
           "description": "Instead of label, the content of cyr-radio-button is placed inside its native label, so clicking the text selects the radio and the text is its accessible name."
         },
+        "controlled": {
+          "title": "Controlled",
+          "description": "With controlled, picking an option only emits onChange and the group shows the value it is given. Here the free plan is declined because the account has more projects than it allows, as the help text explains."
+        },
         "horizontal": {
           "title": "Horizontal",
           "description": "orientation horizontal puts the options side by side, and they wrap when the space runs out."
         }
       },
       "interfaces": {
+        "changeEvent": {
+          "description": "Payload of the group's onChange.",
+          "value": "Value of the picked option.",
+          "originalEvent": "Native event."
+        },
         "clickEvent": {
           "description": "Payload of onClick.",
           "originalEvent": "Native event.",
@@ -4668,7 +4679,8 @@
       "description": "Switch to turn on or off an option that takes effect immediately.",
       "api": {
         "value": "Current value (trueValue or falseValue); supports two-way binding.",
-        "label": "Text next to the switch; it is also its accessible name."
+        "label": "Text next to the switch; it is also its accessible name.",
+        "controlled": "Controlled mode: a toggle only emits onChange with the next value, and value changes only when you pass it."
       },
       "emitters": {
         "onChange": "Emitted when the value changes."
@@ -4685,6 +4697,10 @@
         "readonly": {
           "title": "Read only",
           "description": "readonly keeps the switch focusable and announced, with aria-readonly, but ignores changes."
+        },
+        "controlled": {
+          "title": "Controlled",
+          "description": "With controlled, a toggle only emits onChange and the switch shows the value it is given. Here Wi-Fi stays off while airplane mode is on, and the help text says why."
         }
       },
       "templates": {

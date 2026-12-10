@@ -5,6 +5,13 @@ export interface RadioButtonClickEvent<TValue = string> {
   value: TValue | boolean | undefined;
 }
 
+/** Payload of the radio group's onChange. */
+export interface RadioGroupChangeEvent<TValue = string> {
+  /** Value of the option the user picked. */
+  value: TValue;
+  originalEvent: Event | undefined;
+}
+
 /** Layout of the options of a radio group. */
 export type RadioGroupOrientation = 'vertical' | 'horizontal';
 

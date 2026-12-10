@@ -4,8 +4,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   PLATFORM_ID,
   TemplateRef,
+  afterNextRender,
   booleanAttribute,
   computed,
   contentChild,
@@ -103,6 +105,8 @@ export class CyrToggleSwitchComponent<TValue = boolean>
   readonly label = input('');
   readonly required = input(false, { transform: booleanAttribute });
   readonly invalid = input(false, { transform: booleanAttribute });
+  /** Controlled mode: a toggle only emits onChange with the next value; value changes when the consumer passes it in. */
+  readonly controlled = input(false, { transform: booleanAttribute });
   private readonly formField = injectCyrFormField();
   readonly isInvalid = computed(() => this.formField.isInvalid(this.invalid()));
   readonly isRequired = computed(() => this.required() || this.formField.required());
@@ -157,6 +161,7 @@ export class CyrToggleSwitchComponent<TValue = boolean>
 
   private readonly inputElement = viewChild<ElementRef<HTMLInputElement>>('inputEl');
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly injector = inject(Injector);
   private readonly formDisabled = signal(false);
   private readonly generatedId = `cyr-toggle-switch-${++toggleSwitchSequence}`;
 
@@ -282,6 +287,10 @@ export class CyrToggleSwitchComponent<TValue = boolean>
       return;
     }
     const next = this.nextValue();
+    if (this.controlled()) {
+      this.onChange.emit({ originalEvent: new Event('change'), checked: next });
+      return;
+    }
     this.value.set(next);
     this.cvaChange(next);
     this.onChange.emit({ originalEvent: new Event('change'), checked: next });
@@ -297,6 +306,12 @@ export class CyrToggleSwitchComponent<TValue = boolean>
       return;
     }
     const next = this.nextValue();
+    if (this.controlled()) {
+      // The browser has already flipped the input: it follows the value again once the view has rendered.
+      afterNextRender(() => (target.checked = this.isChecked()), { injector: this.injector });
+      this.onChange.emit({ originalEvent: event, checked: next });
+      return;
+    }
     this.value.set(next);
     this.cvaChange(next);
     this.onChange.emit({ originalEvent: event, checked: next });

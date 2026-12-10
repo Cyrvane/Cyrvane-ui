@@ -3482,9 +3482,11 @@
         "option": "cyr-radio-button: valor que representa el radio.",
         "modelValue": "cyr-radio-button: valor de un radio suelto (sin cyr-radio-group); admite two-way binding.",
         "binary": "cyr-radio-button: sin grupo, modelValue pasa a true cuando se elige el radio.",
-        "orientation": "vertical muestra una opción por línea; horizontal las pone una al lado de la otra y pasan a la línea siguiente cuando no entran."
+        "orientation": "vertical muestra una opción por línea; horizontal las pone una al lado de la otra y pasan a la línea siguiente cuando no entran.",
+        "controlled": "cyr-radio-group: modo controlado. Elegir una opción solo emite onChange, y value cambia únicamente cuando usted lo pasa."
       },
       "emitters": {
+        "onChange": "cyr-radio-group: se emite cuando el usuario elige una opción, con su valor.",
         "onClick": "cyr-radio-button: se emite al hacer clic en el radio.",
         "onFocus": "cyr-radio-button: se emite cuando el radio recibe el foco.",
         "onBlur": "cyr-radio-button: se emite cuando el radio pierde el foco."
@@ -3498,12 +3500,21 @@
           "title": "Contenido",
           "description": "En lugar de label, el contenido de cyr-radio-button se coloca dentro de su label nativo, así que al hacer clic en el texto se elige el radio y el texto es su nombre accesible."
         },
+        "controlled": {
+          "title": "Controlado",
+          "description": "Con controlled, elegir una opción solo emite onChange y el grupo muestra el valor que recibe. Aquí se rechaza el plan gratuito porque la cuenta tiene más proyectos de los que permite, como explica el texto de ayuda."
+        },
         "horizontal": {
           "title": "Horizontal",
           "description": "orientation horizontal pone las opciones una al lado de la otra, y pasan a la línea siguiente cuando falta espacio."
         }
       },
       "interfaces": {
+        "changeEvent": {
+          "description": "Datos del onChange del grupo.",
+          "value": "Valor de la opción elegida.",
+          "originalEvent": "Evento nativo."
+        },
         "clickEvent": {
           "description": "Datos de onClick.",
           "originalEvent": "Evento nativo.",
@@ -4668,7 +4679,8 @@
       "description": "Interruptor para activar o desactivar una opción de efecto inmediato.",
       "api": {
         "value": "Valor actual (trueValue o falseValue); admite two-way binding.",
-        "label": "Texto junto al switch; también es su nombre accesible."
+        "label": "Texto junto al switch; también es su nombre accesible.",
+        "controlled": "Modo controlado: un cambio solo emite onChange con el valor siguiente, y value cambia únicamente cuando usted lo pasa."
       },
       "emitters": {
         "onChange": "Se emite cuando cambia el valor."
@@ -4685,6 +4697,10 @@
         "readonly": {
           "title": "Solo lectura",
           "description": "readonly mantiene el switch enfocable y anunciado, con aria-readonly, pero ignora los cambios."
+        },
+        "controlled": {
+          "title": "Controlado",
+          "description": "Con controlled, un cambio solo emite onChange y el switch muestra el valor que recibe. Aquí el Wi-Fi sigue apagado mientras el modo avión está activo, y el texto de ayuda explica por qué."
         }
       },
       "templates": {

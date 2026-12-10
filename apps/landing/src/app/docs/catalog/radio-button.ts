@@ -15,6 +15,14 @@ export const DOC: ComponentDoc = {
   emitters: radioButtonEmitters,
   interfaces: [
     {
+      name: 'RadioGroupChangeEvent',
+      descriptionKey: 'components.radio-button.interfaces.changeEvent.description',
+      props: [
+        { name: 'value', type: 'TValue', descriptionKey: 'components.radio-button.interfaces.changeEvent.value' },
+        { name: 'originalEvent', type: 'Event | undefined', descriptionKey: 'components.radio-button.interfaces.changeEvent.originalEvent' },
+      ],
+    },
+    {
       name: 'RadioButtonClickEvent',
       descriptionKey: 'components.radio-button.interfaces.clickEvent.description',
       props: [
@@ -136,6 +144,31 @@ readonly categories = [
   <cyr-radio-button option="free" label="Free" />
   <cyr-radio-button option="pro" label="Pro" />
 </cyr-radio-group>`,
+      keyboard: [],
+    },
+    {
+      id: 'controlled',
+      titleKey: 'components.radio-button.examples.controlled.title',
+      descriptionKey: 'components.radio-button.examples.controlled.description',
+      usageHtml: `<cyr-radio-group
+  controlled
+  [value]="billingPlan()"
+  label="Plan"
+  helpText="The free plan holds up to 3 projects, and this account has 5."
+  (onChange)="pickPlan($event.value)"
+>
+  <cyr-radio-button option="free" label="Free" />
+  <cyr-radio-button option="pro" label="Pro" />
+  <cyr-radio-button option="team" label="Team" />
+</cyr-radio-group>`,
+      usageTs: `readonly billingPlan = signal('pro');
+readonly projectCount = 5;
+
+pickPlan(plan: string): void {
+  if (plan !== 'free' || this.projectCount <= 3) {
+    this.billingPlan.set(plan);
+  }
+}`,
       keyboard: [],
     },
   ],

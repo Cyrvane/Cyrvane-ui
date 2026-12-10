@@ -1173,6 +1173,7 @@ export const radioButtonApi: ComponentApiProp[] = [
   sharedShowInvalidText,
   { name: 'name', type: 'string | undefined', defaultValue: 'undefined', descriptionKey: 'components.shared.api.name' },
   { name: 'orientation', type: `'vertical' | 'horizontal'`, defaultValue: `'vertical'`, descriptionKey: 'components.radio-button.api.orientation' },
+  { name: 'controlled', type: 'boolean', defaultValue: 'false', descriptionKey: 'components.radio-button.api.controlled' },
   { name: 'disabled', type: 'boolean', defaultValue: 'false', descriptionKey: 'components.shared.api.disabled' },
   { name: 'required', type: 'boolean', defaultValue: 'false', descriptionKey: 'components.shared.api.required' },
   { name: 'invalid', type: 'boolean', defaultValue: 'false', descriptionKey: 'components.shared.api.invalid' },
@@ -1190,6 +1191,7 @@ export const radioButtonApi: ComponentApiProp[] = [
 ];
 
 export const radioButtonEmitters: ComponentApiEmitter[] = [
+  { name: 'onChange', parameters: 'event: RadioGroupChangeEvent<TValue>', descriptionKey: 'components.radio-button.emitters.onChange' },
   { name: 'onClick', parameters: 'event: RadioButtonClickEvent<TValue>', descriptionKey: 'components.radio-button.emitters.onClick' },
   { name: 'onFocus', parameters: 'event: FocusEvent', descriptionKey: 'components.radio-button.emitters.onFocus' },
   { name: 'onBlur', parameters: 'event: FocusEvent', descriptionKey: 'components.radio-button.emitters.onBlur' },
@@ -1209,6 +1211,7 @@ export const toggleSwitchApi: ComponentApiProp[] = [
   sharedShowInvalidText,
   { name: 'disabled', type: 'boolean', defaultValue: 'false', descriptionKey: 'components.shared.api.disabled' },
   { name: 'readonly', type: 'boolean', defaultValue: 'false', descriptionKey: 'components.shared.api.readonly' },
+  { name: 'controlled', type: 'boolean', defaultValue: 'false', descriptionKey: 'components.toggle-switch.api.controlled' },
   { name: 'required', type: 'boolean', defaultValue: 'false', descriptionKey: 'components.shared.api.required' },
   { name: 'invalid', type: 'boolean', defaultValue: 'false', descriptionKey: 'components.shared.api.invalid' },
   { name: 'name', type: 'string | undefined', defaultValue: 'undefined', descriptionKey: 'components.shared.api.name' },

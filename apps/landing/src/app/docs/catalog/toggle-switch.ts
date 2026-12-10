@@ -68,6 +68,42 @@ export const DOC: ComponentDoc = {
       keyboard: [],
     },
     {
+      id: 'controlled',
+      titleKey: 'components.toggle-switch.examples.controlled.title',
+      descriptionKey: 'components.toggle-switch.examples.controlled.description',
+      usageHtml: `<div class="flex flex-col gap-4">
+  <cyr-toggle-switch
+    controlled
+    [value]="airplaneMode()"
+    label="Airplane mode"
+    (onChange)="setAirplaneMode($event.checked)"
+  />
+  <cyr-toggle-switch
+    controlled
+    [value]="wifi()"
+    label="Wi-Fi"
+    [helpText]="airplaneMode() ? 'Turn off airplane mode to use Wi-Fi.' : ''"
+    (onChange)="setWifi($event.checked)"
+  />
+</div>`,
+      usageTs: `readonly airplaneMode = signal(false);
+readonly wifi = signal(true);
+
+setAirplaneMode(on: boolean): void {
+  this.airplaneMode.set(on);
+  if (on) {
+    this.wifi.set(false);
+  }
+}
+
+setWifi(on: boolean): void {
+  if (!this.airplaneMode()) {
+    this.wifi.set(on);
+  }
+}`,
+      keyboard: [],
+    },
+    {
       id: 'size',
       titleKey: 'components.shared.examples.size.title',
       descriptionKey: 'components.shared.examples.size.description',

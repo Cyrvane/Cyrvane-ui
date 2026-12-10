@@ -2730,6 +2730,19 @@ interface CascadeDemoOption {
                   <cyr-radio-button option="team" label="Team" />
                 </cyr-radio-group>
               }
+              @case ('controlled') {
+                <cyr-radio-group
+                  controlled
+                  [value]="billingPlan()"
+                  label="Plan"
+                  helpText="The free plan holds up to 3 projects, and this account has 5."
+                  (onChange)="pickPlan($event.value)"
+                >
+                  <cyr-radio-button option="free" label="Free" />
+                  <cyr-radio-button option="pro" label="Pro" />
+                  <cyr-radio-button option="team" label="Team" />
+                </cyr-radio-group>
+              }
               @case ('dynamic') {
                 <cyr-radio-group [(value)]="selectedCategory" label="Category">
                   @for (category of categories; track category.key) {
@@ -5258,6 +5271,23 @@ interface CascadeDemoOption {
               @case ('readonly') {
                 <cyr-toggle-switch [value]="true" label="Two-factor authentication" readonly />
               }
+              @case ('controlled') {
+                <div class="flex flex-col gap-4">
+                  <cyr-toggle-switch
+                    controlled
+                    [value]="airplaneMode()"
+                    label="Airplane mode"
+                    (onChange)="setAirplaneMode($event.checked)"
+                  />
+                  <cyr-toggle-switch
+                    controlled
+                    [value]="wifi()"
+                    label="Wi-Fi"
+                    [helpText]="airplaneMode() ? 'Turn off airplane mode to use Wi-Fi.' : ''"
+                    (onChange)="setWifi($event.checked)"
+                  />
+                </div>
+              }
               @case ('size') {
                 <div class="stack items-start">
                   <cyr-toggle-switch size="small" label="Small" />
@@ -6855,6 +6885,29 @@ export class ComponentDemoComponent {
   readonly theme = signal<'dark' | 'light'>('light');
   readonly darkMode = signal(false);
   readonly plan = signal('pro');
+  readonly airplaneMode = signal(false);
+  readonly wifi = signal(true);
+  
+  setAirplaneMode(on: boolean): void {
+    this.airplaneMode.set(on);
+    if (on) {
+      this.wifi.set(false);
+    }
+  }
+  
+  setWifi(on: boolean): void {
+    if (!this.airplaneMode()) {
+      this.wifi.set(on);
+    }
+  }
+  readonly billingPlan = signal('pro');
+  readonly projectCount = 5;
+  
+  pickPlan(plan: string): void {
+    if (plan !== 'free' || this.projectCount <= 3) {
+      this.billingPlan.set(plan);
+    }
+  }
   readonly checkboxToppings = signal<readonly string[]>([]);
   readonly checkboxCategories = signal<readonly string[]>(['M']);
   readonly contactControl = new FormControl<string[]>([], { nonNullable: true, validators: Validators.required });

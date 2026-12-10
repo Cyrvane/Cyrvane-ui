@@ -8324,6 +8324,7 @@ import { CyrRadioButtonComponent, CyrRadioGroupComponent } from '@cyrvane/ui';
 | `showInvalidText` | `boolean` | true | Shows the error message below the control while it is invalid. Bind it to show the messages only at a given moment, for example after submitting. |
 | `name` | `string \| undefined` | undefined | Control name within the form. |
 | `orientation` | `'vertical' \| 'horizontal'` | 'vertical' | vertical shows one option per line; horizontal puts them side by side, wrapping when they do not fit. |
+| `controlled` | `boolean` | false | cyr-radio-group: controlled mode. Picking an option only emits onChange, and value changes only when you pass it. |
 | `disabled` | `boolean` | false | Disables interaction. |
 | `required` | `boolean` | false | Marks the control as required: the label shows an asterisk and the control gets aria-required and the required validation. |
 | `invalid` | `boolean` | false | Indicates failed validation and applies the error style. |
@@ -8343,9 +8344,19 @@ import { CyrRadioButtonComponent, CyrRadioGroupComponent } from '@cyrvane/ui';
 
 | Name | Parameters | Description |
 | --- | --- | --- |
+| `onChange` | `event: RadioGroupChangeEvent<TValue>` | cyr-radio-group: emitted when the user picks an option, with its value. |
 | `onClick` | `event: RadioButtonClickEvent<TValue>` | cyr-radio-button: emitted when the radio is clicked. |
 | `onFocus` | `event: FocusEvent` | cyr-radio-button: emitted when the radio receives focus. |
 | `onBlur` | `event: FocusEvent` | cyr-radio-button: emitted when the radio loses focus. |
+
+## RadioGroupChangeEvent
+
+Payload of the group's onChange.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `value` | `TValue` | Value of the picked option. |
+| `originalEvent` | `Event \| undefined` | Native event. |
 
 ## RadioButtonClickEvent
 
@@ -8369,6 +8380,7 @@ Full code with get_example.
 - `invalid`: Invalid. The invalid state is applied using the invalid property to indicate failed validation, which can be integrated with Angular Forms. invalidText shows a fixed error message below the control while it is invalid.
 - `disabled`: Disabled. When disabled is present, the element cannot be edited and focused.
 - `helpText`: Help Text. An advisory text can be defined with helpText and is rendered with the semantic small tag.
+- `controlled`: Controlled. With controlled, picking an option only emits onChange and the group shows the value it is given. Here the free plan is declined because the account has more projects than it allows, as the help text explains.
 
 ## Accessibility
 
@@ -11639,6 +11651,7 @@ import { CyrToggleSwitchComponent } from '@cyrvane/ui';
 | `showInvalidText` | `boolean` | true | Shows the error message below the control while it is invalid. Bind it to show the messages only at a given moment, for example after submitting. |
 | `disabled` | `boolean` | false | Disables interaction. |
 | `readonly` | `boolean` | false | Native readonly attribute: the value is shown but cannot be edited. |
+| `controlled` | `boolean` | false | Controlled mode: a toggle only emits onChange with the next value, and value changes only when you pass it. |
 | `required` | `boolean` | false | Marks the control as required: the label shows an asterisk and the control gets aria-required and the required validation. |
 | `invalid` | `boolean` | false | Indicates failed validation and applies the error style. |
 | `name` | `string \| undefined` | undefined | Control name within the form. |
@@ -11687,6 +11700,7 @@ Full code with get_example.
 - `values`: True and false values. trueValue and falseValue replace true and false as the value of the switch.
 - `template`: Template. The handle template renders content inside the thumb, for example an icon that reflects the state. It is decorative: the state is announced through the switch role.
 - `readonly`: Read only. readonly keeps the switch focusable and announced, with aria-readonly, but ignores changes.
+- `controlled`: Controlled. With controlled, a toggle only emits onChange and the switch shows the value it is given. Here Wi-Fi stays off while airplane mode is on, and the help text says why.
 - `size`: Size. Provides small and large sizes as alternatives to the standard.
 - `invalid`: Invalid. The invalid state is applied using the invalid property to indicate failed validation, which can be integrated with Angular Forms. invalidText shows a fixed error message below the control while it is invalid.
 - `disabled`: Disabled. When disabled is present, the element cannot be edited and focused.

@@ -5,6 +5,7 @@ import {
   Component,
   ElementRef,
   PLATFORM_ID,
+  afterRenderEffect,
   booleanAttribute,
   computed,
   forwardRef,
@@ -20,7 +21,7 @@ import { cyrHelpTextClass, cyrInvalidTextClass } from '../utils/classes';
 import { cn } from '../utils/cn';
 import { injectCyrFormField, joinCyrIds, nextCyrFieldId } from '../utils/form-field';
 import { type InputSize, type InputVariant } from '../utils/models';
-import { type RadioButtonClickEvent, type RadioGroupOrientation } from './radio-button.models';
+import { type RadioButtonClickEvent, type RadioGroupChangeEvent, type RadioGroupOrientation } from './radio-button.models';
 
 let radioGroupSequence = 0;
 let radioButtonSequence = 0;
@@ -76,6 +77,8 @@ export class CyrRadioGroupComponent<TValue = string> implements ControlValueAcce
   readonly disabled = input(false, { transform: booleanAttribute });
   readonly required = input(false, { transform: booleanAttribute });
   readonly invalid = input(false, { transform: booleanAttribute });
+  /** Controlled mode: picking an option only emits onChange; value changes when the consumer passes it in. */
+  readonly controlled = input(false, { transform: booleanAttribute });
   readonly ariaLabel = input<string | undefined>(undefined);
   readonly ariaLabelledBy = input<string | undefined>(undefined);
   readonly ariaDescribedBy = input<string | undefined>(undefined);
@@ -98,7 +101,15 @@ export class CyrRadioGroupComponent<TValue = string> implements ControlValueAcce
   private readonly formDisabled = signal(false);
   private readonly generatedName = `cyr-radio-group-${++radioGroupSequence}`;
 
-  private onChange: (value: TValue) => void = () => undefined;
+  /** Emitted when the user picks an option, with its value. */
+  readonly onChange = output<RadioGroupChangeEvent<TValue>>();
+  /**
+   * Bumped when a pick leaves the value as it was: the browser has already moved the check to the
+   * picked radio, so every radio of the group writes its input back.
+   */
+  readonly nativeSync = signal(0);
+
+  private cvaChange: (value: TValue) => void = () => undefined;
   private onTouched: () => void = () => undefined;
 
   readonly isDisabled = computed(() => this.disabled() || this.formDisabled());
@@ -163,10 +174,16 @@ export class CyrRadioGroupComponent<TValue = string> implements ControlValueAcce
     return null;
   });
 
-  select(nextValue: TValue): void {
-    this.value.set(nextValue);
-    this.onChange(nextValue);
+  select(nextValue: TValue, event?: Event): void {
     this.onTouched();
+    if (this.controlled()) {
+      this.nativeSync.update((count) => count + 1);
+      this.onChange.emit({ value: nextValue, originalEvent: event });
+      return;
+    }
+    this.value.set(nextValue);
+    this.cvaChange(nextValue);
+    this.onChange.emit({ value: nextValue, originalEvent: event });
   }
 
   markTouched(): void {
@@ -182,7 +199,7 @@ export class CyrRadioGroupComponent<TValue = string> implements ControlValueAcce
   }
 
   registerOnChange(fn: (value: TValue) => void): void {
-    this.onChange = fn;
+    this.cvaChange = fn;
   }
 
   registerOnTouched(fn: () => void): void {
@@ -424,6 +441,18 @@ export class CyrRadioButtonComponent<TValue = string>
     return 'size-2 rounded-full bg-primary';
   });
 
+  constructor() {
+    // Keeps the native input in step with the state, also after a pick the group's consumer declined.
+    afterRenderEffect(() => {
+      this.group?.nativeSync();
+      const input = this.inputElement()?.nativeElement;
+      const checked = this.isChecked();
+      if (input !== undefined && input.checked !== checked) {
+        input.checked = checked;
+      }
+    });
+  }
+
   ngAfterViewInit(): void {
     if (!isPlatformBrowser(this.platformId)) {
       return;
@@ -448,7 +477,7 @@ export class CyrRadioButtonComponent<TValue = string>
     const optVal = this.resolvedOptionValue();
     if (this.group !== null) {
       if (optVal !== undefined) {
-        this.group.select(optVal);
+        this.group.select(optVal, event);
       }
       return;
     }
