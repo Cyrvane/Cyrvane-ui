@@ -1,6 +1,14 @@
-# Cyrvane UI
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Cyrvane/Cyrvane-ui/main/.github/assets/logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/Cyrvane/Cyrvane-ui/main/.github/assets/logo.svg" alt="" width="36" height="41" align="center">
+  </picture>
+  Cyrvane UI
+</h1>
 
-[![NPM package](https://img.shields.io/npm/v/@cyrvane/ui?label=NPM%20package&logo=npm)](https://www.npmjs.com/package/@cyrvane/ui)
+<p align="center">
+  <a href="https://www.npmjs.com/package/@cyrvane/ui"><img src="https://img.shields.io/npm/v/@cyrvane/ui?label=NPM%20package&logo=npm" alt="NPM package"></a>
+</p>
 
 Next-gen Angular components. Free and open source, forever.
 
