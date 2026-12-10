@@ -1,12 +1,13 @@
-<h1 align="center">
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Cyrvane/Cyrvane-ui/main/.github/assets/logo-dark.svg">
-    <img src="https://raw.githubusercontent.com/Cyrvane/Cyrvane-ui/main/.github/assets/logo.svg" alt="" width="36" height="41" align="center">
+    <img src="https://raw.githubusercontent.com/Cyrvane/Cyrvane-ui/main/.github/assets/logo.svg" alt="" width="56" height="64">
   </picture>
-  Cyrvane UI
-</h1>
+</p>
 
-<p align="center">
+<h1 align="center">Cyrvane UI</h1>
+
+<p align="start">
   <a href="https://www.npmjs.com/package/@cyrvane/ui"><img src="https://img.shields.io/npm/v/@cyrvane/ui?label=NPM%20package&logo=npm" alt="NPM package"></a>
 </p>
 
