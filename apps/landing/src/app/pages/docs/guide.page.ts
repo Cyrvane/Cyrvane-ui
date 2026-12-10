@@ -55,7 +55,8 @@ function inlineParts(value: string): InlinePart[] {
             }
           }
           @default {
-            {{ part.value }}
+            <!-- In an element, so the template's line breaks do not add spaces around the text. -->
+            <ng-container>{{ part.value }}</ng-container>
           }
         }
       }
@@ -82,6 +83,9 @@ function inlineParts(value: string): InlinePart[] {
             @switch (block.kind) {
               @case ('text') {
                 <p><ng-container *ngTemplateOutlet="inline; context: { $implicit: prefix + block.key }" /></p>
+              }
+              @case ('heading') {
+                <h3 [id]="block.id">{{ prefix + block.key | transloco }}</h3>
               }
               @case ('note') {
                 <p class="note"><ng-container *ngTemplateOutlet="inline; context: { $implicit: prefix + block.key }" /></p>
@@ -135,6 +139,14 @@ function inlineParts(value: string): InlinePart[] {
       color: var(--site-accent);
       text-decoration: underline;
       text-underline-offset: 0.15em;
+    }
+
+    .doc__section h3 {
+      margin: 1.6rem 0 0.5rem;
+      font-family: var(--font-title);
+      font-weight: 600;
+      font-size: 1.05rem;
+      color: var(--site-ink);
     }
 
     .note {

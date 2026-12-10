@@ -9702,6 +9702,7 @@
         "title": "Angular compatibility",
         "body": "Each version declares the Angular versions it supports in `peerDependencies`:",
         "rows": {
+          "v02": "22.2 or later",
           "v01": "22.2 or later"
         },
         "head": {
@@ -9735,9 +9736,20 @@
       },
       "releases": {
         "title": "Versions",
-        "body": "Latest versions:",
-        "v020": "0.2.0: video component, 360° images, and a controlled mode for the checkbox, the toggle switch and the radio group.",
-        "v010": "0.1.0: first public version, with the full component catalog, the CLI, the MCP server and `llms.txt`."
+        "body": "Each version with its changes. The full notes are in `CHANGELOG.md` and the GitHub releases.",
+        "v020": {
+          "title": "0.2.0 · December 9, 2026",
+          "video": "Added: [Video](/components/video), a player with its own controls, captions, theater mode, ambient mode and 360° videos.",
+          "image": "Added: 360° images in [Image](/components/image), with `projection=\"equirectangular\"`.",
+          "controlled": "Added: controlled mode (`controlled`) in [Checkbox](/components/checkbox), [Toggle Switch](/components/toggle-switch) and the [radio group](/components/radio-button).",
+          "radioChange": "Added: `onChange` output in the [radio group](/components/radio-button).",
+          "homepage": "Changed: the package's `homepage` points to this site.",
+          "checkbox": "Fixed: in [Checkbox](/components/checkbox), the native input's `checked` property could disagree with the drawn state after a click on an indeterminate checkbox."
+        },
+        "v010": {
+          "title": "0.1.0 · December 9, 2026",
+          "first": "First public version, with the full [component catalog](/components), the [CLI](/installation), the [MCP server](/guides/mcp-server) and [llms.txt](/guides/llms-txt)."
+        }
       }
     }
   },

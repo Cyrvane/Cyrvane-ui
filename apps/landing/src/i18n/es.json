@@ -9702,6 +9702,7 @@
         "title": "Compatibilidad con Angular",
         "body": "Cada versión declara las versiones de Angular que soporta en `peerDependencies`:",
         "rows": {
+          "v02": "22.2 o posterior",
           "v01": "22.2 o posterior"
         },
         "head": {
@@ -9735,9 +9736,20 @@
       },
       "releases": {
         "title": "Versiones",
-        "body": "Últimas versiones:",
-        "v020": "0.2.0: componente de video, imágenes 360° y un modo controlado para el checkbox, el toggle switch y el grupo de radios.",
-        "v010": "0.1.0: primera versión pública, con el catálogo completo de componentes, el CLI, el servidor MCP y `llms.txt`."
+        "body": "Cada versión con sus cambios. Las notas completas están en `CHANGELOG.md` y en los releases de GitHub.",
+        "v020": {
+          "title": "0.2.0 · 9 de diciembre de 2026",
+          "video": "Agregado: [Video](/components/video), un reproductor con controles propios, subtítulos, modo teatro, modo ambiente y videos 360°.",
+          "image": "Agregado: imágenes 360° en [Image](/components/image), con `projection=\"equirectangular\"`.",
+          "controlled": "Agregado: modo controlado (`controlled`) en [Checkbox](/components/checkbox), [Toggle Switch](/components/toggle-switch) y el [grupo de radios](/components/radio-button).",
+          "radioChange": "Agregado: salida `onChange` en el [grupo de radios](/components/radio-button).",
+          "homepage": "Cambiado: el `homepage` del paquete apunta a este sitio.",
+          "checkbox": "Corregido: en [Checkbox](/components/checkbox), la propiedad `checked` del input nativo podía no coincidir con lo dibujado después de hacer clic en un checkbox indeterminado."
+        },
+        "v010": {
+          "title": "0.1.0 · 9 de diciembre de 2026",
+          "first": "Primera versión pública, con el [catálogo completo de componentes](/components), el [CLI](/installation), el [servidor MCP](/guides/mcp-server) y [llms.txt](/guides/llms-txt)."
+        }
       }
     }
   },

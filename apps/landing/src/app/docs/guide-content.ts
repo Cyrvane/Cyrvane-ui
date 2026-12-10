@@ -6,6 +6,8 @@ export type GuideBlock =
   | { readonly kind: 'text'; readonly key: string }
   | { readonly kind: 'note'; readonly key: string }
   | { readonly kind: 'list'; readonly keys: readonly string[] }
+  /** Subheading inside a section, for example one per version in the changelog. */
+  | { readonly kind: 'heading'; readonly key: string; readonly id: string }
   | { readonly kind: 'code'; readonly code: string; readonly language: string }
   /** First column is shown as code; the second is an i18n key. */
   | { readonly kind: 'table'; readonly head: readonly [string, string]; readonly rows: readonly (readonly [string, string])[] };
@@ -18,6 +20,7 @@ export interface GuideSection {
 const text = (key: string): GuideBlock => ({ kind: 'text', key });
 const note = (key: string): GuideBlock => ({ kind: 'note', key });
 const list = (...keys: string[]): GuideBlock => ({ kind: 'list', keys });
+const heading = (key: string, id: string): GuideBlock => ({ kind: 'heading', key, id });
 const code = (language: string, source: string): GuideBlock => ({ kind: 'code', language, code: source });
 const table = (head: [string, string], rows: [string, string][]): GuideBlock => ({ kind: 'table', head, rows });
 
@@ -505,14 +508,23 @@ const performance: readonly GuideSection[] = [
 const versioning: readonly GuideSection[] = [
   { id: 'scheme', blocks: [text('body'), list('major', 'minor', 'patch')] },
   { id: 'zero', blocks: [text('body'), note('pin')] },
-  { id: 'compatibility', blocks: [text('body'), table(['head.version', 'head.angular'], [['0.1.x', 'rows.v01']])] },
+  { id: 'compatibility', blocks: [text('body'), table(['head.version', 'head.angular'], [['0.2.x', 'rows.v02'], ['0.1.x', 'rows.v01']])] },
   { id: 'update', blocks: [text('body'), code('bash', 'npm install @cyrvane/ui@latest'), text('cli'), note('diff')] },
 ];
 
 const changelog: readonly GuideSection[] = [
   { id: 'where', blocks: [text('body'), list('file', 'releases')] },
   { id: 'format', blocks: [text('body'), list('added', 'changed', 'fixed', 'removed', 'security')] },
-  { id: 'releases', blocks: [text('body'), list('v020', 'v010')] },
+  {
+    id: 'releases',
+    blocks: [
+      text('body'),
+      heading('v020.title', 'v0-2-0'),
+      list('v020.video', 'v020.image', 'v020.controlled', 'v020.radioChange', 'v020.homepage', 'v020.checkbox'),
+      heading('v010.title', 'v0-1-0'),
+      list('v010.first'),
+    ],
+  },
 ];
 
 export const GUIDE_CONTENT: Readonly<Record<string, readonly GuideSection[]>> = {
