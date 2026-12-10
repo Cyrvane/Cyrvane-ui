@@ -346,37 +346,6 @@ interface SurfaceOption {
       text-decoration: none;
     }
 
-    /* Links to the repository and the package, styled like the search and theme triggers. */
-    .external {
-      display: none;
-      place-items: center;
-      width: 2.1rem;
-      height: 2.1rem;
-      border-radius: 0.5rem;
-      color: var(--site-muted);
-    }
-
-    .external svg {
-      width: 1.15rem;
-      height: 1.15rem;
-      fill: currentColor;
-    }
-
-    .external:hover {
-      color: var(--site-ink);
-    }
-
-    .external:focus-visible {
-      outline: 2px solid var(--site-ink);
-      outline-offset: 2px;
-    }
-
-    @media (min-width: 640px) {
-      .external {
-        display: inline-grid;
-      }
-    }
-
     .scheme {
       position: relative;
     }
@@ -464,38 +433,10 @@ interface SurfaceOption {
       position: relative;
     }
 
-    /* Text trigger, like the Theme menu. */
-    .search__trigger {
-      display: inline-flex;
-      align-items: center;
-      height: 2.1rem;
-      padding: 0 0.6rem;
-      border: 0;
-      background: transparent;
-      font: inherit;
-      font-size: 0.92rem;
-      font-weight: 500;
-      color: var(--site-muted);
-      cursor: pointer;
-    }
-
-
-    .search__trigger:hover,
-    .search__trigger[aria-expanded='true'] {
-      color: var(--site-ink);
-    }
-
-    .search__trigger:focus-visible {
-      outline: 2px solid var(--ring);
-      outline-offset: 2px;
-    }
-
-    .config {
-      position: relative;
-    }
-
-    /* Text trigger, like the nav links, instead of a row of icons. */
-    .config__trigger {
+    /* Search and Theme are text triggers, like the nav links; GitHub and npm share their look. */
+    .search__trigger,
+    .config__trigger,
+    .external {
       display: inline-flex;
       align-items: center;
       gap: 0.35rem;
@@ -510,6 +451,43 @@ interface SurfaceOption {
       cursor: pointer;
     }
 
+    .search__trigger:hover,
+    .search__trigger[aria-expanded='true'],
+    .config__trigger:hover,
+    .config__trigger[aria-expanded='true'],
+    .external:hover {
+      color: var(--site-ink);
+    }
+
+    .search__trigger:focus-visible,
+    .config__trigger:focus-visible,
+    .external:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+
+    /* The repository and package links: icons, from the small breakpoint up. */
+    .external {
+      display: none;
+      padding: 0 0.475rem;
+    }
+
+    .external svg {
+      width: 1.15rem;
+      height: 1.15rem;
+      fill: currentColor;
+    }
+
+    @media (min-width: 640px) {
+      .external {
+        display: inline-flex;
+      }
+    }
+
+    .config {
+      position: relative;
+    }
+
     .config__trigger svg {
       width: 0.9rem;
       height: 0.9rem;
@@ -521,18 +499,8 @@ interface SurfaceOption {
       transition: transform 0.2s;
     }
 
-    .config__trigger:hover,
-    .config__trigger[aria-expanded='true'] {
-      color: var(--site-ink);
-    }
-
     .config__trigger[aria-expanded='true'] svg {
       transform: rotate(180deg);
-    }
-
-    .config__trigger:focus-visible {
-      outline: 2px solid var(--ring);
-      outline-offset: 2px;
     }
 
     .config__segment {
