@@ -173,6 +173,7 @@ h1 {
 }
 
 .areas__grid {
+  position: relative;
   display: grid;
   gap: 1px;
   margin: 0;
@@ -196,6 +197,33 @@ h1 {
 
 .area:hover {
   background: color-mix(in oklab, var(--site-card) 70%, var(--site-paper));
+}
+
+/* Frame that glides from area to area after the pointer or focus, as in the component listings. */
+.areas__grid > .glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  border: 1px solid color-mix(in oklab, var(--site-ink) 55%, transparent);
+  pointer-events: none;
+  animation: glide-in 0.2s ease-out;
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes glide-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .areas__grid > .glide {
+    transition: none;
+  }
 }
 
 .area:focus-visible {

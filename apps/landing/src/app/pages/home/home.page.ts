@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CyrButtonComponent } from '@cyrvane/ui';
@@ -29,6 +29,15 @@ interface HomeArea {
   styleUrl: './home.page.css',
 })
 export class HomePage {
+  /** The area under the pointer or focus, for the frame that glides between areas. */
+  protected readonly hover = signal<{ x: number; y: number; w: number; h: number } | null>(null);
+
+  /** Moves the frame over an area, covering the lines around it. */
+  protected track(event: Event): void {
+    const cell = event.currentTarget as HTMLElement;
+    this.hover.set({ x: cell.offsetLeft - 1, y: cell.offsetTop - 1, w: cell.offsetWidth + 2, h: cell.offsetHeight + 2 });
+  }
+
   protected readonly stats: readonly HomeStat[] = [
     { value: String(COMPONENT_INDEX.length), label: 'home.stats.components' },
     { value: 'AA', label: 'home.stats.wcag' },

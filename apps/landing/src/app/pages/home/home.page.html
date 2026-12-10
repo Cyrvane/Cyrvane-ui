@@ -39,9 +39,18 @@
       </div>
       <p class="areas__text">{{ 'home.areas.text' | transloco }}</p>
     </div>
-    <ul class="areas__grid">
+    <ul class="areas__grid" (pointerleave)="hover.set(null)" (focusout)="hover.set(null)">
+      @if (hover(); as box) {
+        <li
+          class="glide"
+          aria-hidden="true"
+          [style.transform]="'translate(' + box.x + 'px, ' + box.y + 'px)'"
+          [style.width.px]="box.w"
+          [style.height.px]="box.h"
+        ></li>
+      }
       @for (area of areas; track area.id; let index = $index) {
-        <li>
+        <li (pointerenter)="track($event)" (focusin)="track($event)">
           <a class="area" [routerLink]="area.link">
             <span class="signage area__meta">
               <span>{{ index + 1 < 10 ? '0' : '' }}{{ index + 1 }}</span>
