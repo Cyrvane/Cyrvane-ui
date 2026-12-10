@@ -341,7 +341,7 @@ export function renderBlock(block, entry, files, lang) {
   const parts = [
     `# ${t(block.name, lang)}`,
     t(block.description, lang),
-    `Block of ${t(block.groupName, lang)} / ${t(block.categoryName, lang)}. Selector: \`<${entry.selector}>\`. Page: /blocks/${block.slug}.`,
+    `Block of ${t(block.groupName, lang)} / ${t(block.categoryName, lang)}. Selector: \`<${entry.selector}>\`. Page: ${block.path ?? `/blocks/${block.slug}`}.`,
     "## Install",
     `\`\`\`bash\nnpx @cyrvane/ui add ${block.slug}\n\`\`\``,
     `The CLI copies the block to src/app/blocks/${block.slug} (or --blocks-path) and the components it uses to the components folder, imported as @ui: ${entry.dependencies.join(", ")}.`,

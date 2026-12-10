@@ -179,6 +179,8 @@ const blocks = SHOW_BLOCKS
       slug,
       name: text(`blocks.items.${slug}.name`),
       description: text(`blocks.items.${slug}.description`),
+      // The page of the docs that shows it: its own, or the section of a variant in a shared page.
+      path: block.page === undefined ? `/blocks/${slug}` : `/blocks/${block.page}#${block.variant}`,
       group: block.group,
       groupName: text(`blocks.groups.${block.group}`),
       category: block.category,
@@ -227,7 +229,7 @@ const index = [
     ? [
         '## Blocks',
         `Screens built with the components, copied into a project with \`npx @cyrvane/ui add <block>\`. Index: [Blocks](/blocks).`,
-        blocks.map((block) => `- [${block.name.en}](/blocks/${block.slug}): ${block.description.en}`).join('\n'),
+        blocks.map((block) => `- [${block.name.en}](${block.path}): ${block.description.en}`).join('\n'),
       ]
     : []),
   '## Optional',

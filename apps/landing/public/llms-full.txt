@@ -6598,6 +6598,7 @@ import { CyrMessageComponent } from '@cyrvane/ui';
 | `icon` | `string \| undefined` | undefined | Built-in icon. Each severity has its own; an empty string removes it. |
 | `closable` | `boolean` | false | Shows a button that closes the message. |
 | `closeAriaLabel` | `string \| undefined` | undefined | Accessible name of the close button. Close by default, translated. |
+| `animate` | `boolean` | true | Plays the entrance and exit animations. False shows and hides the message at once, for a notice that is part of the page. |
 | `life` | `number \| undefined` | undefined | Milliseconds after which the message closes by itself. |
 
 ## Outputs
@@ -12897,7 +12898,7 @@ The chart is a figure with its title as caption. The plot is a focusable group w
 
 Sign In is a centered card with email, password and remember me. It validates the fields on submit and shows the loading state of the button while the request runs.
 
-Block of Application / Auth. Selector: `<app-sign-in-block>`. Page: /blocks/sign-in.
+Block of Application / Auth. Selector: `<app-sign-in-block>`. Page: /blocks/sign-in#centered.
 
 ## Install
 
@@ -13006,7 +13007,7 @@ export class SignInBlock {
 
 Sign In Split puts a brand panel with a customer quote next to the form, and offers a passkey and single sign-on before the email and password.
 
-Block of Application / Auth. Selector: `<app-sign-in-split-block>`. Page: /blocks/sign-in-split.
+Block of Application / Auth. Selector: `<app-sign-in-split-block>`. Page: /blocks/sign-in#split.
 
 ## Install
 
@@ -13064,7 +13065,7 @@ function wait(ms: number): Promise<void> {
   ],
   host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
   template: `
-    <div class="grid lg:grid-cols-2">
+    <div class="grid flex-1 lg:grid-cols-2">
       <aside
         class="flex flex-col justify-between gap-10 bg-primary p-8 text-primary-foreground sm:p-10"
         aria-label="About Northwind"
@@ -13137,6 +13138,383 @@ export class SignInSplitBlock {
       this.notice.set(`Signed in as ${this.model().email}.`);
       return undefined;
     });
+  }
+}
+```
+
+---
+
+# SSO Sign In
+
+SSO Sign In asks for the work email, finds whether the company uses single sign-on and continues to its identity provider, or warns when the domain has none set up.
+
+Block of Application / Auth. Selector: `<app-sso-sign-in-block>`. Page: /blocks/sso-sign-in.
+
+## Install
+
+```bash
+npx @cyrvane/ui add sso-sign-in
+```
+
+The CLI copies the block to src/app/blocks/sso-sign-in (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, input-text, message, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### sso-sign-in.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, email, form, required, submit } from '@angular/forms/signals';
+import { LucideArrowLeft, LucideArrowRight, LucideBuilding2, LucideShieldCheck } from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrButtonComponent,
+  CyrInputTextComponent,
+  CyrMessageComponent,
+  CyrTextDirective,
+} from '@ui';
+
+interface Organization {
+  initials: string;
+  name: string;
+  /** The sign-in page of its identity provider, where single sign-on continues. */
+  host: string;
+}
+
+/** Domains with single sign-on set up, as the server would know them. */
+const ORGANIZATIONS: Readonly<Record<string, Organization>> = {
+  'tidewater.io': { initials: 'TW', name: 'Tidewater', host: 'id.tidewater.io' },
+  'northwind.dev': { initials: 'NW', name: 'Northwind', host: 'login.northwind.dev' },
+};
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-sso-sign-in-block',
+  imports: [
+    FormField,
+    LucideArrowLeft,
+    LucideArrowRight,
+    LucideBuilding2,
+    LucideShieldCheck,
+    CyrAvatarComponent,
+    CyrButtonComponent,
+    CyrInputTextComponent,
+    CyrMessageComponent,
+    CyrTextDirective,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-sm rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      <div class="text-center">
+        <span class="mx-auto grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideBuilding2 size="22" /></span>
+        <h2 class="mt-4 text-xl font-semibold">Sign in with single sign-on</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Use the work email your company set up with Northwind.</p>
+      </div>
+
+      @if (found(); as organization) {
+        <div class="mt-6 rounded-lg border border-border p-4" role="status">
+          <div class="flex items-center gap-3">
+            <cyr-avatar [initials]="organization.initials" shape="square" size="lg" />
+            <div class="min-w-0">
+              <p class="font-medium">{{ organization.name }}</p>
+              <p class="truncate text-sm text-muted-foreground">{{ model().email }}</p>
+            </div>
+          </div>
+          <p class="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
+            <svg lucideShieldCheck size="16" class="mt-0.5 shrink-0 text-primary" />
+            <span>You sign in on {{ organization.host }} and come back here when you are done.</span>
+          </p>
+        </div>
+
+        @if (redirecting()) {
+          <cyr-message class="mt-4" severity="info" [text]="'The sign-in page of ' + organization.name + ' would open here.'" />
+        }
+
+        <div class="mt-4 grid gap-2">
+          <cyr-button fluid [loading]="continuing()" (onClick)="continueTo()">
+            Continue to {{ organization.name }} <svg lucideArrowRight size="16" />
+          </cyr-button>
+          <cyr-button variant="ghost" fluid (onClick)="useAnother()"><svg lucideArrowLeft size="16" /> Use another email</cyr-button>
+        </div>
+      } @else {
+        @if (missing(); as domain) {
+          <cyr-message class="mt-6" severity="warn" [text]="'Single sign-on is not set up for ' + domain + '.'" />
+        }
+
+        <form class="mt-6 grid gap-4" novalidate (submit)="find($event)">
+          <cyr-input-text
+            label="Work email"
+            type="email"
+            autocomplete="email"
+            fluid
+            [formField]="lookup.email"
+          />
+          <cyr-button type="submit" fluid [loading]="lookup().submitting()">Continue</cyr-button>
+        </form>
+
+        <p class="mt-4 text-center text-xs text-muted-foreground">Try ana&#64;tidewater.io, or any other domain to see the warning.</p>
+      }
+
+      <p cyrText class="mt-6 text-center text-sm text-muted-foreground">
+        Your company does not use single sign-on? <a href="/sign-in">Sign in with a password</a>
+      </p>
+    </div>
+  `,
+})
+export class SsoSignInBlock {
+  readonly model = signal({ email: '' });
+  readonly lookup = form(this.model, (path) => {
+    required(path.email, { message: 'Enter your work email.' });
+    email(path.email, { message: 'Enter a valid email.' });
+  });
+  readonly found = signal<Organization | null>(null);
+  readonly missing = signal<string | null>(null);
+  readonly continuing = signal(false);
+  readonly redirecting = signal(false);
+
+  find(event: Event): void {
+    event.preventDefault();
+    void submit(this.lookup, async () => {
+      await wait(700);
+      const domain = this.model().email.split('@')[1]?.toLowerCase() ?? '';
+      const organization = ORGANIZATIONS[domain];
+      this.found.set(organization ?? null);
+      this.missing.set(organization ? null : domain);
+      return undefined;
+    });
+  }
+
+  async continueTo(): Promise<void> {
+    this.continuing.set(true);
+    await wait(800);
+    this.continuing.set(false);
+    this.redirecting.set(true);
+  }
+
+  useAnother(): void {
+    this.found.set(null);
+    this.redirecting.set(false);
+  }
+}
+```
+
+---
+
+# Choose Account
+
+Choose Account lists the accounts saved on the device to continue with one of them, asks for the password of a signed out one and lets accounts be removed.
+
+Block of Application / Auth. Selector: `<app-choose-account-block>`. Page: /blocks/choose-account.
+
+## Install
+
+```bash
+npx @cyrvane/ui add choose-account
+```
+
+The CLI copies the block to src/app/blocks/choose-account (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, badge, button, input-password, message, progress-spinner, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### choose-account.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { FormField, form, required, submit } from '@angular/forms/signals';
+import { LucideArrowLeft, LucideChevronRight, LucideSparkles, LucideUserPlus, LucideX } from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrInputPasswordComponent,
+  CyrLinkDirective,
+  CyrMessageComponent,
+  CyrProgressSpinnerComponent,
+} from '@ui';
+
+interface Account {
+  initials: string;
+  name: string;
+  email: string;
+  /** Signed out accounts ask for the password again. */
+  signedIn: boolean;
+}
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-choose-account-block',
+  imports: [
+    FormField,
+    LucideArrowLeft,
+    LucideChevronRight,
+    LucideSparkles,
+    LucideUserPlus,
+    LucideX,
+    CyrAvatarComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrInputPasswordComponent,
+    CyrLinkDirective,
+    CyrMessageComponent,
+    CyrProgressSpinnerComponent,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-sm rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      <div class="text-center">
+        <span class="mx-auto grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideSparkles size="22" /></span>
+        <h2 class="mt-4 text-xl font-semibold">{{ asking() ? 'Welcome back' : 'Choose an account' }}</h2>
+        <p class="mt-1 text-sm text-muted-foreground">to continue to Northwind</p>
+      </div>
+
+      <p class="sr-only" role="status">{{ announcement() }}</p>
+
+      @if (continued(); as account) {
+        <cyr-message class="mt-6" severity="success" [text]="'Continuing as ' + account.name + '.'" />
+        <cyr-button class="mt-4" variant="outline" fluid (onClick)="reset()">Choose another account</cyr-button>
+      } @else if (asking(); as account) {
+        <div class="mt-6 flex items-center gap-3 rounded-lg border border-border px-3 py-2.5">
+          <cyr-avatar [initials]="account.initials" shape="circle" />
+          <div class="min-w-0">
+            <p class="truncate text-sm font-medium">{{ account.name }}</p>
+            <p class="truncate text-xs text-muted-foreground">{{ account.email }}</p>
+          </div>
+        </div>
+        <form class="mt-4 grid gap-4" novalidate (submit)="signIn($event)">
+          <cyr-input-password label="Password" autocomplete="current-password" fluid [formField]="password.value" />
+          <cyr-button type="submit" fluid [loading]="password().submitting()">Sign in</cyr-button>
+          <cyr-button variant="ghost" fluid (onClick)="back()"><svg lucideArrowLeft size="16" /> All accounts</cyr-button>
+        </form>
+      } @else if (accounts().length === 0) {
+        <div class="mt-6 rounded-lg border border-dashed border-border px-4 py-6 text-center">
+          <p class="text-sm font-medium">No accounts on this device</p>
+          <p class="mt-1 text-sm text-muted-foreground">Sign in to add one.</p>
+        </div>
+      } @else {
+        <ul class="mt-6 grid gap-2" aria-label="Accounts on this device">
+          @for (account of accounts(); track account.email) {
+            <li class="flex items-center gap-2">
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-start hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                [disabled]="managing() || opening() !== null"
+                (click)="choose(account)"
+              >
+                <cyr-avatar [initials]="account.initials" shape="circle" />
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-sm font-medium">{{ account.name }}</span>
+                  <span class="block truncate text-xs text-muted-foreground">{{ account.email }}</span>
+                </span>
+                @if (opening() === account.email) {
+                  <cyr-progress-spinner size="sm" label="Continuing" />
+                } @else if (!account.signedIn) {
+                  <cyr-badge value="Signed out" severity="secondary" />
+                } @else {
+                  <svg lucideChevronRight size="16" class="text-muted-foreground" />
+                }
+              </button>
+              @if (managing()) {
+                <cyr-button
+                  variant="ghost"
+                  size="icon"
+                  [ariaLabel]="'Remove ' + account.email + ' from this device'"
+                  (onClick)="remove(account)"
+                >
+                  <svg lucideX size="16" />
+                </cyr-button>
+              }
+            </li>
+          }
+        </ul>
+      }
+
+      @if (!continued() && !asking()) {
+        <div class="mt-4 grid gap-2">
+          <a cyrLink class="inline-flex items-center justify-center gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-sm" href="/sign-in">
+            <svg lucideUserPlus size="16" /> Use another account
+          </a>
+          @if (accounts().length > 0) {
+            <cyr-button class="justify-self-center" variant="ghost" size="sm" (onClick)="managing.set(!managing())">
+              {{ managing() ? 'Done' : 'Remove an account' }}
+            </cyr-button>
+          }
+        </div>
+      }
+    </div>
+  `,
+})
+export class ChooseAccountBlock {
+  private readonly initial: readonly Account[] = [
+    { initials: 'AO', name: 'Ana Ortiz', email: 'ana.ortiz@northwind.dev', signedIn: true },
+    { initials: 'AO', name: 'Ana Ortiz', email: 'ana@tidewater.io', signedIn: true },
+    { initials: 'LM', name: 'Lucía Méndez', email: 'lucia.mendez@northwind.dev', signedIn: false },
+  ];
+  readonly accounts = signal<readonly Account[]>(this.initial);
+  readonly managing = signal(false);
+  readonly opening = signal<string | null>(null);
+  readonly asking = signal<Account | null>(null);
+  readonly continued = signal<Account | null>(null);
+  readonly removed = signal<string | null>(null);
+
+  private readonly model = signal({ value: '' });
+  readonly password = form(this.model, (path) => {
+    required(path.value, { message: 'Enter your password.' });
+  });
+
+  /** What a screen reader hears after a change that has no visible focus target. */
+  readonly announcement = computed(() => (this.removed() ? `${this.removed()} was removed from this device.` : ''));
+
+  async choose(account: Account): Promise<void> {
+    if (!account.signedIn) {
+      this.model.set({ value: '' });
+      this.asking.set(account);
+      return;
+    }
+    this.opening.set(account.email);
+    await wait(700);
+    this.opening.set(null);
+    this.continued.set(account);
+  }
+
+  signIn(event: Event): void {
+    event.preventDefault();
+    void submit(this.password, async () => {
+      await wait(700);
+      const account = this.asking();
+      if (account) {
+        this.accounts.update((list) => list.map((item) => (item.email === account.email ? { ...item, signedIn: true } : item)));
+        this.continued.set({ ...account, signedIn: true });
+        this.asking.set(null);
+      }
+      return undefined;
+    });
+  }
+
+  back(): void {
+    this.asking.set(null);
+  }
+
+  remove(account: Account): void {
+    this.accounts.update((list) => list.filter((item) => item.email !== account.email));
+    this.removed.set(account.email);
+    if (this.accounts().length === 0) this.managing.set(false);
+  }
+
+  reset(): void {
+    this.continued.set(null);
+    this.removed.set(null);
   }
 }
 ```
@@ -13822,6 +14200,197 @@ export class TwoFactorSetupBlock {
 
 ---
 
+# Passkey Setup
+
+Passkey Setup creates a passkey after signing in: it waits for the device to confirm, names the new passkey, and lists, adds or removes passkeys.
+
+Block of Application / Auth. Selector: `<app-passkey-setup-block>`. Page: /blocks/passkey-setup.
+
+## Install
+
+```bash
+npx @cyrvane/ui add passkey-setup
+```
+
+The CLI copies the block to src/app/blocks/passkey-setup (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, input-text, message, progress-spinner, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### passkey-setup.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, form, maxLength, required, submit } from '@angular/forms/signals';
+import { LucideCheck, LucideFingerprint, LucideKeyRound, LucideLaptop, LucidePlus, LucideTrash2 } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrInputTextComponent,
+  CyrLinkDirective,
+  CyrMessageComponent,
+  CyrProgressSpinnerComponent,
+} from '@ui';
+
+interface Passkey {
+  id: number;
+  name: string;
+  created: string;
+}
+
+/** Waits like the device would while the person confirms. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+@Component({
+  selector: 'app-passkey-setup-block',
+  imports: [
+    FormField,
+    LucideCheck,
+    LucideFingerprint,
+    LucideKeyRound,
+    LucideLaptop,
+    LucidePlus,
+    LucideTrash2,
+    CyrButtonComponent,
+    CyrInputTextComponent,
+    CyrLinkDirective,
+    CyrMessageComponent,
+    CyrProgressSpinnerComponent,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-md rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      <span class="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><svg lucideFingerprint size="22" /></span>
+      <h2 class="mt-4 text-xl font-semibold">Sign in faster with a passkey</h2>
+      <p class="mt-1 text-sm text-muted-foreground">
+        A passkey replaces your password with the fingerprint, face or screen lock you already use on this device.
+      </p>
+
+      @switch (step()) {
+        @case ('waiting') {
+          <div class="mt-6 flex flex-col items-center gap-3 rounded-lg border border-border px-4 py-6 text-center" role="status">
+            <cyr-progress-spinner label="Waiting for your device" />
+            <p class="text-sm font-medium">Follow the steps on your device</p>
+            <p class="text-sm text-muted-foreground">Confirm with your fingerprint, face or screen lock.</p>
+            <cyr-button variant="ghost" size="sm" (onClick)="cancel()">Cancel</cyr-button>
+          </div>
+        }
+        @case ('naming') {
+          <form class="mt-6 grid gap-4" novalidate (submit)="save($event)">
+            <cyr-message severity="success" text="Passkey created. Give it a name you will recognize." />
+            <cyr-input-text label="Passkey name" fluid helpText="For example, the device it lives on." [formField]="naming.name" />
+            <cyr-button type="submit" fluid [loading]="naming().submitting()">Save passkey</cyr-button>
+          </form>
+        }
+        @default {
+          @if (cancelled()) {
+            <cyr-message class="mt-6" severity="warn" text="The passkey was not created. You can try again when you are ready." />
+          }
+
+          @if (passkeys().length === 0) {
+            <ul class="mt-6 grid gap-2 text-sm">
+              <li class="flex items-start gap-2"><svg lucideCheck size="16" class="mt-0.5 shrink-0 text-primary" /> No password to remember or type.</li>
+              <li class="flex items-start gap-2"><svg lucideCheck size="16" class="mt-0.5 shrink-0 text-primary" /> It only works on northwind.dev, so it cannot be phished.</li>
+              <li class="flex items-start gap-2"><svg lucideCheck size="16" class="mt-0.5 shrink-0 text-primary" /> Your fingerprint or face never leaves the device.</li>
+            </ul>
+          } @else {
+            <ul class="mt-6 grid gap-2" aria-label="Your passkeys">
+              @for (passkey of passkeys(); track passkey.id) {
+                <li class="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5">
+                  <svg lucideLaptop size="18" class="shrink-0 text-muted-foreground" />
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-medium">{{ passkey.name }}</p>
+                    <p class="text-xs text-muted-foreground">Created {{ passkey.created }}</p>
+                  </div>
+                  <cyr-button variant="ghost" size="icon" [ariaLabel]="'Remove the passkey ' + passkey.name" (onClick)="remove(passkey)">
+                    <svg lucideTrash2 size="16" />
+                  </cyr-button>
+                </li>
+              }
+            </ul>
+          }
+
+          <p class="sr-only" role="status">{{ announcement() }}</p>
+
+          <div class="mt-6 grid gap-2">
+            @if (passkeys().length === 0) {
+              <cyr-button fluid (onClick)="create()"><svg lucideKeyRound size="16" /> Create a passkey</cyr-button>
+              <a cyrLink class="justify-self-center text-sm" href="/workspace">Skip for now</a>
+            } @else {
+              <cyr-button fluid (onClick)="finish()">Done</cyr-button>
+              <cyr-button variant="outline" fluid (onClick)="create()"><svg lucidePlus size="16" /> Add another passkey</cyr-button>
+            }
+          </div>
+
+          @if (finished()) {
+            <cyr-message class="mt-4" severity="success" text="You can now sign in with your passkey." />
+          }
+        }
+      }
+    </div>
+  `,
+})
+export class PasskeySetupBlock {
+  readonly step = signal<'start' | 'waiting' | 'naming'>('start');
+  readonly passkeys = signal<readonly Passkey[]>([]);
+  readonly cancelled = signal(false);
+  readonly finished = signal(false);
+  readonly announcement = signal('');
+  /** Each request to the device; a cancelled one is ignored when it ends. */
+  private attempt = 0;
+  private nextId = 1;
+
+  private readonly model = signal({ name: '' });
+  readonly naming = form(this.model, (path) => {
+    required(path.name, { message: 'Name the passkey.' });
+    maxLength(path.name, 40, { message: 'Use 40 characters or fewer.' });
+  });
+
+  async create(): Promise<void> {
+    const attempt = ++this.attempt;
+    this.cancelled.set(false);
+    this.finished.set(false);
+    this.announcement.set('');
+    this.step.set('waiting');
+    await wait(1600);
+    if (attempt !== this.attempt) return;
+    this.model.set({ name: this.passkeys().length === 0 ? 'Work laptop' : 'Phone' });
+    this.step.set('naming');
+  }
+
+  cancel(): void {
+    this.attempt++;
+    this.cancelled.set(true);
+    this.step.set('start');
+  }
+
+  save(event: Event): void {
+    event.preventDefault();
+    void submit(this.naming, async () => {
+      await wait(500);
+      const name = this.model().name.trim();
+      this.passkeys.update((list) => [...list, { id: this.nextId++, name, created: 'just now' }]);
+      this.announcement.set(`The passkey ${name} was saved.`);
+      this.step.set('start');
+      return undefined;
+    });
+  }
+
+  remove(passkey: Passkey): void {
+    this.passkeys.update((list) => list.filter((item) => item.id !== passkey.id));
+    this.announcement.set(`The passkey ${passkey.name} was removed.`);
+  }
+
+  finish(): void {
+    this.finished.set(true);
+  }
+}
+```
+
+---
+
 # Session Lock
 
 Session Lock shows who was signed in after a time away and asks only for the password to go back, or to sign in with another account.
@@ -14394,6 +14963,236 @@ export class AcceptInviteBlock {
     await wait(600);
     this.declining.set(false);
     this.state.set('declined');
+  }
+}
+```
+
+---
+
+# Workspace Picker
+
+Workspace Picker opens one of the workspaces of the account after signing in, accepts a pending invitation, or creates a workspace with an address that follows its name.
+
+Block of Application / Auth. Selector: `<app-workspace-picker-block>`. Page: /blocks/workspace-picker.
+
+## Install
+
+```bash
+npx @cyrvane/ui add workspace-picker
+```
+
+The CLI copies the block to src/app/blocks/workspace-picker (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, badge, button, input-text, message, progress-spinner, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### workspace-picker.block.ts
+
+```ts
+import { Component, effect, signal, untracked } from '@angular/core';
+import { FormField, form, pattern, required, submit, validate } from '@angular/forms/signals';
+import { LucideArrowLeft, LucideChevronRight, LucidePlus, LucideUsers } from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrInputTextComponent,
+  CyrMessageComponent,
+  CyrProgressSpinnerComponent,
+  CyrTextDirective,
+} from '@ui';
+
+interface Workspace {
+  initials: string;
+  name: string;
+  members: number;
+  role: string;
+}
+
+interface NewWorkspace {
+  name: string;
+  url: string;
+}
+
+/** Addresses already taken, as the server would know them. */
+const TAKEN = ['design', 'northwind', 'support'];
+
+/** Waits like a request to the server would. */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Turns a name into the part of an address: lowercase letters, digits and dashes. */
+function toAddress(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+}
+
+@Component({
+  selector: 'app-workspace-picker-block',
+  imports: [
+    FormField,
+    LucideArrowLeft,
+    LucideChevronRight,
+    LucidePlus,
+    LucideUsers,
+    CyrAvatarComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrInputTextComponent,
+    CyrMessageComponent,
+    CyrProgressSpinnerComponent,
+    CyrTextDirective,
+  ],
+  host: { class: 'block bg-muted/40 px-4 py-12 sm:py-16' },
+  template: `
+    <div class="mx-auto w-full max-w-md rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      <h2 class="text-xl font-semibold">{{ creating() ? 'Create a workspace' : 'Choose a workspace' }}</h2>
+      <p cyrText class="mt-1 text-sm text-muted-foreground">
+        Signed in as ana.ortiz&#64;northwind.dev. <a href="/sign-in">Not you?</a>
+      </p>
+
+      @if (opened(); as workspace) {
+        <cyr-message class="mt-6" severity="success" [text]="'Opening ' + workspace.name + '.'" />
+        <cyr-button class="mt-4" variant="outline" fluid (onClick)="opened.set(null)">Choose another workspace</cyr-button>
+      } @else if (creating()) {
+        <form class="mt-6 grid gap-4" novalidate (submit)="create($event)">
+          <cyr-input-text label="Workspace name" autocomplete="organization" fluid [formField]="draft.name" />
+          <cyr-input-text
+            label="Address"
+            fluid
+            helpText="Your team opens the workspace at northwind.app/ followed by this."
+            [formField]="draft.url"
+          />
+          <cyr-button type="submit" fluid [loading]="draft().submitting()">Create workspace</cyr-button>
+          <cyr-button variant="ghost" fluid (onClick)="creating.set(false)"><svg lucideArrowLeft size="16" /> Back to workspaces</cyr-button>
+        </form>
+      } @else {
+        <ul class="mt-6 grid gap-2" aria-label="Your workspaces">
+          @for (workspace of workspaces(); track workspace.name) {
+            <li>
+              <button
+                type="button"
+                class="flex w-full items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-start hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                [disabled]="opening() !== null"
+                (click)="open(workspace)"
+              >
+                <cyr-avatar [initials]="workspace.initials" shape="square" />
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-sm font-medium">{{ workspace.name }}</span>
+                  <span class="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                    <svg lucideUsers size="12" /> {{ workspace.members }} {{ workspace.members === 1 ? 'member' : 'members' }}
+                  </span>
+                </span>
+                <cyr-badge [value]="workspace.role" severity="secondary" />
+                @if (opening() === workspace.name) {
+                  <cyr-progress-spinner size="sm" label="Opening" />
+                } @else {
+                  <svg lucideChevronRight size="16" class="text-muted-foreground" />
+                }
+              </button>
+            </li>
+          }
+        </ul>
+
+        @if (invitation()) {
+          <section class="mt-4 rounded-lg border border-border bg-muted/40 p-3" aria-labelledby="workspace-invite-title">
+            <div class="flex items-center gap-3">
+              <cyr-avatar initials="TW" shape="square" />
+              <div class="min-w-0">
+                <p id="workspace-invite-title" class="text-sm font-medium">Tidewater invited you</p>
+                <p class="text-xs text-muted-foreground">Julián Paz asked you to join as an editor.</p>
+              </div>
+            </div>
+            <div class="mt-3 flex gap-2">
+              <cyr-button size="sm" [loading]="joining()" (onClick)="join()">Join</cyr-button>
+              <cyr-button size="sm" variant="ghost" (onClick)="invitation.set(false)">Decline</cyr-button>
+            </div>
+          </section>
+        }
+
+        <cyr-button class="mt-4" variant="outline" fluid (onClick)="startCreating()"><svg lucidePlus size="16" /> Create a workspace</cyr-button>
+      }
+    </div>
+  `,
+})
+export class WorkspacePickerBlock {
+  readonly workspaces = signal<readonly Workspace[]>([
+    { initials: 'ND', name: 'Northwind Design', members: 14, role: 'Admin' },
+    { initials: 'NS', name: 'Northwind Support', members: 32, role: 'Member' },
+    { initials: 'AO', name: 'Ana’s sandbox', members: 1, role: 'Owner' },
+  ]);
+  readonly opening = signal<string | null>(null);
+  readonly opened = signal<Workspace | null>(null);
+  readonly invitation = signal(true);
+  readonly joining = signal(false);
+  readonly creating = signal(false);
+
+  private readonly model = signal<NewWorkspace>({ name: '', url: '' });
+  readonly draft = form(this.model, (path) => {
+    required(path.name, { message: 'Name the workspace.' });
+    required(path.url, { message: 'Choose an address.' });
+    pattern(path.url, /^[a-z0-9]+(-[a-z0-9]+)*$/, { message: 'Use lowercase letters, numbers and dashes.' });
+    validate(path.url, ({ value }) =>
+      TAKEN.includes(value()) ? { kind: 'taken', message: 'That address is taken. Try another one.' } : undefined,
+    );
+  });
+
+  constructor() {
+    // The address follows the name until it is edited by hand.
+    // Only the name is tracked, and the model changes only when the address does, so it never loops.
+    effect(() => {
+      const address = toAddress(this.draft.name().value());
+      untracked(() => {
+        if (this.draft.url().dirty() || this.model().url === address) return;
+        this.model.update((value) => ({ ...value, url: address }));
+      });
+    });
+  }
+
+  async open(workspace: Workspace): Promise<void> {
+    this.opening.set(workspace.name);
+    await wait(700);
+    this.opening.set(null);
+    this.opened.set(workspace);
+  }
+
+  async join(): Promise<void> {
+    this.joining.set(true);
+    await wait(700);
+    this.joining.set(false);
+    this.invitation.set(false);
+    this.workspaces.update((list) => [...list, { initials: 'TW', name: 'Tidewater', members: 9, role: 'Editor' }]);
+  }
+
+  startCreating(): void {
+    this.draft().reset({ name: '', url: '' });
+    this.creating.set(true);
+  }
+
+  create(event: Event): void {
+    event.preventDefault();
+    void submit(this.draft, async () => {
+      await wait(800);
+      const { name } = this.model();
+      const initials = name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((word) => word[0]?.toUpperCase() ?? '')
+        .join('');
+      const workspace: Workspace = { initials, name: name.trim(), members: 1, role: 'Owner' };
+      this.workspaces.update((list) => [workspace, ...list]);
+      this.creating.set(false);
+      this.opened.set(workspace);
+      return undefined;
+    });
   }
 }
 ```

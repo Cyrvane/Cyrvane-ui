@@ -1,150 +1,100 @@
-import { isPlatformBrowser } from '@angular/common';
-import {
-  Component,
-  ElementRef,
-  PLATFORM_ID,
-  computed,
-  effect,
-  inject,
-  input,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { DomSanitizer } from '@angular/platform-browser';
+import { ViewportScroller, isPlatformBrowser } from '@angular/common';
+import { Component, PLATFORM_ID, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { LucideExternalLink } from '@lucide/angular';
-import { CyrSelectButtonComponent } from '@cyrvane/ui';
-import { BLOCKS, BLOCK_SOURCES } from '../../docs/blocks/block-index';
-import { COMPONENT_SLUGS } from '../../docs/docs-nav';
-import { type CodeTab, CodeBlockComponent } from '../../shared/code-block/code-block.component';
-import { BLOCK_HEIGHT_MESSAGE } from '../../docs/blocks/block-frame';
+import { CyrMessageComponent, CyrTagComponent } from '@cyrvane/ui';
+import { BLOCKS, BLOCK_PAGES } from '../../docs/blocks/block-index';
+import { pageTextKey } from '../../docs/blocks/block-nav';
+import { BlockVariantComponent } from './block-variant.component';
 
-type Mode = 'preview' | 'code';
-type Width = 'desktop' | 'tablet' | 'mobile';
+interface TocItem {
+  readonly id: string;
+  readonly labelKey: string;
+}
 
-const WIDTHS: Readonly<Record<Width, string>> = { desktop: '100%', tablet: '768px', mobile: '375px' };
-/** Height of the frame until the block inside reports its own. */
-const INITIAL_HEIGHT = 640;
-
-/** One block: its preview in an iframe at real size, the code of its files and the CLI command. */
+/**
+ * A page of blocks: one block with its preview, code and CLI command, or one section per variant
+ * when the page groups several blocks. A table of contents follows the sections.
+ */
 @Component({
   selector: 'app-block-page',
-  imports: [RouterLink, TranslocoPipe, LucideExternalLink, CyrSelectButtonComponent, CodeBlockComponent],
+  imports: [RouterLink, TranslocoPipe, BlockVariantComponent, CyrMessageComponent, CyrTagComponent],
+  host: { '(window:scroll)': 'onScroll()' },
   template: `
-    @let name = 'blocks.items.' + slug() + '.name' | transloco;
-    <article class="doc">
-      <header class="doc__header">
-        <p class="eyebrow">
-          <a routerLink="/blocks">{{ 'nav.blocks' | transloco }}</a>
-          <span aria-hidden="true"> / </span>
-          <a routerLink="/blocks" [fragment]="entry().category">{{
-            'blocks.categories.' + entry().category + '.name' | transloco
-          }}</a>
-        </p>
-        <h1 [id]="slug()">{{ name }}</h1>
-        <p class="lede">{{ 'blocks.items.' + slug() + '.description' | transloco }}</p>
-      </header>
-
-      <div class="toolbar">
-        <cyr-select-button
-          size="sm"
-          [(value)]="mode"
-          [allowEmpty]="false"
-          [options]="[
-            { label: 'blocks.ui.preview' | transloco, value: 'preview' },
-            { label: 'blocks.ui.code' | transloco, value: 'code' },
-          ]"
-          [ariaLabel]="'blocks.ui.mode' | transloco"
-        />
-        @if (mode() === 'preview') {
-          <cyr-select-button
-            class="toolbar__widths"
-            size="sm"
-            [(value)]="width"
-            [allowEmpty]="false"
-            [options]="[
-              { label: 'blocks.ui.desktop' | transloco, value: 'desktop' },
-              { label: 'blocks.ui.tablet' | transloco, value: 'tablet' },
-              { label: 'blocks.ui.mobile' | transloco, value: 'mobile' },
-            ]"
-            [ariaLabel]="'blocks.ui.width' | transloco"
-          />
-        }
-        <a class="toolbar__open" [href]="viewPath()" target="_blank" rel="noopener" [attr.aria-label]="'blocks.ui.open' | transloco: { name }">
-          <svg lucideExternalLink size="16" aria-hidden="true"></svg>
-          {{ 'blocks.ui.newTab' | transloco }}
-        </a>
-      </div>
-
-      <!-- The frame stays loaded while the code shows, so the block keeps its state. -->
-      <div class="stage" [hidden]="mode() !== 'preview'">
-        <iframe
-          #frame
-          class="frame"
-          [src]="frameUrl()"
-          [title]="'blocks.ui.frame' | transloco: { name }"
-          [style.width]="frameWidth()"
-          [style.height.px]="height()"
-          (window:message)="onMessage($event)"
-        ></iframe>
-      </div>
-
-      @if (mode() === 'code') {
-        <section class="files" [attr.aria-label]="'blocks.ui.files' | transloco: { name }">
-          @if (tabs(); as files) {
-            <app-code-block [tabs]="files" />
-          } @else {
-            <p class="loading" role="status">{{ 'blocks.ui.loading' | transloco }}</p>
-          }
-        </section>
-      }
-
-      <section class="doc__section install" aria-labelledby="install">
-        <h2 id="install">{{ 'blocks.ui.install' | transloco }}</h2>
-        <p>{{ 'blocks.ui.cliBody' | transloco }}</p>
-        <app-code-block [code]="command()" language="bash" />
-        <dl class="uses">
-          <div>
-            <dt>{{ 'blocks.ui.uses' | transloco }}</dt>
-            <dd>
-              <ul>
-                @for (dependency of dependencies(); track dependency.name) {
-                  <li>
-                    @if (dependency.documented) {
-                      <a [routerLink]="['/components', dependency.name]">{{ 'components.' + dependency.name + '.name' | transloco }}</a>
-                    } @else {
-                      <code>{{ dependency.name }}</code>
-                    }
-                  </li>
-                }
-              </ul>
-            </dd>
+    <div class="page">
+      <article class="doc">
+        <header class="doc__header">
+          <p class="eyebrow">
+            <a routerLink="/blocks">{{ 'nav.blocks' | transloco }}</a>
+            <span aria-hidden="true"> / </span>
+            <a routerLink="/blocks" [fragment]="category()">{{ 'blocks.categories.' + category() + '.name' | transloco }}</a>
+          </p>
+          <div class="title">
+            <h1 [id]="slug()">{{ textKey() + '.name' | transloco }}</h1>
+            <cyr-tag [label]="'blocks.preview.tag' | transloco" severity="warn" rounded />
           </div>
-          @if (entry().packages.length > 0) {
-            <div>
-              <dt>{{ 'blocks.ui.packages' | transloco }}</dt>
-              <dd>
-                <ul>
-                  @for (item of entry().packages; track item) {
-                    <li><code>{{ item }}</code></li>
-                  }
-                </ul>
-              </dd>
-            </div>
+          <p class="lede">{{ textKey() + '.description' | transloco }}</p>
+          <cyr-message class="notice" severity="warn" [animate]="false" size="sm" [text]="'blocks.preview.notice' | transloco" />
+        </header>
+
+        @if (variants().length > 1) {
+          @for (variant of variants(); track variant.id) {
+            <section class="variant" [id]="variant.id" [attr.aria-labelledby]="variant.id + '-title'">
+              <h2 [id]="variant.id + '-title'">{{ 'blocks.items.' + variant.block + '.variant' | transloco }}</h2>
+              <p class="variant__text">{{ 'blocks.items.' + variant.block + '.description' | transloco }}</p>
+              <app-block-variant [slug]="variant.block" [installId]="variant.id + '-install'" nested />
+            </section>
           }
-        </dl>
-      </section>
-    </article>
+        } @else {
+          <section id="preview" [attr.aria-label]="'blocks.ui.preview' | transloco">
+            <app-block-variant [slug]="variants()[0].block" />
+          </section>
+        }
+      </article>
+
+      <aside class="toc" [attr.aria-label]="'docs.onThisPage' | transloco">
+        <p>{{ 'docs.onThisPage' | transloco }}</p>
+        @for (item of toc(); track item.id) {
+          <a [routerLink]="['/blocks', slug()]" [fragment]="item.id" [class.is-active]="active() === item.id">
+            {{ item.labelKey | transloco }}
+          </a>
+        }
+      </aside>
+    </div>
   `,
   styleUrl: '../docs/installation.page.css',
   styles: `
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2rem;
+    }
+
     .doc {
       max-width: none;
+      min-width: 0;
     }
 
     .doc__header {
       max-width: 48rem;
+    }
+
+    /* The title with the tag that marks the section as a preview. */
+    .title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 0.85rem;
+    }
+
+    .title h1 {
+      margin: 0;
+    }
+
+    .notice {
+      display: block;
+      max-width: 42rem;
+      margin-top: 1.25rem;
     }
 
     .eyebrow a {
@@ -156,177 +106,137 @@ const INITIAL_HEIGHT = 640;
       text-decoration: underline;
     }
 
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.75rem;
-      margin-bottom: 0.75rem;
+    .variant + .variant {
+      margin-top: 4rem;
     }
 
-    .toolbar__open {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      margin-inline-start: auto;
-      padding: 0.35rem 0.6rem;
-      border: 1px solid var(--site-line);
-      border-radius: 0.375rem;
-      font-size: 0.85rem;
-      color: var(--site-ink-soft);
-      text-decoration: none;
-    }
-
-    .toolbar__open:hover {
+    .variant h2 {
+      margin: 0 0 0.5rem;
+      font-family: var(--font-title);
+      font-weight: 600;
+      font-size: 1.35rem;
+      letter-spacing: -0.03em;
       color: var(--site-ink);
-      border-color: color-mix(in oklab, var(--site-ink) 45%, transparent);
     }
 
-    .toolbar__open:focus-visible {
-      outline: 2px solid var(--ring);
-      outline-offset: 2px;
+    .variant__text {
+      max-width: 48rem;
+      margin: 0 0 1.25rem;
+      line-height: 1.65;
+      color: var(--site-ink-soft);
     }
 
-    /* Narrow screens cannot show the wider widths. */
-    @media (max-width: 767px) {
-      .toolbar__widths {
-        display: none;
-      }
-    }
-
-    .stage {
-      display: flex;
-      justify-content: center;
-      border: 1px solid var(--site-line);
-      border-radius: 1rem;
-      padding: 0.5rem;
-      background: var(--site-frame);
-    }
-
-    .stage[hidden] {
+    .toc {
       display: none;
     }
 
-    .frame {
-      display: block;
-      max-width: 100%;
-      border: 0;
-      background: transparent;
-      transition: width 0.25s ease;
-    }
+    @media (min-width: 1200px) {
+      .page {
+        grid-template-columns: minmax(0, 1fr) 11rem;
+        align-items: start;
+        column-gap: 3.5rem;
+      }
 
-    .loading {
-      margin: 0;
-      padding: 1rem;
-      color: var(--site-muted);
-    }
+      .toc {
+        position: sticky;
+        top: 5rem;
+        display: grid;
+        gap: 0.55rem;
+        padding-top: 0.35rem;
+      }
 
-    .install {
-      max-width: 48rem;
-    }
+      .toc p {
+        margin: 0 0 0.25rem;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--site-muted);
+      }
 
-    .uses {
-      display: grid;
-      gap: 0.75rem;
-      margin: 1.25rem 0 0;
-    }
+      .toc a {
+        color: var(--site-ink-soft);
+        text-decoration: none;
+        font-size: 0.9rem;
+      }
 
-    .uses dt {
-      margin-bottom: 0.35rem;
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--site-muted);
-    }
+      .toc a:hover {
+        color: var(--site-accent);
+      }
 
-    .uses dd {
-      margin: 0;
-    }
+      .toc a:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+      }
 
-    .uses ul {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .uses a {
-      color: var(--site-ink);
-    }
-
-    .uses code {
-      font-family: var(--font-mono);
-      font-size: 0.85rem;
-      color: var(--site-ink-soft);
+      .toc a.is-active,
+      .toc a.is-active:hover {
+        color: var(--site-ink);
+        font-weight: 700;
+      }
     }
   `,
 })
 export class BlockPage {
-  /** From the route; the route only matches known blocks. */
+  /** From the route; the route only matches known pages. */
   readonly slug = input.required<string>();
 
-  private readonly sanitizer = inject(DomSanitizer);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private scrollFrame: number | null = null;
 
-  protected readonly mode = signal<Mode>('preview');
-  protected readonly width = signal<Width>('desktop');
-  protected readonly height = signal(INITIAL_HEIGHT);
-  private readonly sources = signal<Readonly<Record<string, string>> | null>(null);
-  private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('frame');
+  protected readonly variants = computed(() => BLOCK_PAGES[this.slug()].variants);
+  protected readonly category = computed(() => BLOCKS[this.variants()[0].block].category);
+  protected readonly textKey = computed(() => pageTextKey(this.slug()));
 
-  protected readonly entry = computed(() => BLOCKS[this.slug()]);
-  protected readonly viewPath = computed(() => `/blocks/view/${this.slug()}`);
-  protected readonly frameUrl = computed(() => this.sanitizer.bypassSecurityTrustResourceUrl(this.viewPath()));
-  protected readonly frameWidth = computed(() => WIDTHS[this.width()] ?? WIDTHS.desktop);
-  protected readonly command = computed(() => `npx @cyrvane/ui add ${this.slug()}`);
-  protected readonly dependencies = computed(() =>
-    this.entry().dependencies.map((name) => ({ name, documented: COMPONENT_SLUGS.includes(name) })),
-  );
-
-  /** One tab per file, once their text has loaded. */
-  protected readonly tabs = computed<readonly CodeTab[] | null>(() => {
-    const files = this.sources();
-    if (files === null) {
-      return null;
+  /** The variants of the page, or the preview and the installation of its one block. */
+  protected readonly toc = computed<readonly TocItem[]>(() => {
+    const variants = this.variants();
+    if (variants.length > 1) {
+      return variants.map((variant) => ({ id: variant.id, labelKey: `blocks.items.${variant.block}.variant` }));
     }
-    return this.entry().files.map((file) => ({
-      label: file,
-      language: file.endsWith('.css') ? 'css' : 'ts',
-      code: files[file] ?? '',
-    }));
+    return [
+      { id: 'preview', labelKey: 'blocks.ui.preview' },
+      { id: 'install', labelKey: 'blocks.ui.install' },
+    ];
   });
 
+  protected readonly active = signal('');
+
   constructor() {
-    // The code loads the first time it is shown, and again when the page moves to another block.
+    // The table of contents scrolls to a section below the sticky header, as on the component pages.
+    inject(ViewportScroller).setOffset([0, 80]);
     effect(() => {
-      const slug = this.slug();
-      this.sources.set(null);
-      this.height.set(INITIAL_HEIGHT);
-      if (this.browser) {
-        void BLOCK_SOURCES[slug]?.().then((files) => {
-          if (this.slug() === slug) {
-            this.sources.set(files);
-          }
-        });
-      }
+      this.active.set(this.toc()[0]?.id ?? '');
     });
   }
 
-  /** The view page reports the height of its block, so the page scrolls instead of the frame. */
-  protected onMessage(event: MessageEvent): void {
-    const frame = this.frame()?.nativeElement;
-    if (frame == null || event.source !== frame.contentWindow || event.origin !== location.origin) {
+  protected onScroll(): void {
+    if (!this.browser || this.scrollFrame !== null) {
       return;
     }
-    const data: unknown = event.data;
-    if (typeof data === 'object' && data !== null && (data as { type?: unknown }).type === BLOCK_HEIGHT_MESSAGE) {
-      const height = Number((data as { height?: unknown }).height);
-      if (Number.isFinite(height) && height > 0) {
-        this.height.set(Math.ceil(height));
+    this.scrollFrame = requestAnimationFrame(() => {
+      this.scrollFrame = null;
+      this.markSection();
+    });
+  }
+
+  /** The last section whose top has passed the upper part of the window; the last one at the bottom. */
+  private markSection(): void {
+    const ids = this.toc().map((item) => item.id);
+    let active = ids[0] ?? '';
+    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+    if (maxScroll > 0 && window.scrollY >= maxScroll - 4) {
+      active = ids[ids.length - 1] ?? active;
+    } else {
+      for (const id of ids) {
+        const section = document.getElementById(id);
+        if (section !== null && section.getBoundingClientRect().top <= 220) {
+          active = id;
+        }
       }
+    }
+    if (active !== this.active()) {
+      this.active.set(active);
     }
   }
 }

@@ -1,7 +1,7 @@
 import { RenderMode, type ServerRoute } from '@angular/ssr';
 import { COMPONENT_SLUGS } from './docs/docs-nav';
 import { GUIDE_SLUGS } from './docs/guides';
-import { BLOCK_SLUGS } from './docs/blocks/block-nav';
+import { BLOCK_PAGE_SLUGS, BLOCK_SLUGS } from './docs/blocks/block-nav';
 import { COMPONENT_CATEGORY_IDS, SHOW_BLOCKS } from './docs/sections';
 
 /** The blocks pages, only while they are public; see SHOW_BLOCKS. */
@@ -18,7 +18,7 @@ const BLOCK_ROUTES: ServerRoute[] = [
     path: 'blocks/:slug',
     renderMode: RenderMode.Prerender,
     async getPrerenderParams() {
-      return BLOCK_SLUGS.map((slug) => ({ slug }));
+      return BLOCK_PAGE_SLUGS.map((slug) => ({ slug }));
     },
   },
 ];
@@ -50,6 +50,11 @@ export const serverRoutes: ServerRoute[] = [
     async getPrerenderParams() {
       return COMPONENT_CATEGORY_IDS.map((id) => ({ id }));
     },
+  },
+  // Only for the pictures of the component cards, so it renders in the browser and is not prerendered.
+  {
+    path: 'components/view/:slug',
+    renderMode: RenderMode.Client,
   },
   {
     path: 'components/:slug',

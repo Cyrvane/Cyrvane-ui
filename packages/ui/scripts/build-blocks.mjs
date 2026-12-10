@@ -1,6 +1,8 @@
 // Reads blocks/blocks.json and the folder of each block, and writes:
 // - blocks/registry.json: what the CLI needs to copy a block (components, packages, files).
 // - the block index of the landing and one module per block with the text of its files.
+// A page of the docs shows one block, or several as its variants; each variant stays a block of
+// its own, with its files and its name for the CLI.
 // The components a block needs come from its imports of '@ui'; the packages, from its other
 // imports that are not Angular. Run it after adding or changing a block:
 //   pnpm --filter @cyrvane/ui blocks:build
@@ -107,7 +109,75 @@ function scanImports(code, file) {
 
 const groups = [];
 const blocks = [];
+const pages = [];
 const seen = new Set();
+const seenPages = new Set();
+
+/** Reads the folder of one block and adds it to the list; false when it has problems. */
+async function readBlock(group, category, page, variant, multiple) {
+  const slug = variant.block;
+  if (!SLUG.test(variant.id ?? '')) {
+    problems.push(`page "${page.page}" has an invalid variant id "${variant.id}"`);
+    return false;
+  }
+  if (!SLUG.test(slug ?? '') || seen.has(slug)) {
+    problems.push(`block "${slug}" has an invalid or repeated slug`);
+    return false;
+  }
+  // `cyrvane-ui add <name>` takes components and blocks alike.
+  if (registry.components[slug] !== undefined) {
+    problems.push(`block "${slug}" has the name of a component`);
+    return false;
+  }
+  seen.add(slug);
+  const folder = path.join(blocksRoot, slug);
+  const main = `${slug}.block.ts`;
+  if (!existsSync(path.join(folder, main))) {
+    problems.push(`block "${slug}" has no ${main}`);
+    return false;
+  }
+  const files = (await readdir(folder, { recursive: true }))
+    .map((file) => file.replaceAll('\\', '/'))
+    .filter((file) => (file.endsWith('.ts') || file.endsWith('.css')) && !file.endsWith('.spec.ts'))
+    .sort((a, b) => (a === main ? -1 : b === main ? 1 : a.localeCompare(b)));
+  const sources = {};
+  const components = new Set();
+  const packages = new Set();
+  for (const file of files) {
+    const code = (await readFile(path.join(folder, file), 'utf8')).replace(/\r\n/g, '\n');
+    sources[file] = code;
+    const found = scanImports(code, `${slug}/${file}`);
+    found.components.forEach((name) => components.add(name));
+    found.packages.forEach((name) => packages.add(name));
+  }
+  const component = /@Component\(\{[\s\S]*?selector:\s*'([^']+)'[\s\S]*?\}\)\s*export\s+class\s+(\w+)/.exec(sources[main]);
+  if (component === null) {
+    problems.push(`${slug}/${main} does not export a component with a selector`);
+    return false;
+  }
+  requireText(`blocks.items.${slug}.name`);
+  if (multiple) {
+    requireText(`blocks.items.${slug}.variant`);
+  }
+  blocks.push({
+    slug,
+    page: page.page,
+    variant: variant.id,
+    multiple,
+    group: group.id,
+    category: category.id,
+    selector: component[1],
+    className: component[2],
+    height: variant.height,
+    description: requireText(`blocks.items.${slug}.description`),
+    dependencies: [...components].sort(),
+    packages: [...packages].sort(),
+    files,
+    sources,
+  });
+  return true;
+}
+
 for (const group of manifest.groups) {
   requireText(`blocks.groups.${group.id}`);
   const categories = [];
@@ -116,58 +186,29 @@ for (const group of manifest.groups) {
     requireText(`blocks.categories.${category.id}.description`);
     const slugs = [];
     for (const item of category.blocks) {
-      const entry = typeof item === 'string' ? { slug: item } : item;
-      const { slug } = entry;
-      if (!SLUG.test(slug) || seen.has(slug)) {
-        problems.push(`block "${slug}" has an invalid or repeated slug`);
+      // A plain slug is a page of one block; { page, variants } puts several blocks on one page.
+      const page = typeof item === 'string' ? { page: item, variants: [{ id: item, block: item }] } : item;
+      const ids = (page.variants ?? []).map((variant) => variant.id);
+      if (!SLUG.test(page.page ?? '') || seenPages.has(page.page) || ids.length === 0 || new Set(ids).size !== ids.length) {
+        problems.push(`page "${page.page}" has an invalid or repeated slug, or no variants, or repeated variant ids`);
         continue;
       }
-      // `cyrvane-ui add <name>` takes components and blocks alike.
-      if (registry.components[slug] !== undefined) {
-        problems.push(`block "${slug}" has the name of a component`);
-        continue;
+      seenPages.add(page.page);
+      const multiple = page.variants.length > 1;
+      if (multiple) {
+        requireText(`blocks.pages.${page.page}.name`);
+        requireText(`blocks.pages.${page.page}.description`);
       }
-      seen.add(slug);
-      const folder = path.join(blocksRoot, slug);
-      const main = `${slug}.block.ts`;
-      if (!existsSync(path.join(folder, main))) {
-        problems.push(`block "${slug}" has no ${main}`);
-        continue;
+      const variants = [];
+      for (const variant of page.variants) {
+        if (await readBlock(group, category, page, variant, multiple)) {
+          variants.push({ id: variant.id, block: variant.block });
+        }
       }
-      const files = (await readdir(folder, { recursive: true }))
-        .map((file) => file.replaceAll('\\', '/'))
-        .filter((file) => (file.endsWith('.ts') || file.endsWith('.css')) && !file.endsWith('.spec.ts'))
-        .sort((a, b) => (a === main ? -1 : b === main ? 1 : a.localeCompare(b)));
-      const sources = {};
-      const components = new Set();
-      const packages = new Set();
-      for (const file of files) {
-        const code = (await readFile(path.join(folder, file), 'utf8')).replace(/\r\n/g, '\n');
-        sources[file] = code;
-        const found = scanImports(code, `${slug}/${file}`);
-        found.components.forEach((name) => components.add(name));
-        found.packages.forEach((name) => packages.add(name));
+      if (variants.length > 0) {
+        pages.push({ slug: page.page, variants });
+        slugs.push(page.page);
       }
-      const component = /@Component\(\{[\s\S]*?selector:\s*'([^']+)'[\s\S]*?\}\)\s*export\s+class\s+(\w+)/.exec(sources[main]);
-      if (component === null) {
-        problems.push(`${slug}/${main} does not export a component with a selector`);
-        continue;
-      }
-      blocks.push({
-        slug,
-        group: group.id,
-        category: category.id,
-        selector: component[1],
-        className: component[2],
-        height: entry.height,
-        description: requireText(`blocks.items.${slug}.description`),
-        dependencies: [...components].sort(),
-        packages: [...packages].sort(),
-        files,
-        sources,
-      });
-      requireText(`blocks.items.${slug}.name`);
-      slugs.push(slug);
     }
     if (slugs.length > 0) {
       categories.push({ id: category.id, blocks: slugs });
@@ -189,6 +230,7 @@ const registryBlocks = Object.fromEntries(
       description: block.description,
       group: block.group,
       category: block.category,
+      ...(block.multiple ? { page: block.page, variant: block.variant } : {}),
       selector: block.selector,
       dependencies: block.dependencies,
       ...(block.packages.length > 0 ? { packages: block.packages } : {}),
@@ -203,12 +245,18 @@ const header = '// Generated by packages/ui/scripts/build-blocks.mjs from packag
 const quote = (value) => `'${value}'`;
 const index = [
   header,
-  "import type { BlockEntry, BlockGroup, BlockLoader, BlockSourceLoader } from './block-types';\n",
+  "import type { BlockEntry, BlockGroup, BlockLoader, BlockPage, BlockSourceLoader } from './block-types';\n",
   `export const BLOCK_GROUPS: readonly BlockGroup[] = ${JSON.stringify(groups.filter((group) => group.categories.length > 0), null, 2)};\n`,
+  '/** Each page with the blocks it shows, as variants when there are more than one. */',
+  'export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {',
+  ...pages.map((page) => `  ${quote(page.slug)}: ${JSON.stringify(page)},`),
+  '};\n',
   `export const BLOCKS: Readonly<Record<string, BlockEntry>> = {`,
   ...blocks.map((block) => {
     const entry = {
       slug: block.slug,
+      page: block.page,
+      variant: block.variant,
       group: block.group,
       category: block.category,
       selector: block.selector,
@@ -244,4 +292,4 @@ for (const block of blocks) {
   );
 }
 
-console.log(`blocks: ${blocks.length} blocks in ${groups.reduce((total, group) => total + group.categories.length, 0)} categories`);
+console.log(`blocks: ${blocks.length} blocks on ${pages.length} pages in ${groups.reduce((total, group) => total + group.categories.length, 0)} categories`);

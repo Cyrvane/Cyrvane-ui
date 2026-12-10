@@ -1,12 +1,12 @@
 {
-  "$comment": "Groups, categories and blocks, in the order the docs show them. Each block is a folder of this directory whose main file is <slug>.block.ts. Names and descriptions live in the landing texts: blocks.groups.<group>, blocks.categories.<category> and blocks.items.<slug>. After a change run: pnpm --filter @cyrvane/ui blocks:build",
+  "$comment": "Groups, categories and pages of blocks, in the order the docs show them. Each block is a folder of this directory whose main file is <slug>.block.ts. A page is a block slug, or { page, variants: [{ id, block }] } to show several blocks as variants of one page; each variant keeps its own files and CLI name. Names and descriptions live in the landing texts: blocks.groups.<group>, blocks.categories.<category>, blocks.items.<slug> and, for a page with variants, blocks.pages.<page> and blocks.items.<slug>.variant. After a change run: pnpm --filter @cyrvane/ui blocks:build",
   "groups": [
     {
       "id": "application",
       "categories": [
         {
           "id": "auth",
-          "blocks": ["sign-in", "sign-in-split", "sign-up", "forgot-password", "reset-password", "two-factor", "two-factor-setup", "session-lock", "magic-link", "verify-email", "accept-invite", "onboarding"]
+          "blocks": [{ "page": "sign-in", "variants": [{ "id": "centered", "block": "sign-in" }, { "id": "split", "block": "sign-in-split" }] }, "sso-sign-in", "choose-account", "sign-up", "forgot-password", "reset-password", "two-factor", "two-factor-setup", "passkey-setup", "session-lock", "magic-link", "verify-email", "accept-invite", "workspace-picker", "onboarding"]
         },
         {
           "id": "diagram",

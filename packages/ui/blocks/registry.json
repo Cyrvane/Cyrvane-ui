@@ -4,6 +4,8 @@
       "description": "Sign In is a centered card with email, password and remember me. It validates the fields on submit and shows the loading state of the button while the request runs.",
       "group": "application",
       "category": "auth",
+      "page": "sign-in",
+      "variant": "centered",
       "selector": "app-sign-in-block",
       "dependencies": [
         "button",
@@ -24,6 +26,8 @@
       "description": "Sign In Split puts a brand panel with a customer quote next to the form, and offers a passkey and single sign-on before the email and password.",
       "group": "application",
       "category": "auth",
+      "page": "sign-in",
+      "variant": "split",
       "selector": "app-sign-in-split-block",
       "dependencies": [
         "button",
@@ -38,6 +42,46 @@
       ],
       "files": [
         "sign-in-split.block.ts"
+      ]
+    },
+    "sso-sign-in": {
+      "description": "SSO Sign In asks for the work email, finds whether the company uses single sign-on and continues to its identity provider, or warns when the domain has none set up.",
+      "group": "application",
+      "category": "auth",
+      "selector": "app-sso-sign-in-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "input-text",
+        "message",
+        "text"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "sso-sign-in.block.ts"
+      ]
+    },
+    "choose-account": {
+      "description": "Choose Account lists the accounts saved on the device to continue with one of them, asks for the password of a signed out one and lets accounts be removed.",
+      "group": "application",
+      "category": "auth",
+      "selector": "app-choose-account-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "input-password",
+        "message",
+        "progress-spinner",
+        "text"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "choose-account.block.ts"
       ]
     },
     "sign-up": {
@@ -135,6 +179,25 @@
         "two-factor-setup.block.ts"
       ]
     },
+    "passkey-setup": {
+      "description": "Passkey Setup creates a passkey after signing in: it waits for the device to confirm, names the new passkey, and lists, adds or removes passkeys.",
+      "group": "application",
+      "category": "auth",
+      "selector": "app-passkey-setup-block",
+      "dependencies": [
+        "button",
+        "input-text",
+        "message",
+        "progress-spinner",
+        "text"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "passkey-setup.block.ts"
+      ]
+    },
     "session-lock": {
       "description": "Session Lock shows who was signed in after a time away and asks only for the password to go back, or to sign in with another account.",
       "group": "application",
@@ -211,6 +274,27 @@
       ],
       "files": [
         "accept-invite.block.ts"
+      ]
+    },
+    "workspace-picker": {
+      "description": "Workspace Picker opens one of the workspaces of the account after signing in, accepts a pending invitation, or creates a workspace with an address that follows its name.",
+      "group": "application",
+      "category": "auth",
+      "selector": "app-workspace-picker-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "input-text",
+        "message",
+        "progress-spinner",
+        "text"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "workspace-picker.block.ts"
       ]
     },
     "onboarding": {

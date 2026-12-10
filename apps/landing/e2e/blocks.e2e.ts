@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BLOCKS } from '../src/app/docs/blocks/block-index';
-import { BLOCK_SLUGS } from '../src/app/docs/blocks/block-nav';
+import { BLOCK_PAGES, BLOCKS } from '../src/app/docs/blocks/block-index';
+import { BLOCK_PAGE_SLUGS, BLOCK_SLUGS } from '../src/app/docs/blocks/block-nav';
 import { SHOW_BLOCKS } from '../src/app/docs/sections';
 import { checkA11y } from './axe';
 
@@ -30,7 +30,7 @@ for (const scheme of SCHEMES) {
   test(`index (${scheme})`, async ({ page }) => {
     const problems = await open(page, '/blocks', scheme);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Blocks');
-    for (const slug of BLOCK_SLUGS) {
+    for (const slug of BLOCK_PAGE_SLUGS) {
       await expect(page.locator(`article a[href="/blocks/${slug}"]`)).toBeVisible();
     }
     expect(await checkA11y(page, 'article', page.url())).toEqual([]);
@@ -38,35 +38,55 @@ for (const scheme of SCHEMES) {
   });
 }
 
-for (const slug of BLOCK_SLUGS) {
-  const entry = BLOCKS[slug];
+// Each page shows its blocks: one, or one section per variant with its own preview, code and command.
+for (const slug of BLOCK_PAGE_SLUGS) {
+  const variants = BLOCK_PAGES[slug].variants;
 
   for (const scheme of SCHEMES) {
     test(`${slug} (${scheme})`, async ({ page }) => {
-      test.setTimeout(60_000);
+      test.setTimeout(60_000 * variants.length);
       const problems = await open(page, `/blocks/${slug}`, scheme);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-      // The preview: the block renders inside the frame, which grows to its height.
-      const frame = page.locator('iframe.frame');
-      await expect(frame).toHaveAttribute('title', /.+/);
-      const block = page.frameLocator('iframe.frame').locator(entry.selector);
-      await expect(block).toBeVisible({ timeout: 20_000 });
-      await expect.poll(async () => (await frame.boundingBox())?.height ?? 0).toBeGreaterThan(300);
+      for (const variant of variants) {
+        const entry = BLOCKS[variant.block];
+        const section = page.locator(variants.length > 1 ? `section#${variant.id}` : 'section#preview');
+        const installId = variants.length > 1 ? `${variant.id}-install` : 'install';
 
-      // The widths and the code, with one tab per file.
-      await page.getByRole('button', { name: 'Mobile' }).click();
-      await expect.poll(async () => Math.round((await frame.boundingBox())?.width ?? 0)).toBe(375);
-      await page.getByRole('button', { name: 'Code' }).click();
-      for (const file of entry.files) {
-        await expect(page.getByRole('tab', { name: file })).toBeVisible();
+        // The preview: the block renders inside the frame, which grows to its height.
+        const frame = section.locator('iframe.frame');
+        await expect(frame).toHaveAttribute('title', /.+/);
+        const block = section.frameLocator('iframe.frame').locator(entry.selector);
+        await expect(block).toBeVisible({ timeout: 20_000 });
+        await expect.poll(async () => (await frame.boundingBox())?.height ?? 0).toBeGreaterThan(300);
+
+        // The widths and the code, with one tab per file.
+        await section.getByRole('button', { name: 'Mobile' }).click();
+        await expect.poll(async () => Math.round((await frame.boundingBox())?.width ?? 0)).toBe(375);
+        await section.getByRole('button', { name: 'Code' }).click();
+        for (const file of entry.files) {
+          await expect(section.getByRole('tab', { name: file })).toBeVisible();
+        }
+        await expect(section.locator(`#${installId} ~ app-code-block`)).toContainText(`npx @cyrvane/ui add ${variant.block}`);
       }
-      await expect(page.locator('#install ~ app-code-block')).toContainText(`npx @cyrvane/ui add ${slug}`);
+
+      // The table of contents links to every variant, or to the preview and the installation.
+      const toc = page.locator('aside.toc');
+      for (const id of variants.length > 1 ? variants.map((variant) => variant.id) : ['preview', 'install']) {
+        await expect(toc.locator(`a[href$="#${id}"]`)).toBeAttached();
+      }
 
       expect(await checkA11y(page, 'article', page.url())).toEqual([]);
       expect(problems).toEqual([]);
     });
+  }
+}
 
+// Each block alone, as the preview frame and a new tab open it.
+for (const slug of BLOCK_SLUGS) {
+  const entry = BLOCKS[slug];
+
+  for (const scheme of SCHEMES) {
     test(`${slug} alone (${scheme})`, async ({ page }) => {
       const problems = await open(page, `/blocks/view/${slug}`, scheme);
       await expect(page.locator(entry.selector)).toBeVisible({ timeout: 20_000 });

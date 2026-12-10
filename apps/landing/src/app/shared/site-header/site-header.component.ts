@@ -15,6 +15,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { CyrToggleSwitchComponent, cyrStyles, type CyrStyle } from '@cyrvane/ui';
 import { ColorSchemeService, type ColorScheme } from '../../core/theme/color-scheme.service';
 import { ThemeConfigService } from '../../core/theme/theme-config.service';
+import { SHOW_BLOCKS } from '../../docs/sections';
 import { SiteSearchComponent } from '../site-search/site-search.component';
 
 interface PrimaryTokens {
@@ -79,6 +80,9 @@ interface SurfaceOption {
         <a routerLink="/components" routerLinkActive="is-active">{{
           'nav.components' | transloco
         }}</a>
+        @if (showBlocks) {
+          <a routerLink="/blocks" routerLinkActive="is-active">{{ 'nav.blocks' | transloco }}</a>
+        }
       </nav>
 
       <div class="actions">
@@ -270,8 +274,8 @@ interface SurfaceOption {
       display: flex;
       align-items: center;
       gap: 1.5rem;
-      /* Content lines up with the 1480px docs container; the bar itself stays full width. */
-      padding: 0.85rem max(1.25rem, calc((100% - 1480px) / 2 + 0.75rem));
+      /* Content lines up with the edges of the window, the same on every page. */
+      padding: 0.85rem 1.25rem;
       backdrop-filter: blur(14px);
       background: color-mix(in oklab, var(--site-paper) 82%, transparent);
       border-bottom: 1px solid transparent;
@@ -752,7 +756,7 @@ interface SurfaceOption {
 
     @media (min-width: 768px) {
       .site-header {
-        padding-inline: max(1.75rem, calc((100% - 1480px) / 2 + 0.75rem));
+        padding-inline: 1.75rem;
       }
 
       .nav {
@@ -763,6 +767,8 @@ interface SurfaceOption {
 })
 export class SiteHeaderComponent {
   readonly solid = input(false);
+  /** The Blocks link shows only while the blocks are public; see SHOW_BLOCKS. */
+  protected readonly showBlocks = SHOW_BLOCKS;
   protected readonly githubUrl = 'https://github.com/Cyrvane/Cyrvane-ui';
   protected readonly npmUrl = 'https://www.npmjs.com/package/@cyrvane/ui';
   readonly styleOptions = cyrStyles;

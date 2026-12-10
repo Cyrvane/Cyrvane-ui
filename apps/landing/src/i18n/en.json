@@ -159,6 +159,10 @@
     "filterEmpty": "No components match.",
     "filterResults": "{{count}} results",
     "filterClear": "Clear filter",
+    "allComponents": "All components",
+    "filterBlocksPlaceholder": "Filter blocks",
+    "filterBlocksLabel": "Blocks",
+    "filterBlocksEmpty": "No blocks match.",
     "guideSoon": "This guide is in progress.",
     "sectionSoon": "This page is in progress."
   },
@@ -2990,6 +2994,7 @@
         "icon": "Built-in icon. Each severity has its own; an empty string removes it.",
         "closable": "Shows a button that closes the message.",
         "closeAriaLabel": "Accessible name of the close button. Close by default, translated.",
+        "animate": "Plays the entrance and exit animations. False shows and hides the message at once, for a notice that is part of the page.",
         "life": "Milliseconds after which the message closes by itself."
       },
       "emitters": {
@@ -9758,11 +9763,18 @@
     "details": "Components are standalone and use signals. Import them from `@cyrvane/ui` (or from `@ui/<name>` after `npx @cyrvane/ui add <name>`). Global options go in `provideCyrvaneUi(...)`. Every page below has the API, live examples and accessibility notes."
   },
   "blocks": {
+    "preview": {
+      "tag": "Preview",
+      "notice": "This section is under construction and may change."
+    },
     "index": {
       "title": "Blocks",
       "lede": "Ready-made sections and screens built with the library's components. Preview them at every width, read their code and copy them into your project with the CLI.",
       "countOne": "1 block",
       "countOther": "{{count}} blocks",
+      "variants": "{{count}} variants",
+      "search": "Search blocks",
+      "empty": "No block matches that search.",
       "browse": "Blocks by category",
       "all": "All blocks"
     },
@@ -9785,14 +9797,22 @@
         "description": "Applications built on the same cyr-diagram: drag, connect, undo and the keyboard work as in the diagram, and the data is a sample."
       }
     },
+    "pages": {
+      "sign-in": {
+        "name": "Sign In",
+        "description": "Sign In asks for the email and password to enter the app. It comes as a centered card, or split next to a brand panel with a passkey and single sign-on."
+      }
+    },
     "items": {
       "sign-in": {
         "name": "Sign In",
-        "description": "Sign In is a centered card with email, password and remember me. It validates the fields on submit and shows the loading state of the button while the request runs."
+        "description": "Sign In is a centered card with email, password and remember me. It validates the fields on submit and shows the loading state of the button while the request runs.",
+        "variant": "Centered"
       },
       "sign-in-split": {
         "name": "Sign In Split",
-        "description": "Sign In Split puts a brand panel with a customer quote next to the form, and offers a passkey and single sign-on before the email and password."
+        "description": "Sign In Split puts a brand panel with a customer quote next to the form, and offers a passkey and single sign-on before the email and password.",
+        "variant": "Split"
       },
       "sign-up": {
         "name": "Sign Up",
@@ -9833,6 +9853,22 @@
       "onboarding": {
         "name": "Onboarding",
         "description": "Onboarding sets up a new account in three steps with a progress bar: the profile, the workspace with its team size, and the emails to receive."
+      },
+      "sso-sign-in": {
+        "name": "SSO Sign In",
+        "description": "SSO Sign In asks for the work email, finds whether the company uses single sign-on and continues to its identity provider, or warns when the domain has none set up."
+      },
+      "choose-account": {
+        "name": "Choose Account",
+        "description": "Choose Account lists the accounts saved on the device to continue with one of them, asks for the password of a signed out one and lets accounts be removed."
+      },
+      "passkey-setup": {
+        "name": "Passkey Setup",
+        "description": "Passkey Setup creates a passkey after signing in: it waits for the device to confirm, names the new passkey, and lists, adds or removes passkeys."
+      },
+      "workspace-picker": {
+        "name": "Workspace Picker",
+        "description": "Workspace Picker opens one of the workspaces of the account after signing in, accepts a pending invitation, or creates a workspace with an address that follows its name."
       },
       "automation-studio": {
         "name": "Automation Studio",

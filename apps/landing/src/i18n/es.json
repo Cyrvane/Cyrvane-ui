@@ -159,6 +159,10 @@
     "filterEmpty": "Ningún componente coincide.",
     "filterResults": "{{count}} resultados",
     "filterClear": "Limpiar filtro",
+    "allComponents": "Todos los componentes",
+    "filterBlocksPlaceholder": "Filtrar bloques",
+    "filterBlocksLabel": "Bloques",
+    "filterBlocksEmpty": "Ningún bloque coincide.",
     "guideSoon": "Esta guía está en preparación.",
     "sectionSoon": "Esta página está en preparación."
   },
@@ -2990,6 +2994,7 @@
         "icon": "Ícono integrado. Cada severidad tiene el suyo; un string vacío lo quita.",
         "closable": "Muestra un botón que cierra el mensaje.",
         "closeAriaLabel": "Nombre accesible del botón para cerrar. Por defecto, Cerrar traducido.",
+        "animate": "Reproduce las animaciones de entrada y salida. Con false, el mensaje aparece y desaparece al instante, para un aviso que forma parte de la página.",
         "life": "Milisegundos tras los cuales el mensaje se cierra solo."
       },
       "emitters": {
@@ -9758,11 +9763,18 @@
     "details": "Los componentes son standalone y usan signals. Impórtelos desde `@cyrvane/ui` (o desde `@ui/<nombre>` después de `npx @cyrvane/ui add <nombre>`). Las opciones globales van en `provideCyrvaneUi(...)`. Cada página tiene la API, ejemplos en vivo y notas de accesibilidad."
   },
   "blocks": {
+    "preview": {
+      "tag": "Vista previa",
+      "notice": "Esta sección está en construcción y puede estar sujeta a cambios."
+    },
     "index": {
       "title": "Bloques",
       "lede": "Secciones y pantallas listas, construidas con los componentes de la librería. Véalas en cada ancho, lea su código y cópielas a su proyecto con el CLI.",
       "countOne": "1 bloque",
       "countOther": "{{count}} bloques",
+      "variants": "{{count}} variantes",
+      "search": "Buscar bloques",
+      "empty": "Ningún bloque coincide con la búsqueda.",
       "browse": "Bloques por categoría",
       "all": "Todos los bloques"
     },
@@ -9785,14 +9797,22 @@
         "description": "Aplicaciones construidas sobre el mismo cyr-diagram: arrastrar, conectar, deshacer y el teclado funcionan como en el diagrama, y los datos son de ejemplo."
       }
     },
+    "pages": {
+      "sign-in": {
+        "name": "Inicio de sesión",
+        "description": "Inicio de sesión pide el correo y la contraseña para entrar a la aplicación. Se ofrece como una tarjeta centrada, o dividida junto a un panel de marca con llave de acceso e inicio de sesión único."
+      }
+    },
     "items": {
       "sign-in": {
         "name": "Inicio de sesión",
-        "description": "Inicio de sesión es una tarjeta centrada con correo, contraseña y recordarme. Valida los campos al enviar y muestra el estado de carga del botón mientras corre la solicitud."
+        "description": "Inicio de sesión es una tarjeta centrada con correo, contraseña y recordarme. Valida los campos al enviar y muestra el estado de carga del botón mientras corre la solicitud.",
+        "variant": "Centrado"
       },
       "sign-in-split": {
         "name": "Inicio de sesión dividido",
-        "description": "Inicio de sesión dividido pone un panel de marca con la cita de un cliente junto al formulario, y ofrece una llave de acceso y el inicio de sesión único antes del correo y la contraseña."
+        "description": "Inicio de sesión dividido pone un panel de marca con la cita de un cliente junto al formulario, y ofrece una llave de acceso y el inicio de sesión único antes del correo y la contraseña.",
+        "variant": "Dividido"
       },
       "sign-up": {
         "name": "Registro",
@@ -9833,6 +9853,22 @@
       "onboarding": {
         "name": "Bienvenida",
         "description": "Bienvenida configura una cuenta nueva en tres pasos con una barra de progreso: el perfil, el espacio de trabajo con el tamaño del equipo y los correos que desea recibir."
+      },
+      "sso-sign-in": {
+        "name": "Inicio de sesión único",
+        "description": "Inicio de sesión único pide el correo de trabajo, detecta si la empresa lo tiene configurado y continúa hacia su proveedor de identidad, o avisa cuando el dominio no lo tiene."
+      },
+      "choose-account": {
+        "name": "Elegir cuenta",
+        "description": "Elegir cuenta lista las cuentas guardadas en el dispositivo para continuar con una de ellas, pide la contraseña de una cuenta que cerró sesión y permite quitar cuentas."
+      },
+      "passkey-setup": {
+        "name": "Configurar llave de acceso",
+        "description": "Configurar llave de acceso crea una llave de acceso después de iniciar sesión: espera la confirmación del dispositivo, le pone un nombre y permite ver, agregar o quitar llaves de acceso."
+      },
+      "workspace-picker": {
+        "name": "Elegir espacio de trabajo",
+        "description": "Elegir espacio de trabajo abre uno de los espacios de la cuenta después de iniciar sesión, acepta una invitación pendiente o crea un espacio con una dirección que sigue a su nombre."
       },
       "automation-studio": {
         "name": "Automation Studio",

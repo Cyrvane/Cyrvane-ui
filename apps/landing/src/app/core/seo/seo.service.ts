@@ -96,12 +96,24 @@ export class SeoService {
             noindex: true,
           };
         }
-        return { title: this.t(`blocks.items.${second}.name`), description: this.t(`blocks.items.${second}.description`) };
+        {
+          // A page with variants has texts of its own; a page of one block shows those of the block.
+          const key = this.t(`blocks.pages.${second}.name`) !== '' ? `blocks.pages.${second}` : `blocks.items.${second}`;
+          return { title: this.t(`${key}.name`), description: this.t(`${key}.description`) };
+        }
       case '':
         return { title: null, description: this.t('home.lede') };
       case 'components':
         if (second === '') {
           return { title: this.t('nav.components'), description: this.t('home.areas.text') };
+        }
+        // The preview alone, for the pictures of the cards, stays out of search results.
+        if (second === 'view') {
+          return {
+            title: this.t(`components.${third}.name`),
+            description: this.t(`components.${third}.description`),
+            noindex: true,
+          };
         }
         return {
           title: this.t(`components.${second}.name`),

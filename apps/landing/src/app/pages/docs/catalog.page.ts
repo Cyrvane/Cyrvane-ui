@@ -3,16 +3,14 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { COMPONENT_INDEX } from '../../docs/component-index';
 import { COMPONENT_CATEGORY_IDS } from '../../docs/sections';
-import { SiteHeaderComponent } from '../../shared/site-header/site-header.component';
 import { ComponentGridComponent } from '../../shared/component-grid/component-grid.component';
 
-/** Every component, grouped by category, with a search box that filters by name. */
+/** Every component, grouped by category, with a search box that filters by name. Inside the docs layout. */
 @Component({
   selector: 'app-catalog-page',
-  imports: [SiteHeaderComponent, RouterLink, TranslocoPipe, ComponentGridComponent],
+  imports: [RouterLink, TranslocoPipe, ComponentGridComponent],
   template: `
-    <app-site-header />
-    <main class="category">
+    <article class="category category--docs">
       <header class="category__header">
         <p class="eyebrow">
           <span>{{ 'home.areas.label' | transloco }}</span>
@@ -43,12 +41,12 @@ import { ComponentGridComponent } from '../../shared/component-grid/component-gr
             <a [routerLink]="['/categories', group.id]">{{ 'nav.' + group.id | transloco }}</a>
             <span class="group__count">{{ group.items.length }}</span>
           </h2>
-          <app-component-grid [items]="group.items" />
+          <app-component-grid [items]="group.items" [priorityCount]="$first ? 8 : 0" />
         </section>
       } @empty {
         <p class="empty">{{ 'home.catalog.empty' | transloco }}</p>
       }
-    </main>
+    </article>
   `,
   styleUrl: './catalog.css',
   styles: `

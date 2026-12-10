@@ -1,8 +1,15 @@
-/* Shared by the catalog page and the category pages. */
+/* Shared by the catalog, the category pages and the page not found: the same container as the home. */
 .category {
-  max-width: 80rem;
+  max-width: 1480px;
   margin-inline: auto;
-  padding: 3rem 1.5rem 5rem;
+  padding: 3rem clamp(1.25rem, 4vw, 3rem) 5rem;
+}
+
+/* The catalog and the category pages sit in the docs layout, which already gives the room around them. */
+.category--docs {
+  max-width: none;
+  margin-inline: 0;
+  padding: 0;
 }
 .category__header {
   margin-bottom: 2.25rem;
@@ -18,7 +25,7 @@
   font-weight: 500;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--site-muted);
+  color: var(--site-accent);
 }
 
 .eyebrow a {

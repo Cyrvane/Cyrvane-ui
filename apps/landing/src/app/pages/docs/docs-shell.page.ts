@@ -39,11 +39,10 @@ import { SiteHeaderComponent } from '../../shared/site-header/site-header.compon
       background: var(--site-paper);
     }
 
+    /* The full width of the window, so docs, components and blocks share one layout. */
     .shell {
       display: grid;
       grid-template-columns: 1fr;
-      max-width: 1480px;
-      margin-inline: auto;
     }
 
     .shell__sidebar {

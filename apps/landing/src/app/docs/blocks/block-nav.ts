@@ -1,9 +1,22 @@
-import { BLOCK_GROUPS, BLOCKS } from './block-index';
+import { BLOCK_GROUPS, BLOCK_PAGES, BLOCKS } from './block-index';
 
-/** Slugs of every block, in the order of blocks.json. */
-export const BLOCK_SLUGS: readonly string[] = BLOCK_GROUPS.flatMap((group) =>
+/** Slugs of every page of blocks, in the order of blocks.json. */
+export const BLOCK_PAGE_SLUGS: readonly string[] = BLOCK_GROUPS.flatMap((group) =>
   group.categories.flatMap((category) => category.blocks),
 );
+
+/** Slugs of every block, the variants of a page one after the other. */
+export const BLOCK_SLUGS: readonly string[] = BLOCK_PAGE_SLUGS.flatMap((page) =>
+  BLOCK_PAGES[page].variants.map((variant) => variant.block),
+);
+
+/**
+ * Where the name and description of a page live: a page with variants has texts of its own,
+ * a page of one block shows the texts of that block.
+ */
+export function pageTextKey(page: string): string {
+  return (BLOCK_PAGES[page]?.variants.length ?? 0) > 1 ? `blocks.pages.${page}` : `blocks.items.${page}`;
+}
 
 export interface BlockNavLink {
   readonly slug: string;
@@ -17,7 +30,7 @@ export interface BlockNavCategory {
   readonly links: readonly BlockNavLink[];
 }
 
-/** The blocks of the docs nav: the index first, then one list per category. */
+/** The pages of blocks in the docs nav: the index first, then one list per category. */
 export const BLOCK_NAV: readonly BlockNavCategory[] = [
   {
     id: 'overview',
@@ -30,13 +43,19 @@ export const BLOCK_NAV: readonly BlockNavCategory[] = [
       labelKey: `blocks.categories.${category.id}.name`,
       links: category.blocks.map((slug) => ({
         slug,
-        labelKey: `blocks.items.${slug}.name`,
+        labelKey: `${pageTextKey(slug)}.name`,
         route: `/blocks/${slug}`,
       })),
     })),
   ),
 ];
 
+/** A block, as the page that shows it alone (/blocks/view/:slug) takes it. */
 export function isBlockSlug(slug: string | undefined): boolean {
   return slug !== undefined && BLOCKS[slug] !== undefined;
+}
+
+/** A page of blocks, as /blocks/:slug takes it. */
+export function isBlockPage(slug: string | undefined): boolean {
+  return slug !== undefined && BLOCK_PAGES[slug] !== undefined;
 }

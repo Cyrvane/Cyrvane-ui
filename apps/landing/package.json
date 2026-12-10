@@ -8,7 +8,9 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:e2e": "playwright test",
-    "i18n": "node scripts/i18n.mjs"
+    "i18n": "node scripts/i18n.mjs",
+    "blocks:previews": "node scripts/block-previews.mjs",
+    "components:previews": "node scripts/component-previews.mjs"
   },
   "private": true,
   "dependencies": {

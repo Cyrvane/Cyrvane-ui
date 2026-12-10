@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { NgOptimizedImage, isPlatformBrowser } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -28,7 +28,8 @@ function normalize(value: string): string {
 
 @Component({
   selector: 'app-docs-sidebar',
-  imports: [RouterLink, RouterLinkActive, TranslocoPipe, CyrInputTextComponent],
+  imports: [NgOptimizedImage, RouterLink, RouterLinkActive, TranslocoPipe, CyrInputTextComponent],
+  host: { '(window:scroll)': 'hidePeek()' },
   template: `
     <aside class="sidebar">
       <div class="sections">
@@ -86,34 +87,70 @@ function normalize(value: string): string {
             [clearAriaLabel]="'docs.filterClear' | transloco"
           />
         </form>
+      } @else if (section() === 'blocks') {
+        <form class="filter" role="search" (submit)="$event.preventDefault()">
+          <cyr-input-text
+            type="search"
+            icon="search"
+            size="sm"
+            name="block-filter"
+            autocomplete="off"
+            showClear
+            fluid
+            [(value)]="blockQuery"
+            [placeholder]="'docs.filterBlocksPlaceholder' | transloco"
+            [ariaLabel]="'docs.filterBlocksLabel' | transloco"
+            [clearAriaLabel]="'docs.filterClear' | transloco"
+          />
+        </form>
       }
 
       <nav
         id="docs-sidebar-nav"
         class="sidebar__list"
         [attr.aria-label]="'nav.' + section() | transloco"
+        (scroll)="hidePeek()"
       >
         @for (category of visible(); track category.id) {
           <section class="group">
-            @if (section() === 'components' || (section() === 'blocks' && category.id !== 'overview')) {
+            @if ((section() === 'components' || section() === 'blocks') && category.id !== 'overview') {
               <h2>{{ category.labelKey | transloco }}</h2>
             }
             <ul>
               @for (link of category.links; track link.slug) {
                 <li>
-                  <a [routerLink]="link.route" routerLinkActive="is-active" [routerLinkActiveOptions]="activeOptions">{{
-                    link.labelKey | transloco
-                  }}</a>
+                  <a
+                    [routerLink]="link.route"
+                    routerLinkActive="is-active"
+                    [routerLinkActiveOptions]="activeOptions"
+                    (pointerenter)="showPeek($event, category, link)"
+                    (pointerleave)="hidePeek()"
+                    (focus)="showPeek($event, category, link)"
+                    (blur)="hidePeek()"
+                    >{{ link.labelKey | transloco }}</a
+                  >
                 </li>
               }
             </ul>
           </section>
         } @empty {
-          <p class="empty">{{ 'docs.filterEmpty' | transloco }}</p>
+          <p class="empty">{{ (section() === 'blocks' ? 'docs.filterBlocksEmpty' : 'docs.filterEmpty') | transloco }}</p>
         }
       </nav>
       <span class="sr-only" aria-live="polite">{{ resultsMessage() }}</span>
     </aside>
+
+    <!-- A picture of the block or component next to its link; the link already says what it is, so it is decorative. -->
+    @if (peek(); as card) {
+      <div class="peek" aria-hidden="true" [style.top.px]="card.top" [style.left.px]="card.left">
+        <span class="peek__thumb">
+          <img class="peek__image peek__image--light" [ngSrc]="card.folder + card.slug + '-light.jpg'" width="960" height="600" alt="" />
+          <img class="peek__image peek__image--dark" [ngSrc]="card.folder + card.slug + '-dark.jpg'" width="960" height="600" alt="" />
+        </span>
+        <span class="peek__path">{{ card.categoryKey | transloco }} / {{ card.labelKey | transloco }}</span>
+        <span class="peek__name">{{ card.labelKey | transloco }}</span>
+      </div>
+    }
   `,
   styles: `
     /* The section buttons and the filter stay fixed; only the list scrolls. */
@@ -284,9 +321,116 @@ function normalize(value: string): string {
       color: var(--site-muted);
       font-size: 0.88rem;
     }
+
+    /* Preview of a block or a component, next to the menu at the height of its link. */
+    .peek {
+      position: fixed;
+      z-index: 70;
+      display: grid;
+      gap: 0.3rem;
+      width: 21rem;
+      padding: 0.5rem 0.5rem 0.85rem;
+      border: 1px solid var(--site-line);
+      border-radius: 0.75rem;
+      background: var(--site-card);
+      box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.35);
+      pointer-events: none;
+      animation: peek-in 0.15s ease-out;
+    }
+
+    @keyframes peek-in {
+      from {
+        opacity: 0;
+        transform: translateX(-4px);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .peek {
+        animation: none;
+      }
+    }
+
+    .peek__thumb {
+      display: block;
+      overflow: hidden;
+      aspect-ratio: 16 / 10;
+      margin-bottom: 0.35rem;
+      border: 1px solid var(--site-line);
+      border-radius: 0.45rem;
+      background: var(--site-card);
+    }
+
+    .peek__image {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* The picture of the scheme in use. */
+    .peek__image--dark,
+    :host-context(.dark) .peek__image--light {
+      display: none;
+    }
+
+    :host-context(.dark) .peek__image--dark {
+      display: block;
+    }
+
+    .peek__path {
+      padding-inline: 0.35rem;
+      font-size: 0.78rem;
+      color: var(--site-muted);
+    }
+
+    .peek__name {
+      padding-inline: 0.35rem;
+      font-family: var(--font-title);
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--site-ink);
+    }
   `,
 })
 export class DocsSidebarComponent {
+  /** The block or component whose preview shows, and where; null while none does. */
+  protected readonly peek = signal<{
+    folder: string;
+    slug: string;
+    categoryKey: string;
+    labelKey: string;
+    top: number;
+    left: number;
+  } | null>(null);
+
+  /**
+   * Shows the preview of a block or a component next to its link, for a pointer that can hover and
+   * while the menu sits beside the page. The links to all blocks and all components have no picture.
+   */
+  protected showPeek(event: Event, category: { id: string; labelKey: string }, link: { slug: string; labelKey: string }): void {
+    const section = this.section();
+    if ((section !== 'blocks' && section !== 'components') || category.id === 'overview' || !matchMedia('(hover: hover) and (min-width: 960px)').matches) {
+      return;
+    }
+    const anchor = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const menu = this.host.nativeElement.querySelector('.sidebar')?.getBoundingClientRect();
+    if (menu === undefined) {
+      return;
+    }
+    // About the height of the card: a 16:10 picture 21rem wide and two lines of text.
+    const height = 300;
+    const top = Math.min(Math.max(anchor.top + anchor.height / 2 - height / 2, 72), window.innerHeight - height - 12);
+    const folder = section === 'blocks' ? '/images/blocks/' : '/images/components/';
+    this.peek.set({ folder, slug: link.slug, categoryKey: category.labelKey, labelKey: link.labelKey, top, left: menu.right + 12 });
+  }
+
+  protected hidePeek(): void {
+    if (this.peek() !== null) {
+      this.peek.set(null);
+    }
+  }
+
   private readonly transloco = inject(TranslocoService);
   /** Re-read on language change to filter by the translated name. */
   private readonly lang = toSignal(this.transloco.langChanges$, {
@@ -294,7 +438,15 @@ export class DocsSidebarComponent {
   });
 
   private readonly guides = DOCS_NAV.filter((category) => category.id === 'guides');
-  private readonly componentNav = DOCS_NAV.filter((category) => category.id !== 'guides');
+  /** The catalog of all components first, then one list per category. */
+  private readonly componentNav = [
+    {
+      id: 'overview',
+      labelKey: 'nav.components',
+      links: [{ slug: 'overview', labelKey: 'docs.allComponents', route: '/components' }],
+    },
+    ...DOCS_NAV.filter((category) => category.id !== 'guides'),
+  ];
   private readonly guideRoutes = new Set(
     this.guides.flatMap((category) => category.links.map((link) => link.route)),
   );
@@ -306,7 +458,7 @@ export class DocsSidebarComponent {
 
   protected readonly sectionLinks: readonly { id: SidebarSection; labelKey: string; route: string }[] = [
     { id: 'guides', labelKey: 'nav.guides', route: '/installation' },
-    { id: 'components', labelKey: 'nav.components', route: '/components/autocomplete' },
+    { id: 'components', labelKey: 'nav.components', route: '/components' },
     ...(SHOW_BLOCKS ? ([{ id: 'blocks', labelKey: 'nav.blocks', route: '/blocks' }] as const) : []),
     ...(SHOW_TEMPLATES ? ([{ id: 'templates', labelKey: 'nav.templates', route: TEMPLATE_LINKS[0].route }] as const) : []),
   ];
@@ -336,10 +488,12 @@ export class DocsSidebarComponent {
     return url.startsWith('/blocks') ? 'blocks' : 'components';
   });
 
-  /** Set when the Components link is used, so the filter gets focus once the list renders. */
+  /** Set when the Components or Blocks link is used, so its filter gets focus once the list renders. */
   private focusFilterOnNavigation = false;
 
   readonly query = signal('');
+  /** The blocks have a filter of their own, so each list keeps its search. */
+  readonly blockQuery = signal('');
 
   constructor() {
     // On load or navigation, the list scrolls to the active link if it is out of view.
@@ -356,7 +510,7 @@ export class DocsSidebarComponent {
   }
 
   onSectionClick(section: SidebarSection): void {
-    this.focusFilterOnNavigation = section === 'components' && this.section() !== 'components';
+    this.focusFilterOnNavigation = (section === 'components' || section === 'blocks') && this.section() !== section;
   }
 
   private focusFilter(): void {
@@ -402,20 +556,43 @@ export class DocsSidebarComponent {
     list.scrollTop += linkRect.top - listRect.top - (list.clientHeight - link.offsetHeight) / 2;
   }
 
-  private readonly filtered = computed(() => {
-    this.lang();
-    const query = normalize(this.query());
+  /** Keeps the links whose translated name holds the query, and the categories left with any. */
+  private filterNav<T extends { links: readonly { labelKey: string }[] }>(nav: readonly T[], value: string): readonly T[] {
+    const query = normalize(value);
     if (query.length === 0) {
-      return this.componentNav;
+      return nav;
     }
-    return this.componentNav
+    return nav
       .map((category) => ({
         ...category,
-        links: category.links.filter((link) =>
-          normalize(this.transloco.translate(link.labelKey)).includes(query),
-        ),
+        links: category.links.filter((link) => normalize(this.transloco.translate(link.labelKey)).includes(query)),
       }))
       .filter((category) => category.links.length > 0);
+  }
+
+  private readonly filtered = computed(() => {
+    this.lang();
+    // While filtering, the link to the catalog of all components steps aside so only matches are listed.
+    const query = this.query();
+    return normalize(query).length === 0
+      ? this.componentNav
+      : this.filterNav(
+          this.componentNav.filter((category) => category.id !== 'overview'),
+          query,
+        );
+  });
+
+  /** While filtering, the link to the index of all blocks steps aside so only matches are listed. */
+  private readonly filteredBlocks = computed(() => {
+    this.lang();
+    const query = this.blockQuery();
+    if (normalize(query).length === 0) {
+      return this.blocks;
+    }
+    return this.filterNav(
+      this.blocks.filter((category) => category.id !== 'overview'),
+      query,
+    );
   });
 
   readonly visible = computed(() => {
@@ -425,7 +602,7 @@ export class DocsSidebarComponent {
       case 'templates':
         return this.templates;
       case 'blocks':
-        return this.blocks;
+        return this.filteredBlocks();
       default:
         return this.filtered();
     }
@@ -433,10 +610,13 @@ export class DocsSidebarComponent {
 
   readonly resultsMessage = computed(() => {
     this.lang();
-    if (this.section() !== 'components' || this.query().trim().length === 0) {
+    const section = this.section();
+    const query = section === 'components' ? this.query() : section === 'blocks' ? this.blockQuery() : '';
+    if (query.trim().length === 0) {
       return '';
     }
-    const count = this.filtered().reduce((total, category) => total + category.links.length, 0);
+    const list = section === 'blocks' ? this.filteredBlocks() : this.filtered();
+    const count = list.reduce((total, category) => total + category.links.length, 0);
     return this.transloco.translate('docs.filterResults', { count });
   });
 }

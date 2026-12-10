@@ -1,13 +1,16 @@
+import { NgOptimizedImage } from '@angular/common';
 import { Component, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { ComponentSummary } from '../../docs/catalog/types';
-import { ComponentThumbComponent } from '../component-thumb/component-thumb.component';
 
-/** Grid of component cards, each with a schematic drawing; a frame glides after the pointer or focus. */
+/**
+ * Grid of component cards, each with a picture of the component's preview; a frame glides after the
+ * pointer or focus. The pictures come from scripts/component-previews.mjs, one per color scheme.
+ */
 @Component({
   selector: 'app-component-grid',
-  imports: [RouterLink, TranslocoPipe, ComponentThumbComponent],
+  imports: [NgOptimizedImage, RouterLink, TranslocoPipe],
   template: `
     <ul class="grid" (pointerleave)="hover.set(null)" (focusout)="hover.set(null)">
       @if (hover(); as box) {
@@ -19,10 +22,15 @@ import { ComponentThumbComponent } from '../component-thumb/component-thumb.comp
           [style.height.px]="box.h"
         ></li>
       }
-      @for (item of items(); track item.slug) {
+      @for (item of items(); track item.slug; let index = $index) {
+        @let priority = index < priorityCount();
         <li (pointerenter)="track($event)" (focusin)="track($event)">
           <a class="card" [routerLink]="['/components', item.slug]">
-            <app-component-thumb [slug]="item.slug" />
+            <!-- The name says what it is, so the picture is decorative. -->
+            <span class="card__thumb">
+              <img class="card__image card__image--light" [ngSrc]="preview(item.slug, 'light')" width="960" height="600" [priority]="priority" alt="" />
+              <img class="card__image card__image--dark" [ngSrc]="preview(item.slug, 'dark')" width="960" height="600" [priority]="priority" alt="" />
+            </span>
             <span class="card__body">
               <span class="card__name">{{ item.name }}</span>
               <span class="card__text">{{ item.descriptionKey | transloco }}</span>
@@ -35,7 +43,8 @@ import { ComponentThumbComponent } from '../component-thumb/component-thumb.comp
   styles: `
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+      /* As many columns as fit, five at most. */
+      grid-template-columns: repeat(auto-fill, minmax(max(15rem, 20%), 1fr));
       margin: 0;
       padding: 0 1px 1px 0;
       list-style: none;
@@ -100,6 +109,33 @@ import { ComponentThumbComponent } from '../component-thumb/component-thumb.comp
       outline-offset: -2px;
     }
 
+    /* The picture fills the frame: it is the preview alone, taken at 16:10. */
+    .card__thumb {
+      display: block;
+      overflow: hidden;
+      aspect-ratio: 16 / 10;
+      border: 1px solid var(--site-line);
+      border-radius: 3px;
+      background: var(--site-card);
+    }
+
+    .card__image {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* The picture of the scheme in use. */
+    .card__image--dark,
+    :host-context(.dark) .card__image--light {
+      display: none;
+    }
+
+    :host-context(.dark) .card__image--dark {
+      display: block;
+    }
+
     .card__body {
       display: grid;
       gap: 0.3rem;
@@ -127,6 +163,12 @@ import { ComponentThumbComponent } from '../component-thumb/component-thumb.comp
 })
 export class ComponentGridComponent {
   readonly items = input.required<readonly ComponentSummary[]>();
+  /** How many of the first pictures load first, for the cards in view when the page opens. */
+  readonly priorityCount = input(0);
+
+  protected preview(slug: string, scheme: 'light' | 'dark'): string {
+    return `/images/components/${slug}-${scheme}.jpg`;
+  }
 
   /** Box of the card under the pointer or focus, relative to the grid; null hides the frame. */
   protected readonly hover = signal<{ x: number; y: number; w: number; h: number } | null>(null);

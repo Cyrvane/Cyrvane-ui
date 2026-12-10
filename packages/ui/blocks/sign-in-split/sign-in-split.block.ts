@@ -39,7 +39,7 @@ function wait(ms: number): Promise<void> {
   ],
   host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
   template: `
-    <div class="grid lg:grid-cols-2">
+    <div class="grid flex-1 lg:grid-cols-2">
       <aside
         class="flex flex-col justify-between gap-10 bg-primary p-8 text-primary-foreground sm:p-10"
         aria-label="About Northwind"

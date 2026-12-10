@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { type ActivatedRouteSnapshot, RedirectCommand, Router, type Routes } from '@angular/router';
 import { ComponentTexts } from './core/i18n/transloco-loader';
 import { GUIDE_SLUGS } from './docs/guides';
-import { isBlockSlug } from './docs/blocks/block-nav';
+import { isBlockPage, isBlockSlug } from './docs/blocks/block-nav';
 import { COMPONENT_CATEGORY_IDS, SHOW_BLOCKS, SHOW_TEMPLATES, TEMPLATE_SLUGS } from './docs/sections';
 
 /** A block alone, without the site around it: the page the preview iframe loads. */
@@ -34,7 +34,7 @@ const BLOCK_ROUTES: Routes = [
   },
   {
     path: 'blocks/:slug',
-    canMatch: [(route: unknown, segments: { path: string }[]) => isBlockSlug(segments[1]?.path)],
+    canMatch: [(route: unknown, segments: { path: string }[]) => isBlockPage(segments[1]?.path)],
     loadComponent: () => import('./pages/blocks/block.page').then((m) => m.BlockPage),
   },
 ];
@@ -44,19 +44,26 @@ export const routes: Routes = [
     path: '',
     loadComponent: () => import('./pages/home/home.page').then((m) => m.HomePage),
   },
-  {
-    path: 'components',
-    pathMatch: 'full',
-    loadComponent: () => import('./pages/docs/catalog.page').then((m) => m.CatalogPage),
-  },
-  {
-    path: 'categories/:id',
-    canMatch: [
-      (route: unknown, segments: { path: string }[]) => COMPONENT_CATEGORY_IDS.includes(segments[1]?.path ?? ''),
-    ],
-    loadComponent: () => import('./pages/docs/category.page').then((m) => m.CategoryPage),
-  },
   ...(SHOW_BLOCKS ? BLOCK_VIEW_ROUTES : []),
+  {
+    // The preview of a component alone, without the site around it: the pictures of the component
+    // cards are taken from it. Its texts load before it shows, as on the page of the component.
+    path: 'components/view/:slug',
+    resolve: {
+      texts: async (route: ActivatedRouteSnapshot) => {
+        const router = inject(Router);
+        const texts = inject(ComponentTexts);
+        const { COMPONENT_SLUGS } = await import('./docs/docs-nav');
+        const slug = route.paramMap.get('slug') ?? '';
+        if (!COMPONENT_SLUGS.includes(slug)) {
+          return new RedirectCommand(router.parseUrl('/components'));
+        }
+        await texts.load(slug);
+        return true;
+      },
+    },
+    loadComponent: () => import('./pages/docs/component-view.page').then((m) => m.ComponentViewPage),
+  },
   {
     path: '',
     loadComponent: () => import('./pages/docs/docs-shell.page').then((m) => m.DocsShellPage),
@@ -74,6 +81,18 @@ export const routes: Routes = [
         path: 'guides/:slug',
         canMatch: [(route: unknown, segments: { path: string }[]) => GUIDE_SLUGS.includes(segments[1]?.path ?? '')],
         loadComponent: () => import('./pages/docs/guide.page').then((m) => m.GuidePage),
+      },
+      {
+        path: 'components',
+        pathMatch: 'full',
+        loadComponent: () => import('./pages/docs/catalog.page').then((m) => m.CatalogPage),
+      },
+      {
+        path: 'categories/:id',
+        canMatch: [
+          (route: unknown, segments: { path: string }[]) => COMPONENT_CATEGORY_IDS.includes(segments[1]?.path ?? ''),
+        ],
+        loadComponent: () => import('./pages/docs/category.page').then((m) => m.CategoryPage),
       },
       ...(SHOW_BLOCKS ? BLOCK_ROUTES : []),
       ...(SHOW_TEMPLATES ? TEMPLATE_ROUTES : []),

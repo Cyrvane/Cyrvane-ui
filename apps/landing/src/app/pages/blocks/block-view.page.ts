@@ -32,7 +32,7 @@ const LANG_KEY = 'cyrvane-lang';
   selector: 'app-block-view-page',
   imports: [NgComponentOutlet, TranslocoPipe],
   template: `
-    <main #main class="view" (click)="stayOnPage($event)" (auxclick)="stayOnPage($event)">
+    <main #main class="view" [class.view--page]="standalone()" (click)="stayOnPage($event)" (auxclick)="stayOnPage($event)">
       <h1 class="sr-only">{{ 'blocks.items.' + slug() + '.name' | transloco }}</h1>
       @if (block(); as component) {
         <ng-container *ngComponentOutlet="component" />
@@ -47,6 +47,32 @@ const LANG_KEY = 'cyrvane-lang';
     .view {
       display: flow-root;
     }
+
+    /*
+     * Opened on its own, the block fills the screen and its content sits in the middle. Not inside
+     * the preview frame: that frame takes the height of the block, so a full-screen block would
+     * keep it from ever getting shorter.
+     */
+    .view--page {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+    }
+
+    /* A page has no frame: the block loses the border and corners it has in the preview. */
+    /* The block is created at run time, outside the scope of these styles, so they reach it with ::ng-deep. */
+    :host ::ng-deep .view--page > :not(h1) {
+      display: flex;
+      flex: 1 0 auto;
+      flex-direction: column;
+      border-width: 0;
+      border-radius: 0;
+    }
+
+    /* A block with one piece (a card) sits in the middle; one with a toolbar and a canvas starts at the top. */
+    :host ::ng-deep .view--page > :not(h1) > :only-child {
+      margin-block: auto;
+    }
   `,
 })
 export class BlockViewPage {
@@ -60,6 +86,8 @@ export class BlockViewPage {
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
   protected readonly block = signal<Type<unknown> | null>(null);
+  /** Whether the page is open on its own rather than inside the preview frame of the block page. */
+  protected readonly standalone = signal(false);
 
   /**
    * The links of a block point to the pages of a real app (/sign-up, /forgot-password…). In the
@@ -88,6 +116,7 @@ export class BlockViewPage {
       if (view == null) {
         return;
       }
+      this.standalone.set(view.parent === view);
       // The page that frames the block sizes the frame to it.
       const observer = new ResizeObserver(() => this.reportHeight());
       observer.observe(this.main().nativeElement);
