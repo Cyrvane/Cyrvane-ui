@@ -5,6 +5,7 @@ import { CyrButtonComponent } from '@cyrvane/ui';
 import { COMPONENT_INDEX } from '../../docs/component-index';
 import { DOCS_NAV } from '../../docs/docs-nav';
 import { A11yShowcaseComponent } from './a11y-showcase.component';
+import { BrandGridComponent } from '../../shared/brand-grid/brand-grid.component';
 import { SiteHeaderComponent } from '../../shared/site-header/site-header.component';
 
 interface HomeStat {
@@ -23,7 +24,7 @@ interface HomeArea {
 
 @Component({
   selector: 'app-home-page',
-  imports: [RouterLink, TranslocoPipe, SiteHeaderComponent, CyrButtonComponent, A11yShowcaseComponent],
+  imports: [RouterLink, TranslocoPipe, SiteHeaderComponent, CyrButtonComponent, A11yShowcaseComponent, BrandGridComponent],
   templateUrl: './home.page.html',
   styleUrl: './home.page.css',
 })
