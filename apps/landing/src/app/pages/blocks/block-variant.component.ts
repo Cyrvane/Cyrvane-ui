@@ -279,7 +279,11 @@ export class BlockVariantComponent {
 
   protected readonly entry = computed(() => BLOCKS[this.slug()]);
   protected readonly viewPath = computed(() => `/blocks/view/${this.slug()}`);
-  protected readonly frameUrl = computed(() => this.sanitizer.bypassSecurityTrustResourceUrl(this.viewPath()));
+  /**
+   * Only in the browser: an address in the server page would load the frame once, and hydration, which sets the
+   * same address again, would load it a second time and cancel the modules of the first load half way.
+   */
+  protected readonly frameUrl = computed(() => (this.browser ? this.sanitizer.bypassSecurityTrustResourceUrl(this.viewPath()) : null));
   protected readonly frameWidth = computed(() => WIDTHS[this.width()] ?? WIDTHS.desktop);
   protected readonly command = computed(() => `npx @cyrvane/ui add ${this.slug()}`);
   protected readonly dependencies = computed(() =>
