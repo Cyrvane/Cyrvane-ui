@@ -15,7 +15,7 @@ import { SiteHeaderComponent } from '../../shared/site-header/site-header.compon
     <app-site-header [solid]="true" />
     <div class="shell">
       <app-docs-sidebar class="shell__sidebar" />
-      <div class="shell__content">
+      <main class="shell__content">
         <label class="mobile-nav">
           <span>{{ 'nav.docs' | transloco }}</span>
           <select [value]="router.url" (change)="go($event)">
@@ -29,7 +29,7 @@ import { SiteHeaderComponent } from '../../shared/site-header/site-header.compon
           </select>
         </label>
         <router-outlet />
-      </div>
+      </main>
     </div>
   `,
   styles: `
