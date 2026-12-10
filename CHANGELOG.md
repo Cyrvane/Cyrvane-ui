@@ -6,10 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
 ### Added
 
 - Video component (`cyr-video`): a player with its own controls for the timeline, volume, picture in picture, theater mode and full screen, a settings menu for ambient mode (bias lighting), playback speed and captions, and 360° videos, all usable with the keyboard.
 - 360° images in `cyr-image` with `projection="equirectangular"`, inline and in the full-screen view.
+- Controlled mode (`controlled`) in `cyr-checkbox`, `cyr-toggle-switch` and `cyr-radio-group`: a change only emits `onChange`, and the value follows what the consumer passes in, so a handler can decline it.
+- `onChange` output in `cyr-radio-group`, with `RadioGroupChangeEvent`.
+
+### Changed
+
+- The package's `homepage` points to the documentation site, https://ui.cyrvane.com.
+
+### Fixed
+
+- `cyr-checkbox`: after a click on an indeterminate checkbox, the native input's `checked` property could disagree with the drawn state and with `aria-checked`.
 
 ## [0.1.0] - 2026-12-09
 
@@ -23,5 +35,6 @@ First public version.
 - CLI (`init`, `add`, `list`) to copy components into a project.
 - MCP server and `llms.txt` with the documentation for AI assistants.
 
-[Unreleased]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Cyrvane/Cyrvane-ui/releases/tag/v0.1.0

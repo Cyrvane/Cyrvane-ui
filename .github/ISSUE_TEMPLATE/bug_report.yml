@@ -29,7 +29,7 @@ body:
     id: versions
     attributes:
       label: Versions
-      placeholder: "@cyrvane/ui 0.1.0, Angular 22.2, Chrome 140"
+      placeholder: "@cyrvane/ui 0.2.0, Angular 22.2, Chrome 140"
     validations:
       required: true
   - type: dropdown

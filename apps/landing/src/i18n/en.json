@@ -9696,7 +9696,7 @@
       "zero": {
         "title": "Before 1.0",
         "body": "The library is in 0.x while the API settles. In this stage a minor version (0.1 → 0.2) may include breaking changes, always listed in the [changelog](/guides/changelog). Version 1.0 will arrive once blocks and templates are complete and tested in real applications.",
-        "pin": "While in 0.x, pin the minor version in your `package.json` (for example `~0.1.0`) so an update never breaks your build unexpectedly."
+        "pin": "While in 0.x, pin the minor version in your `package.json` (for example `~0.2.0`) so an update never breaks your build unexpectedly."
       },
       "compatibility": {
         "title": "Angular compatibility",
@@ -9736,6 +9736,7 @@
       "releases": {
         "title": "Versions",
         "body": "Latest versions:",
+        "v020": "0.2.0: video component, 360° images, and a controlled mode for the checkbox, the toggle switch and the radio group.",
         "v010": "0.1.0: first public version, with the full component catalog, the CLI, the MCP server and `llms.txt`."
       }
     }

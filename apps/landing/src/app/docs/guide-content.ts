@@ -512,7 +512,7 @@ const versioning: readonly GuideSection[] = [
 const changelog: readonly GuideSection[] = [
   { id: 'where', blocks: [text('body'), list('file', 'releases')] },
   { id: 'format', blocks: [text('body'), list('added', 'changed', 'fixed', 'removed', 'security')] },
-  { id: 'releases', blocks: [text('body'), list('v010')] },
+  { id: 'releases', blocks: [text('body'), list('v020', 'v010')] },
 ];
 
 export const GUIDE_CONTENT: Readonly<Record<string, readonly GuideSection[]>> = {

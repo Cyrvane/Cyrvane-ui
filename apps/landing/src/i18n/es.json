@@ -9696,7 +9696,7 @@
       "zero": {
         "title": "Antes de la 1.0",
         "body": "La librería está en 0.x mientras la API se estabiliza. En esta etapa una versión menor (0.1 → 0.2) puede incluir cambios que rompen, siempre detallados en el [changelog](/guides/changelog). La versión 1.0 llegará cuando los bloques y las plantillas estén completos y probados en aplicaciones reales.",
-        "pin": "Mientras esté en 0.x, fije la versión menor en su `package.json` (por ejemplo `~0.1.0`) para que una actualización no rompa su build de forma inesperada."
+        "pin": "Mientras esté en 0.x, fije la versión menor en su `package.json` (por ejemplo `~0.2.0`) para que una actualización no rompa su build de forma inesperada."
       },
       "compatibility": {
         "title": "Compatibilidad con Angular",
@@ -9736,6 +9736,7 @@
       "releases": {
         "title": "Versiones",
         "body": "Últimas versiones:",
+        "v020": "0.2.0: componente de video, imágenes 360° y un modo controlado para el checkbox, el toggle switch y el grupo de radios.",
         "v010": "0.1.0: primera versión pública, con el catálogo completo de componentes, el CLI, el servidor MCP y `llms.txt`."
       }
     }

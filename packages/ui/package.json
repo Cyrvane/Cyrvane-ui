@@ -1,6 +1,6 @@
 {
   "name": "@cyrvane/ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Next-gen Angular components, free and open source forever. Built on signals and Tailwind CSS; install it whole, or add components one by one with its CLI.",
   "keywords": [
     "angular",
@@ -16,7 +16,7 @@
   ],
   "license": "MIT",
   "author": "Cyrvane",
-  "homepage": "https://github.com/Cyrvane/Cyrvane-ui#readme",
+  "homepage": "https://ui.cyrvane.com",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Cyrvane/Cyrvane-ui.git",
