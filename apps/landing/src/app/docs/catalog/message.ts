@@ -16,6 +16,7 @@ export const DOC: ComponentDoc = {
     { name: 'icon', type: `string | undefined`, defaultValue: `undefined`, descriptionKey: 'components.message.api.icon' },
     { name: 'closable', type: `boolean`, defaultValue: `false`, descriptionKey: 'components.message.api.closable' },
     { name: 'closeAriaLabel', type: `string | undefined`, defaultValue: `undefined`, descriptionKey: 'components.message.api.closeAriaLabel' },
+    { name: 'animate', type: `boolean`, defaultValue: `true`, descriptionKey: 'components.message.api.animate' },
     { name: 'life', type: `number | undefined`, defaultValue: `undefined`, descriptionKey: 'components.message.api.life' },
   ],
   emitters: [

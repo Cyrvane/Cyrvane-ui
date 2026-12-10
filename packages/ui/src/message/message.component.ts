@@ -47,7 +47,11 @@ const sizeClass: Record<CyrMessageSize, string> = {
   imports: [CyrBuiltinIconComponent],
   template: `
     @if (visible()) {
-      <div class="cyr-message-motion" animate.enter="cyr-message-enter" animate.leave="cyr-message-leave">
+      <div
+        class="cyr-message-motion"
+        [animate.enter]="animate() ? 'cyr-message-enter' : ''"
+        [animate.leave]="animate() ? 'cyr-message-leave' : ''"
+      >
       <div class="min-h-0 overflow-hidden">
       <div [class]="classes()" [attr.role]="role()">
         @if (resolvedIcon(); as name) {
@@ -86,6 +90,8 @@ export class CyrMessageComponent {
   readonly icon = input<string | undefined>(undefined);
   readonly closable = input(false, { transform: booleanAttribute });
   readonly closeAriaLabel = input<string | undefined>(undefined);
+  /** Plays the entrance and exit animations. False shows and hides the message at once, as for a notice that is part of the page. */
+  readonly animate = input(true, { transform: booleanAttribute });
   /** Milliseconds after which the message closes by itself. */
   readonly life = input<number | undefined, unknown>(undefined, {
     transform: (value: unknown) => (value === undefined || value === null || value === '' ? undefined : numberAttribute(value)),
