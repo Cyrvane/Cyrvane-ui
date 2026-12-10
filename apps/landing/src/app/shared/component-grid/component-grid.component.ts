@@ -67,6 +67,11 @@ import type { ComponentSummary } from '../../docs/catalog/types';
       transition: background-color 0.2s;
     }
 
+    /* As the areas of the home: the card under the pointer darkens a little. */
+    .card:hover {
+      background: color-mix(in oklab, var(--site-card) 70%, var(--site-paper));
+    }
+
     .grid > li {
       position: relative;
       transition: border-color 0.2s;

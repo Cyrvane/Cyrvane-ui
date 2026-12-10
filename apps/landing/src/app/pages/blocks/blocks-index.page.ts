@@ -290,6 +290,12 @@ interface Box {
       padding: 0.75rem 0.75rem 1.1rem;
       text-decoration: none;
       background: var(--site-card);
+      transition: background-color 0.2s;
+    }
+
+    /* As the areas of the home: the card under the pointer darkens a little. */
+    .card:hover {
+      background: color-mix(in oklab, var(--site-card) 70%, var(--site-paper));
     }
 
     .card:focus-visible {
