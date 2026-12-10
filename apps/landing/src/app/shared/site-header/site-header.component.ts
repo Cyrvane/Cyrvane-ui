@@ -234,6 +234,19 @@ interface SurfaceOption {
             </div>
           }
         </div>
+        <!-- Lucide has no brand marks, so these two are drawn here. -->
+        <a class="external" [href]="githubUrl" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.15c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"
+            />
+          </svg>
+        </a>
+        <a class="external" [href]="npmUrl" aria-label="npm">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 3h18v18H3V3Zm3 3v12h6V9h3v9h3V6H6Z" />
+          </svg>
+        </a>
         <!--
         <a routerLink="/installation">
           <cyr-button size="sm">{{ 'nav.getStarted' | transloco }}</cyr-button> //
@@ -331,6 +344,37 @@ interface SurfaceOption {
 
     .actions a {
       text-decoration: none;
+    }
+
+    /* Links to the repository and the package, styled like the search and theme triggers. */
+    .external {
+      display: none;
+      place-items: center;
+      width: 2.1rem;
+      height: 2.1rem;
+      border-radius: 0.5rem;
+      color: var(--site-muted);
+    }
+
+    .external svg {
+      width: 1.15rem;
+      height: 1.15rem;
+      fill: currentColor;
+    }
+
+    .external:hover {
+      color: var(--site-ink);
+    }
+
+    .external:focus-visible {
+      outline: 2px solid var(--site-ink);
+      outline-offset: 2px;
+    }
+
+    @media (min-width: 640px) {
+      .external {
+        display: inline-grid;
+      }
     }
 
     .scheme {
@@ -757,6 +801,8 @@ interface SurfaceOption {
 })
 export class SiteHeaderComponent {
   readonly solid = input(false);
+  protected readonly githubUrl = 'https://github.com/Cyrvane/Cyrvane-ui';
+  protected readonly npmUrl = 'https://www.npmjs.com/package/@cyrvane/ui';
   readonly styleOptions = cyrStyles;
   /** Box of the style cell under the pointer or focus; null hides the gliding frame. */
   readonly styleHover = signal<{ x: number; y: number; w: number; h: number } | null>(null);

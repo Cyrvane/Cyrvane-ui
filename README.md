@@ -1,5 +1,7 @@
 # Cyrvane UI
 
+[![NPM package](https://img.shields.io/npm/v/@cyrvane/ui?label=NPM%20package&logo=npm)](https://www.npmjs.com/package/@cyrvane/ui)
+
 Next-gen Angular components. Free and open source, forever.
 
 Built on signals and Tailwind CSS. Install the whole package, or copy only the components you need into your project with the CLI. Every component is standalone, follows WCAG AA and works with the keyboard and screen readers.
