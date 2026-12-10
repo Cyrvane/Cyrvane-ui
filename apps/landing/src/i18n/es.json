@@ -1617,7 +1617,11 @@
         },
         "indeterminate": {
           "title": "Indeterminado",
-          "description": "indeterminate muestra un estado mixto, normalmente en un checkbox padre cuando solo algunos hijos están marcados. Los lectores de pantalla lo anuncian como aria-checked=\"mixed\"."
+          "description": "indeterminate muestra un estado mixto, normalmente en un checkbox padre cuando solo algunos hijos están marcados. Los lectores de pantalla lo anuncian como aria-checked=\"mixed\". El padre usa controlled, así que su estado siempre sale de los hijos."
+        },
+        "controlled": {
+          "title": "Controlado",
+          "description": "Con controlled, un clic solo emite onChange con el valor siguiente y el checkbox muestra el valor que recibe. El manejador puede aceptar el cambio o rechazarlo, como esta lista que se detiene en dos intereses."
         },
         "template": {
           "title": "Template",
@@ -1635,6 +1639,7 @@
         "trueValue": "Valor que se escribe en el modelo al marcar en modo binario.",
         "falseValue": "Valor que se escribe en el modelo al desmarcar en modo binario.",
         "indeterminate": "Muestra el estado mixto. Se limpia cuando el usuario cambia el checkbox.",
+        "controlled": "Modo controlado: un clic solo emite onChange con el valor siguiente, y value e indeterminate cambian únicamente cuando usted los pasa. Se ignora dentro de cyr-checkbox-group.",
         "inputClass": "Clases adicionales para la caja visual.",
         "formControl": "FormControl que se mantiene sincronizado con el valor.",
         "orientation": "De cyr-checkbox-group: vertical muestra una casilla por línea; horizontal las pone una al lado de la otra y pasan a la línea siguiente cuando no entran."

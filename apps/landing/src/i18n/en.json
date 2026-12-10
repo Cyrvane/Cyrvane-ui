@@ -1617,7 +1617,11 @@
         },
         "indeterminate": {
           "title": "Indeterminate",
-          "description": "indeterminate shows a mixed state, typically on a parent checkbox when only some children are checked. Screen readers announce it as aria-checked=\"mixed\"."
+          "description": "indeterminate shows a mixed state, typically on a parent checkbox when only some children are checked. Screen readers announce it as aria-checked=\"mixed\". The parent uses controlled, so its state always comes from the children."
+        },
+        "controlled": {
+          "title": "Controlled",
+          "description": "With controlled, a click only emits onChange with the next value, and the checkbox shows the value it is given. The handler can accept the change or reject it, like this list that stops at two interests."
         },
         "template": {
           "title": "Template",
@@ -1635,6 +1639,7 @@
         "trueValue": "Value written to the model when checked in binary mode.",
         "falseValue": "Value written to the model when unchecked in binary mode.",
         "indeterminate": "Shows the mixed state. It is cleared when the user toggles the checkbox.",
+        "controlled": "Controlled mode: a click only emits onChange with the next value, and value and indeterminate change only when you pass them. Ignored inside cyr-checkbox-group.",
         "inputClass": "Extra classes for the visual box.",
         "formControl": "FormControl kept in sync with the value.",
         "orientation": "Of cyr-checkbox-group: vertical shows one checkbox per line; horizontal puts them side by side, wrapping when they do not fit."

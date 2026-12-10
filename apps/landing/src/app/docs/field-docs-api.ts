@@ -863,6 +863,7 @@ export const checkboxApi: ComponentApiProp[] = [
   { name: 'trueValue', type: 'unknown', defaultValue: 'true', descriptionKey: 'components.checkbox.api.trueValue' },
   { name: 'falseValue', type: 'unknown', defaultValue: 'false', descriptionKey: 'components.checkbox.api.falseValue' },
   { name: 'indeterminate', type: 'boolean', defaultValue: 'false', descriptionKey: 'components.checkbox.api.indeterminate' },
+  { name: 'controlled', type: 'boolean', defaultValue: 'false', descriptionKey: 'components.checkbox.api.controlled' },
   { name: 'orientation', type: `'vertical' | 'horizontal'`, defaultValue: `'vertical'`, descriptionKey: 'components.checkbox.api.orientation' },
   sharedLabel,
   sharedHelpText,

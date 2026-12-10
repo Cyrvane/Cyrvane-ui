@@ -1262,6 +1262,7 @@ interface CascadeDemoOption {
                 <div class="flex flex-col gap-3">
                   <cyr-checkbox
                     label="All channels"
+                    controlled
                     [value]="allChannels()"
                     [indeterminate]="someChannels()"
                     (onChange)="toggleAllChannels($event.checked)"
@@ -1272,6 +1273,21 @@ interface CascadeDemoOption {
                     }
                   </div>
                 </div>
+              }
+              @case ('controlled') {
+                <fieldset class="flex flex-col gap-3">
+                  <legend class="mb-3 text-sm font-medium">Pick up to two interests</legend>
+                  @for (interest of interests; track interest) {
+                    <cyr-checkbox
+                      controlled
+                      [binary]="false"
+                      [value]="pickedInterests()"
+                      [inputValue]="interest"
+                      [label]="interest"
+                      (onChange)="pickInterests($event.checked)"
+                    />
+                  }
+                </fieldset>
               }
               @case ('size') {
                 <div class="flex flex-wrap items-center gap-4">
@@ -6952,6 +6968,14 @@ export class ComponentDemoComponent {
 
   toggleAllChannels(checked: boolean): void {
     this.selectedChannels.set(checked ? [...this.channels] : []);
+  }
+  readonly interests = ['Design', 'Code', 'Writing', 'Music'];
+  readonly pickedInterests = signal<string[]>(['Design']);
+  
+  pickInterests(next: string[]): void {
+    if (next.length <= 2) {
+      this.pickedInterests.set(next);
+    }
   }
   readonly dialogOpen = signal(false);
   readonly pdfEngine = new SamplePdfEngine();

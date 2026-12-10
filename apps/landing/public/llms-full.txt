@@ -1720,6 +1720,7 @@ import { CyrCheckboxComponent, CyrCheckboxGroupComponent } from '@cyrvane/ui';
 | `trueValue` | `unknown` | true | Value written to the model when checked in binary mode. |
 | `falseValue` | `unknown` | false | Value written to the model when unchecked in binary mode. |
 | `indeterminate` | `boolean` | false | Shows the mixed state. It is cleared when the user toggles the checkbox. |
+| `controlled` | `boolean` | false | Controlled mode: a click only emits onChange with the next value, and value and indeterminate change only when you pass them. Ignored inside cyr-checkbox-group. |
 | `orientation` | `'vertical' \| 'horizontal'` | 'vertical' | Of cyr-checkbox-group: vertical shows one checkbox per line; horizontal puts them side by side, wrapping when they do not fit. |
 | `label` | `string` | '' | Visible label. |
 | `helpText` | `string` | '' | Advisory text shown below the control using a small element. |
@@ -1783,7 +1784,8 @@ Full code with get_example.
 - `group`: Group. cyr-checkbox-group holds the value of its checkboxes: the list of the inputValue of the checked ones. It gives them a label, help and error texts, and orientation horizontal puts them side by side.
 - `dynamic`: Dynamic. The checkboxes of a group can be generated from a list with @for, binding inputValue and label to each item.
 - `group-required`: Group with validation. The group works with Angular forms: with Validators.required or required at least one checkbox has to be checked, and the error shows below the group once one of them was touched.
-- `indeterminate`: Indeterminate. indeterminate shows a mixed state, typically on a parent checkbox when only some children are checked. Screen readers announce it as aria-checked="mixed".
+- `indeterminate`: Indeterminate. indeterminate shows a mixed state, typically on a parent checkbox when only some children are checked. Screen readers announce it as aria-checked="mixed". The parent uses controlled, so its state always comes from the children.
+- `controlled`: Controlled. With controlled, a click only emits onChange with the next value, and the checkbox shows the value it is given. The handler can accept the change or reject it, like this list that stops at two interests.
 - `size`: Size. Provides small and large sizes as alternatives to the standard.
 - `filled`: Filled. Set the variant property to filled for higher visual emphasis than the default outlined style.
 - `invalid`: Invalid. The invalid state is applied using the invalid property to indicate failed validation, which can be integrated with Angular Forms. invalidText shows a fixed error message below the control while it is invalid.

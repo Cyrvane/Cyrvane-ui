@@ -4,8 +4,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   PLATFORM_ID,
   TemplateRef,
+  afterNextRender,
+  afterRenderEffect,
   booleanAttribute,
   computed,
   contentChild,
@@ -144,6 +147,11 @@ export class CyrCheckboxComponent<TValue = boolean>
   readonly checkboxIcon = input<string | undefined>(undefined);
   readonly required = input(false, { transform: booleanAttribute });
   readonly invalid = input(false, { transform: booleanAttribute });
+  /**
+   * Controlled mode: a click only emits onChange with the next value; value and indeterminate
+   * change when the consumer passes them in. Ignored inside a group, which holds the value.
+   */
+  readonly controlled = input(false, { transform: booleanAttribute });
   /** Group around the checkbox: it holds the value, the name, the state and the required check. */
   private readonly group = inject<CyrCheckboxGroupComponent<unknown>>(CyrCheckboxGroupComponent, { optional: true });
   private readonly formField = injectCyrFormField();
@@ -200,6 +208,7 @@ export class CyrCheckboxComponent<TValue = boolean>
 
   private readonly inputElement = viewChild<ElementRef<HTMLInputElement>>('inputEl');
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly injector = inject(Injector);
   private readonly formDisabled = signal(false);
   private readonly generatedId = `cyr-checkbox-${++checkboxSequence}`;
 
@@ -326,25 +335,16 @@ export class CyrCheckboxComponent<TValue = boolean>
   });
 
   constructor() {
-    effect(() => {
-      const ref = this.inputElement();
-      const ind = this.indeterminate();
-      if (ref !== undefined) {
-        ref.nativeElement.indeterminate = ind;
-      }
-    });
+    // Keeps the native input's checked and indeterminate properties in step with the state.
+    afterRenderEffect(() => this.syncNativeInput());
   }
 
   ngAfterViewInit(): void {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
-    const ref = this.inputElement();
-    if (ref !== undefined) {
-      ref.nativeElement.indeterminate = this.indeterminate();
-      if (this.autofocus()) {
-        ref.nativeElement.focus();
-      }
+    if (this.autofocus()) {
+      this.inputElement()?.nativeElement.focus();
     }
   }
 
@@ -361,22 +361,28 @@ export class CyrCheckboxComponent<TValue = boolean>
     if (!(target instanceof HTMLInputElement)) {
       throw new Error('cyr-checkbox esperaba un HTMLInputElement.');
     }
+    // The browser has already flipped the input. The state may end up the same as before (the
+    // consumer can keep or reset the value), and then no binding writes the input back, so it is
+    // synced again once the view has rendered.
+    afterNextRender(() => this.syncNativeInput(), { injector: this.injector });
     if (this.isDisabled() || this.readonly()) {
-      target.checked = this.isChecked();
+      this.syncNativeInput();
       return;
     }
 
-    if (this.indeterminate()) {
-      this.indeterminate.set(false);
-    }
-
     if (this.group) {
+      this.indeterminate.set(false);
       this.group.toggle(this.inputValue());
       this.onChange.emit({ checked: this.isChecked() as TValue, originalEvent: event });
       return;
     }
 
     const nextModel = this.computeNextValue();
+    if (this.controlled()) {
+      this.onChange.emit({ checked: nextModel, originalEvent: event });
+      return;
+    }
+    this.indeterminate.set(false);
     this.value.set(nextModel);
     this.cvaChange(nextModel);
     const ctrl = this.formControl();
@@ -427,6 +433,21 @@ export class CyrCheckboxComponent<TValue = boolean>
 
   setDisabledState(isDisabled: boolean): void {
     this.formDisabled.set(isDisabled);
+  }
+
+  private syncNativeInput(): void {
+    const input = this.inputElement()?.nativeElement;
+    if (input === undefined) {
+      return;
+    }
+    const checked = this.isChecked();
+    const indeterminate = this.indeterminate();
+    if (input.checked !== checked) {
+      input.checked = checked;
+    }
+    if (input.indeterminate !== indeterminate) {
+      input.indeterminate = indeterminate;
+    }
   }
 
   private computeNextValue(): TValue {
