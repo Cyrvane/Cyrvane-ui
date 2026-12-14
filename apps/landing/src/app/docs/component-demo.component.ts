@@ -4267,9 +4267,9 @@ interface CascadeDemoOption {
                     <cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
                       <cyr-sidebar ariaLabel="Workspace" [variant]="sidebarVariant()" [collapsible]="sidebarCollapsible()" [side]="sidebarSide()" [overlay]="sidebarOverlay()" [openOnHover]="sidebarHover()" [backdrop]="sidebarBackdrop()">
                         <cyr-sidebar-header>
-                          <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+                          <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
                             <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-                            <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+                            <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
                           </div>
                         </cyr-sidebar-header>
                         <cyr-sidebar-content>
@@ -4303,9 +4303,9 @@ interface CascadeDemoOption {
                   <cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
                     <cyr-sidebar ariaLabel="Workspace" [collapsed]="true">
                       <cyr-sidebar-header>
-                        <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+                        <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
                           <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-                          <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+                          <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
                         </div>
                       </cyr-sidebar-header>
                       <cyr-sidebar-content>
@@ -4338,9 +4338,9 @@ interface CascadeDemoOption {
                   <cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
                     <cyr-sidebar ariaLabel="Workspace" [collapsed]="true" openOnHover>
                       <cyr-sidebar-header>
-                        <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+                        <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
                           <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-                          <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+                          <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
                         </div>
                       </cyr-sidebar-header>
                       <cyr-sidebar-content>
@@ -4373,9 +4373,9 @@ interface CascadeDemoOption {
                   <cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
                     <cyr-sidebar ariaLabel="Workspace" overlay backdrop>
                       <cyr-sidebar-header>
-                        <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+                        <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
                           <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-                          <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+                          <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
                         </div>
                       </cyr-sidebar-header>
                       <cyr-sidebar-content>
@@ -4408,9 +4408,9 @@ interface CascadeDemoOption {
                   <cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
                     <cyr-sidebar ariaLabel="Workspace" collapsible="offcanvas">
                       <cyr-sidebar-header>
-                        <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+                        <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
                           <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-                          <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+                          <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
                         </div>
                       </cyr-sidebar-header>
                       <cyr-sidebar-content>
@@ -4443,9 +4443,9 @@ interface CascadeDemoOption {
                   <cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
                     <cyr-sidebar ariaLabel="Workspace" variant="floating">
                       <cyr-sidebar-header>
-                        <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+                        <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
                           <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-                          <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+                          <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
                         </div>
                       </cyr-sidebar-header>
                       <cyr-sidebar-content>
@@ -4478,9 +4478,9 @@ interface CascadeDemoOption {
                   <cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
                     <cyr-sidebar ariaLabel="Workspace" side="end">
                       <cyr-sidebar-header>
-                        <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+                        <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
                           <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-                          <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+                          <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
                         </div>
                       </cyr-sidebar-header>
                       <cyr-sidebar-content>
@@ -4513,9 +4513,9 @@ interface CascadeDemoOption {
                   <cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
                     <cyr-sidebar ariaLabel="Workspace" [mobileBreakpoint]="100000">
                       <cyr-sidebar-header>
-                        <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+                        <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
                           <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-                          <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+                          <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
                         </div>
                       </cyr-sidebar-header>
                       <cyr-sidebar-content>
@@ -4548,9 +4548,9 @@ interface CascadeDemoOption {
                   <cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
                     <cyr-sidebar ariaLabel="Workspace">
                       <cyr-sidebar-header>
-                        <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+                        <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
                           <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-                          <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+                          <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
                         </div>
                       </cyr-sidebar-header>
                       <cyr-sidebar-content>

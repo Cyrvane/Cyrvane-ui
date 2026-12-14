@@ -6,6 +6,13 @@ export {
   CyrSidebarHeaderComponent,
   CyrSidebarLayoutComponent,
   CyrSidebarNavComponent,
+  CyrSidebarNavIconDirective,
   CyrSidebarTriggerComponent,
 } from './sidebar.component';
-export type { CyrSidebarCollapsible, CyrSidebarItemClickEvent, CyrSidebarSide, CyrSidebarVariant } from './sidebar.component';
+export type {
+  CyrSidebarCollapsible,
+  CyrSidebarItemClickEvent,
+  CyrSidebarNavIconContext,
+  CyrSidebarSide,
+  CyrSidebarVariant,
+} from './sidebar.component';

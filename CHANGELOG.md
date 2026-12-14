@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `cyrSidebarNavIcon` template in `cyr-sidebar-nav`: draws the icon of each item, for example with an icon library, in place of the built-in icons.
+
+### Changed
+
+- `cyr-sidebar`: collapsing to icons no longer moves the icons. The labels, badges and group titles fade out in place, and the default `collapsedWidth` is now `calc(var(--spacing-ui-2) * 4 + 1rem)` (3rem at the default density), the width that keeps each icon where it is in the open sidebar.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

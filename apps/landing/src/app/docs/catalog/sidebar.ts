@@ -22,12 +22,15 @@ export const DOC: ComponentDoc = {
     { name: 'mobileOpen', type: `boolean`, defaultValue: `false`, descriptionKey: 'components.sidebar.api.mobileOpen' },
     { name: 'mobileBreakpoint', type: `number`, defaultValue: `768`, descriptionKey: 'components.sidebar.api.mobileBreakpoint' },
     { name: 'width', type: `string`, defaultValue: `'16rem'`, descriptionKey: 'components.sidebar.api.width' },
-    { name: 'collapsedWidth', type: `string`, defaultValue: `'3.5rem'`, descriptionKey: 'components.sidebar.api.collapsedWidth' },
+    { name: 'collapsedWidth', type: `string`, defaultValue: `'calc(var(--spacing-ui-2) * 4 + 1rem)'`, descriptionKey: 'components.sidebar.api.collapsedWidth' },
     { name: 'ariaLabel', type: `string | undefined`, defaultValue: `undefined`, descriptionKey: 'components.sidebar.api.ariaLabel' },
   ],
   emitters: [
     { name: 'collapsedChange', parameters: 'boolean', descriptionKey: 'components.sidebar.emitters.collapsedChange' },
     { name: 'mobileOpenChange', parameters: 'boolean', descriptionKey: 'components.sidebar.emitters.mobileOpenChange' },
+  ],
+  templates: [
+    { name: 'cyrSidebarNavIcon', type: 'CyrSidebarNavIconContext', descriptionKey: 'components.sidebar.templates.cyrSidebarNavIcon' },
   ],
   methods: [
     { name: 'toggle', parameters: '', descriptionKey: 'components.sidebar.methods.toggle' },
@@ -76,9 +79,9 @@ export const DOC: ComponentDoc = {
       usageHtml: `<cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
   <cyr-sidebar ariaLabel="Workspace">
     <cyr-sidebar-header>
-      <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+      <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
         <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-        <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+        <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
       </div>
     </cyr-sidebar-header>
     <cyr-sidebar-content>
@@ -122,9 +125,9 @@ export const DOC: ComponentDoc = {
   <cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
     <cyr-sidebar ariaLabel="Workspace" [variant]="sidebarVariant()" [collapsible]="sidebarCollapsible()" [side]="sidebarSide()" [overlay]="sidebarOverlay()" [openOnHover]="sidebarHover()" [backdrop]="sidebarBackdrop()">
       <cyr-sidebar-header>
-        <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+        <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
           <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-          <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+          <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
         </div>
       </cyr-sidebar-header>
       <cyr-sidebar-content>
@@ -160,9 +163,9 @@ export const DOC: ComponentDoc = {
       usageHtml: `<cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
   <cyr-sidebar ariaLabel="Workspace" [collapsed]="true">
     <cyr-sidebar-header>
-      <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+      <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
         <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-        <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+        <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
       </div>
     </cyr-sidebar-header>
     <cyr-sidebar-content>
@@ -197,9 +200,9 @@ export const DOC: ComponentDoc = {
       usageHtml: `<cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
   <cyr-sidebar ariaLabel="Workspace" [collapsed]="true" openOnHover>
     <cyr-sidebar-header>
-      <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+      <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
         <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-        <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+        <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
       </div>
     </cyr-sidebar-header>
     <cyr-sidebar-content>
@@ -234,9 +237,9 @@ export const DOC: ComponentDoc = {
       usageHtml: `<cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
   <cyr-sidebar ariaLabel="Workspace" overlay backdrop>
     <cyr-sidebar-header>
-      <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+      <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
         <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-        <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+        <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
       </div>
     </cyr-sidebar-header>
     <cyr-sidebar-content>
@@ -271,9 +274,9 @@ export const DOC: ComponentDoc = {
       usageHtml: `<cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
   <cyr-sidebar ariaLabel="Workspace" collapsible="offcanvas">
     <cyr-sidebar-header>
-      <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+      <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
         <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-        <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+        <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
       </div>
     </cyr-sidebar-header>
     <cyr-sidebar-content>
@@ -308,9 +311,9 @@ export const DOC: ComponentDoc = {
       usageHtml: `<cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
   <cyr-sidebar ariaLabel="Workspace" variant="floating">
     <cyr-sidebar-header>
-      <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+      <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
         <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-        <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+        <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
       </div>
     </cyr-sidebar-header>
     <cyr-sidebar-content>
@@ -345,9 +348,9 @@ export const DOC: ComponentDoc = {
       usageHtml: `<cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
   <cyr-sidebar ariaLabel="Workspace" side="end">
     <cyr-sidebar-header>
-      <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+      <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
         <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-        <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+        <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
       </div>
     </cyr-sidebar-header>
     <cyr-sidebar-content>
@@ -382,9 +385,9 @@ export const DOC: ComponentDoc = {
       usageHtml: `<cyr-sidebar-layout class="h-[30rem] w-full max-w-4xl overflow-hidden rounded-lg border border-border bg-background">
   <cyr-sidebar ariaLabel="Workspace" [mobileBreakpoint]="100000">
     <cyr-sidebar-header>
-      <div class="flex h-8 items-center gap-2 overflow-hidden px-1 text-sm font-semibold group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:px-0">
+      <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap text-sm font-semibold">
         <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground" aria-hidden="true">L</span>
-        <span class="truncate group-data-[collapsed]/sidebar:sr-only">Lumen Labs</span>
+        <span class="truncate transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0">Lumen Labs</span>
       </div>
     </cyr-sidebar-header>
     <cyr-sidebar-content>

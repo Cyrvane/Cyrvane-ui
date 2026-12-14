@@ -1,7 +1,9 @@
 import {
   Component,
+  Directive,
   ElementRef,
   PLATFORM_ID,
+  TemplateRef,
   booleanAttribute,
   computed,
   contentChild,
@@ -67,7 +69,7 @@ let sidebarSequence = 0;
         [style.width]="currentWidth()"
         [attr.inert]="hidden() ? '' : null"
       >
-        <div [class]="innerClasses()" [style.width]="innerWidth()">
+        <div [class]="innerClasses()">
           <ng-container *ngTemplateOutlet="body" />
         </div>
       </nav>
@@ -101,8 +103,11 @@ export class CyrSidebarComponent {
   readonly mobileBreakpoint = input(768, { transform: numberAttribute });
   /** Width when expanded, as a CSS length. */
   readonly width = input('16rem');
-  /** Width when collapsed to icons, as a CSS length. */
-  readonly collapsedWidth = input('3.5rem');
+  /**
+   * Width when collapsed to icons, as a CSS length. By default, the width that leaves each icon centered where it
+   * already is in the open sidebar, so the icons do not move while it collapses.
+   */
+  readonly collapsedWidth = input('calc(var(--spacing-ui-2) * 4 + 1rem)');
   /** When expanded, covers the content instead of pushing it; the content keeps the collapsed width. */
   readonly overlay = input(false, { transform: booleanAttribute });
   /** While collapsed to icons, expands over the content when the pointer or the focus enters it. */
@@ -136,9 +141,13 @@ export class CyrSidebarComponent {
 
   protected readonly label = computed(() => this.ariaLabel() ?? this.texts().common.navigation);
 
-  /** floating adds its margin around the panel, so the panel keeps the same width as the default variant. */
+  /**
+   * The width plus what surrounds the content: the border on the side of the page, or for floating its margin and
+   * the border all around. The content keeps the given width, so a collapsed sidebar keeps the icons centered and a
+   * 2rem logo or avatar fits without being cut.
+   */
   private outer(width: string): string {
-    return this.variant() === 'floating' ? `calc(${width} + 2 * var(--spacing-ui-2))` : width;
+    return this.variant() === 'floating' ? `calc(${width} + 2 * var(--spacing-ui-2) + 2px)` : `calc(${width} + 1px)`;
   }
 
   private readonly collapsedSpace = computed(() => {
@@ -155,8 +164,6 @@ export class CyrSidebarComponent {
   protected readonly currentWidth = computed(() => (this.open() ? this.outer(this.width()) : this.collapsedSpace()));
   /** Space taken in the layout. */
   protected readonly reservedWidth = computed(() => (this.floatsOver() ? this.collapsedSpace() : this.currentWidth()));
-  /** The inner panel keeps its width while the nav animates, so the text does not wrap. */
-  protected readonly innerWidth = computed(() => (this.iconOnly() ? null : this.width()));
 
   protected readonly navClasses = computed(() =>
     cn(
@@ -168,6 +175,7 @@ export class CyrSidebarComponent {
 
   protected readonly innerClasses = computed(() =>
     cn(
+      // Follows the nav as it animates: the items keep their layout and their text fades instead of moving.
       'flex h-full flex-col overflow-hidden bg-sidebar text-sidebar-foreground',
       this.variant() === 'floating'
         ? 'rounded-lg border border-sidebar-border shadow-sm'
@@ -292,10 +300,30 @@ export class CyrSidebarGroupComponent {
   private readonly sidebar = inject(CyrSidebarComponent, { optional: true });
   protected readonly labelId = `cyr-sidebar-group-${++sidebarSequence}`;
   protected readonly labelClasses = computed(() =>
-    this.sidebar?.iconOnly()
-      ? 'sr-only'
-      : 'flex h-8 shrink-0 items-center px-ui-2 text-xs font-medium text-muted-foreground',
+    cn(
+      'flex h-8 shrink-0 items-center overflow-hidden whitespace-nowrap px-ui-2 text-xs font-medium text-muted-foreground transition-opacity duration-200 ease-out motion-reduce:transition-none',
+      // Collapsed to icons, the label keeps its row, so the icons below it do not move, and fades out.
+      this.sidebar?.iconOnly() && 'opacity-0',
+    ),
   );
+}
+
+/** What the icon template of cyr-sidebar-nav receives: the item to draw the icon of. */
+export interface CyrSidebarNavIconContext {
+  $implicit: CyrMenuItem;
+}
+
+/**
+ * Draws the icon of each item of a cyr-sidebar-nav in place of the built-in icon named by item.icon,
+ * for example with an icon library: `<ng-template cyrSidebarNavIcon let-item>…</ng-template>`.
+ */
+@Directive({ selector: 'ng-template[cyrSidebarNavIcon]' })
+export class CyrSidebarNavIconDirective {
+  readonly template = inject<TemplateRef<CyrSidebarNavIconContext>>(TemplateRef);
+
+  static ngTemplateContextGuard(_directive: CyrSidebarNavIconDirective, context: unknown): context is CyrSidebarNavIconContext {
+    return true;
+  }
 }
 
 /**
@@ -304,8 +332,17 @@ export class CyrSidebarGroupComponent {
  */
 @Component({
   selector: 'cyr-sidebar-nav',
-  imports: [CyrBuiltinIconComponent, CyrTooltipDirective],
+  imports: [NgTemplateOutlet, CyrBuiltinIconComponent, CyrTooltipDirective],
   template: `
+    <ng-template #icon let-item>
+      @if (iconTemplate(); as custom) {
+        <span class="inline-flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
+          <ng-container *ngTemplateOutlet="custom.template; context: { $implicit: item }" />
+        </span>
+      } @else if (item.icon) {
+        <cyr-builtin-icon [icon]="item.icon" sizeClass="size-4" class="shrink-0" aria-hidden="true" />
+      }
+    </ng-template>
     <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
       @for (item of visibleItems(); track item.id ?? item.label ?? $index) {
         @let children = visibleChildren(item);
@@ -323,18 +360,14 @@ export class CyrSidebarGroupComponent {
               tooltipPosition="right"
               (click)="toggleSubmenu(key)"
             >
-              @if (item.icon) {
-                <cyr-builtin-icon [icon]="item.icon" sizeClass="size-4" class="shrink-0" aria-hidden="true" />
-              }
+              <ng-container *ngTemplateOutlet="icon; context: { $implicit: item }" />
               <span [class]="labelClasses()">{{ item.label }}</span>
-              @if (!iconOnly()) {
-                <cyr-builtin-icon
-                  icon="chevron-right"
-                  sizeClass="size-4"
-                  [class]="isOpen(key) ? 'ms-auto shrink-0 rotate-90 transition-transform rtl:-rotate-90' : 'ms-auto shrink-0 transition-transform rtl:rotate-180'"
-                  aria-hidden="true"
-                />
-              }
+              <cyr-builtin-icon
+                icon="chevron-right"
+                sizeClass="size-4"
+                [class]="chevronClasses(isOpen(key))"
+                aria-hidden="true"
+              />
             </button>
             @if (isOpen(key) && !iconOnly()) {
               <ul [id]="submenuId(key)" class="m-0 ms-ui-4 flex list-none flex-col gap-0.5 border-s border-sidebar-border py-0.5 ps-ui-2">
@@ -378,12 +411,10 @@ export class CyrSidebarGroupComponent {
               tooltipPosition="right"
               (click)="select(item, $event)"
             >
-              @if (item.icon) {
-                <cyr-builtin-icon [icon]="item.icon" sizeClass="size-4" class="shrink-0" aria-hidden="true" />
-              }
+              <ng-container *ngTemplateOutlet="icon; context: { $implicit: item }" />
               <span [class]="labelClasses()">{{ item.label }}</span>
-              @if (item.badge && !iconOnly()) {
-                <span class="ms-auto rounded-full bg-muted px-1.5 text-xs font-medium tabular-nums text-muted-foreground">{{ item.badge }}</span>
+              @if (item.badge) {
+                <span [class]="badgeClasses()">{{ item.badge }}</span>
               }
             </a>
           } @else {
@@ -397,12 +428,10 @@ export class CyrSidebarGroupComponent {
               tooltipPosition="right"
               (click)="select(item, $event)"
             >
-              @if (item.icon) {
-                <cyr-builtin-icon [icon]="item.icon" sizeClass="size-4" class="shrink-0" aria-hidden="true" />
-              }
+              <ng-container *ngTemplateOutlet="icon; context: { $implicit: item }" />
               <span [class]="labelClasses()">{{ item.label }}</span>
-              @if (item.badge && !iconOnly()) {
-                <span class="ms-auto rounded-full bg-muted px-1.5 text-xs font-medium tabular-nums text-muted-foreground">{{ item.badge }}</span>
+              @if (item.badge) {
+                <span [class]="badgeClasses()">{{ item.badge }}</span>
               }
             </button>
           }
@@ -418,6 +447,9 @@ export class CyrSidebarNavComponent {
   readonly activeId = model<string | undefined>(undefined);
   /** Emits when an item is pressed. Call preventDefault on the original event to handle links in a router. */
   readonly itemClick = output<CyrSidebarItemClickEvent>();
+
+  /** Template that draws the icon of each item, in place of the built-in icons. */
+  protected readonly iconTemplate = contentChild(CyrSidebarNavIconDirective);
 
   private readonly sidebar = inject(CyrSidebarComponent, { optional: true });
   private readonly navId = `cyr-sidebar-nav-${++sidebarSequence}`;
@@ -488,15 +520,30 @@ export class CyrSidebarNavComponent {
     this.sidebar?.closeMobile();
   }
 
+  /** The label stays in its place and fades out while the sidebar collapses to icons. */
   protected labelClasses(): string {
-    return this.iconOnly() ? 'sr-only' : 'min-w-0 flex-1 truncate text-start';
+    return cn('min-w-0 flex-1 truncate text-start transition-opacity duration-200 ease-out motion-reduce:transition-none', this.iconOnly() && 'opacity-0');
+  }
+
+  protected badgeClasses(): string {
+    return cn(
+      'ms-auto shrink-0 rounded-full bg-muted px-1.5 text-xs font-medium tabular-nums text-muted-foreground transition-opacity duration-200 ease-out motion-reduce:transition-none',
+      this.iconOnly() && 'opacity-0',
+    );
+  }
+
+  protected chevronClasses(open: boolean): string {
+    return cn(
+      'ms-auto shrink-0 transition-[rotate,opacity] duration-200 ease-out motion-reduce:transition-none',
+      open ? 'rotate-90 rtl:-rotate-90' : 'rtl:rotate-180',
+      this.iconOnly() && 'opacity-0',
+    );
   }
 
   protected itemClasses(active: boolean, disabled: boolean | undefined, child = false): string {
     return cn(
-      'flex w-full cursor-pointer select-none items-center gap-ui-2 rounded-md px-ui-2 text-sm text-sidebar-foreground no-underline outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring',
+      'flex w-full cursor-pointer select-none items-center gap-ui-2 overflow-hidden whitespace-nowrap rounded-md px-ui-2 text-sm text-sidebar-foreground no-underline outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring',
       child ? 'h-7' : 'h-8',
-      this.iconOnly() && 'justify-center px-0',
       active && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
       disabled && 'pointer-events-none opacity-50',
     );

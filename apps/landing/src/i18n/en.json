@@ -6766,12 +6766,15 @@
         "mobileOpen": "Whether the drawer is open on narrow screens. Supports two-way binding.",
         "mobileBreakpoint": "Width in pixels below which it opens as a drawer. 0 turns the drawer off.",
         "width": "Width when expanded, as a CSS length.",
-        "collapsedWidth": "Width when collapsed to icons, as a CSS length.",
+        "collapsedWidth": "Width when collapsed to icons, as a CSS length. By default, the width that keeps each icon centered where it already is in the open sidebar.",
         "ariaLabel": "Name of the navigation landmark. By default, the translated \"Navigation\"."
       },
       "emitters": {
         "collapsedChange": "Emits when it collapses or expands.",
         "mobileOpenChange": "Emits when the drawer opens or closes."
+      },
+      "templates": {
+        "cyrSidebarNavIcon": "Inside cyr-sidebar-nav: draws the icon of each item, received as let-item, in place of the built-in icon named by icon. Use it to show icons from an icon library."
       },
       "methods": {
         "toggle": "Collapses or expands it, or opens or closes the drawer on narrow screens.",

@@ -6766,12 +6766,15 @@
         "mobileOpen": "Si el panel está abierto en pantallas angostas. Admite enlace bidireccional.",
         "mobileBreakpoint": "Ancho en píxeles por debajo del cual se abre como panel. 0 desactiva el panel.",
         "width": "Ancho expandida, como longitud CSS.",
-        "collapsedWidth": "Ancho colapsada a íconos, como longitud CSS.",
+        "collapsedWidth": "Ancho colapsada a íconos, como longitud CSS. Por defecto, el ancho que deja cada ícono centrado donde ya está con la barra abierta.",
         "ariaLabel": "Nombre de la región de navegación. Por defecto, \"Navegación\" traducido."
       },
       "emitters": {
         "collapsedChange": "Se emite al colapsarse o expandirse.",
         "mobileOpenChange": "Se emite al abrir o cerrar el panel."
+      },
+      "templates": {
+        "cyrSidebarNavIcon": "Dentro de cyr-sidebar-nav: dibuja el ícono de cada ítem, que recibe como let-item, en lugar del ícono incorporado que nombra icon. Úsela para mostrar íconos de una biblioteca de íconos."
       },
       "methods": {
         "toggle": "La colapsa o la expande, o abre o cierra el panel en pantallas angostas.",
