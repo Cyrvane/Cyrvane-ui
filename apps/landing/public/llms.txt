@@ -227,11 +227,6 @@ Screens built with the components, copied into a project with `npx @cyrvane/ui a
 - [Dual Sidebar App Shell](/blocks/app-shell#dual): A rail of sections and a second panel with the pages of the open section, which hides to give the content more room.
 - [App Shell with Header](/blocks/app-shell#header): A header across the whole width, with search, notifications and the account menu, above a sidebar that collapses to icons.
 - [Top Bar App Shell](/blocks/app-shell#topbar): No sidebar: the sections are tabs in the top bar, and a menu on narrow screens.
-- [Task Kanban](/blocks/kanban#tasks): A task board with tags, subtasks, due dates and the people on each card, and a button to add a card to any column.
-- [Workflow Kanban](/blocks/kanban#workflow): A delivery workflow with a limit of cards per stage, a warning when a stage is over it, and stages that collapse to a rail.
-- [Sales Kanban](/blocks/kanban#sales): A sales pipeline with the value and chance of each deal, the total of each stage and the weighted value of the quarter.
-- [Support Kanban](/blocks/kanban#support): A support queue with search and a priority filter, and the time left to answer each ticket. Moves apply to the whole queue.
-- [Recruiting Kanban](/blocks/kanban#recruiting): A hiring pipeline with the role, interview score and source of each candidate, from applied to hired.
 - [Sign In](/blocks/sign-in#centered): Sign In is a centered card with email, password and remember me. It validates the fields on submit and shows the loading state of the button while the request runs.
 - [Sign In Split](/blocks/sign-in#split): Sign In Split puts a brand panel with a customer quote next to the form, and offers a passkey and single sign-on before the email and password.
 - [SSO Sign In](/blocks/sso-sign-in): SSO Sign In asks for the work email, finds whether the company uses single sign-on and continues to its identity provider, or warns when the domain has none set up.
@@ -252,6 +247,16 @@ Screens built with the components, copied into a project with `npx @cyrvane/ui a
 - [Data Modeler](/blocks/data-modeler): Data Modeler draws the tables of a database with their columns and joins a primary key to a foreign key with its cardinality. The views highlight the tables of one area, and the toolbar changes the cardinality of the selected relations.
 - [Flowchart Builder](/blocks/flowchart-builder): Flowchart Builder places shapes in lanes. Drag a shape from the palette onto a lane, or click it to add it in the middle of the view; snap and the alignment guides keep the steps tidy, and the flow is exported as SVG or PNG.
 - [System Architecture](/blocks/system-architecture): System Architecture shows which services each one needs. Find a service to center it, highlight everything that depends on one that fails, read its direct dependencies in the side panel, and arrange the map in layers.
+- [Task Kanban](/blocks/kanban#tasks): A task board with tags, subtasks, due dates and the people on each card, and a button to add a card to any column.
+- [Workflow Kanban](/blocks/kanban#workflow): A delivery workflow with a limit of cards per stage, a warning when a stage is over it, and stages that collapse to a rail.
+- [Sales Kanban](/blocks/kanban#sales): A sales pipeline with the value and chance of each deal, the total of each stage and the weighted value of the quarter.
+- [Support Kanban](/blocks/kanban#support): A support queue with search and a priority filter, and the time left to answer each ticket. Moves apply to the whole queue.
+- [Recruiting Kanban](/blocks/kanban#recruiting): A hiring pipeline with the role, interview score and source of each candidate, from applied to hired.
+- [Document Editor](/blocks/rich-text-editor#document): A document inside an app, with the full toolbar, task lists, live word and reading time counts, a shortcuts popover and a menu to copy or clear it with an undo.
+- [Wiki Page Editor](/blocks/rich-text-editor#wiki): A wiki page without a toolbar: a block menu after /, mentions after @, a format bubble on the selection, an outline from the headings and a page lock.
+- [Contract Redlines](/blocks/rich-text-editor#contract): A contract with suggested insertions and deletions, a review margin to accept or reject each one, markup, final and original views, and new suggestions on the selection.
+- [Collaborative Editor](/blocks/rich-text-editor#comments): A spec with presence, comments anchored to the text with replies and resolve, an offline switch that queues edits and a replay of the teammates.
+- [AI Writing Assistant](/blocks/rich-text-editor#assistant): A plan with an assistant dock: tasks or a typed request, a step trace with stop, suggestions reviewed one by one with undo, and findings that select their text.
 
 ## Optional
 

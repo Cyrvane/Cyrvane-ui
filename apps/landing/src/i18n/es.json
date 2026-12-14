@@ -9911,6 +9911,10 @@
         "name": "Kanban",
         "description": "Tableros cuyas tarjetas pasan de una columna a otra arrastrándolas o con el teclado, construidos con el componente Kanban."
       },
+      "rich-text-editor": {
+        "name": "Editor de texto enriquecido",
+        "description": "Editores para documentos, wikis, contratos y especificaciones compartidas, construidos sobre el componente Text Editor. Los compañeros y el asistente son simulados."
+      },
       "app-shell": {
         "name": "Estructura de aplicación",
         "description": "El marco de una aplicación: navegación, encabezado y el área del contenido. Cada una funciona en pantallas angostas y con el teclado."
@@ -9928,6 +9932,10 @@
       "kanban": {
         "name": "Kanban",
         "description": "Kanban muestra el trabajo como tarjetas en columnas que se mueven arrastrándolas o con el teclado. Elija un tablero de tareas, un flujo de trabajo con límites y etapas que se contraen, un embudo de ventas, una cola de soporte con filtros o un proceso de selección."
+      },
+      "rich-text-editor": {
+        "name": "Editor de texto enriquecido",
+        "description": "El Editor de texto enriquecido pone el Text Editor a trabajar en una aplicación. Elija un documento con conteos en vivo, una página de wiki con comandos de barra y menciones, un contrato con cambios sugeridos, una especificación con comentarios y presencia, o un asistente de escritura cuyos cambios usted revisa."
       },
       "app-shell": {
         "name": "Estructura de aplicación",
@@ -9963,6 +9971,31 @@
         "name": "Kanban de selección",
         "description": "Un proceso de selección con el puesto, el puntaje de las entrevistas y el origen de cada candidato, desde la postulación hasta la contratación.",
         "variant": "Selección"
+      },
+      "rich-text-document": {
+        "name": "Editor de documentos",
+        "description": "Un documento dentro de una aplicación, con la barra completa, listas de tareas, conteo de palabras y tiempo de lectura en vivo, un panel de atajos y un menú para copiarlo o vaciarlo con opción de deshacer.",
+        "variant": "Documento"
+      },
+      "rich-text-wiki": {
+        "name": "Editor de páginas wiki",
+        "description": "Una página de wiki sin barra de herramientas: un menú de bloques después de /, menciones después de @, una burbuja de formato sobre la selección, un índice de los títulos y un bloqueo de la página.",
+        "variant": "Wiki"
+      },
+      "rich-text-contract": {
+        "name": "Revisión de contratos",
+        "description": "Un contrato con inserciones y eliminaciones sugeridas, un margen para aceptar o rechazar cada una, vistas con marcas, final y original, y nuevas sugerencias sobre la selección.",
+        "variant": "Contrato"
+      },
+      "rich-text-comments": {
+        "name": "Editor colaborativo",
+        "description": "Una especificación con presencia, comentarios anclados al texto con respuestas y resolución, un interruptor sin conexión que encola los cambios y una reproducción de la actividad del equipo.",
+        "variant": "Comentarios"
+      },
+      "rich-text-assistant": {
+        "name": "Asistente de escritura con IA",
+        "description": "Un plan con un panel de asistente: tareas o un pedido escrito, el registro de pasos con opción de detener, sugerencias revisadas una por una con deshacer y hallazgos que seleccionan su texto.",
+        "variant": "Asistente"
       },
       "app-shell": {
         "name": "Estructura de aplicación",

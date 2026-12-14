@@ -9911,6 +9911,10 @@
         "name": "Kanban",
         "description": "Boards whose cards move between columns by dragging or with the keyboard, built on the Kanban component."
       },
+      "rich-text-editor": {
+        "name": "Rich Text Editor",
+        "description": "Editors for documents, wikis, contracts and shared specs, built on the Text Editor component. Teammates and the assistant are simulated."
+      },
       "app-shell": {
         "name": "App Shell",
         "description": "The frame of an application: navigation, header and the area for the content. Each one works on narrow screens and with the keyboard."
@@ -9928,6 +9932,10 @@
       "kanban": {
         "name": "Kanban",
         "description": "Kanban shows work as cards in columns that move by dragging or with the keyboard. Choose a task board, a workflow with limits and collapsible stages, a sales pipeline, a support queue with filters, or a hiring pipeline."
+      },
+      "rich-text-editor": {
+        "name": "Rich Text Editor",
+        "description": "Rich Text Editor puts the Text Editor to work in an app. Choose a document with live counts, a wiki page with slash commands and mentions, a contract with suggested changes, a spec with comments and presence, or a writing assistant whose edits you review."
       },
       "app-shell": {
         "name": "App Shell",
@@ -9963,6 +9971,31 @@
         "name": "Recruiting Kanban",
         "description": "A hiring pipeline with the role, interview score and source of each candidate, from applied to hired.",
         "variant": "Recruiting"
+      },
+      "rich-text-document": {
+        "name": "Document Editor",
+        "description": "A document inside an app, with the full toolbar, task lists, live word and reading time counts, a shortcuts popover and a menu to copy or clear it with an undo.",
+        "variant": "Document"
+      },
+      "rich-text-wiki": {
+        "name": "Wiki Page Editor",
+        "description": "A wiki page without a toolbar: a block menu after /, mentions after @, a format bubble on the selection, an outline from the headings and a page lock.",
+        "variant": "Wiki"
+      },
+      "rich-text-contract": {
+        "name": "Contract Redlines",
+        "description": "A contract with suggested insertions and deletions, a review margin to accept or reject each one, markup, final and original views, and new suggestions on the selection.",
+        "variant": "Contract"
+      },
+      "rich-text-comments": {
+        "name": "Collaborative Editor",
+        "description": "A spec with presence, comments anchored to the text with replies and resolve, an offline switch that queues edits and a replay of the teammates.",
+        "variant": "Comments"
+      },
+      "rich-text-assistant": {
+        "name": "AI Writing Assistant",
+        "description": "A plan with an assistant dock: tasks or a typed request, a step trace with stop, suggestions reviewed one by one with undo, and findings that select their text.",
+        "variant": "Assistant"
       },
       "app-shell": {
         "name": "App Shell",

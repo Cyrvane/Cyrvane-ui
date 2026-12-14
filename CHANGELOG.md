@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Rich text editor blocks: a document with live counts and a shortcuts popover, a wiki page with a block menu after `/`, mentions after `@` and a format bubble, a contract with suggested changes to accept or reject, a spec with comments and presence, and a writing assistant whose suggestions are reviewed one by one.
 - `cyr-text-editor`: `taskList` and `codeBlock` tools (Ctrl+Enter checks a task), and methods to build on the editor: `setBlock`, `insertHtml`, `insertText`, `textBeforeCaret`, `replaceTextBeforeCaret`, `selectedText`, `selectionRect`, `wrapSelection`, `toggleTask`, `contentElement` and `syncContent`. The value keeps `data-*` attributes and `ins` elements.
 - `ariaHaspopup`, `ariaExpanded`, `ariaPressed` and `ariaControls` inputs in `cyr-button`, for buttons that open menus and for toggles.
 - Kanban blocks: a task board, a delivery workflow, a sales pipeline, a support queue and a hiring pipeline, each with column menus, forms that need their fields and the details of each card in a dialog.

@@ -13,12 +13,6 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
         ]
       },
       {
-        "id": "kanban",
-        "blocks": [
-          "kanban"
-        ]
-      },
-      {
         "id": "auth",
         "blocks": [
           "sign-in",
@@ -46,6 +40,18 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
           "flowchart-builder",
           "system-architecture"
         ]
+      },
+      {
+        "id": "kanban",
+        "blocks": [
+          "kanban"
+        ]
+      },
+      {
+        "id": "rich-text-editor",
+        "blocks": [
+          "rich-text-editor"
+        ]
       }
     ]
   }
@@ -54,7 +60,6 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
 /** Each page with the blocks it shows, as variants when there are more than one. */
 export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
   'app-shell': {"slug":"app-shell","variants":[{"id":"sidebar","block":"app-shell"},{"id":"floating","block":"app-shell-floating"},{"id":"inset","block":"app-shell-inset"},{"id":"dual","block":"app-shell-dual"},{"id":"header","block":"app-shell-header"},{"id":"topbar","block":"app-shell-topbar"}]},
-  'kanban': {"slug":"kanban","variants":[{"id":"tasks","block":"kanban-tasks"},{"id":"workflow","block":"kanban-workflow"},{"id":"sales","block":"kanban-sales"},{"id":"support","block":"kanban-support"},{"id":"recruiting","block":"kanban-recruiting"}]},
   'sign-in': {"slug":"sign-in","variants":[{"id":"centered","block":"sign-in"},{"id":"split","block":"sign-in-split"}]},
   'sso-sign-in': {"slug":"sso-sign-in","variants":[{"id":"sso-sign-in","block":"sso-sign-in"}]},
   'choose-account': {"slug":"choose-account","variants":[{"id":"choose-account","block":"choose-account"}]},
@@ -74,6 +79,8 @@ export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
   'data-modeler': {"slug":"data-modeler","variants":[{"id":"data-modeler","block":"data-modeler"}]},
   'flowchart-builder': {"slug":"flowchart-builder","variants":[{"id":"flowchart-builder","block":"flowchart-builder"}]},
   'system-architecture': {"slug":"system-architecture","variants":[{"id":"system-architecture","block":"system-architecture"}]},
+  'kanban': {"slug":"kanban","variants":[{"id":"tasks","block":"kanban-tasks"},{"id":"workflow","block":"kanban-workflow"},{"id":"sales","block":"kanban-sales"},{"id":"support","block":"kanban-support"},{"id":"recruiting","block":"kanban-recruiting"}]},
+  'rich-text-editor': {"slug":"rich-text-editor","variants":[{"id":"document","block":"rich-text-document"},{"id":"wiki","block":"rich-text-wiki"},{"id":"contract","block":"rich-text-contract"},{"id":"comments","block":"rich-text-comments"},{"id":"assistant","block":"rich-text-assistant"}]},
 };
 
 export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
@@ -83,11 +90,6 @@ export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
   'app-shell-dual': {"slug":"app-shell-dual","page":"app-shell","variant":"dual","group":"application","category":"app-shell","selector":"app-app-shell-dual-block","dependencies":["avatar","button","sidebar","tooltip"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-dual.block.ts"]},
   'app-shell-header': {"slug":"app-shell-header","page":"app-shell","variant":"header","group":"application","category":"app-shell","selector":"app-app-shell-header-block","dependencies":["avatar","button","input-text","menu","sidebar"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-header.block.ts"]},
   'app-shell-topbar': {"slug":"app-shell-topbar","page":"app-shell","variant":"topbar","group":"application","category":"app-shell","selector":"app-app-shell-topbar-block","dependencies":["avatar","button","menu","tab-nav"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-topbar.block.ts"]},
-  'kanban-tasks': {"slug":"kanban-tasks","page":"kanban","variant":"tasks","group":"application","category":"kanban","selector":"app-kanban-tasks-block","dependencies":["avatar","button","checkbox","datepicker","dialog","input-text","kanban","menu","progress-bar","select","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-tasks.block.ts"]},
-  'kanban-workflow': {"slug":"kanban-workflow","page":"kanban","variant":"workflow","group":"application","category":"kanban","selector":"app-kanban-workflow-block","dependencies":["avatar","button","dialog","input-number","input-text","kanban","menu","message"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-workflow.block.ts"]},
-  'kanban-sales': {"slug":"kanban-sales","page":"kanban","variant":"sales","group":"application","category":"kanban","selector":"app-kanban-sales-block","dependencies":["avatar","button","datepicker","dialog","input-number","input-text","kanban","menu","select","slider","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-sales.block.ts"]},
-  'kanban-support': {"slug":"kanban-support","page":"kanban","variant":"support","group":"application","category":"kanban","selector":"app-kanban-support-block","dependencies":["avatar","badge","button","dialog","input-text","kanban","menu","select","select-button","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-support.block.ts"]},
-  'kanban-recruiting': {"slug":"kanban-recruiting","page":"kanban","variant":"recruiting","group":"application","category":"kanban","selector":"app-kanban-recruiting-block","dependencies":["avatar","badge","button","dialog","input-text","kanban","menu","rating","select","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-recruiting.block.ts"]},
   'sign-in': {"slug":"sign-in","page":"sign-in","variant":"centered","group":"application","category":"auth","selector":"app-sign-in-block","dependencies":["button","checkbox","input-password","input-text","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["sign-in.block.ts"]},
   'sign-in-split': {"slug":"sign-in-split","page":"sign-in","variant":"split","group":"application","category":"auth","selector":"app-sign-in-split-block","dependencies":["button","divider","input-password","input-text","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["sign-in-split.block.ts"]},
   'sso-sign-in': {"slug":"sso-sign-in","page":"sso-sign-in","variant":"sso-sign-in","group":"application","category":"auth","selector":"app-sso-sign-in-block","dependencies":["avatar","button","input-text","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["sso-sign-in.block.ts"]},
@@ -108,6 +110,16 @@ export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
   'data-modeler': {"slug":"data-modeler","page":"data-modeler","variant":"data-modeler","group":"application","category":"diagram","selector":"app-data-modeler-block","dependencies":["diagram"],"packages":["@lucide/angular@^1.73.0"],"files":["data-modeler.block.ts"]},
   'flowchart-builder': {"slug":"flowchart-builder","page":"flowchart-builder","variant":"flowchart-builder","group":"application","category":"diagram","selector":"app-flowchart-builder-block","dependencies":["diagram"],"packages":["@lucide/angular@^1.73.0"],"files":["flowchart-builder.block.ts"]},
   'system-architecture': {"slug":"system-architecture","page":"system-architecture","variant":"system-architecture","group":"application","category":"diagram","selector":"app-system-architecture-block","dependencies":["diagram"],"packages":["@lucide/angular@^1.73.0"],"files":["system-architecture.block.ts"]},
+  'kanban-tasks': {"slug":"kanban-tasks","page":"kanban","variant":"tasks","group":"application","category":"kanban","selector":"app-kanban-tasks-block","dependencies":["avatar","button","checkbox","datepicker","dialog","input-text","kanban","menu","progress-bar","select","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-tasks.block.ts"]},
+  'kanban-workflow': {"slug":"kanban-workflow","page":"kanban","variant":"workflow","group":"application","category":"kanban","selector":"app-kanban-workflow-block","dependencies":["avatar","button","dialog","input-number","input-text","kanban","menu","message"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-workflow.block.ts"]},
+  'kanban-sales': {"slug":"kanban-sales","page":"kanban","variant":"sales","group":"application","category":"kanban","selector":"app-kanban-sales-block","dependencies":["avatar","button","datepicker","dialog","input-number","input-text","kanban","menu","select","slider","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-sales.block.ts"]},
+  'kanban-support': {"slug":"kanban-support","page":"kanban","variant":"support","group":"application","category":"kanban","selector":"app-kanban-support-block","dependencies":["avatar","badge","button","dialog","input-text","kanban","menu","select","select-button","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-support.block.ts"]},
+  'kanban-recruiting': {"slug":"kanban-recruiting","page":"kanban","variant":"recruiting","group":"application","category":"kanban","selector":"app-kanban-recruiting-block","dependencies":["avatar","badge","button","dialog","input-text","kanban","menu","rating","select","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-recruiting.block.ts"]},
+  'rich-text-document': {"slug":"rich-text-document","page":"rich-text-editor","variant":"document","group":"application","category":"rich-text-editor","selector":"app-rich-text-document-block","dependencies":["avatar","button","confirm-dialog","kbd","menu","popover","select-button","text-editor","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["rich-text-document.block.ts"]},
+  'rich-text-wiki': {"slug":"rich-text-wiki","page":"rich-text-editor","variant":"wiki","group":"application","category":"rich-text-editor","selector":"app-rich-text-wiki-block","dependencies":["avatar","button","menu","text-editor"],"packages":["@lucide/angular@^1.73.0"],"files":["rich-text-wiki.block.ts"]},
+  'rich-text-contract': {"slug":"rich-text-contract","page":"rich-text-editor","variant":"contract","group":"application","category":"rich-text-editor","selector":"app-rich-text-contract-block","dependencies":["avatar","badge","button","confirm-dialog","dialog","drawer","input-text","menu","select-button","text-editor","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["rich-text-contract.block.ts"]},
+  'rich-text-comments': {"slug":"rich-text-comments","page":"rich-text-editor","variant":"comments","group":"application","category":"rich-text-editor","selector":"app-rich-text-comments-block","dependencies":["avatar","button","input-text","select-button","text-editor","textarea","toast","toggle-switch","tooltip"],"packages":["@lucide/angular@^1.73.0"],"files":["rich-text-comments.block.ts"]},
+  'rich-text-assistant': {"slug":"rich-text-assistant","page":"rich-text-editor","variant":"assistant","group":"application","category":"rich-text-editor","selector":"app-rich-text-assistant-block","dependencies":["button","input-text","text-editor"],"packages":["@lucide/angular@^1.73.0"],"files":["rich-text-assistant.block.ts"]},
 };
 
 /** The component of each block, in a chunk of its own. */
@@ -118,11 +130,6 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
   'app-shell-dual': () => import('@cyrvane/blocks/app-shell-dual/app-shell-dual.block').then((m) => m.AppShellDualBlock),
   'app-shell-header': () => import('@cyrvane/blocks/app-shell-header/app-shell-header.block').then((m) => m.AppShellHeaderBlock),
   'app-shell-topbar': () => import('@cyrvane/blocks/app-shell-topbar/app-shell-topbar.block').then((m) => m.AppShellTopbarBlock),
-  'kanban-tasks': () => import('@cyrvane/blocks/kanban-tasks/kanban-tasks.block').then((m) => m.KanbanTasksBlock),
-  'kanban-workflow': () => import('@cyrvane/blocks/kanban-workflow/kanban-workflow.block').then((m) => m.KanbanWorkflowBlock),
-  'kanban-sales': () => import('@cyrvane/blocks/kanban-sales/kanban-sales.block').then((m) => m.KanbanSalesBlock),
-  'kanban-support': () => import('@cyrvane/blocks/kanban-support/kanban-support.block').then((m) => m.KanbanSupportBlock),
-  'kanban-recruiting': () => import('@cyrvane/blocks/kanban-recruiting/kanban-recruiting.block').then((m) => m.KanbanRecruitingBlock),
   'sign-in': () => import('@cyrvane/blocks/sign-in/sign-in.block').then((m) => m.SignInBlock),
   'sign-in-split': () => import('@cyrvane/blocks/sign-in-split/sign-in-split.block').then((m) => m.SignInSplitBlock),
   'sso-sign-in': () => import('@cyrvane/blocks/sso-sign-in/sso-sign-in.block').then((m) => m.SsoSignInBlock),
@@ -143,6 +150,16 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
   'data-modeler': () => import('@cyrvane/blocks/data-modeler/data-modeler.block').then((m) => m.DataModelerBlock),
   'flowchart-builder': () => import('@cyrvane/blocks/flowchart-builder/flowchart-builder.block').then((m) => m.FlowchartBuilderBlock),
   'system-architecture': () => import('@cyrvane/blocks/system-architecture/system-architecture.block').then((m) => m.SystemArchitectureBlock),
+  'kanban-tasks': () => import('@cyrvane/blocks/kanban-tasks/kanban-tasks.block').then((m) => m.KanbanTasksBlock),
+  'kanban-workflow': () => import('@cyrvane/blocks/kanban-workflow/kanban-workflow.block').then((m) => m.KanbanWorkflowBlock),
+  'kanban-sales': () => import('@cyrvane/blocks/kanban-sales/kanban-sales.block').then((m) => m.KanbanSalesBlock),
+  'kanban-support': () => import('@cyrvane/blocks/kanban-support/kanban-support.block').then((m) => m.KanbanSupportBlock),
+  'kanban-recruiting': () => import('@cyrvane/blocks/kanban-recruiting/kanban-recruiting.block').then((m) => m.KanbanRecruitingBlock),
+  'rich-text-document': () => import('@cyrvane/blocks/rich-text-document/rich-text-document.block').then((m) => m.RichTextDocumentBlock),
+  'rich-text-wiki': () => import('@cyrvane/blocks/rich-text-wiki/rich-text-wiki.block').then((m) => m.RichTextWikiBlock),
+  'rich-text-contract': () => import('@cyrvane/blocks/rich-text-contract/rich-text-contract.block').then((m) => m.RichTextContractBlock),
+  'rich-text-comments': () => import('@cyrvane/blocks/rich-text-comments/rich-text-comments.block').then((m) => m.RichTextCommentsBlock),
+  'rich-text-assistant': () => import('@cyrvane/blocks/rich-text-assistant/rich-text-assistant.block').then((m) => m.RichTextAssistantBlock),
 };
 
 /** The text of the files of each block, loaded when its code is shown. */
@@ -153,11 +170,6 @@ export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
   'app-shell-dual': () => import('./sources/app-shell-dual').then((m) => m.SOURCES),
   'app-shell-header': () => import('./sources/app-shell-header').then((m) => m.SOURCES),
   'app-shell-topbar': () => import('./sources/app-shell-topbar').then((m) => m.SOURCES),
-  'kanban-tasks': () => import('./sources/kanban-tasks').then((m) => m.SOURCES),
-  'kanban-workflow': () => import('./sources/kanban-workflow').then((m) => m.SOURCES),
-  'kanban-sales': () => import('./sources/kanban-sales').then((m) => m.SOURCES),
-  'kanban-support': () => import('./sources/kanban-support').then((m) => m.SOURCES),
-  'kanban-recruiting': () => import('./sources/kanban-recruiting').then((m) => m.SOURCES),
   'sign-in': () => import('./sources/sign-in').then((m) => m.SOURCES),
   'sign-in-split': () => import('./sources/sign-in-split').then((m) => m.SOURCES),
   'sso-sign-in': () => import('./sources/sso-sign-in').then((m) => m.SOURCES),
@@ -178,4 +190,14 @@ export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
   'data-modeler': () => import('./sources/data-modeler').then((m) => m.SOURCES),
   'flowchart-builder': () => import('./sources/flowchart-builder').then((m) => m.SOURCES),
   'system-architecture': () => import('./sources/system-architecture').then((m) => m.SOURCES),
+  'kanban-tasks': () => import('./sources/kanban-tasks').then((m) => m.SOURCES),
+  'kanban-workflow': () => import('./sources/kanban-workflow').then((m) => m.SOURCES),
+  'kanban-sales': () => import('./sources/kanban-sales').then((m) => m.SOURCES),
+  'kanban-support': () => import('./sources/kanban-support').then((m) => m.SOURCES),
+  'kanban-recruiting': () => import('./sources/kanban-recruiting').then((m) => m.SOURCES),
+  'rich-text-document': () => import('./sources/rich-text-document').then((m) => m.SOURCES),
+  'rich-text-wiki': () => import('./sources/rich-text-wiki').then((m) => m.SOURCES),
+  'rich-text-contract': () => import('./sources/rich-text-contract').then((m) => m.SOURCES),
+  'rich-text-comments': () => import('./sources/rich-text-comments').then((m) => m.SOURCES),
+  'rich-text-assistant': () => import('./sources/rich-text-assistant').then((m) => m.SOURCES),
 };

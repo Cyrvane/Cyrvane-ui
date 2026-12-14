@@ -123,136 +123,6 @@
         "app-shell-topbar.block.ts"
       ]
     },
-    "kanban-tasks": {
-      "description": "A task board with tags, subtasks, due dates and the people on each card, and a button to add a card to any column.",
-      "group": "application",
-      "category": "kanban",
-      "page": "kanban",
-      "variant": "tasks",
-      "selector": "app-kanban-tasks-block",
-      "dependencies": [
-        "avatar",
-        "button",
-        "checkbox",
-        "datepicker",
-        "dialog",
-        "input-text",
-        "kanban",
-        "menu",
-        "progress-bar",
-        "select",
-        "textarea"
-      ],
-      "packages": [
-        "@lucide/angular@^1.73.0"
-      ],
-      "files": [
-        "kanban-tasks.block.ts"
-      ]
-    },
-    "kanban-workflow": {
-      "description": "A delivery workflow with a limit of cards per stage, a warning when a stage is over it, and stages that collapse to a rail.",
-      "group": "application",
-      "category": "kanban",
-      "page": "kanban",
-      "variant": "workflow",
-      "selector": "app-kanban-workflow-block",
-      "dependencies": [
-        "avatar",
-        "button",
-        "dialog",
-        "input-number",
-        "input-text",
-        "kanban",
-        "menu",
-        "message"
-      ],
-      "packages": [
-        "@lucide/angular@^1.73.0"
-      ],
-      "files": [
-        "kanban-workflow.block.ts"
-      ]
-    },
-    "kanban-sales": {
-      "description": "A sales pipeline with the value and chance of each deal, the total of each stage and the weighted value of the quarter.",
-      "group": "application",
-      "category": "kanban",
-      "page": "kanban",
-      "variant": "sales",
-      "selector": "app-kanban-sales-block",
-      "dependencies": [
-        "avatar",
-        "button",
-        "datepicker",
-        "dialog",
-        "input-number",
-        "input-text",
-        "kanban",
-        "menu",
-        "select",
-        "slider",
-        "textarea"
-      ],
-      "packages": [
-        "@lucide/angular@^1.73.0"
-      ],
-      "files": [
-        "kanban-sales.block.ts"
-      ]
-    },
-    "kanban-support": {
-      "description": "A support queue with search and a priority filter, and the time left to answer each ticket. Moves apply to the whole queue.",
-      "group": "application",
-      "category": "kanban",
-      "page": "kanban",
-      "variant": "support",
-      "selector": "app-kanban-support-block",
-      "dependencies": [
-        "avatar",
-        "badge",
-        "button",
-        "dialog",
-        "input-text",
-        "kanban",
-        "menu",
-        "select",
-        "select-button",
-        "textarea"
-      ],
-      "packages": [
-        "@lucide/angular@^1.73.0"
-      ],
-      "files": [
-        "kanban-support.block.ts"
-      ]
-    },
-    "kanban-recruiting": {
-      "description": "A hiring pipeline with the role, interview score and source of each candidate, from applied to hired.",
-      "group": "application",
-      "category": "kanban",
-      "page": "kanban",
-      "variant": "recruiting",
-      "selector": "app-kanban-recruiting-block",
-      "dependencies": [
-        "avatar",
-        "badge",
-        "button",
-        "dialog",
-        "input-text",
-        "kanban",
-        "menu",
-        "rating",
-        "select",
-        "textarea"
-      ],
-      "packages": [
-        "@lucide/angular@^1.73.0"
-      ],
-      "files": [
-        "kanban-recruiting.block.ts"
-      ]
-    },
     "sign-in": {
       "description": "Sign In is a centered card with email, password and remember me. It validates the fields on submit and shows the loading state of the button while the request runs.",
       "group": "application",
@@ -629,6 +499,252 @@
       ],
       "files": [
         "system-architecture.block.ts"
+      ]
+    },
+    "kanban-tasks": {
+      "description": "A task board with tags, subtasks, due dates and the people on each card, and a button to add a card to any column.",
+      "group": "application",
+      "category": "kanban",
+      "page": "kanban",
+      "variant": "tasks",
+      "selector": "app-kanban-tasks-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "checkbox",
+        "datepicker",
+        "dialog",
+        "input-text",
+        "kanban",
+        "menu",
+        "progress-bar",
+        "select",
+        "textarea"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "kanban-tasks.block.ts"
+      ]
+    },
+    "kanban-workflow": {
+      "description": "A delivery workflow with a limit of cards per stage, a warning when a stage is over it, and stages that collapse to a rail.",
+      "group": "application",
+      "category": "kanban",
+      "page": "kanban",
+      "variant": "workflow",
+      "selector": "app-kanban-workflow-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "dialog",
+        "input-number",
+        "input-text",
+        "kanban",
+        "menu",
+        "message"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "kanban-workflow.block.ts"
+      ]
+    },
+    "kanban-sales": {
+      "description": "A sales pipeline with the value and chance of each deal, the total of each stage and the weighted value of the quarter.",
+      "group": "application",
+      "category": "kanban",
+      "page": "kanban",
+      "variant": "sales",
+      "selector": "app-kanban-sales-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "datepicker",
+        "dialog",
+        "input-number",
+        "input-text",
+        "kanban",
+        "menu",
+        "select",
+        "slider",
+        "textarea"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "kanban-sales.block.ts"
+      ]
+    },
+    "kanban-support": {
+      "description": "A support queue with search and a priority filter, and the time left to answer each ticket. Moves apply to the whole queue.",
+      "group": "application",
+      "category": "kanban",
+      "page": "kanban",
+      "variant": "support",
+      "selector": "app-kanban-support-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "dialog",
+        "input-text",
+        "kanban",
+        "menu",
+        "select",
+        "select-button",
+        "textarea"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "kanban-support.block.ts"
+      ]
+    },
+    "kanban-recruiting": {
+      "description": "A hiring pipeline with the role, interview score and source of each candidate, from applied to hired.",
+      "group": "application",
+      "category": "kanban",
+      "page": "kanban",
+      "variant": "recruiting",
+      "selector": "app-kanban-recruiting-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "dialog",
+        "input-text",
+        "kanban",
+        "menu",
+        "rating",
+        "select",
+        "textarea"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "kanban-recruiting.block.ts"
+      ]
+    },
+    "rich-text-document": {
+      "description": "A document inside an app, with the full toolbar, task lists, live word and reading time counts, a shortcuts popover and a menu to copy or clear it with an undo.",
+      "group": "application",
+      "category": "rich-text-editor",
+      "page": "rich-text-editor",
+      "variant": "document",
+      "selector": "app-rich-text-document-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "confirm-dialog",
+        "kbd",
+        "menu",
+        "popover",
+        "select-button",
+        "text-editor",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "rich-text-document.block.ts"
+      ]
+    },
+    "rich-text-wiki": {
+      "description": "A wiki page without a toolbar: a block menu after /, mentions after @, a format bubble on the selection, an outline from the headings and a page lock.",
+      "group": "application",
+      "category": "rich-text-editor",
+      "page": "rich-text-editor",
+      "variant": "wiki",
+      "selector": "app-rich-text-wiki-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "menu",
+        "text-editor"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "rich-text-wiki.block.ts"
+      ]
+    },
+    "rich-text-contract": {
+      "description": "A contract with suggested insertions and deletions, a review margin to accept or reject each one, markup, final and original views, and new suggestions on the selection.",
+      "group": "application",
+      "category": "rich-text-editor",
+      "page": "rich-text-editor",
+      "variant": "contract",
+      "selector": "app-rich-text-contract-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "confirm-dialog",
+        "dialog",
+        "drawer",
+        "input-text",
+        "menu",
+        "select-button",
+        "text-editor",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "rich-text-contract.block.ts"
+      ]
+    },
+    "rich-text-comments": {
+      "description": "A spec with presence, comments anchored to the text with replies and resolve, an offline switch that queues edits and a replay of the teammates.",
+      "group": "application",
+      "category": "rich-text-editor",
+      "page": "rich-text-editor",
+      "variant": "comments",
+      "selector": "app-rich-text-comments-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "input-text",
+        "select-button",
+        "text-editor",
+        "textarea",
+        "toast",
+        "toggle-switch",
+        "tooltip"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "rich-text-comments.block.ts"
+      ]
+    },
+    "rich-text-assistant": {
+      "description": "A plan with an assistant dock: tasks or a typed request, a step trace with stop, suggestions reviewed one by one with undo, and findings that select their text.",
+      "group": "application",
+      "category": "rich-text-editor",
+      "page": "rich-text-editor",
+      "variant": "assistant",
+      "selector": "app-rich-text-assistant-block",
+      "dependencies": [
+        "button",
+        "input-text",
+        "text-editor"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "rich-text-assistant.block.ts"
       ]
     }
   }
