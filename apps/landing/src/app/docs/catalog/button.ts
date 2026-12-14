@@ -136,6 +136,30 @@ export const DOC: ComponentDoc = {
       descriptionKey: 'components.button.api.ariaLabel',
     },
     {
+      name: 'ariaHaspopup',
+      type: "'menu' | 'dialog' | 'listbox' | 'tree' | 'grid' | boolean | undefined",
+      defaultValue: 'undefined',
+      descriptionKey: 'components.button.api.ariaHaspopup',
+    },
+    {
+      name: 'ariaExpanded',
+      type: 'boolean | undefined',
+      defaultValue: 'undefined',
+      descriptionKey: 'components.button.api.ariaExpanded',
+    },
+    {
+      name: 'ariaPressed',
+      type: "boolean | 'mixed' | undefined",
+      defaultValue: 'undefined',
+      descriptionKey: 'components.button.api.ariaPressed',
+    },
+    {
+      name: 'ariaControls',
+      type: 'string | undefined',
+      defaultValue: 'undefined',
+      descriptionKey: 'components.button.api.ariaControls',
+    },
+    {
       name: 'autofocus',
       type: 'boolean',
       defaultValue: 'false',

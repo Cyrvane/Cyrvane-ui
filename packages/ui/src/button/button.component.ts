@@ -125,6 +125,10 @@ const badgeSeverityClasses: Record<ButtonBadgeSeverity, string> = {
       [attr.tabindex]="resolvedTabindex()"
       [attr.aria-label]="resolvedAriaLabel()"
       [attr.aria-busy]="ariaBusyAttr()"
+      [attr.aria-haspopup]="ariaHaspopup() ?? null"
+      [attr.aria-expanded]="ariaExpanded() ?? null"
+      [attr.aria-pressed]="ariaPressed() ?? null"
+      [attr.aria-controls]="ariaControls() ?? null"
       [attr.autofocus]="autofocusAttr()"
       [class]="classes()"
       (click)="handleClick($event)"
@@ -194,6 +198,14 @@ export class CyrButtonComponent implements AfterViewInit {
   readonly variant = input<ButtonVariant | undefined>(undefined);
   readonly badgeSeverity = input<ButtonBadgeSeverity | null | undefined>(undefined);
   readonly ariaLabel = input<string | undefined>(undefined);
+  /** Tells that the button opens a menu, a dialog or another popup, for example `'menu'`. */
+  readonly ariaHaspopup = input<'menu' | 'dialog' | 'listbox' | 'tree' | 'grid' | boolean | undefined>(undefined);
+  /** Whether the popup or section that the button controls is open. */
+  readonly ariaExpanded = input<boolean | undefined>(undefined);
+  /** Makes the button a toggle and tells whether it is on. */
+  readonly ariaPressed = input<boolean | 'mixed' | undefined>(undefined);
+  /** id of the element that the button controls. */
+  readonly ariaControls = input<string | undefined>(undefined);
   readonly autofocus = input(false, { transform: booleanAttribute });
   readonly iconPos = input<ButtonIconPosition | undefined>(undefined);
   readonly icon = input<string | undefined>(undefined);
