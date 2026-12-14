@@ -1,24 +1,33 @@
 // Live examples of the layout pages. The code of each class is the one shown in the docs.
-import { Component, input, signal } from '@angular/core';
+import { Component, Injector, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 import {
   CyrButtonComponent,
+  CyrDialogComponent,
   CyrHotkeyDirective,
-  CyrImageComponent,
-  CyrVideoComponent,
-  CyrSliderComponent,
-  type CyrVideoTrack,
-  CyrKbdComponent,
-  CyrNotificationCenterComponent,
-  CyrSortableListComponent,
-  CyrTabNavComponent,
-  CyrTabNavLinkDirective,
-  CyrTableOfContentsComponent,
-  type CyrNotification,
-  type CyrSortableMoveEvent,
   cyrHotkeyLabel,
+  CyrImageComponent,
+  CyrInputTextComponent,
+  CyrKanbanBoardEndDirective,
+  type CyrKanbanColumn,
+  CyrKanbanColumnActionsDirective,
+  CyrKanbanColumnFooterDirective,
+  CyrKanbanComponent,
+  CyrKanbanItemDirective,
+  CyrKbdComponent,
   CyrMegaMenuComponent,
   CyrMegaMenuPanelDirective,
+  CyrMenuComponent,
   type CyrMenuItem,
+  type CyrNotification,
+  CyrNotificationCenterComponent,
+  CyrSliderComponent,
+  CyrSortableListComponent,
+  type CyrSortableMoveEvent,
+  CyrTableOfContentsComponent,
+  CyrTabNavComponent,
+  CyrTabNavLinkDirective,
+  CyrVideoComponent,
+  type CyrVideoTrack,
 } from '@cyrvane/ui';
 
 @Component({
@@ -218,6 +227,272 @@ export class SortableListTemplateDemo {
   `,
 })
 export class SortableListDemoComponent {
+  readonly example = input('preview');
+}
+
+@Component({
+  selector: 'app-kanban-basic-demo',
+  imports: [CyrKanbanComponent],
+  template: `
+    <cyr-kanban ariaLabel="Chores" [(columns)]="columns" />
+  `,
+})
+export class KanbanBasicDemo {
+  readonly columns = signal<CyrKanbanColumn<string>[]>([
+    { id: 'todo', title: 'To do', items: ['Water the plants', 'Pay the rent', 'Book the dentist'] },
+    { id: 'doing', title: 'Doing', items: ['Clean the kitchen'] },
+    { id: 'done', title: 'Done', items: ['Buy groceries'] },
+  ]);
+}
+
+interface Task {
+  id: number;
+  title: string;
+  tag: string;
+  owner: string;
+}
+
+@Component({
+  selector: 'app-kanban-cards-demo',
+  imports: [CyrButtonComponent, CyrInputTextComponent, CyrKanbanColumnFooterDirective, CyrKanbanComponent, CyrKanbanItemDirective],
+  template: `
+    <cyr-kanban ariaLabel="Sprint board" [(columns)]="columns" [itemLabel]="label" [trackBy]="key">
+      <ng-template cyrKanbanItem let-task>
+        <p class="m-0 text-sm font-medium">{{ task.title }}</p>
+        <div class="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+          <span class="rounded bg-muted px-1.5 py-0.5">{{ task.tag }}</span>
+          <span class="ms-auto">{{ task.owner }}</span>
+        </div>
+      </ng-template>
+      <ng-template cyrKanbanColumnFooter let-column>
+        @if (adding() === column.id) {
+          <form class="grid gap-2 rounded-md border border-border bg-card p-2" novalidate (submit)="add($event, column.id)" (keydown.escape)="adding.set(null)">
+            <cyr-input-text label="Card title" [inputId]="'new-card-' + column.id" [(value)]="title" [invalid]="tried() && !title().trim()" invalidText="Enter a title for the card." />
+            <div class="flex gap-2">
+              <cyr-button type="submit" label="Add card" size="sm" />
+              <cyr-button label="Cancel" text size="sm" (click)="adding.set(null)" />
+            </div>
+          </form>
+        } @else {
+          <cyr-button label="Add a card" text size="sm" (click)="startAdding(column.id)" />
+        }
+      </ng-template>
+    </cyr-kanban>
+  `,
+})
+export class KanbanCardsDemo {
+  readonly columns = signal<CyrKanbanColumn<Task>[]>([
+    {
+      id: 'backlog',
+      title: 'Backlog',
+      items: [
+        { id: 1, title: 'Export to CSV', tag: 'Feature', owner: 'Ana' },
+        { id: 2, title: 'Dark mode for charts', tag: 'Design', owner: 'Tomás' },
+      ],
+    },
+    { id: 'progress', title: 'In progress', items: [{ id: 3, title: 'Fix the date filter', tag: 'Bug', owner: 'Lucía' }] },
+    { id: 'review', title: 'Review', items: [{ id: 4, title: 'Login page', tag: 'Feature', owner: 'Priya' }] },
+  ]);
+  /** The column whose form is open. */
+  readonly adding = signal<string | null>(null);
+  readonly title = signal('');
+  /** Set after a try to add, so the error shows only then. */
+  readonly tried = signal(false);
+  readonly label = (task: Task) => task.title;
+  readonly key = (task: Task) => task.id;
+  private readonly injector = inject(Injector);
+  private next = 5;
+
+  startAdding(column: string): void {
+    this.adding.set(column);
+    this.title.set('');
+    this.tried.set(false);
+    afterNextRender(() => document.getElementById('new-card-' + column)?.focus(), { injector: this.injector });
+  }
+
+  /** Adds the card only with a title; without one, the field says so. */
+  add(event: Event, column: string): void {
+    event.preventDefault();
+    const title = this.title().trim();
+    this.tried.set(true);
+    if (!title) {
+      document.getElementById('new-card-' + column)?.focus();
+      return;
+    }
+    const task: Task = { id: this.next++, title, tag: 'Task', owner: 'You' };
+    this.columns.update((columns) => columns.map((c) => (c.id === column ? { ...c, items: [...c.items, task] } : c)));
+    this.startAdding(column);
+  }
+}
+
+@Component({
+  selector: 'app-kanban-columns-demo',
+  imports: [CyrButtonComponent, CyrInputTextComponent, CyrKanbanBoardEndDirective, CyrKanbanColumnActionsDirective, CyrKanbanComponent, CyrMenuComponent],
+  template: `
+    <cyr-kanban ariaLabel="Project board" [(columns)]="columns">
+      <ng-template cyrKanbanColumnActions let-column>
+        <cyr-button text size="sm" icon="ellipsis" [ariaLabel]="'Actions for ' + column.title" (click)="openMenu($event, column.id)" />
+      </ng-template>
+      <ng-template cyrKanbanBoardEnd>
+        @if (addingColumn()) {
+          <form class="grid gap-2 rounded-lg border border-border bg-card p-2" novalidate (submit)="addColumn($event)" (keydown.escape)="addingColumn.set(false)">
+            <cyr-input-text label="Column name" inputId="new-column" [(value)]="name" [invalid]="tried() && !name().trim()" invalidText="Enter a name for the column." />
+            <div class="flex gap-2">
+              <cyr-button type="submit" label="Add column" size="sm" />
+              <cyr-button label="Cancel" text size="sm" (click)="addingColumn.set(false)" />
+            </div>
+          </form>
+        } @else {
+          <cyr-button label="Add a column" outlined fluid (click)="startColumn()" />
+        }
+      </ng-template>
+    </cyr-kanban>
+    <cyr-menu #menu popup ariaLabel="Column actions" [items]="menuItems()" />
+  `,
+})
+export class KanbanColumnsDemo {
+  readonly columns = signal<CyrKanbanColumn<string>[]>([
+    { id: 'ideas', title: 'Ideas', items: ['Newsletter', 'Referral program'] },
+    { id: 'doing', title: 'Doing', items: ['Pricing page'] },
+  ]);
+  readonly addingColumn = signal(false);
+  readonly name = signal('');
+  readonly tried = signal(false);
+  /** The column whose menu is open. */
+  private readonly menuColumn = signal<string | null>(null);
+  private readonly menu = viewChild.required<CyrMenuComponent>('menu');
+  private readonly injector = inject(Injector);
+  private next = 1;
+
+  readonly menuItems = computed(() => [
+    { label: 'Clear the cards', command: () => this.updateColumns((c) => (c.id === this.menuColumn() ? { ...c, items: [] } : c)) },
+    { label: 'Delete the column', command: () => this.columns.update((columns) => columns.filter((c) => c.id !== this.menuColumn())) },
+  ]);
+
+  openMenu(event: Event, column: string): void {
+    this.menuColumn.set(column);
+    this.menu().toggle(event);
+  }
+
+  startColumn(): void {
+    this.addingColumn.set(true);
+    this.name.set('');
+    this.tried.set(false);
+    afterNextRender(() => document.getElementById('new-column')?.focus(), { injector: this.injector });
+  }
+
+  /** Adds the column only with a name; without one, the field says so. */
+  addColumn(event: Event): void {
+    event.preventDefault();
+    const title = this.name().trim();
+    this.tried.set(true);
+    if (!title) {
+      document.getElementById('new-column')?.focus();
+      return;
+    }
+    this.columns.update((columns) => [...columns, { id: 'column-' + this.next++, title, items: [] }]);
+    this.startColumn();
+  }
+
+  private updateColumns(change: (column: CyrKanbanColumn<string>) => CyrKanbanColumn<string>): void {
+    this.columns.update((columns) => columns.map(change));
+  }
+}
+
+interface Bug {
+  id: string;
+  title: string;
+  reporter: string;
+  description: string;
+}
+
+@Component({
+  selector: 'app-kanban-details-demo',
+  imports: [CyrDialogComponent, CyrKanbanComponent, CyrKanbanItemDirective],
+  template: `
+    <cyr-kanban ariaLabel="Bugs" [(columns)]="columns" [itemLabel]="label" [trackBy]="key" (itemOpen)="open($event.item)">
+      <ng-template cyrKanbanItem let-bug>
+        <p class="m-0 text-sm font-medium">{{ bug.title }}</p>
+        <p class="m-0 mt-1 text-xs text-muted-foreground">{{ bug.id }}</p>
+      </ng-template>
+    </cyr-kanban>
+    <cyr-dialog [header]="selected()?.title" width="28rem" [(visible)]="detailsOpen">
+      @if (selected(); as bug) {
+        <p class="m-0 text-sm text-muted-foreground">{{ bug.id }}, reported by {{ bug.reporter }}</p>
+        <p class="m-0 mt-3 text-sm">{{ bug.description }}</p>
+      }
+    </cyr-dialog>
+  `,
+})
+export class KanbanDetailsDemo {
+  readonly columns = signal<CyrKanbanColumn<Bug>[]>([
+    {
+      id: 'new',
+      title: 'New',
+      items: [
+        { id: 'BUG-41', title: 'Totals round the wrong way', reporter: 'Ana', description: 'Invoices with three items show a total one cent above the sum.' },
+        { id: 'BUG-42', title: 'Search ignores accents', reporter: 'Tomás', description: 'Searching for "cafe" does not find "Café de Olla".' },
+      ],
+    },
+    {
+      id: 'fixing',
+      title: 'Fixing',
+      items: [{ id: 'BUG-38', title: 'Logout on refresh', reporter: 'Lucía', description: 'Reloading the settings page signs the user out.' }],
+    },
+  ]);
+  readonly selected = signal<Bug | null>(null);
+  readonly detailsOpen = signal(false);
+  readonly label = (bug: Bug) => bug.title;
+  readonly key = (bug: Bug) => bug.id;
+
+  /** A click or Enter on a card opens its details. */
+  open(bug: Bug): void {
+    this.selected.set(bug);
+    this.detailsOpen.set(true);
+  }
+}
+
+@Component({
+  selector: 'app-kanban-limits-demo',
+  imports: [CyrKanbanComponent],
+  template: `
+    <cyr-kanban ariaLabel="Support queue" collapsible [(columns)]="columns" />
+  `,
+})
+export class KanbanLimitsDemo {
+  readonly columns = signal<CyrKanbanColumn<string>[]>([
+    { id: 'new', title: 'New', items: ['Refund request', 'Password reset'] },
+    { id: 'open', title: 'Open', limit: 2, items: ['Login fails on mobile', 'Invoice is missing', 'Export is slow'] },
+    { id: 'waiting', title: 'Waiting', items: ['Plan upgrade'] },
+    { id: 'closed', title: 'Closed', collapsed: true, items: ['Wrong address', 'Duplicate charge'] },
+  ]);
+}
+
+@Component({
+  selector: 'app-kanban-demo',
+  imports: [KanbanBasicDemo, KanbanCardsDemo, KanbanColumnsDemo, KanbanDetailsDemo, KanbanLimitsDemo],
+  host: { class: 'block w-full' },
+  template: `
+    @switch (example()) {
+      @case ('cards') {
+        <app-kanban-cards-demo />
+      }
+      @case ('columns') {
+        <app-kanban-columns-demo />
+      }
+      @case ('details') {
+        <app-kanban-details-demo />
+      }
+      @case ('limits') {
+        <app-kanban-limits-demo />
+      }
+      @default {
+        <app-kanban-basic-demo />
+      }
+    }
+  `,
+})
+export class KanbanDemoComponent {
   readonly example = input('preview');
 }
 

@@ -146,6 +146,18 @@ export interface CyrTexts {
     emptyDescription: string;
     unread: string;
   };
+  kanban: {
+    instructions: string;
+    grabbed: string;
+    moved: string;
+    dropped: string;
+    cancelled: string;
+    empty: string;
+    limit: string;
+    overLimit: string;
+    collapse: string;
+    expand: string;
+  };
   sortableList: {
     instructions: string;
     grabbed: string;
@@ -855,6 +867,19 @@ export const CYR_TEXTS_ES: CyrTexts = {
     emptyDescription: 'Las novedades aparecerán aquí.',
     unread: 'Sin leer',
   },
+  kanban: {
+    instructions:
+      'Pulse Espacio para tomar una tarjeta, las flechas arriba y abajo para moverla en su columna, las flechas a los lados para llevarla a otra columna y Espacio para soltarla. Escape cancela.',
+    grabbed: '{0} tomada en {1}. Posición {2} de {3}.',
+    moved: '{0}, posición {1} de {2}.',
+    dropped: '{0} soltada en {1}, posición {2} de {3}.',
+    cancelled: 'Movimiento cancelado. {0} vuelve a {1}, posición {2}.',
+    empty: 'Sin tarjetas',
+    limit: '{0} de {1}',
+    overLimit: 'Supera el límite',
+    collapse: 'Contraer {0}',
+    expand: 'Expandir {0}',
+  },
   sortableList: {
     instructions: 'Pulse Espacio para tomar un elemento, las flechas para moverlo y Espacio para soltarlo. Escape cancela.',
     grabbed: '{0} tomado. Posición {1} de {2}.',
@@ -1464,6 +1489,19 @@ export const CYR_TEXTS_EN: CyrTexts = {
     empty: 'No notifications',
     emptyDescription: 'New activity will show up here.',
     unread: 'Unread',
+  },
+  kanban: {
+    instructions:
+      'Press Space to pick up a card, the up and down arrows to move it in its column, the left and right arrows to take it to another column and Space to drop it. Escape cancels.',
+    grabbed: '{0} picked up in {1}. Position {2} of {3}.',
+    moved: '{0}, position {1} of {2}.',
+    dropped: '{0} dropped in {1}, position {2} of {3}.',
+    cancelled: 'Move cancelled. {0} goes back to {1}, position {2}.',
+    empty: 'No cards',
+    limit: '{0} of {1}',
+    overLimit: 'Over the limit',
+    collapse: 'Collapse {0}',
+    expand: 'Expand {0}',
   },
   sortableList: {
     instructions: 'Press Space to pick up an item, the arrows to move it and Space to drop it. Escape cancels.',

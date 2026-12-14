@@ -420,6 +420,12 @@
         "icon"
       ]
     },
+    "kanban": {
+      "description": "Board of columns whose cards move by dragging or with the keyboard, with collapsible columns and card limits.",
+      "dependencies": [
+        "icon"
+      ]
+    },
     "kbd": {
       "description": "Shows a keyboard key or shortcut with the semantic kbd element.",
       "dependencies": []

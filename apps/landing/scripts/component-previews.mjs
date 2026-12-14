@@ -80,6 +80,10 @@ const LAYOUTS = {
   'signature-pad': `
     main .demo img { display: none !important; }
   `,
+  // Narrower columns, so the whole board fits instead of a column cut at the edge.
+  kanban: `
+    main cyr-kanban section:not(.w-11) { width: 12rem !important; }
+  `,
   // The buttons in a grid instead of one long row.
   button: `
     main .demo .row { display: grid !important; grid-template-columns: repeat(2, max-content); gap: 0.75rem; justify-items: start; }

@@ -70,6 +70,7 @@ import { DOC as inputOtpDoc } from './catalog/input-otp';
 import { DOC as inputPasswordDoc } from './catalog/input-password';
 import { DOC as inputTagsDoc } from './catalog/input-tags';
 import { DOC as inputTextDoc } from './catalog/input-text';
+import { DOC as kanbanDoc } from './catalog/kanban';
 import { DOC as kbdDoc } from './catalog/kbd';
 import { DOC as keyFilterDoc } from './catalog/key-filter';
 import { DOC as knobDoc } from './catalog/knob';
@@ -232,6 +233,7 @@ export const COMPONENT_DOCS: readonly ComponentDoc[] = [
   inputPasswordDoc,
   inputTagsDoc,
   inputTextDoc,
+  kanbanDoc,
   kbdDoc,
   keyFilterDoc,
   knobDoc,

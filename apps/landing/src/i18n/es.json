@@ -5934,6 +5934,89 @@
         "screenReader": "Mueva el foco solo como respuesta a una acción del usuario, como abrir un formulario o un editor. Enfocar un elemento al cargar la página saltea el contenido anterior para quienes usan lector de pantalla y puede desplazar la página de forma inesperada. El elemento que recibe el foco debe tener una etiqueta visible, porque los lectores de pantalla la anuncian de inmediato."
       }
     },
+    "kanban": {
+      "name": "Kanban",
+      "description": "Tablero de columnas cuyas tarjetas se mueven arrastrándolas o con el teclado, con columnas que se contraen y límites de tarjetas.",
+      "api": {
+        "columns": "Columnas del tablero, cada una con sus tarjetas. Admite enlace bidireccional: los movimientos y las columnas contraídas lo actualizan.",
+        "collapsible": "Muestra en cada columna un botón para contraerla a un riel angosto.",
+        "disabled": "Desactiva el movimiento de las tarjetas.",
+        "ariaLabel": "Nombre del tablero para los lectores de pantalla.",
+        "itemLabel": "Texto que nombra una tarjeta en los anuncios. Por defecto, la tarjeta como texto.",
+        "trackBy": "Identidad de cada tarjeta, para que su elemento se mantenga mientras se mueve. Por defecto, la tarjeta misma.",
+        "class": "Clases que se agregan al tablero.",
+        "columnClass": "Clases que se agregan a cada columna abierta.",
+        "itemClass": "Clases que se agregan a cada tarjeta."
+      },
+      "templates": {
+        "cyrKanbanItem": "Dibuja cada tarjeta. Recibe la tarjeta como let-item, además de column, index y dragging.",
+        "cyrKanbanColumnHeader": "Reemplaza el título de cada columna. Recibe la columna como let-column, además de count y overLimit.",
+        "cyrKanbanColumnFooter": "Contenido al final de cada columna abierta, como un botón para agregar una tarjeta. Recibe el mismo contexto que el encabezado.",
+        "cyrKanbanColumnActions": "Botones al final del título de cada columna abierta, como un menú. Recibe el mismo contexto que el encabezado.",
+        "cyrKanbanBoardEnd": "Contenido después de la última columna, como un formulario para agregar una columna."
+      },
+      "emitters": {
+        "moved": "Emite un movimiento terminado: la tarjeta, dónde estaba y adónde fue, como id de columna e índice.",
+        "itemOpen": "Emite cuando se hace clic en una tarjeta o se pulsa Intro sobre ella, por ejemplo para abrir sus detalles."
+      },
+      "interfaces": {
+        "column": {
+          "description": "Una columna del tablero.",
+          "id": "Identificador de la columna, que también se usa en los movimientos.",
+          "title": "Nombre que se muestra arriba de la columna.",
+          "items": "Tarjetas de la columna, en orden.",
+          "limit": "Cantidad máxima de tarjetas que debería tener la columna. Si la supera, el contador de la columna lo advierte.",
+          "collapsed": "Muestra la columna como un riel angosto con su nombre y su contador."
+        },
+        "move": {
+          "description": "Un movimiento terminado, tal como lo emite moved.",
+          "item": "La tarjeta que se movió.",
+          "from": "Columna e índice donde estaba la tarjeta.",
+          "to": "Columna e índice adonde fue la tarjeta."
+        },
+        "open": {
+          "description": "Una tarjeta abierta con un clic o Intro, tal como la emite itemOpen.",
+          "item": "La tarjeta.",
+          "column": "La columna de la tarjeta.",
+          "index": "Posición de la tarjeta en su columna.",
+          "originalEvent": "El clic o la pulsación de tecla."
+        }
+      },
+      "examples": {
+        "basic": {
+          "title": "Básico",
+          "description": "Tarjetas de texto en tres columnas. Arrastre una tarjeta, o enfóquela y pulse Espacio, para moverla."
+        },
+        "cards": {
+          "title": "Plantilla de tarjeta y tarjetas nuevas",
+          "description": "cyrKanbanItem dibuja cada tarjeta. El pie de cada columna abre un formulario que agrega una tarjeta solo cuando tiene título."
+        },
+        "columns": {
+          "title": "Acciones de columna y columnas nuevas",
+          "description": "cyrKanbanColumnActions agrega un menú a cada columna, y cyrKanbanBoardEnd un formulario después de la última para agregar una columna con nombre."
+        },
+        "details": {
+          "title": "Detalles de la tarjeta",
+          "description": "itemOpen indica qué tarjeta recibió un clic, o Intro, para que la página muestre sus detalles en un diálogo."
+        },
+        "limits": {
+          "title": "Límites y columnas contraídas",
+          "description": "limit marca una columna con demasiadas tarjetas, y collapsible permite contraer cada columna a un riel."
+        }
+      },
+      "accessibility": {
+        "screenReader": "El tablero es un grupo con el nombre de ariaLabel. Cada columna es una sección con el nombre de su título y una lista de tarjetas. Cada tarjeta recibe el foco y remite a instrucciones ocultas. Cada paso de un movimiento se anuncia: la tarjeta tomada, su columna y su posición mientras se mueve, y dónde se soltó. Una columna que supera su límite lo indica en su contador, y los botones para contraer llevan el nombre de su columna.",
+        "space": "Toma la tarjeta enfocada, o suelta la tarjeta que se está moviendo.",
+        "arrowup": "Sube la tarjeta en su columna, o lleva el foco a la tarjeta de arriba.",
+        "arrowdown": "Baja la tarjeta en su columna, o lleva el foco a la tarjeta de abajo.",
+        "arrowleft": "Lleva la tarjeta a la columna abierta anterior, o mueve el foco allí.",
+        "arrowright": "Lleva la tarjeta a la columna abierta siguiente, o mueve el foco allí.",
+        "home": "Lleva la tarjeta, o el foco, al principio de la columna.",
+        "end": "Lleva la tarjeta, o el foco, al final de la columna.",
+        "escape": "Cancela el movimiento y devuelve la tarjeta a su lugar.",
+        "enter": "Abre la tarjeta enfocada mediante itemOpen, o suelta la tarjeta que se está moviendo."
+      }
+    },
     "kbd": {
       "name": "Kbd",
       "description": "Muestra una tecla o un atajo de teclado con el elemento semántico kbd.",

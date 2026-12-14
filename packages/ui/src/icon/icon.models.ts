@@ -44,6 +44,7 @@ export type BuiltinIconKind =
   | 'lock'
   | 'panel-left'
   | 'menu'
+  | 'ellipsis'
   | 'settings'
   | 'circle'
   | 'circle-dot'
@@ -122,6 +123,7 @@ export const BUILTIN_ICON_KINDS: readonly BuiltinIconKind[] = [
   'lock',
   'panel-left',
   'menu',
+  'ellipsis',
   'settings',
   'circle',
   'circle-dot',

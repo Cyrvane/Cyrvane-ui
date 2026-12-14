@@ -48,6 +48,7 @@ import {
   HotkeysDemoComponent,
   TableOfContentsDemoComponent,
   TabNavDemoComponent,
+  KanbanDemoComponent,
   SortableListDemoComponent,
   ImageDemoComponent,
   VideoDemoComponent,
@@ -310,6 +311,7 @@ interface CascadeDemoOption {
     HotkeysDemoComponent,
     TableOfContentsDemoComponent,
     TabNavDemoComponent,
+    KanbanDemoComponent,
     SortableListDemoComponent,
     ImageDemoComponent,
     VideoDemoComponent,
@@ -6512,6 +6514,13 @@ interface CascadeDemoOption {
         @case ('tab-nav') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-tab-nav-demo [example]="example()" />
+          } @placeholder {
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
+          }
+        }
+        @case ('kanban') {
+          @defer (on viewport; prefetch on idle; hydrate on viewport) {
+            <app-kanban-demo [example]="example()" />
           } @placeholder {
             <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }

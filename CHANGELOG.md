@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `ariaHaspopup`, `ariaExpanded`, `ariaPressed` and `ariaControls` inputs in `cyr-button`, for buttons that open menus and for toggles.
+- Kanban component (`cyr-kanban`): a board of columns whose cards move by dragging or with the keyboard, across columns too. Columns can collapse to a rail and warn above a card limit, and every step of a move is announced. A click or Enter on a card emits `itemOpen`, and templates add actions to each column (`cyrKanbanColumnActions`) and content after the last one (`cyrKanbanBoardEnd`).
 - App shell blocks: a page with six layouts of an application, ready to copy with `npx @cyrvane/ui add <block>`: a sidebar that collapses to icons, a floating sidebar with a command menu, an inset layout, a rail with a second panel, a header across the top, and tabs in a top bar.
 - `cyrSidebarNavIcon` template in `cyr-sidebar-nav`: draws the icon of each item, for example with an icon library, in place of the built-in icons.
 

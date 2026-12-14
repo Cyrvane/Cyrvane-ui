@@ -5934,6 +5934,89 @@
         "screenReader": "Move the focus only as a result of an action of the user, such as opening a form or an editor. Focusing an element when the page loads skips the content before it for screen reader users and can scroll the page unexpectedly. The element that gets the focus must have a visible label, because screen readers announce it right away."
       }
     },
+    "kanban": {
+      "name": "Kanban",
+      "description": "Board of columns whose cards move by dragging or with the keyboard, with collapsible columns and card limits.",
+      "api": {
+        "columns": "Columns of the board, each with its cards. Supports two-way binding: moves and collapses update it.",
+        "collapsible": "Shows a button on each column to collapse it to a narrow rail.",
+        "disabled": "Turns off moving the cards.",
+        "ariaLabel": "Name of the board for screen readers.",
+        "itemLabel": "Text that names a card in the announcements. By default, the card as text.",
+        "trackBy": "Identity of each card, so its element stays the same while it moves. By default, the card itself.",
+        "class": "Classes added to the board.",
+        "columnClass": "Classes added to each open column.",
+        "itemClass": "Classes added to each card."
+      },
+      "templates": {
+        "cyrKanbanItem": "Draws each card. Receives the card as let-item, plus column, index and dragging.",
+        "cyrKanbanColumnHeader": "Replaces the title of each column. Receives the column as let-column, plus count and overLimit.",
+        "cyrKanbanColumnFooter": "Content at the end of each open column, such as a button to add a card. Receives the same context as the header.",
+        "cyrKanbanColumnActions": "Buttons at the end of the title of each open column, such as a menu. Receives the same context as the header.",
+        "cyrKanbanBoardEnd": "Content after the last column, such as a form to add a column."
+      },
+      "emitters": {
+        "moved": "Emits a finished move: the card, where it was and where it went, as column id and index.",
+        "itemOpen": "Emits when a card is clicked or Enter is pressed on it, for example to open its details."
+      },
+      "interfaces": {
+        "column": {
+          "description": "A column of the board.",
+          "id": "Identifier of the column, also used in the moves.",
+          "title": "Name shown at the top of the column.",
+          "items": "Cards of the column, in order.",
+          "limit": "Most cards the column should hold. Above it, the count of the column warns.",
+          "collapsed": "Shows the column as a narrow rail with its name and count."
+        },
+        "move": {
+          "description": "A finished move, as moved emits it.",
+          "item": "The card that moved.",
+          "from": "Column and index where the card was.",
+          "to": "Column and index where the card went."
+        },
+        "open": {
+          "description": "A card opened with a click or Enter, as itemOpen emits it.",
+          "item": "The card.",
+          "column": "The column of the card.",
+          "index": "Position of the card in its column.",
+          "originalEvent": "The click or the key press."
+        }
+      },
+      "examples": {
+        "basic": {
+          "title": "Basic",
+          "description": "Text cards in three columns. Drag a card, or focus it and press Space, to move it."
+        },
+        "cards": {
+          "title": "Card template and new cards",
+          "description": "cyrKanbanItem draws each card. The footer of each column opens a form that adds a card only once it has a title."
+        },
+        "columns": {
+          "title": "Column actions and new columns",
+          "description": "cyrKanbanColumnActions adds a menu to each column, and cyrKanbanBoardEnd a form after the last one to add a column with a name."
+        },
+        "details": {
+          "title": "Card details",
+          "description": "itemOpen tells which card was clicked, or had Enter pressed on it, so the page can show its details in a dialog."
+        },
+        "limits": {
+          "title": "Limits and collapsed columns",
+          "description": "limit marks a column that holds too many cards, and collapsible lets each column fold to a rail."
+        }
+      },
+      "accessibility": {
+        "screenReader": "The board is a group named by ariaLabel. Each column is a section named by its title, with a list of cards. Each card is focusable and points to hidden instructions. Each step of a move is announced: the card picked up, its column and position while it moves, and where it was dropped. A column over its limit says so in its count, and the collapse buttons are named after their column.",
+        "space": "Picks up the focused card, or drops the card that is moving.",
+        "arrowup": "Moves the card up in its column, or the focus to the card above.",
+        "arrowdown": "Moves the card down in its column, or the focus to the card below.",
+        "arrowleft": "Takes the card to the previous open column, or moves the focus there.",
+        "arrowright": "Takes the card to the next open column, or moves the focus there.",
+        "home": "Moves the card, or the focus, to the start of the column.",
+        "end": "Moves the card, or the focus, to the end of the column.",
+        "escape": "Cancels the move and puts the card back where it was.",
+        "enter": "Opens the focused card through itemOpen, or drops the card that is moving."
+      }
+    },
     "kbd": {
       "name": "Kbd",
       "description": "Shows a keyboard key or shortcut with the semantic kbd element.",

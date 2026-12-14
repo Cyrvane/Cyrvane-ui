@@ -130,6 +130,7 @@ export * from './pipes/public-api';
 export * from './hotkeys/public-api';
 export * from './table-of-contents/public-api';
 export * from './tab-nav/public-api';
+export * from './kanban/public-api';
 export * from './sortable-list/public-api';
 export * from './viewer-3d/public-api';
 export * from './virtual-scroller/public-api';

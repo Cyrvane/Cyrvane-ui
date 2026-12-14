@@ -291,6 +291,13 @@ import { BUILTIN_ICON_KINDS, type BuiltinIconKind } from './icon.models';
             <path d="M9 4v16" />
           </svg>
         }
+        @case ('ellipsis') {
+          <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="1" />
+            <circle cx="19" cy="12" r="1" />
+            <circle cx="5" cy="12" r="1" />
+          </svg>
+        }
         @case ('menu') {
           <svg [class]="svgClass()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
             <path d="M4 7h16M4 12h16M4 17h16" />
