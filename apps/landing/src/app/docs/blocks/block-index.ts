@@ -7,6 +7,12 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
     "id": "application",
     "categories": [
       {
+        "id": "app-shell",
+        "blocks": [
+          "app-shell"
+        ]
+      },
+      {
         "id": "auth",
         "blocks": [
           "sign-in",
@@ -41,6 +47,7 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
 
 /** Each page with the blocks it shows, as variants when there are more than one. */
 export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
+  'app-shell': {"slug":"app-shell","variants":[{"id":"sidebar","block":"app-shell"},{"id":"floating","block":"app-shell-floating"},{"id":"inset","block":"app-shell-inset"},{"id":"dual","block":"app-shell-dual"},{"id":"header","block":"app-shell-header"},{"id":"topbar","block":"app-shell-topbar"}]},
   'sign-in': {"slug":"sign-in","variants":[{"id":"centered","block":"sign-in"},{"id":"split","block":"sign-in-split"}]},
   'sso-sign-in': {"slug":"sso-sign-in","variants":[{"id":"sso-sign-in","block":"sso-sign-in"}]},
   'choose-account': {"slug":"choose-account","variants":[{"id":"choose-account","block":"choose-account"}]},
@@ -63,6 +70,12 @@ export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
 };
 
 export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
+  'app-shell': {"slug":"app-shell","page":"app-shell","variant":"sidebar","group":"application","category":"app-shell","selector":"app-app-shell-block","dependencies":["avatar","breadcrumb","menu","sidebar"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell.block.ts"]},
+  'app-shell-floating': {"slug":"app-shell-floating","page":"app-shell","variant":"floating","group":"application","category":"app-shell","selector":"app-app-shell-floating-block","dependencies":["avatar","button","command-menu","progress-bar","sidebar"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-floating.block.ts"]},
+  'app-shell-inset': {"slug":"app-shell-inset","page":"app-shell","variant":"inset","group":"application","category":"app-shell","selector":"app-app-shell-inset-block","dependencies":["avatar","badge","breadcrumb","sidebar"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-inset.block.ts"]},
+  'app-shell-dual': {"slug":"app-shell-dual","page":"app-shell","variant":"dual","group":"application","category":"app-shell","selector":"app-app-shell-dual-block","dependencies":["avatar","sidebar","tooltip"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-dual.block.ts"]},
+  'app-shell-header': {"slug":"app-shell-header","page":"app-shell","variant":"header","group":"application","category":"app-shell","selector":"app-app-shell-header-block","dependencies":["avatar","menu","sidebar"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-header.block.ts"]},
+  'app-shell-topbar': {"slug":"app-shell-topbar","page":"app-shell","variant":"topbar","group":"application","category":"app-shell","selector":"app-app-shell-topbar-block","dependencies":["avatar","button","menu","tab-nav"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-topbar.block.ts"]},
   'sign-in': {"slug":"sign-in","page":"sign-in","variant":"centered","group":"application","category":"auth","selector":"app-sign-in-block","dependencies":["button","checkbox","input-password","input-text","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["sign-in.block.ts"]},
   'sign-in-split': {"slug":"sign-in-split","page":"sign-in","variant":"split","group":"application","category":"auth","selector":"app-sign-in-split-block","dependencies":["button","divider","input-password","input-text","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["sign-in-split.block.ts"]},
   'sso-sign-in': {"slug":"sso-sign-in","page":"sso-sign-in","variant":"sso-sign-in","group":"application","category":"auth","selector":"app-sso-sign-in-block","dependencies":["avatar","button","input-text","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["sso-sign-in.block.ts"]},
@@ -87,6 +100,12 @@ export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
 
 /** The component of each block, in a chunk of its own. */
 export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
+  'app-shell': () => import('@cyrvane/blocks/app-shell/app-shell.block').then((m) => m.AppShellBlock),
+  'app-shell-floating': () => import('@cyrvane/blocks/app-shell-floating/app-shell-floating.block').then((m) => m.AppShellFloatingBlock),
+  'app-shell-inset': () => import('@cyrvane/blocks/app-shell-inset/app-shell-inset.block').then((m) => m.AppShellInsetBlock),
+  'app-shell-dual': () => import('@cyrvane/blocks/app-shell-dual/app-shell-dual.block').then((m) => m.AppShellDualBlock),
+  'app-shell-header': () => import('@cyrvane/blocks/app-shell-header/app-shell-header.block').then((m) => m.AppShellHeaderBlock),
+  'app-shell-topbar': () => import('@cyrvane/blocks/app-shell-topbar/app-shell-topbar.block').then((m) => m.AppShellTopbarBlock),
   'sign-in': () => import('@cyrvane/blocks/sign-in/sign-in.block').then((m) => m.SignInBlock),
   'sign-in-split': () => import('@cyrvane/blocks/sign-in-split/sign-in-split.block').then((m) => m.SignInSplitBlock),
   'sso-sign-in': () => import('@cyrvane/blocks/sso-sign-in/sso-sign-in.block').then((m) => m.SsoSignInBlock),
@@ -111,6 +130,12 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
 
 /** The text of the files of each block, loaded when its code is shown. */
 export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
+  'app-shell': () => import('./sources/app-shell').then((m) => m.SOURCES),
+  'app-shell-floating': () => import('./sources/app-shell-floating').then((m) => m.SOURCES),
+  'app-shell-inset': () => import('./sources/app-shell-inset').then((m) => m.SOURCES),
+  'app-shell-dual': () => import('./sources/app-shell-dual').then((m) => m.SOURCES),
+  'app-shell-header': () => import('./sources/app-shell-header').then((m) => m.SOURCES),
+  'app-shell-topbar': () => import('./sources/app-shell-topbar').then((m) => m.SOURCES),
   'sign-in': () => import('./sources/sign-in').then((m) => m.SOURCES),
   'sign-in-split': () => import('./sources/sign-in-split').then((m) => m.SOURCES),
   'sso-sign-in': () => import('./sources/sso-sign-in').then((m) => m.SOURCES),

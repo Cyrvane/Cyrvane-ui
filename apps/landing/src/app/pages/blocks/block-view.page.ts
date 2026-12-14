@@ -117,6 +117,10 @@ export class BlockViewPage {
         return;
       }
       this.standalone.set(view.parent === view);
+      if (!this.standalone()) {
+        // The frame takes the height of the block and never scrolls: no room kept for a scroll bar at the edge.
+        this.document.documentElement.style.scrollbarGutter = 'auto';
+      }
       // The page that frames the block sizes the frame to it.
       const observer = new ResizeObserver(() => this.reportHeight());
       observer.observe(this.main().nativeElement);

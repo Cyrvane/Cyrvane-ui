@@ -59,7 +59,7 @@ const FLOW: readonly CyrDiagramEdge[] = [
 @Component({
   selector: 'app-flowchart-builder-block',
   imports: [CyrDiagramComponent, CyrDiagramNodeDirective, LucideDownload, LucideRotateCcw, LucideWorkflow],
-  host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
+  host: { class: 'block overflow-hidden bg-card text-card-foreground' },
   template: `
     <header class="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4">
       <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><svg lucideWorkflow size="20" /></span>

@@ -9362,7 +9362,7 @@ import { CyrSidebarLayoutComponent, CyrSidebarComponent, CyrSidebarNavComponent,
 | `mobileOpen` | `boolean` | false | Whether the drawer is open on narrow screens. Supports two-way binding. |
 | `mobileBreakpoint` | `number` | 768 | Width in pixels below which it opens as a drawer. 0 turns the drawer off. |
 | `width` | `string` | '16rem' | Width when expanded, as a CSS length. |
-| `collapsedWidth` | `string` | '3.5rem' | Width when collapsed to icons, as a CSS length. |
+| `collapsedWidth` | `string` | 'calc(var(--spacing-ui-2) * 4 + 1rem)' | Width when collapsed to icons, as a CSS length. By default, the width that keeps each icon centered where it already is in the open sidebar. |
 | `ariaLabel` | `string \| undefined` | undefined | Name of the navigation landmark. By default, the translated "Navigation". |
 
 ## Outputs
@@ -9379,6 +9379,12 @@ import { CyrSidebarLayoutComponent, CyrSidebarComponent, CyrSidebarNavComponent,
 | `toggle` | `` | Collapses or expands it, or opens or closes the drawer on narrow screens. |
 | `collapse` | `` | Collapses it on wide screens, or closes the drawer on narrow ones. |
 | `closeMobile` | `` | Closes the drawer on narrow screens. |
+
+## Templates
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `cyrSidebarNavIcon` | `CyrSidebarNavIconContext` | Inside cyr-sidebar-nav: draws the icon of each item, received as let-item, in place of the built-in icon named by icon. Use it to show icons from an icon library. |
 
 ## CyrSidebarNavComponent
 
@@ -12894,6 +12900,1564 @@ The chart is a figure with its title as caption. The plot is a focusable group w
 
 ---
 
+# App Shell
+
+A sidebar that collapses to icons, with a workspace switcher, a submenu and an account menu, next to a top bar with breadcrumbs.
+
+Block of Application / App Shell. Selector: `<app-app-shell-block>`. Page: /blocks/app-shell#sidebar.
+
+## Install
+
+```bash
+npx @cyrvane/ui add app-shell
+```
+
+The CLI copies the block to src/app/blocks/app-shell (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, breadcrumb, menu, sidebar.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### app-shell.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import {
+  LucideActivity,
+  LucideArrowUpRight,
+  LucideChartColumn,
+  LucideChevronsUpDown,
+  LucideDynamicIcon,
+  LucideFolderKanban,
+  LucideHouse,
+  LucideInbox,
+  LucideLifeBuoy,
+  LucideSearch,
+  LucideSettings,
+  LucideUsers,
+  type LucideIcon,
+} from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrBreadcrumbComponent,
+  CyrMenuComponent,
+  CyrSidebarComponent,
+  CyrSidebarContentComponent,
+  CyrSidebarFooterComponent,
+  CyrSidebarGroupComponent,
+  CyrSidebarHeaderComponent,
+  CyrSidebarLayoutComponent,
+  CyrSidebarNavComponent,
+  CyrSidebarNavIconDirective,
+  CyrSidebarTriggerComponent,
+  type CyrBreadcrumbItem,
+  type CyrSidebarNavIconContext,
+} from '@ui';
+
+/** An item of the menus: what the library calls CyrMenuItem. */
+type MenuItem = CyrSidebarNavIconContext['$implicit'];
+
+interface Workspace {
+  id: string;
+  name: string;
+  plan: string;
+}
+
+const WORKSPACES: readonly Workspace[] = [
+  { id: 'northwind', name: 'Northwind', plan: 'Business' },
+  { id: 'tidewater', name: 'Tidewater', plan: 'Starter' },
+];
+
+/** The icon of each item of the menu, by id. */
+const ICONS: Record<string, LucideIcon> = {
+  overview: LucideHouse,
+  inbox: LucideInbox,
+  projects: LucideFolderKanban,
+  reports: LucideChartColumn,
+  team: LucideUsers,
+  settings: LucideSettings,
+  help: LucideLifeBuoy,
+};
+
+/** Application layout: a sidebar that collapses to icons, a workspace switcher, an account menu and a top bar. */
+@Component({
+  selector: 'app-app-shell-block',
+  imports: [
+    LucideActivity,
+    LucideArrowUpRight,
+    LucideChevronsUpDown,
+    LucideDynamicIcon,
+    LucideSearch,
+    CyrAvatarComponent,
+    CyrBreadcrumbComponent,
+    CyrMenuComponent,
+    CyrSidebarComponent,
+    CyrSidebarContentComponent,
+    CyrSidebarFooterComponent,
+    CyrSidebarGroupComponent,
+    CyrSidebarHeaderComponent,
+    CyrSidebarLayoutComponent,
+    CyrSidebarNavComponent,
+    CyrSidebarNavIconDirective,
+    CyrSidebarTriggerComponent,
+  ],
+  host: {
+    class:
+      'block h-[44rem] overflow-hidden bg-background text-foreground',
+  },
+  template: `
+    <cyr-sidebar-layout class="h-full">
+      <cyr-sidebar ariaLabel="Main">
+        <cyr-sidebar-header>
+          <button
+            type="button"
+            class="flex h-10 w-full items-center gap-2 overflow-hidden rounded-md text-start hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring"
+            aria-haspopup="menu"
+            (click)="workspaces.toggle($event)"
+          >
+            <span
+              class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
+              aria-hidden="true"
+            >
+              {{ workspace().name[0] }}
+            </span>
+            <span
+              class="min-w-0 flex-1 transition-opacity duration-200 motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0"
+            >
+              <span class="block truncate text-sm font-semibold">{{ workspace().name }}</span>
+              <span class="block truncate text-xs text-muted-foreground">{{
+                workspace().plan
+              }}</span>
+            </span>
+            <svg
+              lucideChevronsUpDown
+              size="16"
+              class="me-1 shrink-0 text-muted-foreground group-data-[collapsed]/sidebar:opacity-0"
+            />
+          </button>
+          <cyr-menu #workspaces popup ariaLabel="Workspaces" [items]="workspaceItems()" />
+        </cyr-sidebar-header>
+
+        <cyr-sidebar-content>
+          <cyr-sidebar-group label="Workspace">
+            <cyr-sidebar-nav [items]="main" [(activeId)]="active">
+              <ng-template cyrSidebarNavIcon let-item
+                ><svg [lucideIcon]="icon(item)" size="16"
+              /></ng-template>
+            </cyr-sidebar-nav>
+          </cyr-sidebar-group>
+          <cyr-sidebar-group label="Company">
+            <cyr-sidebar-nav [items]="company" [(activeId)]="active">
+              <ng-template cyrSidebarNavIcon let-item
+                ><svg [lucideIcon]="icon(item)" size="16"
+              /></ng-template>
+            </cyr-sidebar-nav>
+          </cyr-sidebar-group>
+        </cyr-sidebar-content>
+
+        <cyr-sidebar-footer>
+          <cyr-sidebar-nav [items]="support" [(activeId)]="active">
+            <ng-template cyrSidebarNavIcon let-item
+              ><svg [lucideIcon]="icon(item)" size="16"
+            /></ng-template>
+          </cyr-sidebar-nav>
+          <button
+            type="button"
+            class="flex h-10 w-full items-center gap-2 overflow-hidden rounded-md text-start hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring"
+            aria-haspopup="menu"
+            (click)="account.toggle($event)"
+          >
+            <cyr-avatar initials="AO" size="sm" class="ms-1 shrink-0" />
+            <span
+              class="min-w-0 flex-1 transition-opacity duration-200 motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0"
+            >
+              <span class="block truncate text-sm font-medium">Ana Ortiz</span>
+              <span class="block truncate text-xs text-muted-foreground"
+                >ana&#64;northwind.dev</span
+              >
+            </span>
+            <svg
+              lucideChevronsUpDown
+              size="16"
+              class="me-1 shrink-0 text-muted-foreground group-data-[collapsed]/sidebar:opacity-0"
+            />
+          </button>
+          <cyr-menu #account popup ariaLabel="Account" [items]="accountItems" />
+        </cyr-sidebar-footer>
+      </cyr-sidebar>
+
+      <div class="flex min-w-0 flex-1 flex-col">
+        <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-4">
+          <cyr-sidebar-trigger />
+          <span class="mx-1 hidden h-4 w-px bg-border sm:block" aria-hidden="true"></span>
+          <cyr-breadcrumb
+            class="hidden min-w-0 sm:block"
+            ariaLabel="You are here"
+            [items]="trail()"
+          />
+          <span class="truncate text-sm font-medium sm:hidden">{{ title() }}</span>
+          <button
+            type="button"
+            class="ms-auto inline-flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <svg lucideSearch size="16" />
+            <span class="hidden sm:inline">Search</span>
+          </button>
+        </header>
+
+        <div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          <h2 class="text-xl font-semibold">{{ title() }}</h2>
+          <p class="mt-1 text-sm text-muted-foreground">
+            Good morning, Ana. Here is what changed since yesterday.
+          </p>
+
+          <ul class="mt-6 grid gap-4 sm:grid-cols-3" aria-label="Summary">
+            @for (stat of stats; track stat.label) {
+              <li class="rounded-lg border border-border bg-card p-4 text-card-foreground">
+                <p class="text-sm text-muted-foreground">{{ stat.label }}</p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums">{{ stat.value }}</p>
+                <p class="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                  <svg lucideArrowUpRight size="14" class="text-primary" />{{ stat.change }}
+                </p>
+              </li>
+            }
+          </ul>
+
+          <section
+            class="mt-6 rounded-lg border border-border bg-card text-card-foreground"
+            aria-labelledby="app-shell-activity"
+          >
+            <h3
+              id="app-shell-activity"
+              class="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-medium"
+            >
+              <svg lucideActivity size="16" class="text-muted-foreground" /> Recent activity
+            </h3>
+            <ul class="divide-y divide-border">
+              @for (entry of activity; track entry.text) {
+                <li class="flex items-center gap-3 px-4 py-3 text-sm">
+                  <cyr-avatar [initials]="entry.initials" size="sm" class="shrink-0" />
+                  <span class="min-w-0 flex-1 truncate">{{ entry.text }}</span>
+                  <span class="shrink-0 text-xs text-muted-foreground">{{ entry.time }}</span>
+                </li>
+              }
+            </ul>
+          </section>
+        </div>
+      </div>
+    </cyr-sidebar-layout>
+  `,
+})
+export class AppShellBlock {
+  readonly workspace = signal<Workspace>(WORKSPACES[0]);
+  readonly active = signal<string | undefined>('overview');
+
+  readonly main: readonly MenuItem[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'inbox', label: 'Inbox', badge: '8' },
+    {
+      id: 'projects',
+      label: 'Projects',
+      items: [
+        { id: 'website', label: 'Website redesign' },
+        { id: 'mobile', label: 'Mobile app' },
+        { id: 'billing', label: 'Billing migration' },
+      ],
+    },
+    { id: 'reports', label: 'Reports' },
+  ];
+  readonly company: readonly MenuItem[] = [
+    { id: 'team', label: 'Team' },
+    { id: 'settings', label: 'Settings' },
+  ];
+  readonly support: readonly MenuItem[] = [{ id: 'help', label: 'Help center' }];
+
+  readonly workspaceItems = computed<readonly MenuItem[]>(() =>
+    WORKSPACES.map((workspace) => ({
+      id: workspace.id,
+      label: workspace.name,
+      icon: workspace.id === this.workspace().id ? 'check' : undefined,
+      command: () => this.workspace.set(workspace),
+    })),
+  );
+  readonly accountItems: readonly MenuItem[] = [
+    { label: 'Profile', icon: 'user' },
+    { label: 'Billing', icon: 'file' },
+    { separator: true },
+    { label: 'Sign out', icon: 'external-link' },
+  ];
+
+  readonly stats = [
+    { label: 'Open tasks', value: '24', change: '6 more than last week' },
+    { label: 'Hours tracked', value: '132', change: '12% over plan' },
+    { label: 'Invoices paid', value: '$18,420', change: '4 this week' },
+  ];
+  readonly activity = [
+    { initials: 'LM', text: 'Lucía Méndez moved Homepage hero to Review', time: '12 min' },
+    { initials: 'TK', text: 'Tomás Klein commented on Billing migration', time: '1 h' },
+    { initials: 'AO', text: 'You closed 3 tasks in Mobile app', time: '3 h' },
+  ];
+
+  /** The label of the active item, also inside a submenu. */
+  readonly title = computed(() => {
+    const all = [...this.main, ...this.company, ...this.support].flatMap((item) => [
+      item,
+      ...(item.items ?? []),
+    ]);
+    return all.find((item) => item.id === this.active())?.label ?? 'Overview';
+  });
+  readonly trail = computed<readonly CyrBreadcrumbItem[]>(() => [
+    { label: this.workspace().name },
+    { label: this.title() },
+  ]);
+
+  icon(item: MenuItem): LucideIcon {
+    return ICONS[item.id ?? ''] ?? LucideHouse;
+  }
+}
+```
+
+---
+
+# Floating App Shell
+
+A floating sidebar, separated from the edges, and a command menu that opens with Ctrl+K or ⌘K to jump to a page or run an action.
+
+Block of Application / App Shell. Selector: `<app-app-shell-floating-block>`. Page: /blocks/app-shell#floating.
+
+## Install
+
+```bash
+npx @cyrvane/ui add app-shell-floating
+```
+
+The CLI copies the block to src/app/blocks/app-shell-floating (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, command-menu, progress-bar, sidebar.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### app-shell-floating.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import {
+  LucideCalendar,
+  LucideChartColumn,
+  LucideCircleCheck,
+  LucideClock,
+  LucideDynamicIcon,
+  LucideFileText,
+  LucideFolderKanban,
+  LucideHouse,
+  LucideInbox,
+  LucidePlus,
+  LucideSearch,
+  LucideSettings,
+  type LucideIcon,
+} from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrButtonComponent,
+  CyrCommandMenuComponent,
+  CyrProgressBarComponent,
+  CyrSidebarComponent,
+  CyrSidebarContentComponent,
+  CyrSidebarFooterComponent,
+  CyrSidebarGroupComponent,
+  CyrSidebarHeaderComponent,
+  CyrSidebarLayoutComponent,
+  CyrSidebarNavComponent,
+  CyrSidebarNavIconDirective,
+  CyrSidebarTriggerComponent,
+  type CyrCommandMenuSelectEvent,
+  type CyrSidebarNavIconContext,
+} from '@ui';
+
+/** An item of the menus: what the library calls CyrMenuItem. */
+type MenuItem = CyrSidebarNavIconContext['$implicit'];
+
+/** The icon of each item of the menu, by id. */
+const ICONS: Record<string, LucideIcon> = {
+  home: LucideHouse,
+  inbox: LucideInbox,
+  projects: LucideFolderKanban,
+  calendar: LucideCalendar,
+  docs: LucideFileText,
+  insights: LucideChartColumn,
+  settings: LucideSettings,
+};
+
+const PAGES: readonly MenuItem[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'inbox', label: 'Inbox', badge: '3' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'calendar', label: 'Calendar' },
+  { id: 'docs', label: 'Documents' },
+  { id: 'insights', label: 'Insights' },
+];
+
+/** Application layout with a floating sidebar and a command menu that opens with Ctrl+K or ⌘K. */
+@Component({
+  selector: 'app-app-shell-floating-block',
+  imports: [
+    LucideCircleCheck,
+    LucideClock,
+    LucideDynamicIcon,
+    LucidePlus,
+    LucideSearch,
+    CyrAvatarComponent,
+    CyrButtonComponent,
+    CyrCommandMenuComponent,
+    CyrProgressBarComponent,
+    CyrSidebarComponent,
+    CyrSidebarContentComponent,
+    CyrSidebarFooterComponent,
+    CyrSidebarGroupComponent,
+    CyrSidebarHeaderComponent,
+    CyrSidebarLayoutComponent,
+    CyrSidebarNavComponent,
+    CyrSidebarNavIconDirective,
+    CyrSidebarTriggerComponent,
+  ],
+  host: {
+    class:
+      'block h-[44rem] overflow-hidden bg-muted/40 text-foreground',
+  },
+  template: `
+    <cyr-sidebar-layout class="h-full">
+      <cyr-sidebar ariaLabel="Main" variant="floating">
+        <cyr-sidebar-header>
+          <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap">
+            <span
+              class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
+              aria-hidden="true"
+              >N</span
+            >
+            <span
+              class="truncate text-sm font-semibold transition-opacity duration-200 motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0"
+              >Northwind</span
+            >
+          </div>
+          <button
+            type="button"
+            class="flex h-8 w-full items-center gap-2 overflow-hidden whitespace-nowrap rounded-md border border-sidebar-border bg-background px-[calc(0.5rem-1px)] text-sm text-muted-foreground hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring"
+            aria-keyshortcuts="Control+K Meta+K"
+            (click)="searching.set(true)"
+          >
+            <svg lucideSearch size="16" class="shrink-0" />
+            <span
+              class="flex-1 text-start transition-opacity duration-200 motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0"
+              >Search</span
+            >
+            <kbd
+              aria-hidden="true"
+              class="rounded border border-border px-1 font-sans text-xs group-data-[collapsed]/sidebar:opacity-0"
+              >Ctrl K</kbd
+            >
+          </button>
+        </cyr-sidebar-header>
+
+        <cyr-sidebar-content>
+          <cyr-sidebar-group label="Pages">
+            <cyr-sidebar-nav [items]="pages" [(activeId)]="active">
+              <ng-template cyrSidebarNavIcon let-item
+                ><svg [lucideIcon]="icon(item)" size="16"
+              /></ng-template>
+            </cyr-sidebar-nav>
+          </cyr-sidebar-group>
+        </cyr-sidebar-content>
+
+        <cyr-sidebar-footer>
+          <cyr-sidebar-nav [items]="footer" [(activeId)]="active">
+            <ng-template cyrSidebarNavIcon let-item
+              ><svg [lucideIcon]="icon(item)" size="16"
+            /></ng-template>
+          </cyr-sidebar-nav>
+          <div class="flex items-center gap-2 overflow-hidden whitespace-nowrap px-1 py-1">
+            <cyr-avatar initials="AO" size="sm" class="shrink-0" />
+            <span
+              class="min-w-0 transition-opacity duration-200 motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0"
+            >
+              <span class="block truncate text-sm font-medium">Ana Ortiz</span>
+              <span class="block truncate text-xs text-muted-foreground">Product lead</span>
+            </span>
+          </div>
+        </cyr-sidebar-footer>
+      </cyr-sidebar>
+
+      <div class="flex min-w-0 flex-1 flex-col">
+        <header class="flex h-14 shrink-0 items-center gap-2 px-3 sm:px-4">
+          <cyr-sidebar-trigger />
+          <span class="truncate text-sm font-medium">{{ title() }}</span>
+          <cyr-button class="ms-auto" size="sm"><svg lucidePlus size="16" /> New task</cyr-button>
+        </header>
+
+        <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-4 sm:px-4">
+          <div class="rounded-xl border border-border bg-background p-4 sm:p-6">
+            <h2 class="text-xl font-semibold">{{ title() }}</h2>
+            <p class="mt-1 text-sm text-muted-foreground">
+              Press Ctrl+K or ⌘K anywhere to jump to a page or run an action.
+            </p>
+
+            <ul class="mt-6 grid gap-3" aria-label="Projects in progress">
+              @for (project of projects; track project.name) {
+                <li class="rounded-lg border border-border p-4">
+                  <div class="flex items-center justify-between gap-3">
+                    <p class="truncate text-sm font-medium">{{ project.name }}</p>
+                    <span class="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                      <svg lucideClock size="14" />{{ project.due }}
+                    </span>
+                  </div>
+                  <cyr-progress-bar
+                    class="mt-3"
+                    size="sm"
+                    [showValue]="false"
+                    [value]="project.progress"
+                    [ariaLabel]="project.name + ' progress'"
+                  />
+                  <p class="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+                    <svg lucideCircleCheck size="14" />{{ project.done }} of
+                    {{ project.tasks }} tasks done
+                  </p>
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
+      </div>
+    </cyr-sidebar-layout>
+
+    <cyr-command-menu
+      ariaLabel="Search"
+      placeholder="Search pages and actions"
+      [items]="commands"
+      [(visible)]="searching"
+      (select)="run($event)"
+    />
+  `,
+})
+export class AppShellFloatingBlock {
+  readonly active = signal<string | undefined>('home');
+  readonly searching = signal(false);
+
+  readonly pages = PAGES;
+  readonly footer: readonly MenuItem[] = [{ id: 'settings', label: 'Settings' }];
+  readonly commands: readonly MenuItem[] = [
+    { label: 'Pages', items: [...PAGES, ...this.footer].map(({ id, label }) => ({ id, label })) },
+    {
+      label: 'Actions',
+      items: [
+        { id: 'new-task', label: 'Create a task' },
+        { id: 'new-project', label: 'Create a project' },
+        { id: 'invite', label: 'Invite a teammate' },
+      ],
+    },
+  ];
+
+  readonly projects = [
+    { name: 'Website redesign', due: 'Due Friday', progress: 72, done: 18, tasks: 25 },
+    { name: 'Mobile app', due: 'Due in 2 weeks', progress: 40, done: 12, tasks: 30 },
+    { name: 'Billing migration', due: 'Due next month', progress: 15, done: 3, tasks: 20 },
+  ];
+
+  readonly title = computed(
+    () =>
+      [...this.pages, ...this.footer].find((item) => item.id === this.active())?.label ?? 'Home',
+  );
+
+  icon(item: MenuItem): LucideIcon {
+    return ICONS[item.id ?? ''] ?? LucideHouse;
+  }
+
+  /** A page of the menu opens it; an action would open its own form. */
+  run(event: CyrCommandMenuSelectEvent): void {
+    const id = event.item.id;
+    if (id && ICONS[id]) {
+      this.active.set(id);
+    }
+  }
+}
+```
+
+---
+
+# Inset App Shell
+
+The content sits in a rounded panel over the color of the sidebar, with breadcrumbs and a table of orders.
+
+Block of Application / App Shell. Selector: `<app-app-shell-inset-block>`. Page: /blocks/app-shell#inset.
+
+## Install
+
+```bash
+npx @cyrvane/ui add app-shell-inset
+```
+
+The CLI copies the block to src/app/blocks/app-shell-inset (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, badge, breadcrumb, sidebar.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### app-shell-inset.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import {
+  LucideBox,
+  LucideChartLine,
+  LucideCreditCard,
+  LucideDynamicIcon,
+  LucideHouse,
+  LucidePackage,
+  LucideSettings,
+  LucideUsers,
+  type LucideIcon,
+} from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrBadgeComponent,
+  CyrBreadcrumbComponent,
+  CyrSidebarComponent,
+  CyrSidebarContentComponent,
+  CyrSidebarFooterComponent,
+  CyrSidebarGroupComponent,
+  CyrSidebarHeaderComponent,
+  CyrSidebarLayoutComponent,
+  CyrSidebarNavComponent,
+  CyrSidebarNavIconDirective,
+  CyrSidebarTriggerComponent,
+  type CyrBreadcrumbItem,
+  type CyrSidebarNavIconContext,
+} from '@ui';
+
+/** An item of the menus: what the library calls CyrMenuItem. */
+type MenuItem = CyrSidebarNavIconContext['$implicit'];
+
+/** The icon of each item of the menu, by id. */
+const ICONS: Record<string, LucideIcon> = {
+  dashboard: LucideHouse,
+  orders: LucidePackage,
+  products: LucideBox,
+  customers: LucideUsers,
+  analytics: LucideChartLine,
+  billing: LucideCreditCard,
+  settings: LucideSettings,
+};
+
+type Status = 'Paid' | 'Pending' | 'Refunded';
+
+/** Application layout where the content sits in an inset panel over the color of the sidebar. */
+@Component({
+  selector: 'app-app-shell-inset-block',
+  imports: [
+    LucideDynamicIcon,
+    CyrAvatarComponent,
+    CyrBadgeComponent,
+    CyrBreadcrumbComponent,
+    CyrSidebarComponent,
+    CyrSidebarContentComponent,
+    CyrSidebarFooterComponent,
+    CyrSidebarGroupComponent,
+    CyrSidebarHeaderComponent,
+    CyrSidebarLayoutComponent,
+    CyrSidebarNavComponent,
+    CyrSidebarNavIconDirective,
+    CyrSidebarTriggerComponent,
+  ],
+  host: {
+    class:
+      'block h-[44rem] overflow-hidden bg-sidebar text-foreground',
+  },
+  template: `
+    <cyr-sidebar-layout class="h-full">
+      <!-- The panel of the content marks the edge, so the sidebar has no border of its own. -->
+      <cyr-sidebar ariaLabel="Main" class="[&>nav>div]:border-0">
+        <cyr-sidebar-header>
+          <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap">
+            <span
+              class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
+              aria-hidden="true"
+              >T</span
+            >
+            <span
+              class="truncate text-sm font-semibold transition-opacity duration-200 motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0"
+              >Tidewater Store</span
+            >
+          </div>
+        </cyr-sidebar-header>
+
+        <cyr-sidebar-content>
+          <cyr-sidebar-group label="Store">
+            <cyr-sidebar-nav [items]="store" [(activeId)]="active">
+              <ng-template cyrSidebarNavIcon let-item
+                ><svg [lucideIcon]="icon(item)" size="16"
+              /></ng-template>
+            </cyr-sidebar-nav>
+          </cyr-sidebar-group>
+          <cyr-sidebar-group label="Account">
+            <cyr-sidebar-nav [items]="account" [(activeId)]="active">
+              <ng-template cyrSidebarNavIcon let-item
+                ><svg [lucideIcon]="icon(item)" size="16"
+              /></ng-template>
+            </cyr-sidebar-nav>
+          </cyr-sidebar-group>
+        </cyr-sidebar-content>
+
+        <cyr-sidebar-footer>
+          <div class="flex items-center gap-2 overflow-hidden whitespace-nowrap px-1 py-1">
+            <cyr-avatar initials="LM" size="sm" class="shrink-0" />
+            <span
+              class="min-w-0 transition-opacity duration-200 motion-reduce:transition-none group-data-[collapsed]/sidebar:opacity-0"
+            >
+              <span class="block truncate text-sm font-medium">Lucía Méndez</span>
+              <span class="block truncate text-xs text-muted-foreground">Store owner</span>
+            </span>
+          </div>
+        </cyr-sidebar-footer>
+      </cyr-sidebar>
+
+      <div class="flex min-w-0 flex-1 flex-col p-2 md:ps-0">
+        <div
+          class="flex min-h-0 flex-1 flex-col overflow-hidden bg-background shadow-sm"
+        >
+          <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-4">
+            <cyr-sidebar-trigger />
+            <span class="mx-1 h-4 w-px bg-border" aria-hidden="true"></span>
+            <cyr-breadcrumb class="min-w-0" ariaLabel="You are here" [items]="trail()" />
+          </header>
+
+          <div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+            <h2 class="text-xl font-semibold">{{ title() }}</h2>
+            <p class="mt-1 text-sm text-muted-foreground">
+              Sales of the last 7 days, updated a minute ago.
+            </p>
+
+            <dl class="mt-6 grid gap-4 sm:grid-cols-3">
+              @for (stat of stats; track stat.label) {
+                <div class="rounded-lg border border-border p-4">
+                  <dt class="text-sm text-muted-foreground">{{ stat.label }}</dt>
+                  <dd class="mt-1 text-2xl font-semibold tabular-nums">{{ stat.value }}</dd>
+                </div>
+              }
+            </dl>
+
+            <div class="mt-6 overflow-x-auto rounded-lg border border-border">
+              <table class="w-full text-sm">
+                <caption class="border-b border-border px-4 py-3 text-start font-medium">
+                  Latest orders
+                </caption>
+                <thead class="text-xs text-muted-foreground">
+                  <tr class="border-b border-border">
+                    <th scope="col" class="px-4 py-2 text-start font-medium">Order</th>
+                    <th scope="col" class="px-4 py-2 text-start font-medium">Customer</th>
+                    <th scope="col" class="px-4 py-2 text-start font-medium">Status</th>
+                    <th scope="col" class="px-4 py-2 text-end font-medium">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (order of orders; track order.id) {
+                    <tr class="border-b border-border last:border-0">
+                      <td class="px-4 py-3 font-medium">{{ order.id }}</td>
+                      <td class="px-4 py-3">{{ order.customer }}</td>
+                      <td class="px-4 py-3">
+                        <cyr-badge [value]="order.status" [severity]="severity(order.status)" />
+                      </td>
+                      <td class="px-4 py-3 text-end tabular-nums">{{ order.total }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </cyr-sidebar-layout>
+  `,
+})
+export class AppShellInsetBlock {
+  readonly active = signal<string | undefined>('dashboard');
+
+  readonly store: readonly MenuItem[] = [
+    { id: 'dashboard', label: 'Dashboard' },
+    { id: 'orders', label: 'Orders', badge: '14' },
+    { id: 'products', label: 'Products' },
+    { id: 'customers', label: 'Customers' },
+    { id: 'analytics', label: 'Analytics' },
+  ];
+  readonly account: readonly MenuItem[] = [
+    { id: 'billing', label: 'Billing' },
+    { id: 'settings', label: 'Settings' },
+  ];
+
+  readonly stats = [
+    { label: 'Revenue', value: '$12,480' },
+    { label: 'Orders', value: '316' },
+    { label: 'Average order', value: '$39.50' },
+  ];
+  readonly orders: readonly { id: string; customer: string; status: Status; total: string }[] = [
+    { id: '#4821', customer: 'Marta Ruiz', status: 'Paid', total: '$86.00' },
+    { id: '#4820', customer: 'Jonas Berg', status: 'Pending', total: '$42.50' },
+    { id: '#4819', customer: 'Priya Nair', status: 'Paid', total: '$129.90' },
+    { id: '#4818', customer: 'Diego Sosa', status: 'Refunded', total: '$18.00' },
+  ];
+
+  readonly title = computed(
+    () =>
+      [...this.store, ...this.account].find((item) => item.id === this.active())?.label ??
+      'Dashboard',
+  );
+  readonly trail = computed<readonly CyrBreadcrumbItem[]>(() => [
+    { label: 'Tidewater Store' },
+    { label: this.title() },
+  ]);
+
+  icon(item: MenuItem): LucideIcon {
+    return ICONS[item.id ?? ''] ?? LucideHouse;
+  }
+
+  severity(status: Status): 'success' | 'warn' | 'secondary' {
+    return status === 'Paid' ? 'success' : status === 'Pending' ? 'warn' : 'secondary';
+  }
+}
+```
+
+---
+
+# Dual Sidebar App Shell
+
+A rail of sections and a second panel with the pages of the open section, which hides to give the content more room.
+
+Block of Application / App Shell. Selector: `<app-app-shell-dual-block>`. Page: /blocks/app-shell#dual.
+
+## Install
+
+```bash
+npx @cyrvane/ui add app-shell-dual
+```
+
+The CLI copies the block to src/app/blocks/app-shell-dual (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, sidebar, tooltip.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### app-shell-dual.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  LucideCalendar,
+  LucideChartColumn,
+  LucideDynamicIcon,
+  LucideFolderKanban,
+  LucideInbox,
+  LucideSettings,
+  type LucideIcon,
+} from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrSidebarComponent,
+  CyrSidebarContentComponent,
+  CyrSidebarGroupComponent,
+  CyrSidebarHeaderComponent,
+  CyrSidebarLayoutComponent,
+  CyrSidebarNavComponent,
+  CyrSidebarTriggerComponent,
+  CyrTooltipDirective,
+  type CyrSidebarNavIconContext,
+} from '@ui';
+
+/** An item of the menus: what the library calls CyrMenuItem. */
+type MenuItem = CyrSidebarNavIconContext['$implicit'];
+
+interface Section {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  pages: readonly MenuItem[];
+}
+
+const SECTIONS: readonly Section[] = [
+  {
+    id: 'inbox',
+    label: 'Inbox',
+    icon: LucideInbox,
+    pages: [
+      { id: 'inbox-all', label: 'All messages', badge: '12' },
+      { id: 'inbox-mentions', label: 'Mentions', badge: '2' },
+      { id: 'inbox-archive', label: 'Archive' },
+    ],
+  },
+  {
+    id: 'projects',
+    label: 'Projects',
+    icon: LucideFolderKanban,
+    pages: [
+      { id: 'projects-active', label: 'Active' },
+      { id: 'projects-planned', label: 'Planned' },
+      { id: 'projects-done', label: 'Completed' },
+    ],
+  },
+  {
+    id: 'calendar',
+    label: 'Calendar',
+    icon: LucideCalendar,
+    pages: [
+      { id: 'calendar-week', label: 'This week' },
+      { id: 'calendar-month', label: 'This month' },
+      { id: 'calendar-shared', label: 'Shared calendars' },
+    ],
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    icon: LucideChartColumn,
+    pages: [
+      { id: 'reports-sales', label: 'Sales' },
+      { id: 'reports-team', label: 'Team' },
+    ],
+  },
+];
+
+const SETTINGS: Section = {
+  id: 'settings',
+  label: 'Settings',
+  icon: LucideSettings,
+  pages: [
+    { id: 'settings-profile', label: 'Profile' },
+    { id: 'settings-workspace', label: 'Workspace' },
+    { id: 'settings-billing', label: 'Billing' },
+  ],
+};
+
+/** Application layout with a rail of sections and a second panel with the pages of the section, which can hide. */
+@Component({
+  selector: 'app-app-shell-dual-block',
+  imports: [
+    NgTemplateOutlet,
+    LucideDynamicIcon,
+    CyrAvatarComponent,
+    CyrSidebarComponent,
+    CyrSidebarContentComponent,
+    CyrSidebarGroupComponent,
+    CyrSidebarHeaderComponent,
+    CyrSidebarLayoutComponent,
+    CyrSidebarNavComponent,
+    CyrSidebarTriggerComponent,
+    CyrTooltipDirective,
+  ],
+  host: {
+    class:
+      'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
+  },
+  template: `
+    <div class="flex min-h-0 flex-1">
+      <nav
+        class="flex w-14 shrink-0 flex-col items-center gap-1 border-e border-sidebar-border bg-sidebar py-3 text-sidebar-foreground"
+        aria-label="Sections"
+      >
+        <span
+          class="mb-2 grid size-8 place-items-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
+          aria-hidden="true"
+          >N</span
+        >
+        @for (section of sections; track section.id) {
+          <ng-container *ngTemplateOutlet="sectionButton; context: { $implicit: section }" />
+        }
+        <span class="mt-auto"></span>
+        <ng-container *ngTemplateOutlet="sectionButton; context: { $implicit: settings }" />
+        <cyr-avatar initials="AO" size="sm" class="mt-2" ariaLabel="Ana Ortiz" />
+      </nav>
+
+      <ng-template #sectionButton let-section>
+        <button
+          type="button"
+          class="grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-sidebar-accent aria-pressed:text-sidebar-accent-foreground"
+          [attr.aria-label]="section.label"
+          [attr.aria-pressed]="section.id === current().id"
+          [cyrTooltip]="section.label"
+          tooltipPosition="right"
+          (click)="open(section)"
+        >
+          <svg [lucideIcon]="section.icon" size="18" />
+        </button>
+      </ng-template>
+
+      <cyr-sidebar-layout class="min-w-0 flex-1">
+        <cyr-sidebar ariaLabel="Pages" collapsible="offcanvas" width="14rem">
+          <cyr-sidebar-header>
+            <p class="flex h-8 items-center px-2 text-sm font-semibold">
+              {{ current().label }}
+            </p>
+          </cyr-sidebar-header>
+          <cyr-sidebar-content>
+            <cyr-sidebar-group>
+              <cyr-sidebar-nav [items]="current().pages" [(activeId)]="page" />
+            </cyr-sidebar-group>
+          </cyr-sidebar-content>
+        </cyr-sidebar>
+
+        <div class="flex min-w-0 flex-1 flex-col">
+          <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-4">
+            <cyr-sidebar-trigger ariaLabel="Toggle the pages of the section" />
+            <span class="truncate text-sm font-medium"
+              >{{ current().label }} · {{ pageTitle() }}</span
+            >
+          </header>
+
+          <div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+            <h2 class="text-xl font-semibold">{{ pageTitle() }}</h2>
+            <p class="mt-1 text-sm text-muted-foreground">
+              The rail switches between sections; the panel next to it lists the pages of the one
+              that is open.
+            </p>
+            <ul class="mt-6 grid gap-3" [attr.aria-label]="pageTitle()">
+              @for (row of rows; track row.title) {
+                <li class="flex items-start gap-3 rounded-lg border border-border p-4">
+                  <cyr-avatar [initials]="row.initials" size="sm" class="shrink-0" />
+                  <div class="min-w-0 flex-1">
+                    <p class="flex items-center justify-between gap-2 text-sm font-medium">
+                      <span class="truncate">{{ row.title }}</span>
+                      <span class="shrink-0 text-xs font-normal text-muted-foreground">{{
+                        row.time
+                      }}</span>
+                    </p>
+                    <p class="mt-0.5 truncate text-sm text-muted-foreground">
+                      {{ row.text }}
+                    </p>
+                  </div>
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
+      </cyr-sidebar-layout>
+    </div>
+  `,
+})
+export class AppShellDualBlock {
+  readonly sections = SECTIONS;
+  readonly settings = SETTINGS;
+  readonly current = signal<Section>(SECTIONS[0]);
+  readonly page = signal<string | undefined>(SECTIONS[0].pages[0].id);
+
+  readonly pageTitle = computed(
+    () =>
+      this.current().pages.find((item) => item.id === this.page())?.label ?? this.current().label,
+  );
+
+  readonly rows = [
+    {
+      initials: 'LM',
+      title: 'Lucía Méndez',
+      time: '9:24',
+      text: 'The new pricing page is ready for review.',
+    },
+    {
+      initials: 'TK',
+      title: 'Tomás Klein',
+      time: '8:10',
+      text: 'Can we move the planning call to Thursday?',
+    },
+    {
+      initials: 'PN',
+      title: 'Priya Nair',
+      time: 'Yesterday',
+      text: 'I shared the research notes in the Projects folder.',
+    },
+  ];
+
+  /** Opens a section on its first page. */
+  open(section: Section): void {
+    this.current.set(section);
+    this.page.set(section.pages[0]?.id);
+  }
+}
+```
+
+---
+
+# App Shell with Header
+
+A header across the whole width, with search, notifications and the account menu, above a sidebar that collapses to icons.
+
+Block of Application / App Shell. Selector: `<app-app-shell-header-block>`. Page: /blocks/app-shell#header.
+
+## Install
+
+```bash
+npx @cyrvane/ui add app-shell-header
+```
+
+The CLI copies the block to src/app/blocks/app-shell-header (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, menu, sidebar.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### app-shell-header.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import {
+  LucideBell,
+  LucideBookOpen,
+  LucideDynamicIcon,
+  LucideFileText,
+  LucideHouse,
+  LucideLayers,
+  LucideSearch,
+  LucideUsers,
+  type LucideIcon,
+} from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrMenuComponent,
+  CyrSidebarComponent,
+  CyrSidebarContentComponent,
+  CyrSidebarGroupComponent,
+  CyrSidebarLayoutComponent,
+  CyrSidebarNavComponent,
+  CyrSidebarNavIconDirective,
+  CyrSidebarTriggerComponent,
+  type CyrSidebarNavIconContext,
+} from '@ui';
+
+/** An item of the menus: what the library calls CyrMenuItem. */
+type MenuItem = CyrSidebarNavIconContext['$implicit'];
+
+/** The icon of each item of the menu, by id. */
+const ICONS: Record<string, LucideIcon> = {
+  feed: LucideHouse,
+  spaces: LucideLayers,
+  docs: LucideFileText,
+  people: LucideUsers,
+  guides: LucideBookOpen,
+};
+
+/** Application layout with a header across the whole width and a sidebar that collapses to icons below it. */
+@Component({
+  selector: 'app-app-shell-header-block',
+  imports: [
+    LucideBell,
+    LucideDynamicIcon,
+    LucideSearch,
+    CyrAvatarComponent,
+    CyrMenuComponent,
+    CyrSidebarComponent,
+    CyrSidebarContentComponent,
+    CyrSidebarGroupComponent,
+    CyrSidebarLayoutComponent,
+    CyrSidebarNavComponent,
+    CyrSidebarNavIconDirective,
+    CyrSidebarTriggerComponent,
+  ],
+  host: {
+    class:
+      'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
+  },
+  template: `
+    <header
+      class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 sm:gap-3 sm:px-4"
+    >
+      <cyr-sidebar-trigger [sidebar]="sidebar" />
+      <span class="flex items-center gap-2 text-sm font-semibold">
+        <span
+          class="grid size-7 place-items-center rounded-md bg-primary text-xs text-primary-foreground"
+          aria-hidden="true"
+          >C</span
+        >
+        <span class="hidden sm:inline">Commons</span>
+      </span>
+
+      <label
+        class="mx-auto hidden h-9 w-full max-w-sm items-center gap-2 rounded-md border border-input bg-background px-3 text-sm focus-within:outline-2 focus-within:outline-ring md:flex"
+      >
+        <svg lucideSearch size="16" class="shrink-0 text-muted-foreground" />
+        <span class="sr-only">Search</span>
+        <input
+          type="search"
+          class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
+          placeholder="Search posts, spaces and people"
+        />
+      </label>
+
+      <div class="ms-auto flex items-center gap-1 md:ms-0">
+        <button
+          type="button"
+          class="relative grid size-9 place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring md:hidden"
+          aria-label="Search"
+        >
+          <svg lucideSearch size="18" />
+        </button>
+        <button
+          type="button"
+          class="relative grid size-9 place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+          [attr.aria-label]="
+            unread() > 0 ? 'Notifications, ' + unread() + ' unread' : 'Notifications'
+          "
+          (click)="unread.set(0)"
+        >
+          <svg lucideBell size="18" />
+          @if (unread() > 0) {
+            <span
+              class="absolute end-1.5 top-1.5 size-2 rounded-full bg-primary"
+              aria-hidden="true"
+            ></span>
+          }
+        </button>
+        <button
+          type="button"
+          class="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          aria-haspopup="menu"
+          aria-label="AO, Ana Ortiz's account"
+          (click)="account.toggle($event)"
+        >
+          <cyr-avatar initials="AO" size="sm" />
+        </button>
+        <cyr-menu #account popup ariaLabel="Account" [items]="accountItems" />
+      </div>
+    </header>
+
+    <cyr-sidebar-layout class="min-h-0 flex-1">
+      <cyr-sidebar #sidebar ariaLabel="Main">
+        <cyr-sidebar-content>
+          <cyr-sidebar-group label="Browse">
+            <cyr-sidebar-nav [items]="browse" [(activeId)]="active">
+              <ng-template cyrSidebarNavIcon let-item
+                ><svg [lucideIcon]="icon(item)" size="16"
+              /></ng-template>
+            </cyr-sidebar-nav>
+          </cyr-sidebar-group>
+          <cyr-sidebar-group label="Learn">
+            <cyr-sidebar-nav [items]="learn" [(activeId)]="active">
+              <ng-template cyrSidebarNavIcon let-item
+                ><svg [lucideIcon]="icon(item)" size="16"
+              /></ng-template>
+            </cyr-sidebar-nav>
+          </cyr-sidebar-group>
+        </cyr-sidebar-content>
+      </cyr-sidebar>
+
+      <div class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">
+        <h2 class="text-xl font-semibold">{{ title() }}</h2>
+        <p class="mt-1 text-sm text-muted-foreground">What people in your spaces shared today.</p>
+
+        <ul class="mt-6 grid max-w-2xl gap-4" aria-label="Posts">
+          @for (post of posts; track post.title) {
+            <li class="rounded-lg border border-border bg-card p-4 text-card-foreground">
+              <div class="flex items-center gap-3">
+                <cyr-avatar [initials]="post.initials" size="sm" class="shrink-0" />
+                <p class="min-w-0 text-sm">
+                  <span class="font-medium">{{ post.author }}</span>
+                  <span class="text-muted-foreground"> in {{ post.space }} · {{ post.time }}</span>
+                </p>
+              </div>
+              <h3 class="mt-3 font-medium">{{ post.title }}</h3>
+              <p class="mt-1 text-sm text-muted-foreground">{{ post.text }}</p>
+            </li>
+          }
+        </ul>
+      </div>
+    </cyr-sidebar-layout>
+  `,
+})
+export class AppShellHeaderBlock {
+  readonly active = signal<string | undefined>('feed');
+  readonly unread = signal(3);
+
+  readonly browse: readonly MenuItem[] = [
+    { id: 'feed', label: 'Feed' },
+    { id: 'spaces', label: 'Spaces', badge: '5' },
+    { id: 'docs', label: 'Documents' },
+    { id: 'people', label: 'People' },
+  ];
+  readonly learn: readonly MenuItem[] = [{ id: 'guides', label: 'Guides' }];
+  readonly accountItems: readonly MenuItem[] = [
+    { label: 'Profile', icon: 'user' },
+    { label: 'Settings', icon: 'settings' },
+    { separator: true },
+    { label: 'Sign out', icon: 'external-link' },
+  ];
+
+  readonly posts = [
+    {
+      initials: 'PN',
+      author: 'Priya Nair',
+      space: 'Design',
+      time: '20 min',
+      title: 'New icons for the settings pages',
+      text: 'The set covers every page of the settings. Feedback is welcome before Friday.',
+    },
+    {
+      initials: 'JB',
+      author: 'Jonas Berg',
+      space: 'Engineering',
+      time: '1 h',
+      title: 'Release 4.2 is out',
+      text: 'Faster search, offline drafts and a long list of fixes. The notes are in Documents.',
+    },
+  ];
+
+  readonly title = computed(
+    () =>
+      [...this.browse, ...this.learn].find((item) => item.id === this.active())?.label ?? 'Feed',
+  );
+
+  icon(item: MenuItem): LucideIcon {
+    return ICONS[item.id ?? ''] ?? LucideHouse;
+  }
+}
+```
+
+---
+
+# Top Bar App Shell
+
+No sidebar: the sections are tabs in the top bar, and a menu on narrow screens.
+
+Block of Application / App Shell. Selector: `<app-app-shell-topbar-block>`. Page: /blocks/app-shell#topbar.
+
+## Install
+
+```bash
+npx @cyrvane/ui add app-shell-topbar
+```
+
+The CLI copies the block to src/app/blocks/app-shell-topbar (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, menu, tab-nav.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### app-shell-topbar.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { LucideBell, LucideMenu, LucidePlus } from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrButtonComponent,
+  CyrMenuComponent,
+  CyrTabNavComponent,
+  CyrTabNavLinkDirective,
+  type CyrMenuItemClickEvent,
+} from '@ui';
+
+/** An item of the menus: what the library calls CyrMenuItem. */
+type MenuItem = CyrMenuItemClickEvent['item'];
+
+interface Section {
+  id: string;
+  label: string;
+  count?: number;
+}
+
+const SECTIONS: readonly Section[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'deployments', label: 'Deployments', count: 4 },
+  { id: 'logs', label: 'Logs' },
+  { id: 'domains', label: 'Domains' },
+  { id: 'settings', label: 'Settings' },
+];
+
+/** Application layout without a sidebar: the sections are tabs in the top bar, and a menu on narrow screens. */
+@Component({
+  selector: 'app-app-shell-topbar-block',
+  imports: [
+    LucideBell,
+    LucideMenu,
+    LucidePlus,
+    CyrAvatarComponent,
+    CyrButtonComponent,
+    CyrMenuComponent,
+    CyrTabNavComponent,
+    CyrTabNavLinkDirective,
+  ],
+  host: {
+    class:
+      'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
+  },
+  template: `
+    <header class="shrink-0 border-b border-border">
+      <div class="flex h-14 items-center gap-2 px-3 sm:px-4">
+        <button
+          type="button"
+          class="grid size-9 place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring md:hidden"
+          aria-haspopup="menu"
+          aria-label="Sections"
+          (click)="sections.toggle($event)"
+        >
+          <svg lucideMenu size="18" />
+        </button>
+        <cyr-menu #sections popup ariaLabel="Sections" [items]="sectionItems()" />
+
+        <span class="flex items-center gap-2 text-sm font-semibold">
+          <span
+            class="grid size-7 place-items-center rounded-md bg-primary text-xs text-primary-foreground"
+            aria-hidden="true"
+            >H</span
+          >
+          Harbor
+        </span>
+        <span class="text-muted-foreground" aria-hidden="true">/</span>
+        <span class="truncate text-sm">storefront-api</span>
+
+        <div class="ms-auto flex items-center gap-1">
+          <button
+            type="button"
+            class="grid size-9 place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+            aria-label="Notifications"
+          >
+            <svg lucideBell size="18" />
+          </button>
+          <button
+            type="button"
+            class="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            aria-haspopup="menu"
+            aria-label="AO, Ana Ortiz's account"
+            (click)="account.toggle($event)"
+          >
+            <cyr-avatar initials="AO" size="sm" />
+          </button>
+          <cyr-menu #account popup ariaLabel="Account" [items]="accountItems" />
+        </div>
+      </div>
+
+      <cyr-tab-nav class="hidden px-2 md:block" ariaLabel="Sections">
+        @for (section of list; track section.id) {
+          <a
+            cyrTabNavLink
+            [href]="'#' + section.id"
+            [active]="section.id === active()"
+            (click)="go(section, $event)"
+          >
+            {{ section.label }}
+            @if (section.count) {
+              <span
+                class="ms-1.5 rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground"
+                >{{ section.count }}</span
+              >
+            }
+          </a>
+        }
+      </cyr-tab-nav>
+    </header>
+
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      <div class="mx-auto max-w-5xl p-4 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-semibold">{{ title() }}</h2>
+            <p class="mt-1 text-sm text-muted-foreground">
+              Production · last deploy 14 minutes ago
+            </p>
+          </div>
+          <cyr-button size="sm"><svg lucidePlus size="16" /> New deployment</cyr-button>
+        </div>
+
+        <div class="mt-6 overflow-x-auto rounded-lg border border-border">
+          <table class="w-full text-sm">
+            <caption class="sr-only">
+              Recent deployments
+            </caption>
+            <thead class="text-xs text-muted-foreground">
+              <tr class="border-b border-border">
+                <th scope="col" class="px-4 py-2 text-start font-medium">Commit</th>
+                <th scope="col" class="px-4 py-2 text-start font-medium">Branch</th>
+                <th scope="col" class="px-4 py-2 text-start font-medium">State</th>
+                <th scope="col" class="px-4 py-2 text-end font-medium">When</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (deploy of deploys; track deploy.commit) {
+                <tr class="border-b border-border last:border-0">
+                  <td class="px-4 py-3">
+                    <span class="font-mono text-xs">{{ deploy.commit }}</span>
+                    <span class="ms-2">{{ deploy.message }}</span>
+                  </td>
+                  <td class="px-4 py-3 text-muted-foreground">{{ deploy.branch }}</td>
+                  <td class="px-4 py-3">
+                    <span class="inline-flex items-center gap-1.5">
+                      <span
+                        class="size-2 rounded-full"
+                        [class]="deploy.ready ? 'bg-primary' : 'bg-muted-foreground'"
+                        aria-hidden="true"
+                      ></span>
+                      {{ deploy.ready ? 'Ready' : 'Building' }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 text-end text-muted-foreground">{{ deploy.time }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `,
+})
+export class AppShellTopbarBlock {
+  readonly list = SECTIONS;
+  readonly active = signal('overview');
+
+  /** The same sections, as a menu for narrow screens, with the open one checked. */
+  readonly sectionItems = computed<readonly MenuItem[]>(() =>
+    SECTIONS.map((section) => ({
+      id: section.id,
+      label: section.label,
+      icon: section.id === this.active() ? 'check' : undefined,
+      command: () => this.active.set(section.id),
+    })),
+  );
+  readonly accountItems: readonly MenuItem[] = [
+    { label: 'Profile', icon: 'user' },
+    { label: 'Settings', icon: 'settings' },
+    { separator: true },
+    { label: 'Sign out', icon: 'external-link' },
+  ];
+
+  readonly deploys = [
+    {
+      commit: 'a91f3c2',
+      message: 'Cache product pages',
+      branch: 'main',
+      ready: false,
+      time: 'Now',
+    },
+    {
+      commit: '7be0d41',
+      message: 'Fix the checkout total',
+      branch: 'main',
+      ready: true,
+      time: '14 min',
+    },
+    {
+      commit: 'c2d8e90',
+      message: 'Add the gift card endpoint',
+      branch: 'gift-cards',
+      ready: true,
+      time: '2 h',
+    },
+  ];
+
+  readonly title = computed(
+    () => SECTIONS.find((section) => section.id === this.active())?.label ?? 'Overview',
+  );
+
+  /** The tabs are links to the sections; in this preview they switch the section in place. */
+  go(section: Section, event: Event): void {
+    event.preventDefault();
+    this.active.set(section.id);
+  }
+}
+```
+
+---
+
 # Sign In
 
 Sign In is a centered card with email, password and remember me. It validates the fields on submit and shows the loading state of the button while the request runs.
@@ -13063,7 +14627,7 @@ function wait(ms: number): Promise<void> {
     CyrMessageComponent,
     CyrTextDirective,
   ],
-  host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
+  host: { class: 'block overflow-hidden bg-card text-card-foreground' },
   template: `
     <div class="grid flex-1 lg:grid-cols-2">
       <aside
@@ -15455,7 +17019,7 @@ const LINKS: readonly CyrDiagramEdge[] = [
 @Component({
   selector: 'app-automation-studio-block',
   imports: [CyrDiagramComponent, CyrDiagramNodeDirective, LucideDynamicIcon, LucidePlus, LucideRotateCcw, LucideSlidersHorizontal, LucideZap],
-  host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
+  host: { class: 'block overflow-hidden bg-card text-card-foreground' },
   template: `
     <header class="flex flex-wrap items-center gap-4 border-b border-border px-5 py-4">
       <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><svg lucideZap size="20" /></span>
@@ -15734,7 +17298,7 @@ const RELATIONS: readonly CyrDiagramEdge[] = [
 @Component({
   selector: 'app-data-modeler-block',
   imports: [CyrDiagramComponent, CyrDiagramNodeDirective, LucideDatabase, LucideRotateCcw, LucideTable],
-  host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
+  host: { class: 'block overflow-hidden bg-card text-card-foreground' },
   template: `
     <header class="flex flex-wrap items-center gap-4 border-b border-border px-5 py-4">
       <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><svg lucideDatabase size="20" /></span>
@@ -15939,7 +17503,7 @@ const FLOW: readonly CyrDiagramEdge[] = [
 @Component({
   selector: 'app-flowchart-builder-block',
   imports: [CyrDiagramComponent, CyrDiagramNodeDirective, LucideDownload, LucideRotateCcw, LucideWorkflow],
-  host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
+  host: { class: 'block overflow-hidden bg-card text-card-foreground' },
   template: `
     <header class="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4">
       <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><svg lucideWorkflow size="20" /></span>
@@ -16209,7 +17773,7 @@ const DEPENDENCIES: readonly CyrDiagramEdge[] = [
     LucideRotateCcw,
     LucideSlidersHorizontal,
   ],
-  host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
+  host: { class: 'block overflow-hidden bg-card text-card-foreground' },
   template: `
     <header class="flex flex-wrap items-center gap-4 border-b border-border px-5 py-4">
       <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><svg lucideNetwork size="20" /></span>

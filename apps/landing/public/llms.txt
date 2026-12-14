@@ -220,6 +220,12 @@ Components are standalone and use signals. Import them from `@cyrvane/ui` (or fr
 
 Screens built with the components, copied into a project with `npx @cyrvane/ui add <block>`. Index: [Blocks](/blocks).
 
+- [App Shell](/blocks/app-shell#sidebar): A sidebar that collapses to icons, with a workspace switcher, a submenu and an account menu, next to a top bar with breadcrumbs.
+- [Floating App Shell](/blocks/app-shell#floating): A floating sidebar, separated from the edges, and a command menu that opens with Ctrl+K or ⌘K to jump to a page or run an action.
+- [Inset App Shell](/blocks/app-shell#inset): The content sits in a rounded panel over the color of the sidebar, with breadcrumbs and a table of orders.
+- [Dual Sidebar App Shell](/blocks/app-shell#dual): A rail of sections and a second panel with the pages of the open section, which hides to give the content more room.
+- [App Shell with Header](/blocks/app-shell#header): A header across the whole width, with search, notifications and the account menu, above a sidebar that collapses to icons.
+- [Top Bar App Shell](/blocks/app-shell#topbar): No sidebar: the sections are tabs in the top bar, and a menu on narrow screens.
 - [Sign In](/blocks/sign-in#centered): Sign In is a centered card with email, password and remember me. It validates the fields on submit and shows the loading state of the button while the request runs.
 - [Sign In Split](/blocks/sign-in#split): Sign In Split puts a brand panel with a customer quote next to the form, and offers a passkey and single sign-on before the email and password.
 - [SSO Sign In](/blocks/sso-sign-in): SSO Sign In asks for the work email, finds whether the company uses single sign-on and continues to its identity provider, or warns when the domain has none set up.

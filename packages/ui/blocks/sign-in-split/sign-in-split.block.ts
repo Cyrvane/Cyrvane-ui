@@ -37,7 +37,7 @@ function wait(ms: number): Promise<void> {
     CyrMessageComponent,
     CyrTextDirective,
   ],
-  host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
+  host: { class: 'block overflow-hidden bg-card text-card-foreground' },
   template: `
     <div class="grid flex-1 lg:grid-cols-2">
       <aside

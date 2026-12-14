@@ -45,7 +45,7 @@ const LINKS: readonly CyrDiagramEdge[] = [
 @Component({
   selector: 'app-automation-studio-block',
   imports: [CyrDiagramComponent, CyrDiagramNodeDirective, LucideDynamicIcon, LucidePlus, LucideRotateCcw, LucideSlidersHorizontal, LucideZap],
-  host: { class: 'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground' },
+  host: { class: 'block overflow-hidden bg-card text-card-foreground' },
   template: `
     <header class="flex flex-wrap items-center gap-4 border-b border-border px-5 py-4">
       <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><svg lucideZap size="20" /></span>

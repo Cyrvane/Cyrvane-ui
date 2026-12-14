@@ -9797,6 +9797,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "app-shell": {
+        "name": "Estructura de aplicación",
+        "description": "El marco de una aplicación: navegación, encabezado y el área del contenido. Cada una funciona en pantallas angostas y con el teclado."
+      },
       "auth": {
         "name": "Autenticación",
         "description": "Pantallas para iniciar sesión, crear una cuenta y recuperar el acceso. Los formularios validan con Signal Forms y las solicitudes son simuladas."
@@ -9807,12 +9811,46 @@
       }
     },
     "pages": {
+      "app-shell": {
+        "name": "Estructura de aplicación",
+        "description": "Estructura de aplicación organiza la navegación, el encabezado y el contenido de una aplicación. Elija una barra lateral que se contrae a íconos, una flotante o una integrada, un riel con un segundo panel, un encabezado de lado a lado, o pestañas sin barra lateral."
+      },
       "sign-in": {
         "name": "Inicio de sesión",
         "description": "Inicio de sesión pide el correo y la contraseña para entrar a la aplicación. Se ofrece como una tarjeta centrada, o dividida junto a un panel de marca con llave de acceso e inicio de sesión único."
       }
     },
     "items": {
+      "app-shell": {
+        "name": "Estructura de aplicación",
+        "description": "Una barra lateral que se contrae a íconos, con selector de espacio de trabajo, un submenú y el menú de la cuenta, junto a una barra superior con migas de pan.",
+        "variant": "Barra lateral"
+      },
+      "app-shell-floating": {
+        "name": "Estructura con barra flotante",
+        "description": "Una barra lateral flotante, separada de los bordes, y un menú de comandos que se abre con Ctrl+K o ⌘K para ir a una página o ejecutar una acción.",
+        "variant": "Flotante"
+      },
+      "app-shell-inset": {
+        "name": "Estructura integrada",
+        "description": "El contenido va en un panel redondeado sobre el color de la barra lateral, con migas de pan y una tabla de pedidos.",
+        "variant": "Integrada"
+      },
+      "app-shell-dual": {
+        "name": "Estructura con doble barra",
+        "description": "Un riel de secciones y un segundo panel con las páginas de la sección abierta, que se oculta para dar más lugar al contenido.",
+        "variant": "Doble barra"
+      },
+      "app-shell-header": {
+        "name": "Estructura con encabezado",
+        "description": "Un encabezado de lado a lado, con búsqueda, notificaciones y el menú de la cuenta, sobre una barra lateral que se contrae a íconos.",
+        "variant": "Encabezado"
+      },
+      "app-shell-topbar": {
+        "name": "Estructura con barra superior",
+        "description": "Sin barra lateral: las secciones son pestañas en la barra superior, y un menú en pantallas angostas.",
+        "variant": "Barra superior"
+      },
       "sign-in": {
         "name": "Inicio de sesión",
         "description": "Inicio de sesión es una tarjeta centrada con correo, contraseña y recordarme. Valida los campos al enviar y muestra el estado de carga del botón mientras corre la solicitud.",

@@ -9797,6 +9797,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "app-shell": {
+        "name": "App Shell",
+        "description": "The frame of an application: navigation, header and the area for the content. Each one works on narrow screens and with the keyboard."
+      },
       "auth": {
         "name": "Auth",
         "description": "Screens to sign in, create an account and recover access. The forms validate with Signal Forms and the requests are simulated."
@@ -9807,12 +9811,46 @@
       }
     },
     "pages": {
+      "app-shell": {
+        "name": "App Shell",
+        "description": "App Shell lays out the navigation, the header and the content of an application. Choose a sidebar that collapses to icons, a floating or inset one, a rail with a second panel, a header across the top, or tabs without a sidebar."
+      },
       "sign-in": {
         "name": "Sign In",
         "description": "Sign In asks for the email and password to enter the app. It comes as a centered card, or split next to a brand panel with a passkey and single sign-on."
       }
     },
     "items": {
+      "app-shell": {
+        "name": "App Shell",
+        "description": "A sidebar that collapses to icons, with a workspace switcher, a submenu and an account menu, next to a top bar with breadcrumbs.",
+        "variant": "Sidebar"
+      },
+      "app-shell-floating": {
+        "name": "Floating App Shell",
+        "description": "A floating sidebar, separated from the edges, and a command menu that opens with Ctrl+K or ⌘K to jump to a page or run an action.",
+        "variant": "Floating"
+      },
+      "app-shell-inset": {
+        "name": "Inset App Shell",
+        "description": "The content sits in a rounded panel over the color of the sidebar, with breadcrumbs and a table of orders.",
+        "variant": "Inset"
+      },
+      "app-shell-dual": {
+        "name": "Dual Sidebar App Shell",
+        "description": "A rail of sections and a second panel with the pages of the open section, which hides to give the content more room.",
+        "variant": "Dual sidebar"
+      },
+      "app-shell-header": {
+        "name": "App Shell with Header",
+        "description": "A header across the whole width, with search, notifications and the account menu, above a sidebar that collapses to icons.",
+        "variant": "Header"
+      },
+      "app-shell-topbar": {
+        "name": "Top Bar App Shell",
+        "description": "No sidebar: the sections are tabs in the top bar, and a menu on narrow screens.",
+        "variant": "Top bar"
+      },
       "sign-in": {
         "name": "Sign In",
         "description": "Sign In is a centered card with email, password and remember me. It validates the fields on submit and shows the loading state of the button while the request runs.",

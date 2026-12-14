@@ -1,5 +1,124 @@
 {
   "blocks": {
+    "app-shell": {
+      "description": "A sidebar that collapses to icons, with a workspace switcher, a submenu and an account menu, next to a top bar with breadcrumbs.",
+      "group": "application",
+      "category": "app-shell",
+      "page": "app-shell",
+      "variant": "sidebar",
+      "selector": "app-app-shell-block",
+      "dependencies": [
+        "avatar",
+        "breadcrumb",
+        "menu",
+        "sidebar"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "app-shell.block.ts"
+      ]
+    },
+    "app-shell-floating": {
+      "description": "A floating sidebar, separated from the edges, and a command menu that opens with Ctrl+K or ⌘K to jump to a page or run an action.",
+      "group": "application",
+      "category": "app-shell",
+      "page": "app-shell",
+      "variant": "floating",
+      "selector": "app-app-shell-floating-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "command-menu",
+        "progress-bar",
+        "sidebar"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "app-shell-floating.block.ts"
+      ]
+    },
+    "app-shell-inset": {
+      "description": "The content sits in a rounded panel over the color of the sidebar, with breadcrumbs and a table of orders.",
+      "group": "application",
+      "category": "app-shell",
+      "page": "app-shell",
+      "variant": "inset",
+      "selector": "app-app-shell-inset-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "breadcrumb",
+        "sidebar"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "app-shell-inset.block.ts"
+      ]
+    },
+    "app-shell-dual": {
+      "description": "A rail of sections and a second panel with the pages of the open section, which hides to give the content more room.",
+      "group": "application",
+      "category": "app-shell",
+      "page": "app-shell",
+      "variant": "dual",
+      "selector": "app-app-shell-dual-block",
+      "dependencies": [
+        "avatar",
+        "sidebar",
+        "tooltip"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "app-shell-dual.block.ts"
+      ]
+    },
+    "app-shell-header": {
+      "description": "A header across the whole width, with search, notifications and the account menu, above a sidebar that collapses to icons.",
+      "group": "application",
+      "category": "app-shell",
+      "page": "app-shell",
+      "variant": "header",
+      "selector": "app-app-shell-header-block",
+      "dependencies": [
+        "avatar",
+        "menu",
+        "sidebar"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "app-shell-header.block.ts"
+      ]
+    },
+    "app-shell-topbar": {
+      "description": "No sidebar: the sections are tabs in the top bar, and a menu on narrow screens.",
+      "group": "application",
+      "category": "app-shell",
+      "page": "app-shell",
+      "variant": "topbar",
+      "selector": "app-app-shell-topbar-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "menu",
+        "tab-nav"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "app-shell-topbar.block.ts"
+      ]
+    },
     "sign-in": {
       "description": "Sign In is a centered card with email, password and remember me. It validates the fields on submit and shows the loading state of the button while the request runs.",
       "group": "application",

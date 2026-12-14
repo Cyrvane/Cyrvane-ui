@@ -163,12 +163,13 @@ const INITIAL_HEIGHT = 640;
       }
     }
 
+    /* The card owns the border and the corners and clips the block, which brings neither. */
     .stage {
       display: flex;
       justify-content: center;
+      overflow: hidden;
       border: 1px solid var(--site-line);
       border-radius: 1rem;
-      padding: 0.5rem;
       background: var(--site-frame);
     }
 

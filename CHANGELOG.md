@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- App shell blocks: a page with six layouts of an application, ready to copy with `npx @cyrvane/ui add <block>`: a sidebar that collapses to icons, a floating sidebar with a command menu, an inset layout, a rail with a second panel, a header across the top, and tabs in a top bar.
 - `cyrSidebarNavIcon` template in `cyr-sidebar-nav`: draws the icon of each item, for example with an icon library, in place of the built-in icons.
 
 ### Changed
