@@ -16,7 +16,7 @@ import { filter, map } from 'rxjs';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { CyrInputTextComponent } from '@cyrvane/ui';
 import { DOCS_NAV } from '../../docs/docs-nav';
-import { BLOCK_NAV } from '../../docs/blocks/block-nav';
+import { BLOCK_NAV, sortBlockCategories } from '../../docs/blocks/block-nav';
 import { SHOW_BLOCKS, SHOW_TEMPLATES, TEMPLATE_LINKS } from '../../docs/sections';
 
 type SidebarSection = 'guides' | 'components' | 'blocks' | 'templates';
@@ -584,13 +584,14 @@ export class DocsSidebarComponent {
 
   /** While filtering, the link to the index of all blocks steps aside so only matches are listed. */
   private readonly filteredBlocks = computed(() => {
-    this.lang();
+    // The categories read A to Z in the language of the page.
+    const blocks = sortBlockCategories(this.blocks, (category) => this.transloco.translate(category.labelKey), this.lang());
     const query = this.blockQuery();
     if (normalize(query).length === 0) {
-      return this.blocks;
+      return blocks;
     }
     return this.filterNav(
-      this.blocks.filter((category) => category.id !== 'overview'),
+      blocks.filter((category) => category.id !== 'overview'),
       query,
     );
   });

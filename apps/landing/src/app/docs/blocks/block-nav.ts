@@ -50,6 +50,20 @@ export const BLOCK_NAV: readonly BlockNavCategory[] = [
   ),
 ];
 
+/**
+ * The categories in alphabetical order of their translated name, so each language reads A to Z.
+ * The entry with id 'overview' (the link to all blocks) stays first.
+ */
+export function sortBlockCategories<T extends { id: string }>(
+  categories: readonly T[],
+  nameOf: (category: T) => string,
+  lang: string,
+): T[] {
+  return [...categories].sort((a, b) =>
+    a.id === 'overview' ? -1 : b.id === 'overview' ? 1 : nameOf(a).localeCompare(nameOf(b), lang),
+  );
+}
+
 /** A block, as the page that shows it alone (/blocks/view/:slug) takes it. */
 export function isBlockSlug(slug: string | undefined): boolean {
   return slug !== undefined && BLOCKS[slug] !== undefined;

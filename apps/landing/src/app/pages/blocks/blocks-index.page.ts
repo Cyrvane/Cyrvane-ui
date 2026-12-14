@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { CyrMessageComponent, CyrTagComponent } from '@cyrvane/ui';
 import { BLOCK_GROUPS, BLOCK_PAGES } from '../../docs/blocks/block-index';
-import { pageTextKey } from '../../docs/blocks/block-nav';
+import { pageTextKey, sortBlockCategories } from '../../docs/blocks/block-nav';
 
 /** Lowercase, without accents nor spaces, to compare names. */
 function normalize(value: string): string {
@@ -378,12 +378,21 @@ export class BlocksIndexPage {
 
   /** The groups and categories with the pages whose name holds the search, ignoring case and accents. */
   protected readonly groups = computed(() => {
-    this.lang();
+    const lang = this.lang();
     const query = normalize(this.query());
+    // The categories read A to Z in the language of the page.
+    const sorted = BLOCK_GROUPS.map((group) => ({
+      ...group,
+      categories: sortBlockCategories(
+        group.categories,
+        (category) => this.transloco.translate(`blocks.categories.${category.id}.name`),
+        lang,
+      ),
+    }));
     if (query === '') {
-      return BLOCK_GROUPS;
+      return sorted;
     }
-    return BLOCK_GROUPS.map((group) => ({
+    return sorted.map((group) => ({
       ...group,
       categories: group.categories
         .map((category) => ({
