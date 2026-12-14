@@ -107,7 +107,15 @@ describe('cyr-text-editor', () => {
     expect(area.getAttribute('contenteditable')).toBe('false');
     expect(area.getAttribute('aria-readonly')).toBe('true');
     expect(area.getAttribute('tabindex')).toBe('0');
-    const tools = Array.from(readonlyEl.querySelectorAll('[data-tool]')) as HTMLButtonElement[];
+    // The block style and the colors are library controls: their control is inside them.
+    const tools = Array.from(readonlyEl.querySelectorAll<HTMLElement>('[data-tool]')).map(
+      (el) =>
+        (el.tagName === 'CYR-SELECT'
+          ? el.querySelector('[role="combobox"]')
+          : el.tagName === 'CYR-INPUT-COLOR'
+            ? el.querySelector(':scope > button')
+            : el) as HTMLButtonElement,
+    );
     expect(tools.length).toBeGreaterThan(0);
     expect(tools.every((el) => el.disabled)).toBe(true);
   });

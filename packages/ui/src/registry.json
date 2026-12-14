@@ -839,7 +839,10 @@
     },
     "text-editor": {
       "description": "Rich text editor with a configurable formatting toolbar.",
-      "dependencies": []
+      "dependencies": [
+        "input-color",
+        "select"
+      ]
     },
     "text": {
       "description": "Directives that highlight the links of a text: cyrText styles every link inside, cyrLink one link on its own.",

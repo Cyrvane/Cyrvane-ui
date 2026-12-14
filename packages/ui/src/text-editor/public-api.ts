@@ -7,4 +7,5 @@ export type {
   TextEditorTextChangeEvent,
   TextEditorTool,
   TextEditorToolbar,
+  TextEditorWrapAttributes,
 } from './text-editor.models';

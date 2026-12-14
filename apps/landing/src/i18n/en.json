@@ -4502,10 +4502,32 @@
         "onFocus": "Emitted when the editing area receives focus.",
         "onBlur": "Emitted when the editing area loses focus."
       },
+      "methods": {
+        "focus": "Moves focus to the editing area.",
+        "setBlock": "Turns the block at the cursor into a paragraph, heading, quote (blockquote) or code block (pre).",
+        "insertHtml": "Inserts HTML at the cursor, replacing the selection. The HTML is sanitized like pasted content.",
+        "insertText": "Inserts plain text at the cursor, replacing the selection.",
+        "textBeforeCaret": "Returns the text of the current block from its start to the cursor, for example to detect a command typed after / or @.",
+        "replaceTextBeforeCaret": "Replaces the last characters before the cursor with HTML, or deletes them when the HTML is empty. Use it to turn a typed command into a block or a mention.",
+        "selectedText": "Returns the selected text, or an empty string.",
+        "selectionRect": "Returns the position of the selection or the cursor on the screen, to place a menu or a bubble next to it.",
+        "wrapSelection": "Wraps the selection in mark, span, ins or del with data-* attributes, for example to anchor a comment. Returns false when nothing is selected.",
+        "toggleTask": "Checks or unchecks a line of a task list.",
+        "contentElement": "Returns the editing area, to read or change the content from outside.",
+        "syncContent": "Emits the value after the content was changed through contentElement()."
+      },
       "examples": {
         "toolbar": {
           "title": "Toolbar",
-          "description": "toolbar defines the tools in groups; each group is separated from the next one. The available tools are heading, bold, italic, underline, strike, code, textColor, highlight, bulletList, orderedList, blockquote, align, link, divider, clear, undo and redo."
+          "description": "toolbar defines the tools in groups; each group is separated from the next one. The available tools are heading, bold, italic, underline, strike, code, textColor, highlight, bulletList, orderedList, taskList, blockquote, codeBlock, align, link, divider, clear, undo and redo."
+        },
+        "tasks": {
+          "title": "Tasks and code",
+          "description": "The taskList tool turns lines into a checklist, and codeBlock turns the block into preformatted code. Click the box or press Ctrl+Enter to check a line. Task lists are stored as ul data-type=\"task\" with data-checked on each li."
+        },
+        "methods": {
+          "title": "Methods",
+          "description": "Get the editor with a template reference (#editor=\"cyrTextEditor\") to insert content or wrap the selection from your own buttons. These methods are the base of slash commands, mentions, comments and suggestions."
         },
         "toolbarEnd": {
           "title": "Toolbar content",
@@ -4534,21 +4556,22 @@
           "description": "Format at the cursor position. onSelectionChange emits it as formats.",
           "bold | italic | underline | strike": "Active inline styles.",
           "code | link": "Whether the cursor is inside inline code or a link.",
-          "bulletList | orderedList": "Whether the cursor is inside a list.",
+          "bulletList | orderedList | taskList": "Whether the cursor is inside a list. taskList is true in a task list, where bulletList is false.",
           "block": "Current block type.",
           "align": "Alignment of the current block."
         },
         "toolbar": {
           "description": "Tools of the toolbar, in groups: readonly (readonly TextEditorTool[])[].",
-          "TextEditorTool": "heading, bold, italic, underline, strike, code, textColor, highlight, bulletList, orderedList, blockquote, align, link, divider, clear, undo or redo."
+          "TextEditorTool": "heading, bold, italic, underline, strike, code, textColor, highlight, bulletList, orderedList, taskList, blockquote, codeBlock, align, link, divider, clear, undo or redo."
         }
       },
       "accessibility": {
-        "screenReader": "The editing area has role textbox with aria-multiline. Its accessible name comes from label, ariaLabelledBy or ariaLabel; helpText is linked with aria-describedby, and invalid, required and readonly set aria-invalid, aria-required and aria-readonly. The toolbar has role toolbar and is linked to the editing area with aria-controls. Each tool has an accessible name, the tools that turn a format on and off announce their state with aria-pressed, and the ones with a shortcut declare it with aria-keyshortcuts. The value is sanitized: only text formatting is kept, and scripts, event attributes and unsafe links are removed, both from the value and from pasted content.",
+        "screenReader": "The editing area has role textbox with aria-multiline. Its accessible name comes from label, ariaLabelledBy or ariaLabel; helpText is linked with aria-describedby, and invalid, required and readonly set aria-invalid, aria-required and aria-readonly. The toolbar has role toolbar and is linked to the editing area with aria-controls. Each tool has an accessible name, the tools that turn a format on and off announce their state with aria-pressed, and the ones with a shortcut declare it with aria-keyshortcuts. The value is sanitized: only text formatting and data-* attributes are kept, and scripts, event attributes and unsafe links are removed, both from the value and from pasted content.",
         "keyboardTitle": "Editing area",
         "tab": "Moves focus out of the editor; it does not insert a tab character.",
         "format": "Toggles bold, italic or underline.",
         "link": "Opens the link field for the selection.",
+        "task": "Checks or unchecks the line of a task list.",
         "history": "Undoes or redoes the last change.",
         "toolbarTitle": "Toolbar",
         "toolbarTab": "Moves focus to the toolbar; only one tool is a tab stop.",

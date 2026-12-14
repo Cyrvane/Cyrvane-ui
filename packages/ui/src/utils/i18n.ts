@@ -280,6 +280,8 @@ export interface CyrTexts {
     bulletList: string;
     orderedList: string;
     blockquote: string;
+    taskList: string;
+    codeBlock: string;
     alignLeft: string;
     alignCenter: string;
     alignRight: string;
@@ -989,6 +991,8 @@ export const CYR_TEXTS_ES: CyrTexts = {
     bulletList: 'Lista con viñetas',
     orderedList: 'Lista numerada',
     blockquote: 'Cita',
+    taskList: 'Lista de tareas',
+    codeBlock: 'Bloque de código',
     alignLeft: 'Alinear a la izquierda',
     alignCenter: 'Centrar',
     alignRight: 'Alinear a la derecha',
@@ -1612,6 +1616,8 @@ export const CYR_TEXTS_EN: CyrTexts = {
     bulletList: 'Bullet list',
     orderedList: 'Numbered list',
     blockquote: 'Quote',
+    taskList: 'Task list',
+    codeBlock: 'Code block',
     alignLeft: 'Align left',
     alignCenter: 'Center',
     alignRight: 'Align right',

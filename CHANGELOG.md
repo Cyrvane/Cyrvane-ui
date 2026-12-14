@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `cyr-text-editor`: `taskList` and `codeBlock` tools (Ctrl+Enter checks a task), and methods to build on the editor: `setBlock`, `insertHtml`, `insertText`, `textBeforeCaret`, `replaceTextBeforeCaret`, `selectedText`, `selectionRect`, `wrapSelection`, `toggleTask`, `contentElement` and `syncContent`. The value keeps `data-*` attributes and `ins` elements.
 - `ariaHaspopup`, `ariaExpanded`, `ariaPressed` and `ariaControls` inputs in `cyr-button`, for buttons that open menus and for toggles.
 - Kanban blocks: a task board, a delivery workflow, a sales pipeline, a support queue and a hiring pipeline, each with column menus, forms that need their fields and the details of each card in a dialog.
 - Kanban component (`cyr-kanban`): a board of columns whose cards move by dragging or with the keyboard, across columns too. Columns can collapse to a rail and warn above a card limit, and every step of a move is announced. A click or Enter on a card emits `itemOpen`, and templates add actions to each column (`cyrKanbanColumnActions`) and content after the last one (`cyrKanbanBoardEnd`).
@@ -16,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `cyr-text-editor`: the toolbar uses the library controls: the block style is a `cyr-select` and the text and highlight colors open a `cyr-input-color` (the color is applied when the picker closes), and the placeholder hides as soon as the content shows a list, a quote, a heading or a code block, even without text.
 - `cyr-sidebar`: collapsing to icons no longer moves the icons. The labels, badges and group titles fade out in place, and the default `collapsedWidth` is now `calc(var(--spacing-ui-2) * 4 + 1rem)` (3rem at the default density), the width that keeps each icon where it is in the open sidebar.
 
 ## [0.3.0] - 2026-12-10

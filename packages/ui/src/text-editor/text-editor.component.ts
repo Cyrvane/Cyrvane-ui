@@ -34,6 +34,8 @@ import { cyrFieldDisabledStateClass, cyrHelpTextClass, cyrInvalidTextClass } fro
 import { cn } from '../utils/cn';
 import { injectCyrFormField, joinCyrIds, nextCyrFieldId, cyrRequiredError } from '../utils/form-field';
 import { CyrI18n } from '../utils/i18n';
+import { CyrInputColorComponent } from '../input-color/input-color.component';
+import { CyrSelectComponent } from '../select/select.component';
 import { cleanEditorHtml, isSafeEditorUrl } from './text-editor-html';
 import {
   type TextEditorAlign,
@@ -43,6 +45,7 @@ import {
   type TextEditorTextChangeEvent,
   type TextEditorTool,
   type TextEditorToolbar,
+  type TextEditorWrapAttributes,
 } from './text-editor.models';
 
 type ButtonTool = Exclude<TextEditorTool, 'heading' | 'align' | 'textColor' | 'highlight'>;
@@ -72,7 +75,17 @@ const TOOL_DEFS: Record<ButtonTool, ToolDef> = {
     toggle: true,
     paths: ['M10 6h10', 'M10 12h10', 'M10 18h10', 'M4 5l1.5-1v5', 'M3.5 14.5a1.5 1.5 0 0 1 3 0c0 1-3 2.5-3 4h3'],
   },
+  taskList: {
+    label: 'taskList',
+    toggle: true,
+    paths: ['M4 5h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', 'M3 17l2 2 4-4', 'M13 6h8', 'M13 12h8', 'M13 18h8'],
+  },
   blockquote: { label: 'blockquote', toggle: true, paths: ['M5 6v12', 'M9 8h10', 'M9 12h10', 'M9 16h7'] },
+  codeBlock: {
+    label: 'codeBlock',
+    toggle: true,
+    paths: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M10 9.5L8 12l2 2.5', 'M14 9.5l2 2.5-2 2.5'],
+  },
   link: {
     label: 'link',
     toggle: true,
@@ -121,11 +134,28 @@ const EMPTY_FORMATS: TextEditorFormats = {
   link: false,
   bulletList: false,
   orderedList: false,
+  taskList: false,
   block: 'p',
   align: 'left',
 };
 
 let textEditorSequence = 0;
+
+/** Task lists draw their checkbox before each line; a checked line is struck through. */
+const TASK_LIST_CLASS = [
+  '[&_ul[data-type=task]]:list-none [&_ul[data-type=task]]:ps-0.5',
+  '[&_li[data-checked]]:relative [&_li[data-checked]]:ps-7',
+  "[&_li[data-checked]]:before:absolute [&_li[data-checked]]:before:start-0 [&_li[data-checked]]:before:top-[0.2em] [&_li[data-checked]]:before:flex [&_li[data-checked]]:before:size-4 [&_li[data-checked]]:before:cursor-pointer [&_li[data-checked]]:before:items-center [&_li[data-checked]]:before:justify-center [&_li[data-checked]]:before:rounded-sm [&_li[data-checked]]:before:border [&_li[data-checked]]:before:border-input [&_li[data-checked]]:before:bg-background [&_li[data-checked]]:before:text-[11px] [&_li[data-checked]]:before:leading-none",
+  "[&_ul_li[data-checked=true]]:text-muted-foreground [&_ul_li[data-checked=true]]:line-through [&_ul_li[data-checked=true]]:before:border-primary [&_ul_li[data-checked=true]]:before:bg-primary [&_ul_li[data-checked=true]]:before:text-primary-foreground [&_ul_li[data-checked=true]]:before:content-['✓']",
+].join(' ');
+
+/** Suggested insertions and deletions, and text marked for a comment. */
+const MARKS_CLASS = [
+  '[&_pre]:my-ui-2 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-ui-3 [&_pre]:font-mono [&_pre]:text-[0.9em] [&_pre]:whitespace-pre-wrap',
+  '[&_ins]:bg-emerald-500/15 [&_ins]:text-emerald-800 [&_ins]:decoration-emerald-600 dark:[&_ins]:text-emerald-300',
+  '[&_del]:bg-red-500/10 [&_del]:text-red-700 dark:[&_del]:text-red-300',
+  '[&_mark[data-comment]]:rounded-sm [&_mark[data-comment]]:bg-amber-200/70 [&_mark[data-comment]]:text-inherit dark:[&_mark[data-comment]]:bg-amber-400/25',
+].join(' ');
 
 const TOOL_BUTTON_CLASS =
   'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground active:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-accent aria-pressed:text-foreground disabled:cursor-not-allowed disabled:opacity-50';
@@ -134,7 +164,7 @@ const TOOL_BUTTON_CLASS =
   selector: 'cyr-text-editor',
   exportAs: 'cyrTextEditor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, CyrInputColorComponent, CyrSelectComponent],
   host: { class: 'cyr-chrome block w-full' },
   template: `
     @if (label().length > 0) {
@@ -158,19 +188,19 @@ const TOOL_BUTTON_CLASS =
             @for (tool of group; track tool) {
               @switch (tool) {
                 @case ('heading') {
-                  <select
+                  <cyr-select
                     data-tool
-                    [attr.aria-label]="texts().textEditor.blockStyle"
+                    class="w-36 shrink-0"
+                    size="sm"
+                    appendTo="body"
+                    optionLabel="label"
+                    optionValue="value"
+                    [ariaLabel]="texts().textEditor.blockStyle"
                     [disabled]="!editable()"
+                    [options]="headingOptions()"
                     [value]="headingValue()"
-                    class="h-8 cursor-pointer rounded-md border border-input bg-background px-ui-2 text-ui text-foreground outline-none hover:border-ring/60 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                    (change)="onHeadingChange($event)"
-                  >
-                    <option value="p">{{ texts().textEditor.paragraph }}</option>
-                    <option value="h1">{{ texts().textEditor.heading1 }}</option>
-                    <option value="h2">{{ texts().textEditor.heading2 }}</option>
-                    <option value="h3">{{ texts().textEditor.heading3 }}</option>
-                  </select>
+                    (valueChange)="onHeadingChange($event)"
+                  />
                 }
                 @case ('align') {
                   @for (def of alignDefs; track def.align) {
@@ -193,15 +223,20 @@ const TOOL_BUTTON_CLASS =
                   <span [class]="colorToolClass()">
                     <ng-container *ngTemplateOutlet="iconTpl; context: { $implicit: textColorPaths }" />
                     <span aria-hidden="true" class="absolute inset-x-2 bottom-1 h-0.5 rounded-full" [style.background-color]="textColor()"></span>
-                    <input
-                      type="color"
+                    <cyr-input-color
                       data-tool
-                      class="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
-                      [attr.aria-label]="texts().textEditor.textColor"
+                      mode="popover"
+                      appendTo="body"
+                      format="hexa"
+                      showInput
+                      showEyeDropper
+                      [class]="colorPickerClass"
                       [attr.title]="texts().textEditor.textColor"
+                      [ariaLabel]="texts().textEditor.textColor"
                       [disabled]="!editable()"
                       [value]="textColor()"
-                      (input)="applyColor('textColor', $event)"
+                      (valueChange)="pickColor('textColor', $event)"
+                      (onHide)="applyColor('textColor')"
                     />
                   </span>
                 }
@@ -209,15 +244,20 @@ const TOOL_BUTTON_CLASS =
                   <span [class]="colorToolClass()">
                     <ng-container *ngTemplateOutlet="iconTpl; context: { $implicit: highlightPaths }" />
                     <span aria-hidden="true" class="absolute inset-x-2 bottom-1 h-0.5 rounded-full" [style.background-color]="highlightColor()"></span>
-                    <input
-                      type="color"
+                    <cyr-input-color
                       data-tool
-                      class="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
-                      [attr.aria-label]="texts().textEditor.highlight"
+                      mode="popover"
+                      appendTo="body"
+                      format="hexa"
+                      showInput
+                      showEyeDropper
+                      [class]="colorPickerClass"
                       [attr.title]="texts().textEditor.highlight"
+                      [ariaLabel]="texts().textEditor.highlight"
                       [disabled]="!editable()"
                       [value]="highlightColor()"
-                      (input)="applyColor('highlight', $event)"
+                      (valueChange)="pickColor('highlight', $event)"
+                      (onHide)="applyColor('highlight')"
                     />
                   </span>
                 }
@@ -291,6 +331,7 @@ const TOOL_BUTTON_CLASS =
           [class]="contentClass()"
           (input)="onEditorInput($event)"
           (keydown)="onEditorKeydown($event)"
+          (click)="onEditorClick($event)"
           (paste)="onPaste($event)"
           (focus)="onEditorFocus($event)"
           (blur)="onEditorBlur($event)"
@@ -363,6 +404,9 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
   readonly textColorPaths = TEXT_COLOR_PATHS;
   readonly highlightPaths = HIGHLIGHT_PATHS;
   readonly toolButtonClass = TOOL_BUTTON_CLASS;
+  /** The library color picker covers the tool, invisible: the tool shows the icon and the color, the picker takes the clicks. */
+  readonly colorPickerClass =
+    '!absolute inset-0 opacity-0 [&>button]:size-full [&>button]:min-h-0 [&>button]:min-w-0 [&>button]:rounded-md';
   readonly linkButtonClass =
     'inline-flex h-8 cursor-pointer items-center rounded-md border border-input bg-background px-ui-3 text-ui text-foreground outline-none hover:bg-accent active:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring';
   readonly helpTextClass = cyrHelpTextClass;
@@ -389,6 +433,7 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
   /** Last HTML written in the editor, so it is not rewritten (losing the caret) when emitted. */
   private renderedHtml: string | null = null;
   private savedRange: Range | null = null;
+  private colorPicked = false;
 
   private cvaChange: (value: string) => void = () => undefined;
   private cvaTouched: () => void = () => undefined;
@@ -402,9 +447,18 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     const id = this.inputId();
     return id !== undefined && id.length > 0 ? id : this.generatedId;
   });
+  readonly headingOptions = computed(() => {
+    const texts = this.texts().textEditor;
+    return [
+      { label: texts.paragraph, value: 'p' },
+      { label: texts.heading1, value: 'h1' },
+      { label: texts.heading2, value: 'h2' },
+      { label: texts.heading3, value: 'h3' },
+    ];
+  });
   readonly headingValue = computed(() => {
     const block = this.formats().block;
-    return block === 'blockquote' ? 'p' : block;
+    return block === 'blockquote' || block === 'pre' ? 'p' : block;
   });
   readonly resolvedLabelledBy = computed<string | null>(() => {
     if (this.ariaLabel() !== undefined) {
@@ -451,6 +505,8 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
       '[&_blockquote]:my-ui-2 [&_blockquote]:border-l-4 [&_blockquote]:border-border [&_blockquote]:pl-ui-3 [&_blockquote]:text-muted-foreground',
       '[&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.9em]',
       '[&_a]:underline [&_a]:underline-offset-2 [&_hr]:my-ui-3 [&_hr]:border-border',
+      TASK_LIST_CLASS,
+      MARKS_CLASS,
       this.editable() ? 'cursor-text' : '',
       this.editorClass(),
     ),
@@ -502,9 +558,12 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
       case 'link':
       case 'bulletList':
       case 'orderedList':
+      case 'taskList':
         return f[tool];
       case 'blockquote':
         return f.block === 'blockquote';
+      case 'codeBlock':
+        return f.block === 'pre';
       default:
         return false;
     }
@@ -544,8 +603,14 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
         this.exec('insertOrderedList');
         this.unwrapListsFromParagraphs();
         break;
+      case 'taskList':
+        this.toggleTaskList();
+        break;
       case 'blockquote':
         this.exec('formatBlock', this.formats().block === 'blockquote' ? '<p>' : '<blockquote>');
+        break;
+      case 'codeBlock':
+        this.exec('formatBlock', this.formats().block === 'pre' ? '<p>' : '<pre>');
         break;
       case 'link':
         this.openLink();
@@ -577,19 +642,160 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     this.afterCommand();
   }
 
-  onHeadingChange(event: Event): void {
-    const target = event.target as HTMLSelectElement;
-    this.exec('formatBlock', `<${target.value}>`);
+  /** Turns the block at the caret into a paragraph, a heading, a quote or a code block. */
+  setBlock(block: TextEditorBlock): void {
+    if (!this.editable()) {
+      return;
+    }
+    this.exec('formatBlock', `<${block}>`);
     this.afterCommand();
   }
 
-  applyColor(kind: 'textColor' | 'highlight', event: Event): void {
-    const color = (event.target as HTMLInputElement).value;
-    if (kind === 'textColor') {
-      this.textColor.set(color);
-    } else {
-      this.highlightColor.set(color);
+  /** Inserts HTML at the caret, replacing the selection. The HTML is cleaned like pasted content. */
+  insertHtml(html: string): void {
+    if (!this.editable()) {
+      return;
     }
+    this.exec('insertHTML', cleanEditorHtml(html, this.document));
+    this.unwrapListsFromParagraphs();
+    this.removeInsertStyles();
+    this.afterCommand();
+  }
+
+  /** Inserts plain text at the caret, replacing the selection. */
+  insertText(text: string): void {
+    if (!this.editable()) {
+      return;
+    }
+    this.exec('insertText', text);
+    this.afterCommand();
+  }
+
+  /** Text of the current block from its start to the caret, for example to find a `/` or `@` typed before it. */
+  textBeforeCaret(): string {
+    const range = this.currentRange();
+    if (range === null) {
+      return '';
+    }
+    const element = this.editorElement()?.nativeElement;
+    const start = range.startContainer;
+    const from = (start instanceof HTMLElement ? start : start.parentElement)?.closest('p, h1, h2, h3, li, blockquote, pre, div');
+    const before = this.document.createRange();
+    before.setStart(from !== null && from !== undefined && element?.contains(from) ? from : (element as Node), 0);
+    before.setEnd(range.startContainer, range.startOffset);
+    return before.toString();
+  }
+
+  /**
+   * Replaces the last `length` characters before the caret with HTML, or deletes them when the HTML is empty.
+   * For a command typed in the text: `/heading` or `@ana` becomes the block or the mention.
+   */
+  replaceTextBeforeCaret(length: number, html: string): void {
+    const range = this.currentRange();
+    if (range === null || !this.editable()) {
+      return;
+    }
+    const node = range.startContainer;
+    if (node.nodeType === 3 && range.startOffset >= length) {
+      const target = this.document.createRange();
+      target.setStart(node, range.startOffset - length);
+      target.setEnd(node, range.startOffset);
+      this.selectRange(target);
+    }
+    if (html.length > 0) {
+      this.insertHtml(html);
+    } else {
+      this.exec('delete');
+      this.afterCommand();
+    }
+  }
+
+  /** Selected text, or an empty string when the caret is collapsed or outside the editor. */
+  selectedText(): string {
+    return this.currentRange()?.toString() ?? '';
+  }
+
+  /** Position of the selection or the caret on the screen, to place a menu next to it. */
+  selectionRect(): DOMRect | null {
+    const range = this.currentRange();
+    if (range === null) {
+      return null;
+    }
+    const rect = range.getBoundingClientRect();
+    if (rect.width > 0 || rect.height > 0) {
+      return rect;
+    }
+    // An empty line has no box: the block that holds the caret is used instead.
+    const node = range.startContainer;
+    const element = node instanceof HTMLElement ? node : node.parentElement;
+    return element?.getBoundingClientRect() ?? null;
+  }
+
+  /**
+   * Wraps the selection in an element with `data-*` attributes, for example
+   * `<mark data-comment="c1">` to anchor a comment. Returns false when nothing is selected.
+   */
+  wrapSelection(tag: 'mark' | 'span' | 'ins' | 'del', attributes: TextEditorWrapAttributes = {}): boolean {
+    const range = this.currentRange();
+    if (range === null || range.collapsed || !this.editable()) {
+      return false;
+    }
+    const wrapper = this.document.createElement(tag);
+    for (const [name, value] of Object.entries(attributes)) {
+      if (/^data-[a-z0-9-]+$/.test(name) || name === 'title') {
+        wrapper.setAttribute(name, value);
+      }
+    }
+    wrapper.appendChild(range.extractContents());
+    range.insertNode(wrapper);
+    const after = this.document.createRange();
+    after.selectNodeContents(wrapper);
+    this.selectRange(after);
+    this.afterCommand();
+    return true;
+  }
+
+  /** Editing area, to read or change its content from outside. Call `syncContent()` after a change. */
+  contentElement(): HTMLElement | null {
+    return this.editorElement()?.nativeElement ?? null;
+  }
+
+  /** Emits the value after the content was changed through `contentElement()`. */
+  syncContent(): void {
+    this.afterCommand();
+  }
+
+  /** Checks or unchecks a line of a task list. */
+  toggleTask(item: HTMLElement): void {
+    if (!this.editable() || !item.hasAttribute('data-checked')) {
+      return;
+    }
+    item.setAttribute('data-checked', item.getAttribute('data-checked') === 'true' ? 'false' : 'true');
+    this.sync();
+  }
+
+  onHeadingChange(block: string): void {
+    if (block === this.headingValue()) {
+      return;
+    }
+    this.exec('formatBlock', `<${block}>`);
+    this.afterCommand();
+  }
+
+  /** The picker shows the color as it changes; it is applied when the picker closes, with the focus back in the text. */
+  pickColor(kind: 'textColor' | 'highlight', color: string): void {
+    (kind === 'textColor' ? this.textColor : this.highlightColor).set(color);
+    this.colorPicked = true;
+  }
+
+  applyColor(kind: 'textColor' | 'highlight'): void {
+    const picked = this.colorPicked;
+    this.colorPicked = false;
+    // Closing without a new color applies it only to a selection, as a click on the tool would.
+    if (!this.editable() || (!picked && (this.savedRange?.collapsed ?? true))) {
+      return;
+    }
+    const color = kind === 'textColor' ? this.textColor() : this.highlightColor();
     // With inline styles the color ends up in a `span style`, which the editor keeps.
     this.exec('styleWithCSS', 'true');
     this.exec(kind === 'textColor' ? 'foreColor' : 'hiliteColor', color);
@@ -671,7 +877,29 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
   // --- editor
 
   onEditorInput(event: Event): void {
+    if ((event as InputEvent).inputType === 'insertParagraph') {
+      // A new line of a task list copies the attributes of the previous one: it starts unchecked.
+      const item = this.liveClosest('li[data-checked]');
+      if (item !== null && (item.textContent ?? '').length === 0) {
+        item.setAttribute('data-checked', 'false');
+      }
+    }
     this.sync(event);
+  }
+
+  onEditorClick(event: MouseEvent): void {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !target.matches('li[data-checked]')) {
+      return;
+    }
+    // The checkbox is drawn before the text: a click in that space checks the line.
+    const box = target.getBoundingClientRect();
+    const rtl = this.document.defaultView?.getComputedStyle(target).direction === 'rtl';
+    const start = rtl ? box.right - event.clientX : event.clientX - box.left;
+    if (start >= 0 && start <= 24) {
+      event.preventDefault();
+      this.toggleTask(target);
+    }
   }
 
   onEditorKeydown(event: KeyboardEvent): void {
@@ -682,6 +910,14 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
       event.stopPropagation();
       this.openLink();
       return;
+    }
+    if (mod && event.key === 'Enter') {
+      const item = this.liveClosest('li[data-checked]');
+      if (item !== null) {
+        event.preventDefault();
+        this.toggleTask(item);
+        return;
+      }
     }
     if (mod && ['b', 'i', 'u', 'z', 'y'].includes(event.key.toLowerCase())) {
       // The browser applies the format; the toolbar state is updated afterwards.
@@ -702,6 +938,7 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     event.preventDefault();
     if (html.length > 0) {
       this.exec('insertHTML', cleanEditorHtml(html, this.document));
+      this.removeInsertStyles();
     } else if (text.length > 0) {
       this.exec('insertText', text);
     }
@@ -797,9 +1034,9 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     if (element === undefined) {
       return;
     }
-    const empty = isEditorEmpty(element);
-    const html = empty ? '' : element.innerHTML;
-    this.isEmpty.set(empty);
+    // The value stays empty while there is no text, even if an empty list is shown.
+    const html = hasContent(element) ? element.innerHTML : '';
+    this.isEmpty.set(isEditorEmpty(element));
     if (html === this.renderedHtml) {
       return;
     }
@@ -828,6 +1065,22 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     }
   }
 
+  /**
+   * Some browsers copy the computed font of the block into the inserted HTML (`style="font-size; color"`).
+   * The editor never sets a font size, so a style with one is removed. The span stays, to keep the caret in place.
+   */
+  private removeInsertStyles(): void {
+    const element = this.editorElement()?.nativeElement;
+    element?.querySelectorAll<HTMLElement>('[style*="font-size"]').forEach((node) => {
+      for (const prop of ['font-size', 'font-weight', 'font-style', 'line-height', 'color', 'letter-spacing']) {
+        node.style.removeProperty(prop);
+      }
+      if (node.getAttribute('style') === '') {
+        node.removeAttribute('style');
+      }
+    });
+  }
+
   /** Some browsers leave the list inside the paragraph (`<p><ul>`), which is not valid HTML. */
   private unwrapListsFromParagraphs(): void {
     const element = this.editorElement()?.nativeElement;
@@ -845,6 +1098,53 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     } catch {
       return false;
     }
+  }
+
+  private toggleTaskList(): void {
+    const current = this.closestInEditor('ul');
+    if (current !== null && current.getAttribute('data-type') === 'task') {
+      // Leaving the task list: the browser turns the lines back into paragraphs.
+      this.exec('insertUnorderedList');
+      this.unwrapListsFromParagraphs();
+      return;
+    }
+    if (current === null || this.closestInEditor('ol') !== null) {
+      this.exec('insertUnorderedList');
+      this.unwrapListsFromParagraphs();
+    }
+    const range = this.currentRange();
+    const node = range?.startContainer ?? null;
+    const list = (node instanceof HTMLElement ? node : node?.parentElement)?.closest('ul') ?? null;
+    if (list === null || !this.editorElement()?.nativeElement.contains(list)) {
+      return;
+    }
+    list.setAttribute('data-type', 'task');
+    list.querySelectorAll(':scope > li').forEach((item) => {
+      if (!item.hasAttribute('data-checked')) {
+        item.setAttribute('data-checked', 'false');
+      }
+    });
+  }
+
+  /** Live selection inside the editor, or the last one saved while it had the focus. */
+  private currentRange(): Range | null {
+    const element = this.editorElement()?.nativeElement;
+    if (element === undefined) {
+      return null;
+    }
+    const selection = this.document.getSelection();
+    if (selection !== null && selection.rangeCount > 0 && element.contains(selection.getRangeAt(0).startContainer)) {
+      return selection.getRangeAt(0);
+    }
+    return this.savedRange !== null && element.contains(this.savedRange.startContainer) ? this.savedRange : null;
+  }
+
+  private liveClosest(selector: string): HTMLElement | null {
+    const element = this.editorElement()?.nativeElement;
+    const node = this.currentRange()?.startContainer ?? null;
+    const start = node instanceof HTMLElement ? node : (node?.parentElement ?? null);
+    const found = start?.closest<HTMLElement>(selector) ?? null;
+    return found !== null && element?.contains(found) === true && found !== element ? found : null;
   }
 
   private toggleCode(): void {
@@ -874,7 +1174,8 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     }
     this.savedRange = selection.getRangeAt(0).cloneRange();
     const blockEl = this.closestInEditor('h1, h2, h3, blockquote, p, li, div');
-    const blockTag = this.closestInEditor('h1, h2, h3, blockquote')?.tagName.toLowerCase();
+    const blockTag = this.closestInEditor('h1, h2, h3, blockquote, pre')?.tagName.toLowerCase();
+    const taskList = this.closestInEditor('ul[data-type="task"]') !== null;
     const next: TextEditorFormats = {
       bold: this.queryState('bold'),
       italic: this.queryState('italic'),
@@ -882,8 +1183,9 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
       strike: this.queryState('strikeThrough'),
       code: this.closestInEditor('code') !== null,
       link: this.closestInEditor('a') !== null,
-      bulletList: this.closestInEditor('ul') !== null,
+      bulletList: !taskList && this.closestInEditor('ul') !== null,
       orderedList: this.closestInEditor('ol') !== null,
+      taskList,
       block: (blockTag ?? 'p') as TextEditorBlock,
       align: resolveAlign(blockEl ?? element),
     };
@@ -915,11 +1217,20 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     if (element === undefined) {
       return;
     }
+    // A selection set in the editor from code (before `selectionchange` saves it) wins over the saved one.
+    const selection = this.document.getSelection();
+    const live = selection !== null && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+    const range =
+      live !== null && element.contains(live.startContainer)
+        ? live.cloneRange()
+        : this.savedRange !== null && element.contains(this.savedRange.startContainer)
+          ? this.savedRange
+          : null;
     if (this.document.activeElement !== element) {
       element.focus({ preventScroll: true });
     }
-    if (this.savedRange !== null && element.contains(this.savedRange.startContainer)) {
-      this.selectRange(this.savedRange);
+    if (range !== null) {
+      this.selectRange(range);
     }
   }
 
@@ -938,9 +1249,16 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     if (toolbar === undefined) {
       return [];
     }
-    return Array.from(toolbar.querySelectorAll<HTMLElement>('[data-tool]')).filter(
-      (el) => !(el as HTMLButtonElement).disabled,
-    );
+    // The block style and the colors are library controls: their focusable part is inside them.
+    return Array.from(toolbar.querySelectorAll<HTMLElement>('[data-tool]'))
+      .map((el) =>
+        el.tagName === 'CYR-SELECT'
+          ? el.querySelector<HTMLElement>('[role="combobox"]')
+          : el.tagName === 'CYR-INPUT-COLOR'
+            ? el.querySelector<HTMLElement>(':scope > button')
+            : el,
+      )
+      .filter((el): el is HTMLElement => el !== null && !(el as HTMLButtonElement).disabled);
   }
 
   private resetToolbarTabindex(): void {
@@ -952,8 +1270,16 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
   }
 }
 
+function hasContent(element: HTMLElement): boolean {
+  return (element.textContent ?? '').trim().length > 0 || element.querySelector('hr') !== null;
+}
+
+/** No text and no block that shows something on its own (a list marker, a checkbox, a rule, a quote bar). */
 function isEditorEmpty(element: HTMLElement): boolean {
-  return (element.textContent ?? '').trim().length === 0 && element.querySelector('hr') === null;
+  return (
+    (element.textContent ?? '').trim().length === 0 &&
+    element.querySelector('hr, li, pre, blockquote, h1, h2, h3') === null
+  );
 }
 
 function resolveAlign(element: HTMLElement): TextEditorAlign {

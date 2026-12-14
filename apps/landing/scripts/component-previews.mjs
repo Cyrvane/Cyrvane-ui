@@ -65,6 +65,8 @@ const ACTIONS = {
   mention: { type: '@' },
   // Shown as it is: the picker is the component, its format menu is not.
   'input-color': 'none',
+  // The editor with its text: its block style and color pickers stay closed.
+  'text-editor': 'none',
   // A signature drawn on the pad, so it is not an empty box.
   'signature-pad': 'sign',
 };

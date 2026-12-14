@@ -4502,10 +4502,32 @@
         "onFocus": "Se emite cuando el área de edición recibe el foco.",
         "onBlur": "Se emite cuando el área de edición pierde el foco."
       },
+      "methods": {
+        "focus": "Mueve el foco al área de edición.",
+        "setBlock": "Convierte el bloque donde está el cursor en párrafo, título, cita (blockquote) o bloque de código (pre).",
+        "insertHtml": "Inserta HTML en el cursor y reemplaza la selección. El HTML se sanea igual que el contenido pegado.",
+        "insertText": "Inserta texto plano en el cursor y reemplaza la selección.",
+        "textBeforeCaret": "Devuelve el texto del bloque actual desde su inicio hasta el cursor, por ejemplo para detectar un comando escrito después de / o @.",
+        "replaceTextBeforeCaret": "Reemplaza los últimos caracteres antes del cursor por HTML, o los borra si el HTML está vacío. Úselo para convertir un comando escrito en un bloque o una mención.",
+        "selectedText": "Devuelve el texto seleccionado, o una cadena vacía.",
+        "selectionRect": "Devuelve la posición en pantalla de la selección o del cursor, para ubicar un menú o una burbuja al lado.",
+        "wrapSelection": "Envuelve la selección en mark, span, ins o del con atributos data-*, por ejemplo para anclar un comentario. Devuelve false si no hay nada seleccionado.",
+        "toggleTask": "Marca o desmarca una línea de una lista de tareas.",
+        "contentElement": "Devuelve el área de edición, para leer o cambiar el contenido desde afuera.",
+        "syncContent": "Emite el valor después de cambiar el contenido a través de contentElement()."
+      },
       "examples": {
         "toolbar": {
           "title": "Barra de herramientas",
-          "description": "toolbar define las herramientas en grupos; cada grupo se separa del siguiente. Las herramientas disponibles son heading, bold, italic, underline, strike, code, textColor, highlight, bulletList, orderedList, blockquote, align, link, divider, clear, undo y redo."
+          "description": "toolbar define las herramientas en grupos; cada grupo se separa del siguiente. Las herramientas disponibles son heading, bold, italic, underline, strike, code, textColor, highlight, bulletList, orderedList, taskList, blockquote, codeBlock, align, link, divider, clear, undo y redo."
+        },
+        "tasks": {
+          "title": "Tareas y código",
+          "description": "La herramienta taskList convierte las líneas en una lista de tareas, y codeBlock convierte el bloque en código preformateado. Haga clic en la casilla o presione Ctrl+Enter para marcar una línea. Las listas de tareas se guardan como ul data-type=\"task\" con data-checked en cada li."
+        },
+        "methods": {
+          "title": "Métodos",
+          "description": "Obtenga el editor con una referencia de plantilla (#editor=\"cyrTextEditor\") para insertar contenido o envolver la selección desde sus propios botones. Estos métodos son la base de los comandos con barra, las menciones, los comentarios y las sugerencias."
         },
         "toolbarEnd": {
           "title": "Contenido en la barra",
@@ -4534,21 +4556,22 @@
           "description": "Formato en la posición del cursor. onSelectionChange lo emite como formats.",
           "bold | italic | underline | strike": "Estilos de texto activos.",
           "code | link": "Si el cursor está dentro de código o de un enlace.",
-          "bulletList | orderedList": "Si el cursor está dentro de una lista.",
+          "bulletList | orderedList | taskList": "Indica si el cursor está dentro de una lista. taskList es true en una lista de tareas, donde bulletList es false.",
           "block": "Tipo de bloque actual.",
           "align": "Alineación del bloque actual."
         },
         "toolbar": {
           "description": "Herramientas de la barra, en grupos: readonly (readonly TextEditorTool[])[].",
-          "TextEditorTool": "heading, bold, italic, underline, strike, code, textColor, highlight, bulletList, orderedList, blockquote, align, link, divider, clear, undo o redo."
+          "TextEditorTool": "heading, bold, italic, underline, strike, code, textColor, highlight, bulletList, orderedList, taskList, blockquote, codeBlock, align, link, divider, clear, undo o redo."
         }
       },
       "accessibility": {
-        "screenReader": "El área de edición tiene role textbox con aria-multiline. Su nombre accesible sale de label, ariaLabelledBy o ariaLabel; helpText se vincula con aria-describedby, e invalid, required y readonly activan aria-invalid, aria-required y aria-readonly. La barra tiene role toolbar y se vincula al área de edición con aria-controls. Cada herramienta tiene un nombre accesible, las que activan y desactivan un formato anuncian su estado con aria-pressed, y las que tienen atajo lo declaran con aria-keyshortcuts. El valor se sanea: solo se conserva el formato de texto, y se quitan los scripts, los atributos de eventos y los enlaces inseguros, tanto del valor como de lo que se pega.",
+        "screenReader": "El área de edición tiene role textbox con aria-multiline. Su nombre accesible sale de label, ariaLabelledBy o ariaLabel; helpText se vincula con aria-describedby, e invalid, required y readonly activan aria-invalid, aria-required y aria-readonly. La barra tiene role toolbar y se vincula al área de edición con aria-controls. Cada herramienta tiene un nombre accesible, las que activan y desactivan un formato anuncian su estado con aria-pressed, y las que tienen atajo lo declaran con aria-keyshortcuts. El valor se sanea: solo se conservan el formato de texto y los atributos data-*, y se quitan los scripts, los atributos de eventos y los enlaces inseguros, tanto del valor como de lo que se pega.",
         "keyboardTitle": "Área de edición",
         "tab": "Saca el foco del editor; no inserta una tabulación.",
         "format": "Activa o desactiva negrita, cursiva o subrayado.",
         "link": "Abre el campo de enlace para la selección.",
+        "task": "Marca o desmarca la línea de una lista de tareas.",
         "history": "Deshace o rehace el último cambio.",
         "toolbarTitle": "Barra de herramientas",
         "toolbarTab": "Mueve el foco a la barra; solo una herramienta es parada de tabulación.",

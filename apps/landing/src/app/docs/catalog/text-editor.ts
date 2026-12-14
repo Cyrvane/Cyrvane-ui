@@ -11,6 +11,20 @@ export const DOC: ComponentDoc = {
   usageHtml: `<cyr-text-editor [(value)]="content" label="Content" />`,
   api: textEditorApi,
   emitters: textEditorEmitters,
+  methods: [
+    { name: 'focus', parameters: '', descriptionKey: 'components.text-editor.methods.focus' },
+    { name: 'setBlock', parameters: 'block: TextEditorBlock', descriptionKey: 'components.text-editor.methods.setBlock' },
+    { name: 'insertHtml', parameters: 'html: string', descriptionKey: 'components.text-editor.methods.insertHtml' },
+    { name: 'insertText', parameters: 'text: string', descriptionKey: 'components.text-editor.methods.insertText' },
+    { name: 'textBeforeCaret', parameters: '', descriptionKey: 'components.text-editor.methods.textBeforeCaret' },
+    { name: 'replaceTextBeforeCaret', parameters: 'length: number, html: string', descriptionKey: 'components.text-editor.methods.replaceTextBeforeCaret' },
+    { name: 'selectedText', parameters: '', descriptionKey: 'components.text-editor.methods.selectedText' },
+    { name: 'selectionRect', parameters: '', descriptionKey: 'components.text-editor.methods.selectionRect' },
+    { name: 'wrapSelection', parameters: "tag: 'mark' | 'span' | 'ins' | 'del', attributes?: TextEditorWrapAttributes", descriptionKey: 'components.text-editor.methods.wrapSelection' },
+    { name: 'toggleTask', parameters: 'item: HTMLElement', descriptionKey: 'components.text-editor.methods.toggleTask' },
+    { name: 'contentElement', parameters: '', descriptionKey: 'components.text-editor.methods.contentElement' },
+    { name: 'syncContent', parameters: '', descriptionKey: 'components.text-editor.methods.syncContent' },
+  ],
   templates: [
     { name: 'toolbarEnd', type: 'TemplateRef<{ $implicit: TextEditorFormats }>', descriptionKey: 'components.text-editor.templates.toolbarEnd' },
   ],
@@ -30,8 +44,8 @@ export const DOC: ComponentDoc = {
       props: [
         { name: 'bold | italic | underline | strike', type: 'boolean', descriptionKey: 'components.text-editor.interfaces.formats.bold | italic | underline | strike' },
         { name: 'code | link', type: 'boolean', descriptionKey: 'components.text-editor.interfaces.formats.code | link' },
-        { name: 'bulletList | orderedList', type: 'boolean', descriptionKey: 'components.text-editor.interfaces.formats.bulletList | orderedList' },
-        { name: 'block', type: '\'p\' | \'h1\' | \'h2\' | \'h3\' | \'blockquote\'', descriptionKey: 'components.text-editor.interfaces.formats.block' },
+        { name: 'bulletList | orderedList | taskList', type: 'boolean', descriptionKey: 'components.text-editor.interfaces.formats.bulletList | orderedList | taskList' },
+        { name: 'block', type: '\'p\' | \'h1\' | \'h2\' | \'h3\' | \'blockquote\' | \'pre\'', descriptionKey: 'components.text-editor.interfaces.formats.block' },
         { name: 'align', type: '\'left\' | \'center\' | \'right\' | \'justify\'', descriptionKey: 'components.text-editor.interfaces.formats.align' },
       ],
     },
@@ -71,6 +85,31 @@ export class TextEditorToolbarDemo {
   readonly comment = signal('');
   readonly compactToolbar: TextEditorToolbar = [['bold', 'italic', 'underline'], ['bulletList', 'orderedList'], ['link']];
 }`,
+      keyboard: [],
+    },
+    {
+      id: 'tasks',
+      titleKey: 'components.text-editor.examples.tasks.title',
+      descriptionKey: 'components.text-editor.examples.tasks.description',
+      usageHtml: `<cyr-text-editor [(value)]="checklist" [toolbar]="checklistToolbar" label="Release checklist" />`,
+      usageTs: `readonly checklist = signal(
+  '<ul data-type="task"><li data-checked="true">Freeze the branch</li><li data-checked="false">Run the migration</li></ul>' +
+    '<pre>pnpm run migrate --env=staging</pre>',
+);
+readonly checklistToolbar: TextEditorToolbar = [['heading'], ['bold', 'italic', 'code'], ['bulletList', 'taskList'], ['codeBlock']];`,
+      keyboard: [],
+    },
+    {
+      id: 'methods',
+      titleKey: 'components.text-editor.examples.methods.title',
+      descriptionKey: 'components.text-editor.examples.methods.description',
+      usageHtml: `<cyr-text-editor #editor="cyrTextEditor" [(value)]="reply" label="Reply" />
+<div class="mt-3 flex flex-wrap gap-2">
+  <cyr-button outlined (click)="editor.insertHtml(replySignature)">Insert signature</cyr-button>
+  <cyr-button outlined (click)="editor.wrapSelection('mark', { 'data-comment': 'review' })">Mark for review</cyr-button>
+</div>`,
+      usageTs: `readonly reply = signal('<p>Thanks for the report. Select a sentence and mark it for review.</p>');
+readonly replySignature = '<p>Best regards,<br>The support team</p>';`,
       keyboard: [],
     },
     {
@@ -137,6 +176,7 @@ readonly noteLength = signal(0);`,
       { key: 'tab', descriptionKey: 'components.text-editor.accessibility.tab' },
       { key: 'ctrl + b / i / u', descriptionKey: 'components.text-editor.accessibility.format' },
       { key: 'ctrl + k', descriptionKey: 'components.text-editor.accessibility.link' },
+      { key: 'ctrl + enter', descriptionKey: 'components.text-editor.accessibility.task' },
       { key: 'ctrl + z / ctrl + y', descriptionKey: 'components.text-editor.accessibility.history' },
     ],
     buttonKeyboardTitleKey: 'components.text-editor.accessibility.toolbarTitle',

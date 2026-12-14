@@ -1,8 +1,11 @@
 /** Elements the editor keeps; the rest are replaced by their content. */
 const ALLOWED_TAGS = new Set([
   'P', 'BR', 'H1', 'H2', 'H3', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'STRIKE', 'DEL', 'CODE', 'PRE',
-  'BLOCKQUOTE', 'UL', 'OL', 'LI', 'A', 'HR', 'SPAN', 'FONT', 'MARK', 'DIV',
+  'BLOCKQUOTE', 'UL', 'OL', 'LI', 'A', 'HR', 'SPAN', 'FONT', 'MARK', 'DIV', 'INS',
 ]);
+
+/** `data-*` names the editor keeps: letters, digits and dashes. */
+const DATA_ATTRIBUTE = /^data-[a-z0-9-]+$/;
 
 /** Elements removed along with all their content. */
 const DROPPED_TAGS = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'IFRAME', 'OBJECT', 'EMBED', 'NOSCRIPT', 'TITLE', 'META', 'LINK']);
@@ -72,6 +75,10 @@ function cleanAttributes(element: Element): void {
       continue;
     }
     if (name === 'color' && element.tagName === 'FONT') {
+      continue;
+    }
+    // Data attributes mark task lists, suggestions and comments; they never run code.
+    if (DATA_ATTRIBUTE.test(name) || name === 'title') {
       continue;
     }
     if (name === 'style' && element instanceof HTMLElement) {

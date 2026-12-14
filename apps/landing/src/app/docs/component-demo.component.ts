@@ -5133,6 +5133,18 @@ interface CascadeDemoOption {
               @case ('toolbar') {
                 <cyr-text-editor class="w-full max-w-2xl" [(value)]="comment" [toolbar]="compactToolbar" label="Comment" placeholder="Write a comment" />
               }
+              @case ('tasks') {
+                <cyr-text-editor class="w-full max-w-2xl" [(value)]="checklist" [toolbar]="checklistToolbar" label="Release checklist" />
+              }
+              @case ('methods') {
+                <div class="w-full max-w-2xl">
+                  <cyr-text-editor #editor="cyrTextEditor" [(value)]="reply" label="Reply" />
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <cyr-button outlined (click)="editor.insertHtml(replySignature)">Insert signature</cyr-button>
+                    <cyr-button outlined (click)="editor.wrapSelection('mark', { 'data-comment': 'review' })">Mark for review</cyr-button>
+                  </div>
+                </div>
+              }
               @case ('toolbarEnd') {
                 <cyr-text-editor class="w-full max-w-2xl" [(value)]="note" label="Note" (onTextChange)="noteLength.set($event.textValue.length)">
                   <ng-template #toolbarEnd>
@@ -6859,6 +6871,13 @@ export class ComponentDemoComponent {
   readonly content = signal('<h2>Release notes</h2><p>Write <strong>rich text</strong> with the toolbar or the keyboard shortcuts.</p>');
   readonly comment = signal('');
   readonly compactToolbar: TextEditorToolbar = [['bold', 'italic', 'underline'], ['bulletList', 'orderedList'], ['link']];
+  readonly checklist = signal(
+    '<ul data-type="task"><li data-checked="true">Freeze the branch</li><li data-checked="false">Run the migration</li></ul>' +
+      '<pre>pnpm run migrate --env=staging</pre>',
+  );
+  readonly checklistToolbar: TextEditorToolbar = [['heading'], ['bold', 'italic', 'code'], ['bulletList', 'taskList'], ['codeBlock']];
+  readonly reply = signal('<p>Thanks for the report. Select a sentence and mark it for review.</p>');
+  readonly replySignature = '<p>Best regards,<br>The support team</p>';
   readonly note = signal('');
   readonly noteLength = signal(0);
   readonly longText = signal('');
