@@ -40,21 +40,21 @@ const SECTIONS: readonly Section[] = [
     CyrTabNavLinkDirective,
   ],
   host: {
-    class:
-      'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
+    class: 'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
   },
   template: `
     <header class="shrink-0 border-b border-border">
       <div class="flex h-14 items-center gap-2 px-3 sm:px-4">
-        <button
-          type="button"
-          class="grid size-9 place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring md:hidden"
-          aria-haspopup="menu"
-          aria-label="Sections"
-          (click)="sections.toggle($event)"
+        <cyr-button
+          variant="ghost"
+          size="icon"
+          class="md:hidden"
+          ariaHaspopup="menu"
+          ariaLabel="Sections"
+          (pressed)="sections.toggle($event)"
         >
           <svg lucideMenu size="18" />
-        </button>
+        </cyr-button>
         <cyr-menu #sections popup ariaLabel="Sections" [items]="sectionItems()" />
 
         <span class="flex items-center gap-2 text-sm font-semibold">
@@ -69,22 +69,19 @@ const SECTIONS: readonly Section[] = [
         <span class="truncate text-sm">storefront-api</span>
 
         <div class="ms-auto flex items-center gap-1">
-          <button
-            type="button"
-            class="grid size-9 place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-            aria-label="Notifications"
-          >
+          <cyr-button variant="ghost" size="icon" ariaLabel="Notifications">
             <svg lucideBell size="18" />
-          </button>
-          <button
-            type="button"
-            class="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            aria-haspopup="menu"
-            aria-label="AO, Ana Ortiz's account"
-            (click)="account.toggle($event)"
+          </cyr-button>
+          <cyr-button
+            variant="ghost"
+            size="icon"
+            rounded
+            ariaHaspopup="menu"
+            ariaLabel="AO, Ana Ortiz's account"
+            (pressed)="account.toggle($event)"
           >
             <cyr-avatar initials="AO" size="sm" />
-          </button>
+          </cyr-button>
           <cyr-menu #account popup ariaLabel="Account" [items]="accountItems" />
         </div>
       </div>

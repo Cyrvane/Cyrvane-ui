@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from '@lucide/angular';
 import {
+  CyrButtonComponent,
   CyrAvatarComponent,
   CyrBreadcrumbComponent,
   CyrMenuComponent,
@@ -65,6 +66,7 @@ const ICONS: Record<string, LucideIcon> = {
     LucideChevronsUpDown,
     LucideDynamicIcon,
     LucideSearch,
+    CyrButtonComponent,
     CyrAvatarComponent,
     CyrBreadcrumbComponent,
     CyrMenuComponent,
@@ -79,18 +81,18 @@ const ICONS: Record<string, LucideIcon> = {
     CyrSidebarTriggerComponent,
   ],
   host: {
-    class:
-      'block h-[44rem] overflow-hidden bg-background text-foreground',
+    class: 'block h-[44rem] overflow-hidden bg-background text-foreground',
   },
   template: `
     <cyr-sidebar-layout class="h-full">
       <cyr-sidebar ariaLabel="Main">
         <cyr-sidebar-header>
-          <button
-            type="button"
-            class="flex h-10 w-full items-center gap-2 overflow-hidden rounded-md text-start hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring"
-            aria-haspopup="menu"
-            (click)="workspaces.toggle($event)"
+          <cyr-button
+            variant="ghost"
+            fluid
+            buttonClass="h-10 justify-start gap-2 overflow-hidden px-0 text-start font-normal hover:bg-sidebar-accent"
+            ariaHaspopup="menu"
+            (pressed)="workspaces.toggle($event)"
           >
             <span
               class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
@@ -111,7 +113,7 @@ const ICONS: Record<string, LucideIcon> = {
               size="16"
               class="me-1 shrink-0 text-muted-foreground group-data-[collapsed]/sidebar:opacity-0"
             />
-          </button>
+          </cyr-button>
           <cyr-menu #workspaces popup ariaLabel="Workspaces" [items]="workspaceItems()" />
         </cyr-sidebar-header>
 
@@ -138,11 +140,12 @@ const ICONS: Record<string, LucideIcon> = {
               ><svg [lucideIcon]="icon(item)" size="16"
             /></ng-template>
           </cyr-sidebar-nav>
-          <button
-            type="button"
-            class="flex h-10 w-full items-center gap-2 overflow-hidden rounded-md text-start hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring"
-            aria-haspopup="menu"
-            (click)="account.toggle($event)"
+          <cyr-button
+            variant="ghost"
+            fluid
+            buttonClass="h-10 justify-start gap-2 overflow-hidden px-0 text-start font-normal hover:bg-sidebar-accent"
+            ariaHaspopup="menu"
+            (pressed)="account.toggle($event)"
           >
             <cyr-avatar initials="AO" size="sm" class="ms-1 shrink-0" />
             <span
@@ -158,7 +161,7 @@ const ICONS: Record<string, LucideIcon> = {
               size="16"
               class="me-1 shrink-0 text-muted-foreground group-data-[collapsed]/sidebar:opacity-0"
             />
-          </button>
+          </cyr-button>
           <cyr-menu #account popup ariaLabel="Account" [items]="accountItems" />
         </cyr-sidebar-footer>
       </cyr-sidebar>
@@ -173,13 +176,10 @@ const ICONS: Record<string, LucideIcon> = {
             [items]="trail()"
           />
           <span class="truncate text-sm font-medium sm:hidden">{{ title() }}</span>
-          <button
-            type="button"
-            class="ms-auto inline-flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-          >
+          <cyr-button class="ms-auto" variant="outline" buttonClass="text-muted-foreground">
             <svg lucideSearch size="16" />
             <span class="hidden sm:inline">Search</span>
-          </button>
+          </cyr-button>
         </header>
 
         <div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">

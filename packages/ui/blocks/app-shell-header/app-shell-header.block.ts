@@ -11,6 +11,8 @@ import {
   type LucideIcon,
 } from '@lucide/angular';
 import {
+  CyrButtonComponent,
+  CyrInputTextComponent,
   CyrAvatarComponent,
   CyrMenuComponent,
   CyrSidebarComponent,
@@ -42,6 +44,8 @@ const ICONS: Record<string, LucideIcon> = {
     LucideBell,
     LucideDynamicIcon,
     LucideSearch,
+    CyrButtonComponent,
+    CyrInputTextComponent,
     CyrAvatarComponent,
     CyrMenuComponent,
     CyrSidebarComponent,
@@ -53,8 +57,7 @@ const ICONS: Record<string, LucideIcon> = {
     CyrSidebarTriggerComponent,
   ],
   host: {
-    class:
-      'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
+    class: 'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
   },
   template: `
     <header
@@ -70,33 +73,25 @@ const ICONS: Record<string, LucideIcon> = {
         <span class="hidden sm:inline">Commons</span>
       </span>
 
-      <label
-        class="mx-auto hidden h-9 w-full max-w-sm items-center gap-2 rounded-md border border-input bg-background px-3 text-sm focus-within:outline-2 focus-within:outline-ring md:flex"
-      >
-        <svg lucideSearch size="16" class="shrink-0 text-muted-foreground" />
-        <span class="sr-only">Search</span>
-        <input
-          type="search"
-          class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
-          placeholder="Search posts, spaces and people"
-        />
-      </label>
+      <cyr-input-text
+        class="mx-auto hidden w-full max-w-sm md:block"
+        type="search"
+        icon="search"
+        ariaLabel="Search"
+        placeholder="Search posts, spaces and people"
+        fluid
+      />
 
       <div class="ms-auto flex items-center gap-1 md:ms-0">
-        <button
-          type="button"
-          class="relative grid size-9 place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring md:hidden"
-          aria-label="Search"
-        >
+        <cyr-button variant="ghost" size="icon" class="md:hidden" ariaLabel="Search">
           <svg lucideSearch size="18" />
-        </button>
-        <button
-          type="button"
-          class="relative grid size-9 place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-          [attr.aria-label]="
-            unread() > 0 ? 'Notifications, ' + unread() + ' unread' : 'Notifications'
-          "
-          (click)="unread.set(0)"
+        </cyr-button>
+        <cyr-button
+          variant="ghost"
+          size="icon"
+          buttonClass="relative"
+          [ariaLabel]="unread() > 0 ? 'Notifications, ' + unread() + ' unread' : 'Notifications'"
+          (pressed)="unread.set(0)"
         >
           <svg lucideBell size="18" />
           @if (unread() > 0) {
@@ -105,16 +100,17 @@ const ICONS: Record<string, LucideIcon> = {
               aria-hidden="true"
             ></span>
           }
-        </button>
-        <button
-          type="button"
-          class="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          aria-haspopup="menu"
-          aria-label="AO, Ana Ortiz's account"
-          (click)="account.toggle($event)"
+        </cyr-button>
+        <cyr-button
+          variant="ghost"
+          size="icon"
+          rounded
+          ariaHaspopup="menu"
+          ariaLabel="AO, Ana Ortiz's account"
+          (pressed)="account.toggle($event)"
         >
           <cyr-avatar initials="AO" size="sm" />
-        </button>
+        </cyr-button>
         <cyr-menu #account popup ariaLabel="Account" [items]="accountItems" />
       </div>
     </header>

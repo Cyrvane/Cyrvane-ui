@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from '@lucide/angular';
 import {
+  CyrButtonComponent,
   CyrAvatarComponent,
   CyrSidebarComponent,
   CyrSidebarContentComponent,
@@ -91,6 +92,7 @@ const SETTINGS: Section = {
   imports: [
     NgTemplateOutlet,
     LucideDynamicIcon,
+    CyrButtonComponent,
     CyrAvatarComponent,
     CyrSidebarComponent,
     CyrSidebarContentComponent,
@@ -102,8 +104,7 @@ const SETTINGS: Section = {
     CyrTooltipDirective,
   ],
   host: {
-    class:
-      'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
+    class: 'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
   },
   template: `
     <div class="flex min-h-0 flex-1">
@@ -125,17 +126,22 @@ const SETTINGS: Section = {
       </nav>
 
       <ng-template #sectionButton let-section>
-        <button
-          type="button"
-          class="grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-sidebar-accent aria-pressed:text-sidebar-accent-foreground"
-          [attr.aria-label]="section.label"
-          [attr.aria-pressed]="section.id === current().id"
+        <cyr-button
+          variant="ghost"
+          size="icon"
+          [buttonClass]="
+            section.id === current().id
+              ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+              : 'text-muted-foreground'
+          "
+          [ariaLabel]="section.label"
+          [ariaPressed]="section.id === current().id"
           [cyrTooltip]="section.label"
           tooltipPosition="right"
-          (click)="open(section)"
+          (pressed)="open(section)"
         >
           <svg [lucideIcon]="section.icon" size="18" />
-        </button>
+        </cyr-button>
       </ng-template>
 
       <cyr-sidebar-layout class="min-w-0 flex-1">

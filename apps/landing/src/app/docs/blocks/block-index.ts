@@ -13,6 +13,12 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
         ]
       },
       {
+        "id": "kanban",
+        "blocks": [
+          "kanban"
+        ]
+      },
+      {
         "id": "auth",
         "blocks": [
           "sign-in",
@@ -48,6 +54,7 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
 /** Each page with the blocks it shows, as variants when there are more than one. */
 export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
   'app-shell': {"slug":"app-shell","variants":[{"id":"sidebar","block":"app-shell"},{"id":"floating","block":"app-shell-floating"},{"id":"inset","block":"app-shell-inset"},{"id":"dual","block":"app-shell-dual"},{"id":"header","block":"app-shell-header"},{"id":"topbar","block":"app-shell-topbar"}]},
+  'kanban': {"slug":"kanban","variants":[{"id":"tasks","block":"kanban-tasks"},{"id":"workflow","block":"kanban-workflow"},{"id":"sales","block":"kanban-sales"},{"id":"support","block":"kanban-support"},{"id":"recruiting","block":"kanban-recruiting"}]},
   'sign-in': {"slug":"sign-in","variants":[{"id":"centered","block":"sign-in"},{"id":"split","block":"sign-in-split"}]},
   'sso-sign-in': {"slug":"sso-sign-in","variants":[{"id":"sso-sign-in","block":"sso-sign-in"}]},
   'choose-account': {"slug":"choose-account","variants":[{"id":"choose-account","block":"choose-account"}]},
@@ -70,12 +77,17 @@ export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
 };
 
 export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
-  'app-shell': {"slug":"app-shell","page":"app-shell","variant":"sidebar","group":"application","category":"app-shell","selector":"app-app-shell-block","dependencies":["avatar","breadcrumb","menu","sidebar"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell.block.ts"]},
+  'app-shell': {"slug":"app-shell","page":"app-shell","variant":"sidebar","group":"application","category":"app-shell","selector":"app-app-shell-block","dependencies":["avatar","breadcrumb","button","menu","sidebar"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell.block.ts"]},
   'app-shell-floating': {"slug":"app-shell-floating","page":"app-shell","variant":"floating","group":"application","category":"app-shell","selector":"app-app-shell-floating-block","dependencies":["avatar","button","command-menu","progress-bar","sidebar"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-floating.block.ts"]},
   'app-shell-inset': {"slug":"app-shell-inset","page":"app-shell","variant":"inset","group":"application","category":"app-shell","selector":"app-app-shell-inset-block","dependencies":["avatar","badge","breadcrumb","sidebar"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-inset.block.ts"]},
-  'app-shell-dual': {"slug":"app-shell-dual","page":"app-shell","variant":"dual","group":"application","category":"app-shell","selector":"app-app-shell-dual-block","dependencies":["avatar","sidebar","tooltip"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-dual.block.ts"]},
-  'app-shell-header': {"slug":"app-shell-header","page":"app-shell","variant":"header","group":"application","category":"app-shell","selector":"app-app-shell-header-block","dependencies":["avatar","menu","sidebar"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-header.block.ts"]},
+  'app-shell-dual': {"slug":"app-shell-dual","page":"app-shell","variant":"dual","group":"application","category":"app-shell","selector":"app-app-shell-dual-block","dependencies":["avatar","button","sidebar","tooltip"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-dual.block.ts"]},
+  'app-shell-header': {"slug":"app-shell-header","page":"app-shell","variant":"header","group":"application","category":"app-shell","selector":"app-app-shell-header-block","dependencies":["avatar","button","input-text","menu","sidebar"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-header.block.ts"]},
   'app-shell-topbar': {"slug":"app-shell-topbar","page":"app-shell","variant":"topbar","group":"application","category":"app-shell","selector":"app-app-shell-topbar-block","dependencies":["avatar","button","menu","tab-nav"],"packages":["@lucide/angular@^1.73.0"],"files":["app-shell-topbar.block.ts"]},
+  'kanban-tasks': {"slug":"kanban-tasks","page":"kanban","variant":"tasks","group":"application","category":"kanban","selector":"app-kanban-tasks-block","dependencies":["avatar","button","checkbox","datepicker","dialog","input-text","kanban","menu","progress-bar","select","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-tasks.block.ts"]},
+  'kanban-workflow': {"slug":"kanban-workflow","page":"kanban","variant":"workflow","group":"application","category":"kanban","selector":"app-kanban-workflow-block","dependencies":["avatar","button","dialog","input-number","input-text","kanban","menu","message"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-workflow.block.ts"]},
+  'kanban-sales': {"slug":"kanban-sales","page":"kanban","variant":"sales","group":"application","category":"kanban","selector":"app-kanban-sales-block","dependencies":["avatar","button","datepicker","dialog","input-number","input-text","kanban","menu","select","slider","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-sales.block.ts"]},
+  'kanban-support': {"slug":"kanban-support","page":"kanban","variant":"support","group":"application","category":"kanban","selector":"app-kanban-support-block","dependencies":["avatar","badge","button","dialog","input-text","kanban","menu","select","select-button","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-support.block.ts"]},
+  'kanban-recruiting': {"slug":"kanban-recruiting","page":"kanban","variant":"recruiting","group":"application","category":"kanban","selector":"app-kanban-recruiting-block","dependencies":["avatar","badge","button","dialog","input-text","kanban","menu","rating","select","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-recruiting.block.ts"]},
   'sign-in': {"slug":"sign-in","page":"sign-in","variant":"centered","group":"application","category":"auth","selector":"app-sign-in-block","dependencies":["button","checkbox","input-password","input-text","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["sign-in.block.ts"]},
   'sign-in-split': {"slug":"sign-in-split","page":"sign-in","variant":"split","group":"application","category":"auth","selector":"app-sign-in-split-block","dependencies":["button","divider","input-password","input-text","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["sign-in-split.block.ts"]},
   'sso-sign-in': {"slug":"sso-sign-in","page":"sso-sign-in","variant":"sso-sign-in","group":"application","category":"auth","selector":"app-sso-sign-in-block","dependencies":["avatar","button","input-text","message","text"],"packages":["@lucide/angular@^1.73.0"],"files":["sso-sign-in.block.ts"]},
@@ -106,6 +118,11 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
   'app-shell-dual': () => import('@cyrvane/blocks/app-shell-dual/app-shell-dual.block').then((m) => m.AppShellDualBlock),
   'app-shell-header': () => import('@cyrvane/blocks/app-shell-header/app-shell-header.block').then((m) => m.AppShellHeaderBlock),
   'app-shell-topbar': () => import('@cyrvane/blocks/app-shell-topbar/app-shell-topbar.block').then((m) => m.AppShellTopbarBlock),
+  'kanban-tasks': () => import('@cyrvane/blocks/kanban-tasks/kanban-tasks.block').then((m) => m.KanbanTasksBlock),
+  'kanban-workflow': () => import('@cyrvane/blocks/kanban-workflow/kanban-workflow.block').then((m) => m.KanbanWorkflowBlock),
+  'kanban-sales': () => import('@cyrvane/blocks/kanban-sales/kanban-sales.block').then((m) => m.KanbanSalesBlock),
+  'kanban-support': () => import('@cyrvane/blocks/kanban-support/kanban-support.block').then((m) => m.KanbanSupportBlock),
+  'kanban-recruiting': () => import('@cyrvane/blocks/kanban-recruiting/kanban-recruiting.block').then((m) => m.KanbanRecruitingBlock),
   'sign-in': () => import('@cyrvane/blocks/sign-in/sign-in.block').then((m) => m.SignInBlock),
   'sign-in-split': () => import('@cyrvane/blocks/sign-in-split/sign-in-split.block').then((m) => m.SignInSplitBlock),
   'sso-sign-in': () => import('@cyrvane/blocks/sso-sign-in/sso-sign-in.block').then((m) => m.SsoSignInBlock),
@@ -136,6 +153,11 @@ export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
   'app-shell-dual': () => import('./sources/app-shell-dual').then((m) => m.SOURCES),
   'app-shell-header': () => import('./sources/app-shell-header').then((m) => m.SOURCES),
   'app-shell-topbar': () => import('./sources/app-shell-topbar').then((m) => m.SOURCES),
+  'kanban-tasks': () => import('./sources/kanban-tasks').then((m) => m.SOURCES),
+  'kanban-workflow': () => import('./sources/kanban-workflow').then((m) => m.SOURCES),
+  'kanban-sales': () => import('./sources/kanban-sales').then((m) => m.SOURCES),
+  'kanban-support': () => import('./sources/kanban-support').then((m) => m.SOURCES),
+  'kanban-recruiting': () => import('./sources/kanban-recruiting').then((m) => m.SOURCES),
   'sign-in': () => import('./sources/sign-in').then((m) => m.SOURCES),
   'sign-in-split': () => import('./sources/sign-in-split').then((m) => m.SOURCES),
   'sso-sign-in': () => import('./sources/sso-sign-in').then((m) => m.SOURCES),

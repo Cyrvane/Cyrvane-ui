@@ -1080,6 +1080,10 @@ import { CyrButtonComponent } from '@cyrvane/ui';
 | `size` | `'small' \| 'large' \| 'sm' \| 'md' \| 'lg' \| 'icon' \| undefined` | undefined | Size of the button: small, large, sm, md, lg, or icon. The standard size is md. |
 | `tabindex` | `number \| undefined` | undefined | Index of the element in tab order. |
 | `ariaLabel` | `string \| undefined` | undefined | Accessible label. When omitted, label is used. |
+| `ariaHaspopup` | `'menu' \| 'dialog' \| 'listbox' \| 'tree' \| 'grid' \| boolean \| undefined` | undefined | Tells that the button opens a popup, such as 'menu' or 'dialog'. |
+| `ariaExpanded` | `boolean \| undefined` | undefined | Whether the popup or section that the button controls is open. |
+| `ariaPressed` | `boolean \| 'mixed' \| undefined` | undefined | Makes the button a toggle and tells whether it is on. |
+| `ariaControls` | `string \| undefined` | undefined | id of the element that the button controls. |
 | `autofocus` | `boolean` | false | Focuses the button on load. |
 | `fluid` | `boolean` | false | Spans 100% of the container width. |
 | `buttonProps` | `ButtonProps \| undefined` | undefined | ButtonProps object with the remaining button properties. |
@@ -5702,6 +5706,112 @@ The component renders a native input. Its accessible name comes from label, aria
 | tab | Moves focus to the field. |
 | escape | Empties the field when showClear is enabled and it has a value. |
 | enter | With type search, emits onSearch at once without waiting for debounce. |
+
+---
+
+# Kanban
+
+Board of columns whose cards move by dragging or with the keyboard, with collapsible columns and card limits.
+
+Selector: `cyr-kanban`. Category: data. CLI: `npx @cyrvane/ui add kanban`.
+
+```ts
+import { CyrKanbanComponent, CyrKanbanItemDirective, type CyrKanbanColumn } from '@cyrvane/ui';
+```
+
+```html
+<cyr-kanban ariaLabel="Board" [(columns)]="columns" />
+```
+
+## Inputs
+
+| Name | Type | Default | Description |
+| --- | --- | --- | --- |
+| `columns` | `readonly CyrKanbanColumn<T>[]` | — | Columns of the board, each with its cards. Supports two-way binding: moves and collapses update it. |
+| `collapsible` | `boolean` | false | Shows a button on each column to collapse it to a narrow rail. |
+| `disabled` | `boolean` | false | Turns off moving the cards. |
+| `ariaLabel` | `string \| undefined` | undefined | Name of the board for screen readers. |
+| `itemLabel` | `(item: T) => string` | String(item) | Text that names a card in the announcements. By default, the card as text. |
+| `trackBy` | `(item: T) => unknown` | item => item | Identity of each card, so its element stays the same while it moves. By default, the card itself. |
+| `class` | `string` | '' | Classes added to the board. |
+| `columnClass` | `string` | '' | Classes added to each open column. |
+| `itemClass` | `string` | '' | Classes added to each card. |
+
+## Outputs
+
+| Name | Parameters | Description |
+| --- | --- | --- |
+| `moved` | `CyrKanbanMoveEvent<T>` | Emits a finished move: the card, where it was and where it went, as column id and index. |
+| `itemOpen` | `CyrKanbanOpenEvent<T>` | Emits when a card is clicked or Enter is pressed on it, for example to open its details. |
+
+## Templates
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `cyrKanbanItem` | `CyrKanbanItemContext<T>` | Draws each card. Receives the card as let-item, plus column, index and dragging. |
+| `cyrKanbanColumnHeader` | `CyrKanbanColumnContext<T>` | Replaces the title of each column. Receives the column as let-column, plus count and overLimit. |
+| `cyrKanbanColumnActions` | `CyrKanbanColumnContext<T>` | Buttons at the end of the title of each open column, such as a menu. Receives the same context as the header. |
+| `cyrKanbanColumnFooter` | `CyrKanbanColumnContext<T>` | Content at the end of each open column, such as a button to add a card. Receives the same context as the header. |
+| `cyrKanbanBoardEnd` | `—` | Content after the last column, such as a form to add a column. |
+
+## CyrKanbanColumn<T>
+
+A column of the board.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `id` | `string` | Identifier of the column, also used in the moves. |
+| `title` | `string` | Name shown at the top of the column. |
+| `items` | `readonly T[]` | Cards of the column, in order. |
+| `limit` | `number \| undefined` | Most cards the column should hold. Above it, the count of the column warns. |
+| `collapsed` | `boolean \| undefined` | Shows the column as a narrow rail with its name and count. |
+
+## CyrKanbanMoveEvent<T>
+
+A finished move, as moved emits it.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `item` | `T` | The card that moved. |
+| `from` | `{ column: string; index: number }` | Column and index where the card was. |
+| `to` | `{ column: string; index: number }` | Column and index where the card went. |
+
+## CyrKanbanOpenEvent<T>
+
+A card opened with a click or Enter, as itemOpen emits it.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `item` | `T` | The card. |
+| `column` | `CyrKanbanColumn<T>` | The column of the card. |
+| `index` | `number` | Position of the card in its column. |
+| `originalEvent` | `Event` | The click or the key press. |
+
+## Examples
+
+Full code with get_example.
+
+- `basic`: Basic. Text cards in three columns. Drag a card, or focus it and press Space, to move it.
+- `cards`: Card template and new cards. cyrKanbanItem draws each card. The footer of each column opens a form that adds a card only once it has a title.
+- `columns`: Column actions and new columns. cyrKanbanColumnActions adds a menu to each column, and cyrKanbanBoardEnd a form after the last one to add a column with a name.
+- `details`: Card details. itemOpen tells which card was clicked, or had Enter pressed on it, so the page can show its details in a dialog.
+- `limits`: Limits and collapsed columns. limit marks a column that holds too many cards, and collapsible lets each column fold to a rail.
+
+## Accessibility
+
+The board is a group named by ariaLabel. Each column is a section named by its title, with a list of cards. Each card is focusable and points to hidden instructions. Each step of a move is announced: the card picked up, its column and position while it moves, and where it was dropped. A column over its limit says so in its count, and the collapse buttons are named after their column.
+
+| Key | Action |
+| --- | --- |
+| Space | Picks up the focused card, or drops the card that is moving. |
+| Enter | Opens the focused card through itemOpen, or drops the card that is moving. |
+| ArrowUp | Moves the card up in its column, or the focus to the card above. |
+| ArrowDown | Moves the card down in its column, or the focus to the card below. |
+| ArrowLeft | Takes the card to the previous open column, or moves the focus there. |
+| ArrowRight | Takes the card to the next open column, or moves the focus there. |
+| Home | Moves the card, or the focus, to the start of the column. |
+| End | Moves the card, or the focus, to the end of the column. |
+| Escape | Cancels the move and puts the card back where it was. |
 
 ---
 
@@ -12912,7 +13022,7 @@ Block of Application / App Shell. Selector: `<app-app-shell-block>`. Page: /bloc
 npx @cyrvane/ui add app-shell
 ```
 
-The CLI copies the block to src/app/blocks/app-shell (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, breadcrumb, menu, sidebar.
+The CLI copies the block to src/app/blocks/app-shell (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, breadcrumb, button, menu, sidebar.
 
 Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 
@@ -12938,6 +13048,7 @@ import {
   type LucideIcon,
 } from '@lucide/angular';
 import {
+  CyrButtonComponent,
   CyrAvatarComponent,
   CyrBreadcrumbComponent,
   CyrMenuComponent,
@@ -12988,6 +13099,7 @@ const ICONS: Record<string, LucideIcon> = {
     LucideChevronsUpDown,
     LucideDynamicIcon,
     LucideSearch,
+    CyrButtonComponent,
     CyrAvatarComponent,
     CyrBreadcrumbComponent,
     CyrMenuComponent,
@@ -13002,18 +13114,18 @@ const ICONS: Record<string, LucideIcon> = {
     CyrSidebarTriggerComponent,
   ],
   host: {
-    class:
-      'block h-[44rem] overflow-hidden bg-background text-foreground',
+    class: 'block h-[44rem] overflow-hidden bg-background text-foreground',
   },
   template: `
     <cyr-sidebar-layout class="h-full">
       <cyr-sidebar ariaLabel="Main">
         <cyr-sidebar-header>
-          <button
-            type="button"
-            class="flex h-10 w-full items-center gap-2 overflow-hidden rounded-md text-start hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring"
-            aria-haspopup="menu"
-            (click)="workspaces.toggle($event)"
+          <cyr-button
+            variant="ghost"
+            fluid
+            buttonClass="h-10 justify-start gap-2 overflow-hidden px-0 text-start font-normal hover:bg-sidebar-accent"
+            ariaHaspopup="menu"
+            (pressed)="workspaces.toggle($event)"
           >
             <span
               class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
@@ -13034,7 +13146,7 @@ const ICONS: Record<string, LucideIcon> = {
               size="16"
               class="me-1 shrink-0 text-muted-foreground group-data-[collapsed]/sidebar:opacity-0"
             />
-          </button>
+          </cyr-button>
           <cyr-menu #workspaces popup ariaLabel="Workspaces" [items]="workspaceItems()" />
         </cyr-sidebar-header>
 
@@ -13061,11 +13173,12 @@ const ICONS: Record<string, LucideIcon> = {
               ><svg [lucideIcon]="icon(item)" size="16"
             /></ng-template>
           </cyr-sidebar-nav>
-          <button
-            type="button"
-            class="flex h-10 w-full items-center gap-2 overflow-hidden rounded-md text-start hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring"
-            aria-haspopup="menu"
-            (click)="account.toggle($event)"
+          <cyr-button
+            variant="ghost"
+            fluid
+            buttonClass="h-10 justify-start gap-2 overflow-hidden px-0 text-start font-normal hover:bg-sidebar-accent"
+            ariaHaspopup="menu"
+            (pressed)="account.toggle($event)"
           >
             <cyr-avatar initials="AO" size="sm" class="ms-1 shrink-0" />
             <span
@@ -13081,7 +13194,7 @@ const ICONS: Record<string, LucideIcon> = {
               size="16"
               class="me-1 shrink-0 text-muted-foreground group-data-[collapsed]/sidebar:opacity-0"
             />
-          </button>
+          </cyr-button>
           <cyr-menu #account popup ariaLabel="Account" [items]="accountItems" />
         </cyr-sidebar-footer>
       </cyr-sidebar>
@@ -13096,13 +13209,10 @@ const ICONS: Record<string, LucideIcon> = {
             [items]="trail()"
           />
           <span class="truncate text-sm font-medium sm:hidden">{{ title() }}</span>
-          <button
-            type="button"
-            class="ms-auto inline-flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-          >
+          <cyr-button class="ms-auto" variant="outline" buttonClass="text-muted-foreground">
             <svg lucideSearch size="16" />
             <span class="hidden sm:inline">Search</span>
-          </button>
+          </cyr-button>
         </header>
 
         <div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
@@ -13321,8 +13431,7 @@ const PAGES: readonly MenuItem[] = [
     CyrSidebarTriggerComponent,
   ],
   host: {
-    class:
-      'block h-[44rem] overflow-hidden bg-muted/40 text-foreground',
+    class: 'block h-[44rem] overflow-hidden bg-muted/40 text-foreground',
   },
   template: `
     <cyr-sidebar-layout class="h-full">
@@ -13339,11 +13448,12 @@ const PAGES: readonly MenuItem[] = [
               >Northwind</span
             >
           </div>
-          <button
-            type="button"
-            class="flex h-8 w-full items-center gap-2 overflow-hidden whitespace-nowrap rounded-md border border-sidebar-border bg-background px-[calc(0.5rem-1px)] text-sm text-muted-foreground hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring"
-            aria-keyshortcuts="Control+K Meta+K"
-            (click)="searching.set(true)"
+          <cyr-button
+            variant="outline"
+            size="sm"
+            fluid
+            buttonClass="h-8 justify-start gap-2 overflow-hidden whitespace-nowrap border-sidebar-border bg-background px-[calc(0.5rem-1px)] font-normal text-muted-foreground hover:bg-sidebar-accent"
+            (pressed)="searching.set(true)"
           >
             <svg lucideSearch size="16" class="shrink-0" />
             <span
@@ -13355,7 +13465,7 @@ const PAGES: readonly MenuItem[] = [
               class="rounded border border-border px-1 font-sans text-xs group-data-[collapsed]/sidebar:opacity-0"
               >Ctrl K</kbd
             >
-          </button>
+          </cyr-button>
         </cyr-sidebar-header>
 
         <cyr-sidebar-content>
@@ -13567,13 +13677,12 @@ type Status = 'Paid' | 'Pending' | 'Refunded';
     CyrSidebarTriggerComponent,
   ],
   host: {
-    class:
-      'block h-[44rem] overflow-hidden bg-sidebar text-foreground',
+    class: 'block h-[44rem] overflow-hidden bg-sidebar text-foreground',
   },
   template: `
     <cyr-sidebar-layout class="h-full">
       <!-- The panel of the content marks the edge, so the sidebar has no border of its own. -->
-      <cyr-sidebar ariaLabel="Main" class="[&>nav>div]:border-0">
+      <cyr-sidebar ariaLabel="Main" class="[&>nav>div]:border-transparent">
         <cyr-sidebar-header>
           <div class="flex h-8 items-center gap-2 overflow-hidden whitespace-nowrap">
             <span
@@ -13619,9 +13728,7 @@ type Status = 'Paid' | 'Pending' | 'Refunded';
       </cyr-sidebar>
 
       <div class="flex min-w-0 flex-1 flex-col p-2 md:ps-0">
-        <div
-          class="flex min-h-0 flex-1 flex-col overflow-hidden bg-background shadow-sm"
-        >
+        <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-background shadow-sm">
           <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-4">
             <cyr-sidebar-trigger />
             <span class="mx-1 h-4 w-px bg-border" aria-hidden="true"></span>
@@ -13737,7 +13844,7 @@ Block of Application / App Shell. Selector: `<app-app-shell-dual-block>`. Page: 
 npx @cyrvane/ui add app-shell-dual
 ```
 
-The CLI copies the block to src/app/blocks/app-shell-dual (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, sidebar, tooltip.
+The CLI copies the block to src/app/blocks/app-shell-dual (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, sidebar, tooltip.
 
 Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 
@@ -13758,6 +13865,7 @@ import {
   type LucideIcon,
 } from '@lucide/angular';
 import {
+  CyrButtonComponent,
   CyrAvatarComponent,
   CyrSidebarComponent,
   CyrSidebarContentComponent,
@@ -13839,6 +13947,7 @@ const SETTINGS: Section = {
   imports: [
     NgTemplateOutlet,
     LucideDynamicIcon,
+    CyrButtonComponent,
     CyrAvatarComponent,
     CyrSidebarComponent,
     CyrSidebarContentComponent,
@@ -13850,8 +13959,7 @@ const SETTINGS: Section = {
     CyrTooltipDirective,
   ],
   host: {
-    class:
-      'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
+    class: 'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
   },
   template: `
     <div class="flex min-h-0 flex-1">
@@ -13873,17 +13981,22 @@ const SETTINGS: Section = {
       </nav>
 
       <ng-template #sectionButton let-section>
-        <button
-          type="button"
-          class="grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-sidebar-accent aria-pressed:text-sidebar-accent-foreground"
-          [attr.aria-label]="section.label"
-          [attr.aria-pressed]="section.id === current().id"
+        <cyr-button
+          variant="ghost"
+          size="icon"
+          [buttonClass]="
+            section.id === current().id
+              ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+              : 'text-muted-foreground'
+          "
+          [ariaLabel]="section.label"
+          [ariaPressed]="section.id === current().id"
           [cyrTooltip]="section.label"
           tooltipPosition="right"
-          (click)="open(section)"
+          (pressed)="open(section)"
         >
           <svg [lucideIcon]="section.icon" size="18" />
-        </button>
+        </cyr-button>
       </ng-template>
 
       <cyr-sidebar-layout class="min-w-0 flex-1">
@@ -13992,7 +14105,7 @@ Block of Application / App Shell. Selector: `<app-app-shell-header-block>`. Page
 npx @cyrvane/ui add app-shell-header
 ```
 
-The CLI copies the block to src/app/blocks/app-shell-header (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, menu, sidebar.
+The CLI copies the block to src/app/blocks/app-shell-header (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, input-text, menu, sidebar.
 
 Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 
@@ -14014,6 +14127,8 @@ import {
   type LucideIcon,
 } from '@lucide/angular';
 import {
+  CyrButtonComponent,
+  CyrInputTextComponent,
   CyrAvatarComponent,
   CyrMenuComponent,
   CyrSidebarComponent,
@@ -14045,6 +14160,8 @@ const ICONS: Record<string, LucideIcon> = {
     LucideBell,
     LucideDynamicIcon,
     LucideSearch,
+    CyrButtonComponent,
+    CyrInputTextComponent,
     CyrAvatarComponent,
     CyrMenuComponent,
     CyrSidebarComponent,
@@ -14056,8 +14173,7 @@ const ICONS: Record<string, LucideIcon> = {
     CyrSidebarTriggerComponent,
   ],
   host: {
-    class:
-      'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
+    class: 'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
   },
   template: `
     <header
@@ -14073,33 +14189,25 @@ const ICONS: Record<string, LucideIcon> = {
         <span class="hidden sm:inline">Commons</span>
       </span>
 
-      <label
-        class="mx-auto hidden h-9 w-full max-w-sm items-center gap-2 rounded-md border border-input bg-background px-3 text-sm focus-within:outline-2 focus-within:outline-ring md:flex"
-      >
-        <svg lucideSearch size="16" class="shrink-0 text-muted-foreground" />
-        <span class="sr-only">Search</span>
-        <input
-          type="search"
-          class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
-          placeholder="Search posts, spaces and people"
-        />
-      </label>
+      <cyr-input-text
+        class="mx-auto hidden w-full max-w-sm md:block"
+        type="search"
+        icon="search"
+        ariaLabel="Search"
+        placeholder="Search posts, spaces and people"
+        fluid
+      />
 
       <div class="ms-auto flex items-center gap-1 md:ms-0">
-        <button
-          type="button"
-          class="relative grid size-9 place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring md:hidden"
-          aria-label="Search"
-        >
+        <cyr-button variant="ghost" size="icon" class="md:hidden" ariaLabel="Search">
           <svg lucideSearch size="18" />
-        </button>
-        <button
-          type="button"
-          class="relative grid size-9 place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-          [attr.aria-label]="
-            unread() > 0 ? 'Notifications, ' + unread() + ' unread' : 'Notifications'
-          "
-          (click)="unread.set(0)"
+        </cyr-button>
+        <cyr-button
+          variant="ghost"
+          size="icon"
+          buttonClass="relative"
+          [ariaLabel]="unread() > 0 ? 'Notifications, ' + unread() + ' unread' : 'Notifications'"
+          (pressed)="unread.set(0)"
         >
           <svg lucideBell size="18" />
           @if (unread() > 0) {
@@ -14108,16 +14216,17 @@ const ICONS: Record<string, LucideIcon> = {
               aria-hidden="true"
             ></span>
           }
-        </button>
-        <button
-          type="button"
-          class="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          aria-haspopup="menu"
-          aria-label="AO, Ana Ortiz's account"
-          (click)="account.toggle($event)"
+        </cyr-button>
+        <cyr-button
+          variant="ghost"
+          size="icon"
+          rounded
+          ariaHaspopup="menu"
+          ariaLabel="AO, Ana Ortiz's account"
+          (pressed)="account.toggle($event)"
         >
           <cyr-avatar initials="AO" size="sm" />
-        </button>
+        </cyr-button>
         <cyr-menu #account popup ariaLabel="Account" [items]="accountItems" />
       </div>
     </header>
@@ -14278,21 +14387,21 @@ const SECTIONS: readonly Section[] = [
     CyrTabNavLinkDirective,
   ],
   host: {
-    class:
-      'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
+    class: 'flex h-[44rem] flex-col overflow-hidden bg-background text-foreground',
   },
   template: `
     <header class="shrink-0 border-b border-border">
       <div class="flex h-14 items-center gap-2 px-3 sm:px-4">
-        <button
-          type="button"
-          class="grid size-9 place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring md:hidden"
-          aria-haspopup="menu"
-          aria-label="Sections"
-          (click)="sections.toggle($event)"
+        <cyr-button
+          variant="ghost"
+          size="icon"
+          class="md:hidden"
+          ariaHaspopup="menu"
+          ariaLabel="Sections"
+          (pressed)="sections.toggle($event)"
         >
           <svg lucideMenu size="18" />
-        </button>
+        </cyr-button>
         <cyr-menu #sections popup ariaLabel="Sections" [items]="sectionItems()" />
 
         <span class="flex items-center gap-2 text-sm font-semibold">
@@ -14307,22 +14416,19 @@ const SECTIONS: readonly Section[] = [
         <span class="truncate text-sm">storefront-api</span>
 
         <div class="ms-auto flex items-center gap-1">
-          <button
-            type="button"
-            class="grid size-9 place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-            aria-label="Notifications"
-          >
+          <cyr-button variant="ghost" size="icon" ariaLabel="Notifications">
             <svg lucideBell size="18" />
-          </button>
-          <button
-            type="button"
-            class="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            aria-haspopup="menu"
-            aria-label="AO, Ana Ortiz's account"
-            (click)="account.toggle($event)"
+          </cyr-button>
+          <cyr-button
+            variant="ghost"
+            size="icon"
+            rounded
+            ariaHaspopup="menu"
+            ariaLabel="AO, Ana Ortiz's account"
+            (pressed)="account.toggle($event)"
           >
             <cyr-avatar initials="AO" size="sm" />
-          </button>
+          </cyr-button>
           <cyr-menu #account popup ariaLabel="Account" [items]="accountItems" />
         </div>
       </div>
@@ -14452,6 +14558,3326 @@ export class AppShellTopbarBlock {
   go(section: Section, event: Event): void {
     event.preventDefault();
     this.active.set(section.id);
+  }
+}
+```
+
+---
+
+# Task Kanban
+
+A task board with tags, subtasks, due dates and the people on each card, and a button to add a card to any column.
+
+Block of Application / Kanban. Selector: `<app-kanban-tasks-block>`. Page: /blocks/kanban#tasks.
+
+## Install
+
+```bash
+npx @cyrvane/ui add kanban-tasks
+```
+
+The CLI copies the block to src/app/blocks/kanban-tasks (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, checkbox, datepicker, dialog, input-text, kanban, menu, progress-bar, select, textarea.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### kanban-tasks.block.ts
+
+```ts
+import {
+  Component,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { FormField, form, required, submit } from '@angular/forms/signals';
+import {
+  LucideAlignLeft,
+  LucideCalendar,
+  LucideCircleCheck,
+  LucideEllipsis,
+  LucideMessageSquare,
+  LucidePlus,
+  LucideTrash2,
+  LucideX,
+} from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrDatepickerComponent,
+  CyrDialogComponent,
+  CyrInputTextComponent,
+  CyrKanbanBoardEndDirective,
+  CyrKanbanColumnActionsDirective,
+  CyrKanbanColumnFooterDirective,
+  CyrKanbanComponent,
+  CyrKanbanItemDirective,
+  CyrMenuComponent,
+  CyrProgressBarComponent,
+  CyrSelectComponent,
+  CyrTextareaComponent,
+  type CyrKanbanColumn,
+  type CyrKanbanMoveEvent,
+  type CyrKanbanOpenEvent,
+} from '@ui';
+
+type LabelId = 'feature' | 'bug' | 'design' | 'research';
+
+interface Label {
+  id: LabelId;
+  name: string;
+  /** Classes of the chip: a strong background with readable text in both themes. */
+  tone: string;
+}
+
+const LABELS: readonly Label[] = [
+  { id: 'feature', name: 'Feature', tone: 'bg-blue-600 text-white' },
+  { id: 'bug', name: 'Bug', tone: 'bg-red-600 text-white' },
+  { id: 'design', name: 'Design', tone: 'bg-violet-600 text-white' },
+  { id: 'research', name: 'Research', tone: 'bg-amber-400 text-amber-950' },
+];
+
+interface Person {
+  initials: string;
+  name: string;
+}
+
+const PEOPLE: readonly Person[] = [
+  { initials: 'AO', name: 'Ana Ortiz' },
+  { initials: 'LM', name: 'Lucía Méndez' },
+  { initials: 'TK', name: 'Tomás Klein' },
+  { initials: 'PN', name: 'Priya Nair' },
+];
+
+interface Step {
+  id: number;
+  text: string;
+  done: boolean;
+}
+
+interface Note {
+  id: number;
+  who: string;
+  text: string;
+  when: string;
+  /** A comment someone wrote, or a change the board recorded. */
+  kind: 'comment' | 'change';
+}
+
+interface Task {
+  id: number;
+  title: string;
+  labels: readonly LabelId[];
+  members: readonly string[];
+  due: Date | null;
+  description: string;
+  checklist: readonly Step[];
+  notes: readonly Note[];
+}
+
+type Board = CyrKanbanColumn<Task>[];
+
+const dayMonth = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+/** A fixed today, so the due dates of the sample read the same any day. */
+const TODAY = new Date(2026, 5, 12);
+
+let nextId = 100;
+const id = () => nextId++;
+
+function task(title: string, extra: Partial<Task>): Task {
+  return {
+    id: id(),
+    title,
+    labels: [],
+    members: [],
+    due: null,
+    description: '',
+    checklist: [],
+    notes: [],
+    ...extra,
+  };
+}
+
+function steps(...items: [string, boolean][]): Step[] {
+  return items.map(([text, done]) => ({ id: id(), text, done }));
+}
+
+/**
+ * A full task board: lists with a menu to add, sort, move and archive, new lists and cards that need a name,
+ * and the details of each card in a dialog with labels, members, a due date, a checklist and comments.
+ */
+@Component({
+  selector: 'app-kanban-tasks-block',
+  imports: [
+    FormField,
+    LucideAlignLeft,
+    LucideCalendar,
+    LucideCircleCheck,
+    LucideEllipsis,
+    LucideMessageSquare,
+    LucidePlus,
+    LucideTrash2,
+    LucideX,
+    CyrAvatarComponent,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrDatepickerComponent,
+    CyrDialogComponent,
+    CyrInputTextComponent,
+    CyrKanbanBoardEndDirective,
+    CyrKanbanColumnActionsDirective,
+    CyrKanbanColumnFooterDirective,
+    CyrKanbanComponent,
+    CyrKanbanItemDirective,
+    CyrMenuComponent,
+    CyrProgressBarComponent,
+    CyrSelectComponent,
+    CyrTextareaComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-semibold">Sprint 14</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Drag the cards, or focus one and press Space. Click a card, or press Enter, to open it.
+        </p>
+      </div>
+      <div class="flex items-center gap-3">
+        @if (archived().length > 0) {
+          <cyr-button text size="sm" (click)="restore()"
+            >Restore {{ archived()[0].title }}</cyr-button
+          >
+        }
+        <div class="flex -space-x-2" aria-label="Members of the board" role="group">
+          @for (person of people; track person.initials) {
+            <cyr-avatar
+              [initials]="person.initials"
+              [ariaLabel]="person.name"
+              size="sm"
+              class="ring-2 ring-background"
+            />
+          }
+        </div>
+      </div>
+    </div>
+    <p class="sr-only" aria-live="polite">{{ status() }}</p>
+
+    <cyr-kanban
+      class="mt-6"
+      ariaLabel="Sprint 14"
+      [(columns)]="columns"
+      [itemLabel]="label"
+      [trackBy]="key"
+      (moved)="moved($event)"
+      (itemOpen)="open($event)"
+    >
+      <ng-template cyrKanbanItem let-task>
+        @if (task.labels.length > 0) {
+          <div class="mb-2 flex flex-wrap gap-1">
+            @for (label of labelsOf(task); track label.id) {
+              <span
+                class="rounded px-1.5 py-0.5 text-[0.6875rem] font-medium"
+                [class]="label.tone"
+                >{{ label.name }}</span
+              >
+            }
+          </div>
+        }
+        <p class="text-sm font-medium">{{ task.title }}</p>
+        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          @if (task.due) {
+            <span
+              class="flex items-center gap-1 rounded px-1"
+              [class]="overdue(task) ? 'bg-red-600 text-white' : ''"
+            >
+              <svg lucideCalendar size="12" />{{ dueText(task.due) }}
+              @if (overdue(task)) {
+                <span class="sr-only">, overdue</span>
+              }
+            </span>
+          }
+          @if (task.description) {
+            <svg lucideAlignLeft size="12" aria-label="Has a description" />
+          }
+          @if (task.checklist.length > 0) {
+            <span class="flex items-center gap-1"
+              ><svg lucideCircleCheck size="12" />{{ doneOf(task) }}/{{
+                task.checklist.length
+              }}</span
+            >
+          }
+          @if (commentsOf(task) > 0) {
+            <span class="flex items-center gap-1"
+              ><svg lucideMessageSquare size="12" />{{ commentsOf(task) }}</span
+            >
+          }
+          <span class="ms-auto flex -space-x-1.5">
+            @for (member of task.members; track member) {
+              <cyr-avatar [initials]="member" size="sm" class="ring-2 ring-card" />
+            }
+          </span>
+        </div>
+      </ng-template>
+
+      <ng-template cyrKanbanColumnActions let-column>
+        <cyr-button
+          variant="ghost"
+          size="icon"
+          buttonClass="size-7 text-muted-foreground"
+          ariaHaspopup="menu"
+          [ariaLabel]="'Actions for ' + column.title"
+          (pressed)="openMenu($event, column.id)"
+        >
+          <svg lucideEllipsis size="16" />
+        </cyr-button>
+      </ng-template>
+
+      <ng-template cyrKanbanColumnFooter let-column>
+        @if (addingTo() === column.id) {
+          <form
+            class="grid gap-2 rounded-md border border-border bg-card p-2"
+            novalidate
+            (submit)="addCard($event, column.id)"
+            (keydown.escape)="addingTo.set(null)"
+          >
+            <cyr-input-text
+              label="Card title"
+              fluid
+              [inputId]="'new-card-' + column.id"
+              [formField]="newCard.title"
+            />
+            <div class="flex items-center gap-2">
+              <cyr-button type="submit" size="sm">Add card</cyr-button>
+              <cyr-button text size="sm" ariaLabel="Cancel" (click)="addingTo.set(null)"
+                ><svg lucideX size="16"
+              /></cyr-button>
+            </div>
+          </form>
+        } @else {
+          <cyr-button text size="sm" fluid (click)="startCard(column.id)"
+            ><svg lucidePlus size="16" /> Add a card</cyr-button
+          >
+        }
+      </ng-template>
+
+      <ng-template cyrKanbanBoardEnd>
+        @if (addingList()) {
+          <form
+            class="grid gap-2 rounded-lg border border-border bg-card p-2"
+            novalidate
+            (submit)="addList($event)"
+            (keydown.escape)="addingList.set(false)"
+          >
+            <cyr-input-text
+              label="List name"
+              fluid
+              inputId="new-list"
+              [formField]="newList.title"
+            />
+            <div class="flex items-center gap-2">
+              <cyr-button type="submit" size="sm">Add list</cyr-button>
+              <cyr-button text size="sm" ariaLabel="Cancel" (click)="addingList.set(false)"
+                ><svg lucideX size="16"
+              /></cyr-button>
+            </div>
+          </form>
+        } @else {
+          <cyr-button outlined fluid (click)="startList()"
+            ><svg lucidePlus size="16" /> Add another list</cyr-button
+          >
+        }
+      </ng-template>
+    </cyr-kanban>
+
+    <cyr-menu #listMenu popup ariaLabel="List actions" [items]="menuItems()" />
+
+    <cyr-dialog width="48rem" [header]="selected()?.title ?? ''" [(visible)]="detailsOpen">
+      @if (selected(); as card) {
+        <div class="grid gap-6 md:grid-cols-[1fr_15rem]">
+          <div class="grid content-start gap-5">
+            <cyr-input-text
+              label="Title"
+              fluid
+              [value]="card.title"
+              (valueChange)="rename($event)"
+              [invalid]="!card.title.trim()"
+              invalidText="The card needs a title."
+            />
+
+            <div>
+              <p class="text-sm font-medium">Labels</p>
+              <div class="mt-2 flex flex-wrap gap-2">
+                @for (label of labels; track label.id) {
+                  <cyr-button
+                    size="sm"
+                    variant="secondary"
+                    [buttonClass]="
+                      'h-auto px-2 py-1 text-xs font-medium ' +
+                      (card.labels.includes(label.id)
+                        ? label.tone
+                        : 'bg-muted text-muted-foreground')
+                    "
+                    [ariaPressed]="card.labels.includes(label.id)"
+                    (pressed)="toggleLabel(label.id)"
+                  >
+                    {{ label.name }}
+                  </cyr-button>
+                }
+              </div>
+            </div>
+
+            <cyr-textarea
+              label="Description"
+              fluid
+              [rows]="3"
+              placeholder="Add more details…"
+              [value]="card.description"
+              (valueChange)="patch({ description: $event })"
+            />
+
+            <section aria-labelledby="checklist-title">
+              <div class="flex items-center justify-between">
+                <h3 id="checklist-title" class="text-sm font-medium">Checklist</h3>
+                <span class="text-xs text-muted-foreground tabular-nums"
+                  >{{ doneOf(card) }} of {{ card.checklist.length }}</span
+                >
+              </div>
+              @if (card.checklist.length > 0) {
+                <cyr-progress-bar
+                  class="mt-2"
+                  size="sm"
+                  [showValue]="false"
+                  [value]="percent(card)"
+                  ariaLabel="Checklist progress"
+                />
+              }
+              <ul class="mt-3 grid gap-2">
+                @for (step of card.checklist; track step.id) {
+                  <li class="flex items-center gap-2">
+                    <cyr-checkbox
+                      [label]="step.text"
+                      [value]="step.done"
+                      (valueChange)="toggleStep(step.id, $event)"
+                    />
+                    <cyr-button
+                      class="ms-auto"
+                      text
+                      size="sm"
+                      [ariaLabel]="'Remove ' + step.text"
+                      (click)="removeStep(step.id)"
+                    >
+                      <svg lucideX size="14" />
+                    </cyr-button>
+                  </li>
+                }
+              </ul>
+              <form class="mt-3 flex items-start gap-2" novalidate (submit)="addStep($event)">
+                <cyr-input-text
+                  class="flex-1"
+                  ariaLabel="New checklist item"
+                  placeholder="Add an item"
+                  fluid
+                  [formField]="newStep.text"
+                />
+                <cyr-button type="submit" outlined>Add</cyr-button>
+              </form>
+            </section>
+
+            <section aria-labelledby="activity-title">
+              <h3 id="activity-title" class="text-sm font-medium">Comments and activity</h3>
+              <form class="mt-3 grid gap-2" novalidate (submit)="addComment($event)">
+                <cyr-textarea
+                  ariaLabel="Write a comment"
+                  placeholder="Write a comment…"
+                  fluid
+                  [rows]="2"
+                  [formField]="newComment.text"
+                />
+                <cyr-button class="justify-self-start" type="submit" size="sm">Comment</cyr-button>
+              </form>
+              <ol class="mt-4 grid gap-3">
+                @for (note of card.notes; track note.id) {
+                  <li class="flex gap-3 text-sm">
+                    <cyr-avatar [initials]="note.who" size="sm" class="shrink-0" />
+                    <div class="min-w-0">
+                      @if (note.kind === 'comment') {
+                        <p>
+                          <span class="font-medium">{{ nameOf(note.who) }}</span>
+                          <span class="text-xs text-muted-foreground">{{ note.when }}</span>
+                        </p>
+                        <p class="mt-1 rounded-md border border-border bg-card px-3 py-2">
+                          {{ note.text }}
+                        </p>
+                      } @else {
+                        <p class="text-muted-foreground">
+                          <span class="font-medium text-foreground">{{ nameOf(note.who) }}</span>
+                          {{ note.text }} <span class="text-xs">{{ note.when }}</span>
+                        </p>
+                      }
+                    </div>
+                  </li>
+                }
+              </ol>
+            </section>
+          </div>
+
+          <aside class="grid content-start gap-5" aria-label="Card settings">
+            <cyr-select
+              label="List"
+              fluid
+              [options]="listOptions()"
+              optionLabel="title"
+              optionValue="id"
+              [value]="listOf(card.id)"
+              (valueChange)="moveTo($event)"
+            />
+            <cyr-datepicker
+              label="Due date"
+              fluid
+              [value]="card.due"
+              (valueChange)="patch({ due: $event })"
+            />
+            <div>
+              <p class="text-sm font-medium">Members</p>
+              <div class="mt-2 grid gap-1">
+                @for (person of people; track person.initials) {
+                  <cyr-checkbox
+                    [label]="person.name"
+                    [value]="card.members.includes(person.initials)"
+                    (valueChange)="toggleMember(person.initials, $event)"
+                  />
+                }
+              </div>
+            </div>
+            <cyr-button severity="danger" outlined fluid (click)="remove()"
+              ><svg lucideTrash2 size="16" /> Delete card</cyr-button
+            >
+          </aside>
+        </div>
+      }
+    </cyr-dialog>
+  `,
+})
+export class KanbanTasksBlock {
+  private readonly injector = inject(Injector);
+  private readonly listMenu = viewChild.required<CyrMenuComponent>('listMenu');
+
+  readonly labels = LABELS;
+  readonly people = PEOPLE;
+
+  readonly columns = signal<Board>([
+    {
+      id: 'backlog',
+      title: 'Backlog',
+      items: [
+        task('Interview five store owners', {
+          labels: ['research'],
+          members: ['PN'],
+          due: new Date(2026, 5, 18),
+        }),
+        task('Empty states for reports', {
+          labels: ['design'],
+          members: ['LM'],
+          description: 'Every report needs a state for an empty period.',
+        }),
+      ],
+    },
+    {
+      id: 'todo',
+      title: 'To do',
+      items: [
+        task('Export invoices to CSV', {
+          labels: ['feature'],
+          members: ['AO', 'TK'],
+          due: new Date(2026, 5, 14),
+          checklist: steps(
+            ['Pick the columns', false],
+            ['Write the export', false],
+            ['Add a test', false],
+          ),
+        }),
+        task('Totals round the wrong way', {
+          labels: ['bug'],
+          members: ['TK'],
+          due: new Date(2026, 5, 10),
+          description: 'Invoices with three items show a total one cent above the sum.',
+          notes: [
+            {
+              id: id(),
+              who: 'AO',
+              text: 'It happens with prices that end in .005.',
+              when: 'Yesterday',
+              kind: 'comment',
+            },
+          ],
+        }),
+      ],
+    },
+    {
+      id: 'progress',
+      title: 'In progress',
+      items: [
+        task('New onboarding checklist', {
+          labels: ['feature', 'design'],
+          members: ['AO', 'LM'],
+          due: new Date(2026, 5, 13),
+          checklist: steps(
+            ['Write the steps', true],
+            ['Design the panel', true],
+            ['Save the progress', false],
+            ['Track completion', false],
+          ),
+          notes: [
+            {
+              id: id(),
+              who: 'LM',
+              text: 'The panel design is in review.',
+              when: '2 h ago',
+              kind: 'comment',
+            },
+          ],
+        }),
+      ],
+    },
+    {
+      id: 'done',
+      title: 'Done',
+      items: [
+        task('Faster search results', {
+          labels: ['feature'],
+          members: ['TK'],
+          checklist: steps(['Add the index', true], ['Measure', true]),
+        }),
+      ],
+    },
+  ]);
+
+  readonly status = signal('');
+  /** Archived lists, the last one first, so the header can restore it. */
+  readonly archived = signal<readonly CyrKanbanColumn<Task>[]>([]);
+
+  readonly label = (task: Task) => task.title;
+  readonly key = (task: Task) => task.id;
+
+  // Lists ----------------------------------------------------------------------
+
+  private readonly menuList = signal<string | null>(null);
+
+  readonly menuItems = computed(() => {
+    const current = this.menuList();
+    const others = this.columns().filter((column) => column.id !== current);
+    return [
+      { label: 'Add a card', command: () => current && this.startCard(current) },
+      { separator: true },
+      {
+        label: 'Sort by',
+        items: [
+          {
+            label: 'Due date',
+            command: () =>
+              this.sortList(
+                (a, b) => (a.due?.getTime() ?? Infinity) - (b.due?.getTime() ?? Infinity),
+              ),
+          },
+          {
+            label: 'Title',
+            command: () => this.sortList((a, b) => a.title.localeCompare(b.title)),
+          },
+        ],
+      },
+      {
+        label: 'Move all cards to',
+        items: others.map((column) => ({
+          label: column.title,
+          command: () => this.moveAll(column.id),
+        })),
+      },
+      { separator: true },
+      { label: 'Archive this list', command: () => this.archive() },
+    ];
+  });
+
+  openMenu(event: Event, list: string): void {
+    this.menuList.set(list);
+    this.listMenu().toggle(event);
+  }
+
+  private titleOf(list: string | null): string {
+    return this.columns().find((column) => column.id === list)?.title ?? '';
+  }
+
+  private sortList(compare: (a: Task, b: Task) => number): void {
+    const list = this.menuList();
+    this.columns.update((columns) =>
+      columns.map((column) =>
+        column.id === list ? { ...column, items: [...column.items].sort(compare) } : column,
+      ),
+    );
+    this.status.set(`${this.titleOf(list)} sorted.`);
+  }
+
+  private moveAll(target: string): void {
+    const list = this.menuList();
+    const cards = this.columns().find((column) => column.id === list)?.items ?? [];
+    this.columns.update((columns) =>
+      columns.map((column) =>
+        column.id === list
+          ? { ...column, items: [] }
+          : column.id === target
+            ? { ...column, items: [...column.items, ...cards] }
+            : column,
+      ),
+    );
+    this.status.set(`${cards.length} cards moved to ${this.titleOf(target)}.`);
+  }
+
+  private archive(): void {
+    const list = this.columns().find((column) => column.id === this.menuList());
+    if (list === undefined) return;
+    this.columns.update((columns) => columns.filter((column) => column !== list));
+    this.archived.update((lists) => [list, ...lists]);
+    this.status.set(`${list.title} archived.`);
+  }
+
+  restore(): void {
+    const [list, ...rest] = this.archived();
+    if (list === undefined) return;
+    this.columns.update((columns) => [...columns, list]);
+    this.archived.set(rest);
+    this.status.set(`${list.title} restored.`);
+  }
+
+  // New lists and cards: both need a name -----------------------------------------
+
+  readonly addingList = signal(false);
+  private readonly listModel = signal({ title: '' });
+  readonly newList = form(this.listModel, (path) =>
+    required(path.title, { message: 'Enter a name for the list.' }),
+  );
+
+  startList(): void {
+    this.listModel.set({ title: '' });
+    this.newList().reset();
+    this.addingList.set(true);
+    this.focus('new-list');
+  }
+
+  addList(event: Event): void {
+    event.preventDefault();
+    void submit(this.newList, async () => {
+      const title = this.listModel().title.trim();
+      this.columns.update((columns) => [...columns, { id: `list-${id()}`, title, items: [] }]);
+      this.status.set(`${title} added.`);
+      this.startList();
+      return undefined;
+    });
+  }
+
+  readonly addingTo = signal<string | null>(null);
+  private readonly cardModel = signal({ title: '' });
+  readonly newCard = form(this.cardModel, (path) =>
+    required(path.title, { message: 'Enter a title for the card.' }),
+  );
+
+  startCard(list: string): void {
+    this.cardModel.set({ title: '' });
+    this.newCard().reset();
+    this.addingTo.set(list);
+    this.focus(`new-card-${list}`);
+  }
+
+  addCard(event: Event, list: string): void {
+    event.preventDefault();
+    void submit(this.newCard, async () => {
+      const card = task(this.cardModel().title.trim(), {
+        members: ['AO'],
+        notes: [this.change(`added this card to ${this.titleOf(list)}`)],
+      });
+      this.columns.update((columns) =>
+        columns.map((column) =>
+          column.id === list ? { ...column, items: [...column.items, card] } : column,
+        ),
+      );
+      this.status.set(`${card.title} added to ${this.titleOf(list)}.`);
+      this.startCard(list);
+      return undefined;
+    });
+  }
+
+  /** Focuses a field of a form once it shows. */
+  private focus(fieldId: string): void {
+    afterNextRender(() => document.getElementById(fieldId)?.focus(), { injector: this.injector });
+  }
+
+  moved(event: CyrKanbanMoveEvent<Task>): void {
+    if (event.from.column === event.to.column) return;
+    const text = `moved this card from ${this.titleOf(event.from.column)} to ${this.titleOf(event.to.column)}`;
+    this.update(event.item.id, (card) => ({ ...card, notes: [this.change(text), ...card.notes] }));
+    this.status.set(`${event.item.title} moved to ${this.titleOf(event.to.column)}.`);
+  }
+
+  // The card dialog --------------------------------------------------------------
+
+  private readonly openId = signal<number | null>(null);
+  readonly detailsOpen = signal(false);
+  readonly selected = computed(() => this.find(this.openId()));
+  readonly listOptions = computed(() => this.columns().map(({ id, title }) => ({ id, title })));
+
+  open(event: CyrKanbanOpenEvent<Task>): void {
+    this.openId.set(event.item.id);
+    this.stepModel.set({ text: '' });
+    this.commentModel.set({ text: '' });
+    this.detailsOpen.set(true);
+  }
+
+  private find(cardId: number | null): Task | undefined {
+    return this.columns()
+      .flatMap((column) => column.items)
+      .find((card) => card.id === cardId);
+  }
+
+  listOf(cardId: number): string {
+    return (
+      this.columns().find((column) => column.items.some((card) => card.id === cardId))?.id ?? ''
+    );
+  }
+
+  private update(cardId: number, change: (card: Task) => Task): void {
+    this.columns.update((columns) =>
+      columns.map((column) => ({
+        ...column,
+        items: column.items.map((card) => (card.id === cardId ? change(card) : card)),
+      })),
+    );
+  }
+
+  patch(values: Partial<Task>): void {
+    const cardId = this.openId();
+    if (cardId !== null) this.update(cardId, (card) => ({ ...card, ...values }));
+  }
+
+  /** The title changes as it is typed; an empty one shows an error and keeps the card as it is on the board. */
+  rename(title: string): void {
+    this.patch({ title });
+  }
+
+  toggleLabel(label: LabelId): void {
+    const card = this.selected();
+    if (card)
+      this.patch({
+        labels: card.labels.includes(label)
+          ? card.labels.filter((item) => item !== label)
+          : [...card.labels, label],
+      });
+  }
+
+  toggleMember(initials: string, on: boolean): void {
+    const card = this.selected();
+    if (card)
+      this.patch({
+        members: on
+          ? [...card.members, initials]
+          : card.members.filter((item) => item !== initials),
+      });
+  }
+
+  moveTo(list: string): void {
+    const card = this.selected();
+    const from = card ? this.listOf(card.id) : '';
+    if (!card || !list || list === from) return;
+    this.columns.update((columns) =>
+      columns.map((column) =>
+        column.id === from
+          ? { ...column, items: column.items.filter((item) => item.id !== card.id) }
+          : column.id === list
+            ? { ...column, items: [...column.items, card] }
+            : column,
+      ),
+    );
+    this.moved({ item: card, from: { column: from, index: 0 }, to: { column: list, index: 0 } });
+  }
+
+  toggleStep(stepId: number, done: boolean): void {
+    const card = this.selected();
+    if (card)
+      this.patch({
+        checklist: card.checklist.map((step) => (step.id === stepId ? { ...step, done } : step)),
+      });
+  }
+
+  removeStep(stepId: number): void {
+    const card = this.selected();
+    if (card) this.patch({ checklist: card.checklist.filter((step) => step.id !== stepId) });
+  }
+
+  private readonly stepModel = signal({ text: '' });
+  readonly newStep = form(this.stepModel, (path) =>
+    required(path.text, { message: 'Write the item.' }),
+  );
+
+  addStep(event: Event): void {
+    event.preventDefault();
+    void submit(this.newStep, async () => {
+      const card = this.selected();
+      if (card)
+        this.patch({
+          checklist: [
+            ...card.checklist,
+            { id: id(), text: this.stepModel().text.trim(), done: false },
+          ],
+        });
+      this.stepModel.set({ text: '' });
+      this.newStep().reset();
+      return undefined;
+    });
+  }
+
+  private readonly commentModel = signal({ text: '' });
+  readonly newComment = form(this.commentModel, (path) =>
+    required(path.text, { message: 'Write a comment first.' }),
+  );
+
+  addComment(event: Event): void {
+    event.preventDefault();
+    void submit(this.newComment, async () => {
+      const card = this.selected();
+      const note: Note = {
+        id: id(),
+        who: 'AO',
+        text: this.commentModel().text.trim(),
+        when: 'Just now',
+        kind: 'comment',
+      };
+      if (card) this.patch({ notes: [note, ...card.notes] });
+      this.commentModel.set({ text: '' });
+      this.newComment().reset();
+      return undefined;
+    });
+  }
+
+  remove(): void {
+    const card = this.selected();
+    if (!card) return;
+    this.columns.update((columns) =>
+      columns.map((column) => ({
+        ...column,
+        items: column.items.filter((item) => item.id !== card.id),
+      })),
+    );
+    this.detailsOpen.set(false);
+    this.status.set(`${card.title} deleted.`);
+  }
+
+  // Display helpers --------------------------------------------------------------
+
+  private change(text: string): Note {
+    return { id: id(), who: 'AO', text, when: 'Just now', kind: 'change' };
+  }
+
+  labelsOf(card: Task): Label[] {
+    return LABELS.filter((label) => card.labels.includes(label.id));
+  }
+
+  doneOf(card: Task): number {
+    return card.checklist.filter((step) => step.done).length;
+  }
+
+  percent(card: Task): number {
+    return card.checklist.length === 0
+      ? 0
+      : Math.round((this.doneOf(card) / card.checklist.length) * 100);
+  }
+
+  commentsOf(card: Task): number {
+    return card.notes.filter((note) => note.kind === 'comment').length;
+  }
+
+  overdue(card: Task): boolean {
+    return card.due !== null && card.due < TODAY && this.listOf(card.id) !== 'done';
+  }
+
+  dueText(due: Date): string {
+    return dayMonth.format(due);
+  }
+
+  nameOf(initials: string): string {
+    return PEOPLE.find((person) => person.initials === initials)?.name ?? initials;
+  }
+}
+```
+
+---
+
+# Workflow Kanban
+
+A delivery workflow with a limit of cards per stage, a warning when a stage is over it, and stages that collapse to a rail.
+
+Block of Application / Kanban. Selector: `<app-kanban-workflow-block>`. Page: /blocks/kanban#workflow.
+
+## Install
+
+```bash
+npx @cyrvane/ui add kanban-workflow
+```
+
+The CLI copies the block to src/app/blocks/kanban-workflow (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, dialog, input-number, input-text, kanban, menu, message.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### kanban-workflow.block.ts
+
+```ts
+import { Component, computed, signal, viewChild } from '@angular/core';
+import { FormField, form, pattern, required, submit } from '@angular/forms/signals';
+import {
+  LucideCircleCheck,
+  LucideCircleX,
+  LucideEllipsis,
+  LucideGitBranch,
+  LucideLoader,
+  LucidePlus,
+} from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrButtonComponent,
+  CyrDialogComponent,
+  CyrInputNumberComponent,
+  CyrInputTextComponent,
+  CyrKanbanColumnActionsDirective,
+  CyrKanbanComponent,
+  CyrKanbanItemDirective,
+  CyrMenuComponent,
+  CyrMessageComponent,
+  type CyrKanbanColumn,
+  type CyrKanbanOpenEvent,
+} from '@ui';
+
+type CheckState = 'passed' | 'failed' | 'running';
+
+interface Check {
+  name: string;
+  state: CheckState;
+}
+
+interface Change {
+  id: string;
+  title: string;
+  branch: string;
+  owner: string;
+  reviewers: readonly string[];
+  approvals: number;
+  checks: readonly Check[];
+}
+
+const STAGES = ['ready', 'build', 'review', 'release', 'shipped'];
+
+function checks(...states: CheckState[]): Check[] {
+  return ['Build', 'Unit tests', 'Accessibility'].map((name, i) => ({
+    name,
+    state: states[i] ?? 'passed',
+  }));
+}
+
+/**
+ * A delivery workflow: stages with a limit of work in progress that the menu of each stage can change, a warning
+ * when a stage is over it, stages that collapse, new changes that need a title and a branch, and the checks,
+ * reviews and next step of each change in a dialog.
+ */
+@Component({
+  selector: 'app-kanban-workflow-block',
+  imports: [
+    FormField,
+    LucideCircleCheck,
+    LucideCircleX,
+    LucideEllipsis,
+    LucideGitBranch,
+    LucideLoader,
+    LucidePlus,
+    CyrAvatarComponent,
+    CyrButtonComponent,
+    CyrDialogComponent,
+    CyrInputNumberComponent,
+    CyrInputTextComponent,
+    CyrKanbanColumnActionsDirective,
+    CyrKanbanComponent,
+    CyrKanbanItemDirective,
+    CyrMenuComponent,
+    CyrMessageComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-semibold">Delivery workflow</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Each stage has a limit of work in progress. Collapse the stages you are not looking at.
+        </p>
+      </div>
+      <cyr-button (click)="startChange()"><svg lucidePlus size="16" /> New change</cyr-button>
+    </div>
+
+    @if (crowded().length > 0) {
+      <cyr-message class="mt-4" severity="warn" size="sm" [text]="crowdedText()" />
+    }
+    <p class="sr-only" aria-live="polite">{{ status() }}</p>
+
+    <cyr-kanban
+      class="mt-6"
+      ariaLabel="Delivery workflow"
+      collapsible
+      [(columns)]="columns"
+      [itemLabel]="label"
+      [trackBy]="key"
+      (itemOpen)="open($event)"
+    >
+      <ng-template cyrKanbanItem let-change>
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-xs text-muted-foreground">{{ change.id }}</span>
+          <span class="flex items-center gap-1 text-xs" [class]="checkTone(change)">
+            @switch (summary(change)) {
+              @case ('failed') {
+                <svg lucideCircleX size="14" /> Checks failed
+              }
+              @case ('running') {
+                <svg lucideLoader size="14" /> Checks running
+              }
+              @default {
+                <svg lucideCircleCheck size="14" /> Checks passed
+              }
+            }
+          </span>
+        </div>
+        <p class="mt-1 text-sm font-medium">{{ change.title }}</p>
+        <div class="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+          <svg lucideGitBranch size="14" class="shrink-0" />
+          <span class="truncate font-mono">{{ change.branch }}</span>
+          <span class="ms-auto shrink-0 tabular-nums"
+            >{{ change.approvals }}/{{ change.reviewers.length }} approvals</span
+          >
+          <cyr-avatar [initials]="change.owner" size="sm" class="shrink-0" />
+        </div>
+      </ng-template>
+      <ng-template cyrKanbanColumnActions let-column>
+        <cyr-button
+          variant="ghost"
+          size="icon"
+          buttonClass="size-7 text-muted-foreground"
+          ariaHaspopup="menu"
+          [ariaLabel]="'Actions for ' + column.title"
+          (pressed)="openMenu($event, column.id)"
+        >
+          <svg lucideEllipsis size="16" />
+        </cyr-button>
+      </ng-template>
+    </cyr-kanban>
+
+    <cyr-menu #stageMenu popup ariaLabel="Stage actions" [items]="menuItems()" />
+
+    <cyr-dialog width="26rem" [header]="'Limit of ' + stageTitle()" [(visible)]="limitOpen">
+      <form class="grid gap-4" novalidate (submit)="saveLimit($event)">
+        <cyr-input-number
+          label="Most changes at once"
+          fluid
+          [min]="1"
+          [max]="10"
+          helpText="Leave it empty for no limit."
+          [(value)]="limitValue"
+        />
+        <div class="flex justify-end gap-2">
+          <cyr-button text (click)="limitOpen.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit">Save</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-dialog width="30rem" header="New change" [(visible)]="creating">
+      <form class="grid gap-4" novalidate (submit)="addChange($event)">
+        <cyr-input-text label="Title" fluid [formField]="draft.title" />
+        <cyr-input-text
+          label="Branch"
+          fluid
+          helpText="Lowercase words and slashes, like web/search."
+          [formField]="draft.branch"
+        />
+        <div class="flex justify-end gap-2">
+          <cyr-button text (click)="creating.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit">Add to Ready</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-dialog
+      width="34rem"
+      [header]="selected() ? selected()!.id + ' ' + selected()!.title : ''"
+      [(visible)]="detailsOpen"
+    >
+      @if (selected(); as change) {
+        <p class="flex items-center gap-2 text-sm text-muted-foreground">
+          <svg lucideGitBranch size="16" /> <span class="font-mono">{{ change.branch }}</span>, in
+          {{ stageOf(change.id) }}
+        </p>
+        <section class="mt-5" aria-labelledby="checks-title">
+          <h3 id="checks-title" class="text-sm font-medium">Checks</h3>
+          <ul class="mt-2 grid gap-2">
+            @for (check of change.checks; track check.name) {
+              <li class="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">
+                @switch (check.state) {
+                  @case ('failed') {
+                    <svg lucideCircleX size="16" class="text-destructive" />
+                  }
+                  @case ('running') {
+                    <svg lucideLoader size="16" class="text-muted-foreground" />
+                  }
+                  @default {
+                    <svg lucideCircleCheck size="16" class="text-green-700 dark:text-green-500" />
+                  }
+                }
+                <span class="flex-1">{{ check.name }}</span>
+                <span class="text-xs capitalize text-muted-foreground">{{ check.state }}</span>
+                @if (check.state === 'failed') {
+                  <cyr-button text size="sm" (click)="rerun(check.name)">Run again</cyr-button>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+        <section class="mt-5" aria-labelledby="reviews-title">
+          <h3 id="reviews-title" class="text-sm font-medium">Reviews</h3>
+          <ul class="mt-2 flex flex-wrap gap-3">
+            @for (reviewer of change.reviewers; track reviewer; let i = $index) {
+              <li class="flex items-center gap-2 text-sm">
+                <cyr-avatar [initials]="reviewer" size="sm" />
+                {{ i < change.approvals ? 'Approved' : 'Waiting' }}
+              </li>
+            }
+          </ul>
+        </section>
+        <div class="mt-6 flex flex-wrap justify-end gap-2">
+          @if (change.approvals < change.reviewers.length) {
+            <cyr-button outlined (click)="approve()">Approve</cyr-button>
+          }
+          @if (nextStage(change.id); as next) {
+            <cyr-button [disabled]="!canAdvance(change)" (click)="advance()"
+              >Move to {{ next }}</cyr-button
+            >
+          }
+        </div>
+        @if (nextStage(change.id) && !canAdvance(change)) {
+          <p class="mt-2 text-end text-xs text-muted-foreground">
+            It moves on once every check passes and every reviewer approves.
+          </p>
+        }
+      }
+    </cyr-dialog>
+  `,
+})
+export class KanbanWorkflowBlock {
+  private readonly stageMenu = viewChild.required<CyrMenuComponent>('stageMenu');
+
+  readonly columns = signal<CyrKanbanColumn<Change>[]>([
+    {
+      id: 'ready',
+      title: 'Ready',
+      items: [
+        {
+          id: 'NW-212',
+          title: 'Rate limit the public API',
+          branch: 'api/rate-limit',
+          owner: 'JB',
+          reviewers: ['AO'],
+          approvals: 0,
+          checks: checks('running', 'running', 'running'),
+        },
+        {
+          id: 'NW-215',
+          title: 'Remember the last filter',
+          branch: 'web/filters',
+          owner: 'LM',
+          reviewers: ['TK'],
+          approvals: 0,
+          checks: checks(),
+        },
+      ],
+    },
+    {
+      id: 'build',
+      title: 'Build',
+      limit: 3,
+      items: [
+        {
+          id: 'NW-198',
+          title: 'Split the billing service',
+          branch: 'billing/split',
+          owner: 'TK',
+          reviewers: ['AO', 'JB'],
+          approvals: 0,
+          checks: checks('passed', 'failed'),
+        },
+        {
+          id: 'NW-204',
+          title: 'Retry failed webhooks',
+          branch: 'hooks/retry',
+          owner: 'AO',
+          reviewers: ['LM'],
+          approvals: 0,
+          checks: checks('passed', 'running'),
+        },
+        {
+          id: 'NW-207',
+          title: 'Image uploads up to 20 MB',
+          branch: 'media/large',
+          owner: 'PN',
+          reviewers: ['TK'],
+          approvals: 0,
+          checks: checks(),
+        },
+      ],
+    },
+    {
+      id: 'review',
+      title: 'Review',
+      limit: 2,
+      items: [
+        {
+          id: 'NW-190',
+          title: 'Audit log for admins',
+          branch: 'admin/audit',
+          owner: 'LM',
+          reviewers: ['AO', 'TK'],
+          approvals: 2,
+          checks: checks(),
+        },
+        {
+          id: 'NW-193',
+          title: 'Faster dashboard queries',
+          branch: 'db/indexes',
+          owner: 'JB',
+          reviewers: ['PN'],
+          approvals: 0,
+          checks: checks(),
+        },
+        {
+          id: 'NW-201',
+          title: 'New password rules',
+          branch: 'auth/rules',
+          owner: 'AO',
+          reviewers: ['LM', 'JB'],
+          approvals: 1,
+          checks: checks(),
+        },
+      ],
+    },
+    {
+      id: 'release',
+      title: 'Release',
+      limit: 2,
+      items: [
+        {
+          id: 'NW-185',
+          title: 'Two-factor with passkeys',
+          branch: 'auth/passkeys',
+          owner: 'TK',
+          reviewers: ['AO'],
+          approvals: 1,
+          checks: checks(),
+        },
+      ],
+    },
+    {
+      id: 'shipped',
+      title: 'Shipped',
+      collapsed: true,
+      items: [
+        {
+          id: 'NW-170',
+          title: 'Team invitations',
+          branch: 'team/invites',
+          owner: 'PN',
+          reviewers: ['AO'],
+          approvals: 1,
+          checks: checks(),
+        },
+        {
+          id: 'NW-176',
+          title: 'CSV import',
+          branch: 'data/import',
+          owner: 'JB',
+          reviewers: ['LM'],
+          approvals: 1,
+          checks: checks(),
+        },
+      ],
+    },
+  ]);
+  readonly status = signal('');
+
+  readonly label = (change: Change) => `${change.id} ${change.title}`;
+  readonly key = (change: Change) => change.id;
+
+  /** The stages that hold more cards than their limit. */
+  readonly crowded = computed(() =>
+    this.columns().filter(
+      (column) => column.limit !== undefined && column.items.length > column.limit,
+    ),
+  );
+  readonly crowdedText = computed(() => {
+    const names = this.crowded().map((column) => column.title);
+    return `${names.join(' and ')} ${names.length === 1 ? 'is' : 'are'} over the limit. Finish work before you start more.`;
+  });
+
+  // Stage menu and limits ------------------------------------------------------------
+
+  private readonly menuStage = signal<string | null>(null);
+  readonly stageTitle = computed(
+    () => this.columns().find((column) => column.id === this.menuStage())?.title ?? '',
+  );
+  readonly menuItems = computed(() => {
+    const stage = this.columns().find((column) => column.id === this.menuStage());
+    return [
+      { label: 'Set the limit', command: () => this.editLimit() },
+      {
+        label: 'Remove the limit',
+        disabled: stage?.limit === undefined,
+        command: () => this.setLimit(undefined),
+      },
+      { separator: true },
+      {
+        label: stage?.collapsed ? 'Expand the stage' : 'Collapse the stage',
+        command: () => this.updateStage((column) => ({ ...column, collapsed: !column.collapsed })),
+      },
+    ];
+  });
+
+  openMenu(event: Event, stage: string): void {
+    this.menuStage.set(stage);
+    this.stageMenu().toggle(event);
+  }
+
+  private updateStage(change: (column: CyrKanbanColumn<Change>) => CyrKanbanColumn<Change>): void {
+    const stage = this.menuStage();
+    this.columns.update((columns) =>
+      columns.map((column) => (column.id === stage ? change(column) : column)),
+    );
+  }
+
+  readonly limitOpen = signal(false);
+  readonly limitValue = signal<number | null>(null);
+
+  private editLimit(): void {
+    this.limitValue.set(
+      this.columns().find((column) => column.id === this.menuStage())?.limit ?? null,
+    );
+    this.limitOpen.set(true);
+  }
+
+  saveLimit(event: Event): void {
+    event.preventDefault();
+    this.setLimit(this.limitValue() ?? undefined);
+    this.limitOpen.set(false);
+  }
+
+  private setLimit(limit: number | undefined): void {
+    this.updateStage((column) => ({ ...column, limit }));
+    this.status.set(
+      limit === undefined
+        ? `${this.stageTitle()} has no limit.`
+        : `${this.stageTitle()} takes up to ${limit} changes.`,
+    );
+  }
+
+  // New change ----------------------------------------------------------------------
+
+  readonly creating = signal(false);
+  private readonly model = signal({ title: '', branch: '' });
+  readonly draft = form(this.model, (path) => {
+    required(path.title, { message: 'Enter a title.' });
+    required(path.branch, { message: 'Enter the branch.' });
+    pattern(path.branch, /^[a-z0-9-]+(\/[a-z0-9-]+)*$/, {
+      message: 'Use lowercase words, dashes and slashes.',
+    });
+  });
+  private next = 220;
+
+  startChange(): void {
+    this.model.set({ title: '', branch: '' });
+    this.draft().reset();
+    this.creating.set(true);
+  }
+
+  addChange(event: Event): void {
+    event.preventDefault();
+    void submit(this.draft, async () => {
+      const { title, branch } = this.model();
+      const change: Change = {
+        id: `NW-${this.next++}`,
+        title: title.trim(),
+        branch,
+        owner: 'AO',
+        reviewers: ['LM'],
+        approvals: 0,
+        checks: checks('running', 'running', 'running'),
+      };
+      this.columns.update((columns) =>
+        columns.map((column) =>
+          column.id === 'ready' ? { ...column, items: [change, ...column.items] } : column,
+        ),
+      );
+      this.creating.set(false);
+      this.status.set(`${change.id} added to Ready.`);
+      return undefined;
+    });
+  }
+
+  // Details -----------------------------------------------------------------------
+
+  private readonly openId = signal<string | null>(null);
+  readonly detailsOpen = signal(false);
+  readonly selected = computed(() =>
+    this.columns()
+      .flatMap((column) => column.items)
+      .find((change) => change.id === this.openId()),
+  );
+
+  open(event: CyrKanbanOpenEvent<Change>): void {
+    this.openId.set(event.item.id);
+    this.detailsOpen.set(true);
+  }
+
+  private stageIdOf(changeId: string): string {
+    return (
+      this.columns().find((column) => column.items.some((change) => change.id === changeId))?.id ??
+      ''
+    );
+  }
+
+  stageOf(changeId: string): string {
+    return this.columns().find((column) => column.id === this.stageIdOf(changeId))?.title ?? '';
+  }
+
+  nextStage(changeId: string): string | null {
+    const next = STAGES[STAGES.indexOf(this.stageIdOf(changeId)) + 1];
+    return next ? (this.columns().find((column) => column.id === next)?.title ?? null) : null;
+  }
+
+  private patch(change: (item: Change) => Change): void {
+    const target = this.openId();
+    this.columns.update((columns) =>
+      columns.map((column) => ({
+        ...column,
+        items: column.items.map((item) => (item.id === target ? change(item) : item)),
+      })),
+    );
+  }
+
+  rerun(name: string): void {
+    this.patch((change) => ({
+      ...change,
+      checks: change.checks.map((check) =>
+        check.name === name ? { ...check, state: 'passed' } : check,
+      ),
+    }));
+    this.status.set(`${name} passed.`);
+  }
+
+  approve(): void {
+    this.patch((change) => ({
+      ...change,
+      approvals: Math.min(change.reviewers.length, change.approvals + 1),
+    }));
+    this.status.set('Approved.');
+  }
+
+  canAdvance(change: Change): boolean {
+    return this.summary(change) === 'passed' && change.approvals >= change.reviewers.length;
+  }
+
+  advance(): void {
+    const change = this.selected();
+    if (!change) return;
+    const from = this.stageIdOf(change.id);
+    const to = STAGES[STAGES.indexOf(from) + 1];
+    this.columns.update((columns) =>
+      columns.map((column) =>
+        column.id === from
+          ? { ...column, items: column.items.filter((item) => item.id !== change.id) }
+          : column.id === to
+            ? { ...column, items: [...column.items, change] }
+            : column,
+      ),
+    );
+    this.status.set(`${change.id} moved to ${this.stageOf(change.id)}.`);
+  }
+
+  summary(change: Change): CheckState {
+    return change.checks.some((check) => check.state === 'failed')
+      ? 'failed'
+      : change.checks.some((check) => check.state === 'running')
+        ? 'running'
+        : 'passed';
+  }
+
+  checkTone(change: Change): string {
+    const summary = this.summary(change);
+    return summary === 'failed'
+      ? 'text-destructive'
+      : summary === 'running'
+        ? 'text-muted-foreground'
+        : 'text-green-700 dark:text-green-500';
+  }
+}
+```
+
+---
+
+# Sales Kanban
+
+A sales pipeline with the value and chance of each deal, the total of each stage and the weighted value of the quarter.
+
+Block of Application / Kanban. Selector: `<app-kanban-sales-block>`. Page: /blocks/kanban#sales.
+
+## Install
+
+```bash
+npx @cyrvane/ui add kanban-sales
+```
+
+The CLI copies the block to src/app/blocks/kanban-sales (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, datepicker, dialog, input-number, input-text, kanban, menu, select, slider, textarea.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### kanban-sales.block.ts
+
+```ts
+import { Component, computed, signal, viewChild } from '@angular/core';
+import { FormField, form, min, required, submit } from '@angular/forms/signals';
+import {
+  LucideBan,
+  LucideCalendar,
+  LucideEllipsis,
+  LucidePlus,
+  LucideTrophy,
+} from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrButtonComponent,
+  CyrDatepickerComponent,
+  CyrDialogComponent,
+  CyrInputNumberComponent,
+  CyrInputTextComponent,
+  CyrKanbanColumnActionsDirective,
+  CyrKanbanColumnHeaderDirective,
+  CyrKanbanComponent,
+  CyrKanbanItemDirective,
+  CyrMenuComponent,
+  CyrSelectComponent,
+  CyrSliderComponent,
+  CyrTextareaComponent,
+  type CyrKanbanColumn,
+  type CyrKanbanMoveEvent,
+  type CyrKanbanOpenEvent,
+} from '@ui';
+
+interface Activity {
+  id: number;
+  text: string;
+  when: string;
+}
+
+interface Deal {
+  id: number;
+  company: string;
+  initials: string;
+  name: string;
+  value: number;
+  close: Date;
+  chance: number;
+  owner: string;
+  nextStep: string;
+  activity: readonly Activity[];
+}
+
+/** The chance each stage gives a deal when it arrives there. */
+const STAGE_CHANCE: Record<string, number> = {
+  lead: 10,
+  qualified: 30,
+  proposal: 60,
+  negotiation: 80,
+  won: 100,
+};
+
+const money = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0,
+});
+const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+
+let nextId = 50;
+const id = () => nextId++;
+
+function deal(
+  company: string,
+  name: string,
+  value: number,
+  close: Date,
+  stage: string,
+  extra: Partial<Deal> = {},
+): Deal {
+  const initials = company
+    .split(/\s+/)
+    .map((word) => word[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  return {
+    id: id(),
+    company,
+    initials,
+    name,
+    value,
+    close,
+    chance: STAGE_CHANCE[stage],
+    owner: 'AO',
+    nextStep: '',
+    activity: [],
+    ...extra,
+  };
+}
+
+/**
+ * A sales pipeline: the value of each stage at its top and of the quarter above the board, new deals that need a
+ * company, a name and a value, stages that sort by value or date, and the next step, chance and history of each
+ * deal in a dialog, where it can be marked as won or lost.
+ */
+@Component({
+  selector: 'app-kanban-sales-block',
+  imports: [
+    FormField,
+    LucideBan,
+    LucideCalendar,
+    LucideEllipsis,
+    LucidePlus,
+    LucideTrophy,
+    CyrAvatarComponent,
+    CyrButtonComponent,
+    CyrDatepickerComponent,
+    CyrDialogComponent,
+    CyrInputNumberComponent,
+    CyrInputTextComponent,
+    CyrKanbanColumnActionsDirective,
+    CyrKanbanColumnHeaderDirective,
+    CyrKanbanComponent,
+    CyrKanbanItemDirective,
+    CyrMenuComponent,
+    CyrSelectComponent,
+    CyrSliderComponent,
+    CyrTextareaComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h2 class="text-xl font-semibold">Pipeline</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Deals for the third quarter, by stage. Open a deal to plan its next step.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-end gap-6">
+        <dl class="flex gap-6 text-sm">
+          <div>
+            <dt class="text-muted-foreground">Open value</dt>
+            <dd class="text-lg font-semibold tabular-nums">{{ format(openValue()) }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground">Weighted</dt>
+            <dd class="text-lg font-semibold tabular-nums">{{ format(weighted()) }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground">Won</dt>
+            <dd class="text-lg font-semibold tabular-nums">{{ format(won()) }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground">Lost</dt>
+            <dd class="text-lg font-semibold tabular-nums">{{ lost().length }}</dd>
+          </div>
+        </dl>
+        <cyr-button (click)="startDeal()"><svg lucidePlus size="16" /> New deal</cyr-button>
+      </div>
+    </div>
+    <p class="sr-only" aria-live="polite">{{ status() }}</p>
+
+    <cyr-kanban
+      class="mt-6"
+      ariaLabel="Pipeline"
+      [(columns)]="columns"
+      [itemLabel]="label"
+      [trackBy]="key"
+      (moved)="moved($event)"
+      (itemOpen)="open($event)"
+    >
+      <ng-template cyrKanbanColumnHeader let-column>
+        <span class="block truncate">{{ column.title }}</span>
+        <span class="block text-xs font-normal tabular-nums text-muted-foreground">{{
+          format(total(column))
+        }}</span>
+      </ng-template>
+      <ng-template cyrKanbanColumnActions let-column>
+        <cyr-button
+          variant="ghost"
+          size="icon"
+          buttonClass="size-7 text-muted-foreground"
+          ariaHaspopup="menu"
+          [ariaLabel]="'Sort ' + column.title"
+          (pressed)="openMenu($event, column.id)"
+        >
+          <svg lucideEllipsis size="16" />
+        </cyr-button>
+      </ng-template>
+      <ng-template cyrKanbanItem let-deal>
+        <div class="flex items-center gap-2">
+          <cyr-avatar [initials]="deal.initials" size="sm" shape="square" class="shrink-0" />
+          <span class="truncate text-xs text-muted-foreground">{{ deal.company }}</span>
+          <cyr-avatar [initials]="deal.owner" size="sm" class="ms-auto shrink-0" />
+        </div>
+        <p class="mt-2 text-sm font-medium">{{ deal.name }}</p>
+        <p class="mt-1 text-lg font-semibold tabular-nums">{{ format(deal.value) }}</p>
+        @if (deal.nextStep) {
+          <p class="mt-1 truncate text-xs text-muted-foreground">Next: {{ deal.nextStep }}</p>
+        }
+        <div class="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span class="flex items-center gap-1"
+            ><svg lucideCalendar size="14" />{{ dateText(deal.close) }}</span
+          >
+          <span class="tabular-nums">{{ deal.chance }}% chance</span>
+        </div>
+      </ng-template>
+    </cyr-kanban>
+
+    <cyr-menu #stageMenu popup ariaLabel="Sort the stage" [items]="sortItems" />
+
+    <cyr-dialog width="32rem" header="New deal" [(visible)]="creating">
+      <form class="grid gap-4 sm:grid-cols-2" novalidate (submit)="addDeal($event)">
+        <cyr-input-text class="sm:col-span-2" label="Company" fluid [formField]="draft.company" />
+        <cyr-input-text
+          class="sm:col-span-2"
+          label="Deal"
+          fluid
+          placeholder="For example, 25 seats, annual"
+          [formField]="draft.name"
+        />
+        <cyr-input-number label="Value in dollars" fluid [formField]="draft.value" />
+        <cyr-datepicker label="Expected close" fluid [formField]="draft.close" />
+        <cyr-select
+          class="sm:col-span-2"
+          label="Stage"
+          fluid
+          [options]="stageOptions()"
+          optionLabel="title"
+          optionValue="id"
+          [formField]="draft.stage"
+        />
+        <div class="flex justify-end gap-2 sm:col-span-2">
+          <cyr-button text (click)="creating.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit">Add deal</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-dialog
+      width="36rem"
+      [header]="selected() ? selected()!.company + ', ' + selected()!.name : ''"
+      [(visible)]="detailsOpen"
+    >
+      @if (selected(); as deal) {
+        <dl class="grid grid-cols-3 gap-3 text-sm">
+          <div class="rounded-md border border-border p-3">
+            <dt class="text-xs text-muted-foreground">Value</dt>
+            <dd class="mt-1 font-semibold tabular-nums">{{ format(deal.value) }}</dd>
+          </div>
+          <div class="rounded-md border border-border p-3">
+            <dt class="text-xs text-muted-foreground">Stage</dt>
+            <dd class="mt-1 font-semibold">{{ stageOf(deal.id) }}</dd>
+          </div>
+          <div class="rounded-md border border-border p-3">
+            <dt class="text-xs text-muted-foreground">Closes</dt>
+            <dd class="mt-1 font-semibold">{{ dateText(deal.close) }}</dd>
+          </div>
+        </dl>
+        <div class="mt-5 grid gap-5">
+          <cyr-slider
+            label="Chance to close"
+            [min]="0"
+            [max]="100"
+            [step]="5"
+            [value]="deal.chance"
+            (valueChange)="setChance($event)"
+          />
+          <p class="-mt-3 text-xs text-muted-foreground tabular-nums">
+            {{ deal.chance }}%, weighted {{ format((deal.value * deal.chance) / 100) }}
+          </p>
+          <cyr-textarea
+            label="Next step"
+            fluid
+            [rows]="2"
+            placeholder="What has to happen next?"
+            [value]="deal.nextStep"
+            (valueChange)="patch({ nextStep: $event })"
+          />
+          <section aria-labelledby="deal-history">
+            <h3 id="deal-history" class="text-sm font-medium">History</h3>
+            <ol class="mt-2 grid gap-2 border-s border-border ps-4 text-sm">
+              @for (entry of deal.activity; track entry.id) {
+                <li>
+                  {{ entry.text }}
+                  <span class="text-xs text-muted-foreground">{{ entry.when }}</span>
+                </li>
+              } @empty {
+                <li class="text-muted-foreground">No changes yet.</li>
+              }
+            </ol>
+          </section>
+        </div>
+        <div class="mt-6 flex flex-wrap justify-end gap-2">
+          <cyr-button severity="danger" outlined (click)="lose()"
+            ><svg lucideBan size="16" /> Mark as lost</cyr-button
+          >
+          @if (stageIdOf(deal.id) !== 'won') {
+            <cyr-button (click)="win()"><svg lucideTrophy size="16" /> Mark as won</cyr-button>
+          }
+        </div>
+      }
+    </cyr-dialog>
+  `,
+})
+export class KanbanSalesBlock {
+  private readonly stageMenu = viewChild.required<CyrMenuComponent>('stageMenu');
+
+  readonly columns = signal<CyrKanbanColumn<Deal>[]>([
+    {
+      id: 'lead',
+      title: 'Lead',
+      items: [
+        deal('Harbor Freight Co.', '40 seats, annual', 19200, new Date(2026, 6, 30), 'lead', {
+          owner: 'TK',
+        }),
+        deal('Pine & Oak', 'Starter plan', 2400, new Date(2026, 6, 12), 'lead'),
+      ],
+    },
+    {
+      id: 'qualified',
+      title: 'Qualified',
+      items: [
+        deal('Bluepeak Labs', 'Team plan, 25 seats', 12000, new Date(2026, 6, 2), 'qualified', {
+          owner: 'LM',
+          nextStep: 'Demo for the design team',
+        }),
+      ],
+    },
+    {
+      id: 'proposal',
+      title: 'Proposal',
+      items: [
+        deal('Marlow Health', 'Enterprise pilot', 48000, new Date(2026, 5, 28), 'proposal', {
+          nextStep: 'Security review with their IT team',
+          activity: [{ id: id(), text: 'Proposal sent', when: '3 days ago' }],
+        }),
+        deal('Tidewater Store', 'Add 10 seats', 4800, new Date(2026, 5, 21), 'proposal', {
+          owner: 'PN',
+        }),
+      ],
+    },
+    {
+      id: 'negotiation',
+      title: 'Negotiation',
+      items: [
+        deal('Lumen Studio', 'Agency plan, 3 years', 27000, new Date(2026, 5, 19), 'negotiation', {
+          owner: 'TK',
+          nextStep: 'Agree on the discount',
+        }),
+      ],
+    },
+    {
+      id: 'won',
+      title: 'Won',
+      items: [deal('Northwind', 'Renewal, 2 years', 36000, new Date(2026, 5, 5), 'won')],
+    },
+  ]);
+  readonly lost = signal<readonly Deal[]>([]);
+  readonly status = signal('');
+
+  readonly label = (deal: Deal) => `${deal.company}, ${deal.name}`;
+  readonly key = (deal: Deal) => deal.id;
+
+  /** Every deal still open: the ones not won. */
+  private readonly openDeals = computed(() =>
+    this.columns()
+      .filter((column) => column.id !== 'won')
+      .flatMap((column) => column.items),
+  );
+  readonly openValue = computed(() => this.openDeals().reduce((sum, deal) => sum + deal.value, 0));
+  readonly weighted = computed(() =>
+    this.openDeals().reduce((sum, deal) => sum + (deal.value * deal.chance) / 100, 0),
+  );
+  readonly won = computed(() => this.total(this.columns().find((column) => column.id === 'won')));
+  readonly stageOptions = computed(() =>
+    this.columns()
+      .filter((column) => column.id !== 'won')
+      .map(({ id, title }) => ({ id, title })),
+  );
+
+  total(column: CyrKanbanColumn<Deal> | undefined): number {
+    return column?.items.reduce((sum, deal) => sum + deal.value, 0) ?? 0;
+  }
+
+  format(value: number): string {
+    return money.format(value);
+  }
+
+  dateText(date: Date): string {
+    return shortDate.format(date);
+  }
+
+  // Sorting ---------------------------------------------------------------------
+
+  private readonly menuStage = signal<string | null>(null);
+  readonly sortItems = [
+    { label: 'Highest value first', command: () => this.sortStage((a, b) => b.value - a.value) },
+    {
+      label: 'Closest close date first',
+      command: () => this.sortStage((a, b) => a.close.getTime() - b.close.getTime()),
+    },
+    { label: 'Highest chance first', command: () => this.sortStage((a, b) => b.chance - a.chance) },
+  ];
+
+  openMenu(event: Event, stage: string): void {
+    this.menuStage.set(stage);
+    this.stageMenu().toggle(event);
+  }
+
+  private sortStage(compare: (a: Deal, b: Deal) => number): void {
+    const stage = this.menuStage();
+    this.columns.update((columns) =>
+      columns.map((column) =>
+        column.id === stage ? { ...column, items: [...column.items].sort(compare) } : column,
+      ),
+    );
+    this.status.set(`${this.titleOf(stage)} sorted.`);
+  }
+
+  private titleOf(stage: string | null): string {
+    return this.columns().find((column) => column.id === stage)?.title ?? '';
+  }
+
+  /** A deal that changes stage takes the chance of its new stage and records it. */
+  moved(event: CyrKanbanMoveEvent<Deal>): void {
+    if (event.from.column === event.to.column) return;
+    const text = `Moved from ${this.titleOf(event.from.column)} to ${this.titleOf(event.to.column)}`;
+    this.update(event.item.id, (deal) => ({
+      ...deal,
+      chance: STAGE_CHANCE[event.to.column] ?? deal.chance,
+      activity: [{ id: id(), text, when: 'Just now' }, ...deal.activity],
+    }));
+    this.status.set(`${event.item.company} moved to ${this.titleOf(event.to.column)}.`);
+  }
+
+  // New deal --------------------------------------------------------------------
+
+  readonly creating = signal(false);
+  private readonly model = signal({
+    company: '',
+    name: '',
+    value: null as number | null,
+    close: null as Date | null,
+    stage: 'lead',
+  });
+  readonly draft = form(this.model, (path) => {
+    required(path.company, { message: 'Enter the company.' });
+    required(path.name, { message: 'Describe the deal.' });
+    required(path.value, { message: 'Enter the value.' });
+    min(path.value, 1, { message: 'The value has to be above zero.' });
+    required(path.close, { message: 'Pick the expected close date.' });
+  });
+
+  startDeal(): void {
+    this.model.set({ company: '', name: '', value: null, close: null, stage: 'lead' });
+    this.draft().reset();
+    this.creating.set(true);
+  }
+
+  addDeal(event: Event): void {
+    event.preventDefault();
+    void submit(this.draft, async () => {
+      const { company, name, value, close, stage } = this.model();
+      const created = deal(company.trim(), name.trim(), value ?? 0, close ?? new Date(), stage, {
+        activity: [{ id: id(), text: 'Deal created', when: 'Just now' }],
+      });
+      this.columns.update((columns) =>
+        columns.map((column) =>
+          column.id === stage ? { ...column, items: [created, ...column.items] } : column,
+        ),
+      );
+      this.creating.set(false);
+      this.status.set(`${created.company} added to ${this.titleOf(stage)}.`);
+      return undefined;
+    });
+  }
+
+  // Details ---------------------------------------------------------------------
+
+  private readonly openId = signal<number | null>(null);
+  readonly detailsOpen = signal(false);
+  readonly selected = computed(() =>
+    this.columns()
+      .flatMap((column) => column.items)
+      .find((deal) => deal.id === this.openId()),
+  );
+
+  open(event: CyrKanbanOpenEvent<Deal>): void {
+    this.openId.set(event.item.id);
+    this.detailsOpen.set(true);
+  }
+
+  stageIdOf(dealId: number): string {
+    return (
+      this.columns().find((column) => column.items.some((deal) => deal.id === dealId))?.id ?? ''
+    );
+  }
+
+  stageOf(dealId: number): string {
+    return this.titleOf(this.stageIdOf(dealId));
+  }
+
+  private update(dealId: number, change: (deal: Deal) => Deal): void {
+    this.columns.update((columns) =>
+      columns.map((column) => ({
+        ...column,
+        items: column.items.map((deal) => (deal.id === dealId ? change(deal) : deal)),
+      })),
+    );
+  }
+
+  patch(values: Partial<Deal>): void {
+    const dealId = this.openId();
+    if (dealId !== null) this.update(dealId, (deal) => ({ ...deal, ...values }));
+  }
+
+  /** The slider gives one number, as it has a single handle. */
+  setChance(value: number | readonly number[]): void {
+    if (typeof value === 'number') this.patch({ chance: value });
+  }
+
+  win(): void {
+    const deal = this.selected();
+    if (!deal) return;
+    const from = this.stageIdOf(deal.id);
+    this.columns.update((columns) =>
+      columns.map((column) =>
+        column.id === from
+          ? { ...column, items: column.items.filter((item) => item.id !== deal.id) }
+          : column.id === 'won'
+            ? { ...column, items: [deal, ...column.items] }
+            : column,
+      ),
+    );
+    this.moved({ item: deal, from: { column: from, index: 0 }, to: { column: 'won', index: 0 } });
+    this.detailsOpen.set(false);
+  }
+
+  lose(): void {
+    const deal = this.selected();
+    if (!deal) return;
+    this.columns.update((columns) =>
+      columns.map((column) => ({
+        ...column,
+        items: column.items.filter((item) => item.id !== deal.id),
+      })),
+    );
+    this.lost.update((deals) => [deal, ...deals]);
+    this.detailsOpen.set(false);
+    this.status.set(`${deal.company} marked as lost.`);
+  }
+}
+```
+
+---
+
+# Support Kanban
+
+A support queue with search and a priority filter, and the time left to answer each ticket. Moves apply to the whole queue.
+
+Block of Application / Kanban. Selector: `<app-kanban-support-block>`. Page: /blocks/kanban#support.
+
+## Install
+
+```bash
+npx @cyrvane/ui add kanban-support
+```
+
+The CLI copies the block to src/app/blocks/kanban-support (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, badge, button, dialog, input-text, kanban, menu, select, select-button, textarea.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### kanban-support.block.ts
+
+```ts
+import { Component, computed, signal, viewChild } from '@angular/core';
+import { FormField, form, required, submit } from '@angular/forms/signals';
+import { LucideClock, LucideEllipsis, LucidePlus, LucideSend } from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrDialogComponent,
+  CyrInputTextComponent,
+  CyrKanbanColumnActionsDirective,
+  CyrKanbanComponent,
+  CyrKanbanItemDirective,
+  CyrMenuComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrTextareaComponent,
+  type CyrKanbanColumn,
+  type CyrKanbanMoveEvent,
+  type CyrKanbanOpenEvent,
+} from '@ui';
+
+type Priority = 'Urgent' | 'High' | 'Normal';
+
+interface Message {
+  id: number;
+  from: 'customer' | 'agent';
+  author: string;
+  text: string;
+  when: string;
+}
+
+interface Ticket {
+  id: string;
+  subject: string;
+  customer: string;
+  priority: Priority;
+  /** Minutes left to answer within the agreed time. */
+  left: number;
+  agent: string;
+  messages: readonly Message[];
+}
+
+const AGENTS = [
+  { initials: 'AO', name: 'Ana Ortiz' },
+  { initials: 'LM', name: 'Lucía Méndez' },
+  { initials: 'TK', name: 'Tomás Klein' },
+  { initials: 'JB', name: 'Jonas Berg' },
+];
+const PRIORITY_ORDER: Record<Priority, number> = { Urgent: 0, High: 1, Normal: 2 };
+/** Minutes to answer that each priority gets when a ticket is created. */
+const PRIORITY_TIME: Record<Priority, number> = { Urgent: 60, High: 240, Normal: 1440 };
+
+let nextId = 1;
+const id = () => nextId++;
+
+function ask(customer: string, text: string, when: string): Message {
+  return { id: id(), from: 'customer', author: customer, text, when };
+}
+
+/**
+ * A support queue: search and a priority filter over the board, moves that apply to the whole queue, new tickets
+ * that need a subject and a customer, stages that sort by time left or priority, and the conversation of each
+ * ticket in a dialog, with a reply box and its priority, agent and state.
+ */
+@Component({
+  selector: 'app-kanban-support-block',
+  imports: [
+    FormField,
+    LucideClock,
+    LucideEllipsis,
+    LucidePlus,
+    LucideSend,
+    CyrAvatarComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrDialogComponent,
+    CyrInputTextComponent,
+    CyrKanbanColumnActionsDirective,
+    CyrKanbanComponent,
+    CyrKanbanItemDirective,
+    CyrMenuComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrTextareaComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-semibold">Support queue</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Escalated tickets, by state. The clock shows the time left to answer.
+        </p>
+      </div>
+      <cyr-button (click)="startTicket()"><svg lucidePlus size="16" /> New ticket</cyr-button>
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-end gap-3">
+      <cyr-input-text
+        class="w-full sm:w-64"
+        label="Search tickets"
+        type="search"
+        [debounce]="0"
+        [(value)]="query"
+      />
+      <cyr-select-button ariaLabel="Priority" [options]="priorities" [(value)]="priority" />
+      <p class="text-sm text-muted-foreground sm:ms-auto" aria-live="polite">
+        {{ shownCount() }} of {{ allCount() }} tickets
+      </p>
+    </div>
+    <p class="sr-only" aria-live="polite">{{ status() }}</p>
+
+    <cyr-kanban
+      class="mt-6"
+      ariaLabel="Support queue"
+      [columns]="visible()"
+      [itemLabel]="label"
+      [trackBy]="key"
+      (moved)="move($event)"
+      (itemOpen)="open($event)"
+    >
+      <ng-template cyrKanbanItem let-ticket>
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-xs text-muted-foreground">{{ ticket.id }}</span>
+          <cyr-badge [value]="ticket.priority" [severity]="severity(ticket.priority)" size="sm" />
+        </div>
+        <p class="mt-2 text-sm font-medium">{{ ticket.subject }}</p>
+        <p class="mt-0.5 text-xs text-muted-foreground">
+          {{ ticket.customer }} · {{ ticket.messages.length }} messages
+        </p>
+        <div class="mt-3 flex items-center justify-between gap-2">
+          <span
+            class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums"
+            [class]="
+              ticket.left < 60
+                ? 'bg-destructive text-white dark:bg-red-600'
+                : 'bg-muted text-muted-foreground'
+            "
+          >
+            <svg lucideClock size="12" />{{ time(ticket.left) }} left
+          </span>
+          <cyr-avatar [initials]="ticket.agent" size="sm" />
+        </div>
+      </ng-template>
+      <ng-template cyrKanbanColumnActions let-column>
+        <cyr-button
+          variant="ghost"
+          size="icon"
+          buttonClass="size-7 text-muted-foreground"
+          ariaHaspopup="menu"
+          [ariaLabel]="'Sort ' + column.title"
+          (pressed)="openMenu($event, column.id)"
+        >
+          <svg lucideEllipsis size="16" />
+        </cyr-button>
+      </ng-template>
+    </cyr-kanban>
+
+    <cyr-menu #stateMenu popup ariaLabel="Sort the state" [items]="sortItems" />
+
+    <cyr-dialog width="30rem" header="New ticket" [(visible)]="creating">
+      <form class="grid gap-4" novalidate (submit)="addTicket($event)">
+        <cyr-input-text label="Subject" fluid [formField]="draft.subject" />
+        <cyr-input-text label="Customer" fluid [formField]="draft.customer" />
+        <cyr-textarea
+          label="What does the customer need?"
+          fluid
+          [rows]="3"
+          [formField]="draft.message"
+        />
+        <cyr-select-button
+          ariaLabel="Priority of the ticket"
+          [options]="levels"
+          [formField]="draft.priority"
+        />
+        <div class="flex justify-end gap-2">
+          <cyr-button text (click)="creating.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit">Add ticket</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-dialog
+      width="46rem"
+      [header]="selected() ? selected()!.id + ' ' + selected()!.subject : ''"
+      [(visible)]="detailsOpen"
+    >
+      @if (selected(); as ticket) {
+        <div class="grid gap-6 md:grid-cols-[1fr_13rem]">
+          <section aria-labelledby="conversation-title">
+            <h3 id="conversation-title" class="sr-only">Conversation</h3>
+            <ol class="grid max-h-80 gap-3 overflow-y-auto pe-1">
+              @for (message of ticket.messages; track message.id) {
+                <li class="flex gap-3" [class.flex-row-reverse]="message.from === 'agent'">
+                  <cyr-avatar [initials]="initialsOf(message.author)" size="sm" class="shrink-0" />
+                  <div
+                    class="max-w-[80%] rounded-lg px-3 py-2 text-sm"
+                    [class]="
+                      message.from === 'agent' ? 'bg-primary text-primary-foreground' : 'bg-muted'
+                    "
+                  >
+                    <p class="text-xs font-medium opacity-80">
+                      {{ message.author }} · {{ message.when }}
+                    </p>
+                    <p class="mt-1">{{ message.text }}</p>
+                  </div>
+                </li>
+              }
+            </ol>
+            <form class="mt-4 grid gap-2" novalidate (submit)="sendReply($event)">
+              <cyr-textarea label="Reply" fluid [rows]="3" [formField]="reply.text" />
+              <cyr-button class="justify-self-end" type="submit"
+                ><svg lucideSend size="16" /> Send reply</cyr-button
+              >
+            </form>
+          </section>
+          <aside class="grid content-start gap-4" aria-label="Ticket settings">
+            <cyr-select
+              label="State"
+              fluid
+              [options]="stateOptions()"
+              optionLabel="title"
+              optionValue="id"
+              [value]="stateOf(ticket.id)"
+              (valueChange)="moveTo($event)"
+            />
+            <cyr-select
+              label="Priority"
+              fluid
+              [options]="levels"
+              [value]="ticket.priority"
+              (valueChange)="setPriority($event)"
+            />
+            <cyr-select
+              label="Agent"
+              fluid
+              [options]="agents"
+              optionLabel="name"
+              optionValue="initials"
+              [value]="ticket.agent"
+              (valueChange)="patch({ agent: $event })"
+            />
+            <p class="text-sm text-muted-foreground">
+              Customer: <span class="font-medium text-foreground">{{ ticket.customer }}</span>
+            </p>
+          </aside>
+        </div>
+      }
+    </cyr-dialog>
+  `,
+})
+export class KanbanSupportBlock {
+  private readonly stateMenu = viewChild.required<CyrMenuComponent>('stateMenu');
+
+  readonly priorities = ['All', 'Urgent', 'High', 'Normal'];
+  readonly levels: Priority[] = ['Urgent', 'High', 'Normal'];
+  readonly agents = AGENTS;
+  readonly priority = signal('All');
+  readonly query = signal('');
+  readonly status = signal('');
+
+  /** The whole queue. The board shows a filtered copy of it. */
+  private readonly queue = signal<CyrKanbanColumn<Ticket>[]>([
+    {
+      id: 'new',
+      title: 'New',
+      items: [
+        {
+          id: 'T-4821',
+          subject: 'Charged twice for June',
+          customer: 'Marta Ruiz',
+          priority: 'Urgent',
+          left: 35,
+          agent: 'AO',
+          messages: [
+            ask(
+              'Marta Ruiz',
+              'My card shows two charges of $86 for June. Please refund one.',
+              '25 min ago',
+            ),
+          ],
+        },
+        {
+          id: 'T-4824',
+          subject: 'Cannot export reports',
+          customer: 'Bluepeak Labs',
+          priority: 'High',
+          left: 190,
+          agent: 'TK',
+          messages: [
+            ask(
+              'Bluepeak Labs',
+              'The export button spins and never downloads the file.',
+              '50 min ago',
+            ),
+          ],
+        },
+      ],
+    },
+    {
+      id: 'working',
+      title: 'Working on it',
+      items: [
+        {
+          id: 'T-4810',
+          subject: 'Login loops on mobile',
+          customer: 'Marlow Health',
+          priority: 'Urgent',
+          left: 50,
+          agent: 'LM',
+          messages: [
+            ask(
+              'Marlow Health',
+              'After signing in on the phone, the app sends us back to the sign in page.',
+              '2 h ago',
+            ),
+            {
+              id: id(),
+              from: 'agent',
+              author: 'Lucía Méndez',
+              text: 'Thanks. Which phone and browser do you use?',
+              when: '1 h ago',
+            },
+            ask('Marlow Health', 'An iPhone with the default browser.', '40 min ago'),
+          ],
+        },
+        {
+          id: 'T-4815',
+          subject: 'Invoice address is wrong',
+          customer: 'Pine & Oak',
+          priority: 'Normal',
+          left: 600,
+          agent: 'AO',
+          messages: [ask('Pine & Oak', 'Our new address is not on the June invoice.', 'Yesterday')],
+        },
+      ],
+    },
+    {
+      id: 'waiting',
+      title: 'Waiting on customer',
+      items: [
+        {
+          id: 'T-4799',
+          subject: 'Plan upgrade did not apply',
+          customer: 'Harbor Freight Co.',
+          priority: 'High',
+          left: 320,
+          agent: 'JB',
+          messages: [
+            ask('Harbor Freight Co.', 'We paid for 40 seats but still see 25.', 'Yesterday'),
+          ],
+        },
+      ],
+    },
+    {
+      id: 'solved',
+      title: 'Solved',
+      items: [
+        {
+          id: 'T-4788',
+          subject: 'Reset two-factor',
+          customer: 'Diego Sosa',
+          priority: 'Normal',
+          left: 1440,
+          agent: 'TK',
+          messages: [ask('Diego Sosa', 'I lost my phone and cannot sign in.', '2 days ago')],
+        },
+      ],
+    },
+  ]);
+
+  private matches(ticket: Ticket): boolean {
+    const query = this.query().trim().toLowerCase();
+    const priority = this.priority();
+    return (
+      (priority === 'All' || ticket.priority === priority) &&
+      (query === '' ||
+        `${ticket.id} ${ticket.subject} ${ticket.customer}`.toLowerCase().includes(query))
+    );
+  }
+
+  readonly visible = computed(() =>
+    this.queue().map((column) => ({
+      ...column,
+      items: column.items.filter((ticket) => this.matches(ticket)),
+    })),
+  );
+  readonly allCount = computed(() =>
+    this.queue().reduce((sum, column) => sum + column.items.length, 0),
+  );
+  readonly shownCount = computed(() =>
+    this.visible().reduce((sum, column) => sum + column.items.length, 0),
+  );
+  readonly stateOptions = computed(() => this.queue().map(({ id, title }) => ({ id, title })));
+
+  readonly label = (ticket: Ticket) => `${ticket.id} ${ticket.subject}`;
+  readonly key = (ticket: Ticket) => ticket.id;
+
+  /** A move on the filtered board, applied to the whole queue: the ticket goes before the one it was dropped above. */
+  move(event: CyrKanbanMoveEvent<Ticket>): void {
+    const shown = this.visible().find((column) => column.id === event.to.column)?.items ?? [];
+    const before = shown.filter((ticket) => ticket.id !== event.item.id)[event.to.index];
+    this.place(event.item.id, event.to.column, before?.id);
+  }
+
+  /** Puts a ticket in a state, before another ticket or at the end. */
+  private place(ticketId: string, state: string, beforeId?: string): void {
+    const ticket = this.find(ticketId);
+    if (!ticket) return;
+    this.queue.update((queue) =>
+      queue.map((column) => {
+        const items = column.items.filter((item) => item.id !== ticketId);
+        if (column.id === state) {
+          const index =
+            beforeId === undefined ? -1 : items.findIndex((item) => item.id === beforeId);
+          items.splice(index < 0 ? items.length : index, 0, ticket);
+        }
+        return { ...column, items };
+      }),
+    );
+    this.status.set(`${ticketId} moved to ${this.titleOf(state)}.`);
+  }
+
+  private titleOf(state: string | null): string {
+    return this.queue().find((column) => column.id === state)?.title ?? '';
+  }
+
+  // Sorting ---------------------------------------------------------------------
+
+  private readonly menuState = signal<string | null>(null);
+  readonly sortItems = [
+    { label: 'Least time left first', command: () => this.sortState((a, b) => a.left - b.left) },
+    {
+      label: 'Highest priority first',
+      command: () =>
+        this.sortState((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]),
+    },
+  ];
+
+  openMenu(event: Event, state: string): void {
+    this.menuState.set(state);
+    this.stateMenu().toggle(event);
+  }
+
+  private sortState(compare: (a: Ticket, b: Ticket) => number): void {
+    const state = this.menuState();
+    this.queue.update((queue) =>
+      queue.map((column) =>
+        column.id === state ? { ...column, items: [...column.items].sort(compare) } : column,
+      ),
+    );
+    this.status.set(`${this.titleOf(state)} sorted.`);
+  }
+
+  // New ticket ------------------------------------------------------------------
+
+  readonly creating = signal(false);
+  private readonly model = signal({
+    subject: '',
+    customer: '',
+    message: '',
+    priority: 'Normal' as Priority,
+  });
+  readonly draft = form(this.model, (path) => {
+    required(path.subject, { message: 'Enter the subject.' });
+    required(path.customer, { message: 'Enter the customer.' });
+    required(path.message, { message: 'Write what the customer needs.' });
+  });
+  private next = 4830;
+
+  startTicket(): void {
+    this.model.set({ subject: '', customer: '', message: '', priority: 'Normal' });
+    this.draft().reset();
+    this.creating.set(true);
+  }
+
+  addTicket(event: Event): void {
+    event.preventDefault();
+    void submit(this.draft, async () => {
+      const { subject, customer, message, priority } = this.model();
+      const ticket: Ticket = {
+        id: `T-${this.next++}`,
+        subject: subject.trim(),
+        customer: customer.trim(),
+        priority,
+        left: PRIORITY_TIME[priority],
+        agent: 'AO',
+        messages: [ask(customer.trim(), message.trim(), 'Just now')],
+      };
+      this.queue.update((queue) =>
+        queue.map((column) =>
+          column.id === 'new' ? { ...column, items: [ticket, ...column.items] } : column,
+        ),
+      );
+      this.creating.set(false);
+      this.status.set(`${ticket.id} added to New.`);
+      return undefined;
+    });
+  }
+
+  // Details ---------------------------------------------------------------------
+
+  private readonly openId = signal<string | null>(null);
+  readonly detailsOpen = signal(false);
+  readonly selected = computed(() => this.find(this.openId()));
+
+  private find(ticketId: string | null): Ticket | undefined {
+    return this.queue()
+      .flatMap((column) => column.items)
+      .find((ticket) => ticket.id === ticketId);
+  }
+
+  open(event: CyrKanbanOpenEvent<Ticket>): void {
+    this.openId.set(event.item.id);
+    this.replyModel.set({ text: '' });
+    this.reply().reset();
+    this.detailsOpen.set(true);
+  }
+
+  stateOf(ticketId: string): string {
+    return (
+      this.queue().find((column) => column.items.some((ticket) => ticket.id === ticketId))?.id ?? ''
+    );
+  }
+
+  patch(values: Partial<Ticket>): void {
+    const ticketId = this.openId();
+    this.queue.update((queue) =>
+      queue.map((column) => ({
+        ...column,
+        items: column.items.map((ticket) =>
+          ticket.id === ticketId ? { ...ticket, ...values } : ticket,
+        ),
+      })),
+    );
+  }
+
+  setPriority(priority: Priority): void {
+    this.patch({ priority });
+  }
+
+  moveTo(state: string): void {
+    const ticketId = this.openId();
+    if (ticketId && state && state !== this.stateOf(ticketId)) this.place(ticketId, state);
+  }
+
+  private readonly replyModel = signal({ text: '' });
+  readonly reply = form(this.replyModel, (path) =>
+    required(path.text, { message: 'Write the reply first.' }),
+  );
+
+  /** Sends the reply and waits on the customer, as the ticket is now on their side. */
+  sendReply(event: Event): void {
+    event.preventDefault();
+    void submit(this.reply, async () => {
+      const ticket = this.selected();
+      if (!ticket) return undefined;
+      const agent = AGENTS.find((item) => item.initials === ticket.agent)?.name ?? 'Support';
+      this.patch({
+        messages: [
+          ...ticket.messages,
+          {
+            id: id(),
+            from: 'agent',
+            author: agent,
+            text: this.replyModel().text.trim(),
+            when: 'Just now',
+          },
+        ],
+      });
+      if (this.stateOf(ticket.id) !== 'solved') this.place(ticket.id, 'waiting');
+      this.replyModel.set({ text: '' });
+      this.reply().reset();
+      this.status.set(`Reply sent to ${ticket.customer}.`);
+      return undefined;
+    });
+  }
+
+  // Display helpers ---------------------------------------------------------------
+
+  initialsOf(name: string): string {
+    return name
+      .split(/\s+/)
+      .map((word) => word[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+  }
+
+  severity(priority: Priority): 'danger' | 'warn' | 'secondary' {
+    return priority === 'Urgent' ? 'danger' : priority === 'High' ? 'warn' : 'secondary';
+  }
+
+  time(minutes: number): string {
+    return minutes < 60
+      ? `${minutes} min`
+      : minutes < 1440
+        ? `${Math.round(minutes / 60)} h`
+        : `${Math.round(minutes / 1440)} d`;
+  }
+}
+```
+
+---
+
+# Recruiting Kanban
+
+A hiring pipeline with the role, interview score and source of each candidate, from applied to hired.
+
+Block of Application / Kanban. Selector: `<app-kanban-recruiting-block>`. Page: /blocks/kanban#recruiting.
+
+## Install
+
+```bash
+npx @cyrvane/ui add kanban-recruiting
+```
+
+The CLI copies the block to src/app/blocks/kanban-recruiting (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, badge, button, dialog, input-text, kanban, menu, rating, select, textarea.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### kanban-recruiting.block.ts
+
+```ts
+import { Component, computed, signal, viewChild } from '@angular/core';
+import { FormField, email, form, required, submit } from '@angular/forms/signals';
+import {
+  LucideArrowRight,
+  LucideEllipsis,
+  LucideMail,
+  LucidePlus,
+  LucideStar,
+  LucideUserX,
+} from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrDialogComponent,
+  CyrInputTextComponent,
+  CyrKanbanColumnActionsDirective,
+  CyrKanbanComponent,
+  CyrKanbanItemDirective,
+  CyrMenuComponent,
+  CyrRatingComponent,
+  CyrSelectComponent,
+  CyrTextareaComponent,
+  type CyrKanbanColumn,
+  type CyrKanbanMoveEvent,
+  type CyrKanbanOpenEvent,
+} from '@ui';
+
+type Source = 'Referral' | 'Applied' | 'Sourced';
+
+interface Scorecard {
+  interviewer: string;
+  topic: string;
+  score: number;
+}
+
+interface Candidate {
+  id: number;
+  name: string;
+  initials: string;
+  email: string;
+  role: string;
+  source: Source;
+  since: string;
+  scorecards: readonly Scorecard[];
+  notes: string;
+}
+
+const STAGES = ['applied', 'screen', 'interview', 'offer', 'hired'];
+const REASONS = [
+  'Not enough experience',
+  'Took another offer',
+  'Salary does not match',
+  'Did not show up',
+];
+
+let nextId = 1;
+
+function person(
+  name: string,
+  email: string,
+  role: string,
+  source: Source,
+  since: string,
+  scorecards: Scorecard[] = [],
+): Candidate {
+  const initials = name
+    .split(/\s+/)
+    .map((word) => word[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  return { id: nextId++, name, initials, email, role, source, since, scorecards, notes: '' };
+}
+
+/**
+ * A hiring pipeline: candidates with their score and source, new candidates that need a name, an email and their
+ * current role, stages that sort by score, and the profile, interview scorecards and notes of each candidate in a
+ * dialog, where they move to the next stage or are turned down with a reason.
+ */
+@Component({
+  selector: 'app-kanban-recruiting-block',
+  imports: [
+    FormField,
+    LucideArrowRight,
+    LucideEllipsis,
+    LucideMail,
+    LucidePlus,
+    LucideStar,
+    LucideUserX,
+    CyrAvatarComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrDialogComponent,
+    CyrInputTextComponent,
+    CyrKanbanColumnActionsDirective,
+    CyrKanbanComponent,
+    CyrKanbanItemDirective,
+    CyrMenuComponent,
+    CyrRatingComponent,
+    CyrSelectComponent,
+    CyrTextareaComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-semibold">Product designer</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Remote, full time. {{ inProcess() }} candidates in the process,
+          {{ rejected().length }} turned down.
+        </p>
+      </div>
+      <cyr-button (click)="startCandidate()"><svg lucidePlus size="16" /> Add candidate</cyr-button>
+    </div>
+    <p class="sr-only" aria-live="polite">{{ status() }}</p>
+
+    <cyr-kanban
+      class="mt-6"
+      ariaLabel="Hiring pipeline"
+      [(columns)]="columns"
+      [itemLabel]="label"
+      [trackBy]="key"
+      (moved)="moved($event)"
+      (itemOpen)="open($event)"
+    >
+      <ng-template cyrKanbanItem let-person>
+        <div class="flex items-center gap-3">
+          <cyr-avatar [initials]="person.initials" class="shrink-0" />
+          <div class="min-w-0">
+            <p class="truncate text-sm font-medium">{{ person.name }}</p>
+            <p class="truncate text-xs text-muted-foreground">{{ person.role }}</p>
+          </div>
+        </div>
+        <div class="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+          @if (average(person); as score) {
+            <span class="flex items-center gap-1 font-medium text-foreground tabular-nums">
+              <svg lucideStar size="14" class="fill-current text-amber-500" />{{ score.toFixed(1) }}
+              <span class="sr-only">out of 5</span>
+            </span>
+          } @else {
+            <span>Not scored</span>
+          }
+          <cyr-badge [value]="person.source" severity="secondary" size="sm" />
+          <span class="ms-auto">{{ person.since }}</span>
+        </div>
+      </ng-template>
+      <ng-template cyrKanbanColumnActions let-column>
+        <cyr-button
+          variant="ghost"
+          size="icon"
+          buttonClass="size-7 text-muted-foreground"
+          ariaHaspopup="menu"
+          [ariaLabel]="'Sort ' + column.title"
+          (pressed)="openMenu($event, column.id)"
+        >
+          <svg lucideEllipsis size="16" />
+        </cyr-button>
+      </ng-template>
+    </cyr-kanban>
+
+    <cyr-menu #stageMenu popup ariaLabel="Sort the stage" [items]="sortItems" />
+
+    <cyr-dialog width="30rem" header="Add candidate" [(visible)]="creating">
+      <form class="grid gap-4" novalidate (submit)="addCandidate($event)">
+        <cyr-input-text label="Full name" fluid [formField]="draft.name" />
+        <cyr-input-text label="Email" type="email" fluid [formField]="draft.email" />
+        <cyr-input-text
+          label="Current role"
+          fluid
+          placeholder="For example, designer at a travel app"
+          [formField]="draft.role"
+        />
+        <cyr-select label="Source" fluid [options]="sources" [formField]="draft.source" />
+        <div class="flex justify-end gap-2">
+          <cyr-button text (click)="creating.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit">Add to Applied</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-dialog width="40rem" [header]="selected()?.name ?? ''" [(visible)]="detailsOpen">
+      @if (selected(); as candidate) {
+        <div class="flex flex-wrap items-center gap-4">
+          <cyr-avatar [initials]="candidate.initials" size="lg" />
+          <div class="min-w-0 flex-1">
+            <p class="text-sm">{{ candidate.role }}</p>
+            <p class="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
+              <svg lucideMail size="14" />{{ candidate.email }}
+            </p>
+          </div>
+          <div class="text-end text-sm">
+            <p class="font-medium">{{ stageOf(candidate.id) }}</p>
+            <p class="text-xs text-muted-foreground">
+              {{ candidate.source }}, {{ candidate.since }}
+            </p>
+          </div>
+        </div>
+
+        @if (rejecting()) {
+          <form
+            class="mt-6 grid gap-4 rounded-lg border border-border p-4"
+            novalidate
+            (submit)="reject($event)"
+          >
+            <cyr-select
+              label="Why is the candidate turned down?"
+              fluid
+              [options]="reasons"
+              [formField]="rejection.reason"
+            />
+            <div class="flex justify-end gap-2">
+              <cyr-button text (click)="rejecting.set(false)">Cancel</cyr-button>
+              <cyr-button type="submit" severity="danger">Turn down</cyr-button>
+            </div>
+          </form>
+        } @else {
+          <section class="mt-6" aria-labelledby="scorecards-title">
+            <h3 id="scorecards-title" class="text-sm font-medium">Scorecards</h3>
+            <ul class="mt-2 grid gap-2">
+              @for (card of candidate.scorecards; track card.interviewer + card.topic) {
+                <li
+                  class="flex flex-wrap items-center gap-3 rounded-md border border-border px-3 py-2 text-sm"
+                >
+                  <cyr-avatar [initials]="card.interviewer" size="sm" />
+                  <span class="flex-1">{{ card.topic }}</span>
+                  <cyr-rating readonly [value]="card.score" [ariaLabel]="card.topic + ' score'" />
+                </li>
+              } @empty {
+                <li
+                  class="rounded-md border border-dashed border-border px-3 py-4 text-center text-sm text-muted-foreground"
+                >
+                  No interviews yet.
+                </li>
+              }
+            </ul>
+          </section>
+          <cyr-textarea
+            class="mt-5"
+            label="Notes"
+            fluid
+            [rows]="3"
+            placeholder="What stood out?"
+            [value]="candidate.notes"
+            (valueChange)="patch({ notes: $event })"
+          />
+          <div class="mt-6 flex flex-wrap justify-end gap-2">
+            <cyr-button severity="danger" outlined (click)="rejecting.set(true)"
+              ><svg lucideUserX size="16" /> Turn down</cyr-button
+            >
+            @if (nextStage(candidate.id); as next) {
+              <cyr-button (click)="advance()"
+                >Move to {{ next }} <svg lucideArrowRight size="16"
+              /></cyr-button>
+            }
+          </div>
+        }
+      }
+    </cyr-dialog>
+  `,
+})
+export class KanbanRecruitingBlock {
+  private readonly stageMenu = viewChild.required<CyrMenuComponent>('stageMenu');
+
+  readonly sources: Source[] = ['Applied', 'Referral', 'Sourced'];
+  readonly reasons = REASONS;
+
+  readonly columns = signal<CyrKanbanColumn<Candidate>[]>([
+    {
+      id: 'applied',
+      title: 'Applied',
+      items: [
+        person(
+          'Sofía Herrera',
+          'sofia.herrera@example.com',
+          'Designer at a travel app',
+          'Applied',
+          '2 d',
+        ),
+        person('Kenji Mori', 'kenji.mori@example.com', 'Freelance designer', 'Sourced', '4 d'),
+        person('Amara Diallo', 'amara.diallo@example.com', 'Design student', 'Applied', '5 d'),
+      ],
+    },
+    {
+      id: 'screen',
+      title: 'Phone screen',
+      items: [
+        person(
+          'Lena Fischer',
+          'lena.fischer@example.com',
+          'Senior designer, fintech',
+          'Referral',
+          '1 d',
+          [{ interviewer: 'AO', topic: 'Screening call', score: 4 }],
+        ),
+        person('Mateo Rossi', 'mateo.rossi@example.com', 'UX designer, retail', 'Applied', '3 d', [
+          { interviewer: 'LM', topic: 'Screening call', score: 4 },
+        ]),
+      ],
+    },
+    {
+      id: 'interview',
+      title: 'Interviews',
+      items: [
+        person(
+          'Nadia Haddad',
+          'nadia.haddad@example.com',
+          'Lead designer, health',
+          'Referral',
+          '6 h',
+          [
+            { interviewer: 'AO', topic: 'Portfolio review', score: 5 },
+            { interviewer: 'TK', topic: 'Design exercise', score: 4 },
+          ],
+        ),
+        person(
+          'Owen Clarke',
+          'owen.clarke@example.com',
+          'Product designer, SaaS',
+          'Sourced',
+          '2 d',
+          [{ interviewer: 'LM', topic: 'Portfolio review', score: 4 }],
+        ),
+      ],
+    },
+    {
+      id: 'offer',
+      title: 'Offer',
+      items: [
+        person(
+          'Iris Novak',
+          'iris.novak@example.com',
+          'Product designer, media',
+          'Referral',
+          '1 d',
+          [
+            { interviewer: 'AO', topic: 'Portfolio review', score: 5 },
+            { interviewer: 'TK', topic: 'Design exercise', score: 5 },
+            { interviewer: 'PN', topic: 'Team fit', score: 4 },
+          ],
+        ),
+      ],
+    },
+    { id: 'hired', title: 'Hired', items: [] },
+  ]);
+  readonly rejected = signal<readonly { candidate: Candidate; reason: string }[]>([]);
+  readonly status = signal('');
+  readonly inProcess = computed(() =>
+    this.columns()
+      .filter((column) => column.id !== 'hired')
+      .reduce((sum, column) => sum + column.items.length, 0),
+  );
+
+  readonly label = (candidate: Candidate) => candidate.name;
+  readonly key = (candidate: Candidate) => candidate.id;
+
+  average(candidate: Candidate): number | null {
+    if (candidate.scorecards.length === 0) return null;
+    return (
+      candidate.scorecards.reduce((sum, card) => sum + card.score, 0) / candidate.scorecards.length
+    );
+  }
+
+  private titleOf(stage: string | null): string {
+    return this.columns().find((column) => column.id === stage)?.title ?? '';
+  }
+
+  moved(event: CyrKanbanMoveEvent<Candidate>): void {
+    if (event.from.column !== event.to.column)
+      this.status.set(`${event.item.name} moved to ${this.titleOf(event.to.column)}.`);
+  }
+
+  // Sorting ---------------------------------------------------------------------
+
+  private readonly menuStage = signal<string | null>(null);
+  readonly sortItems = [
+    {
+      label: 'Highest score first',
+      command: () => this.sortStage((a, b) => (this.average(b) ?? 0) - (this.average(a) ?? 0)),
+    },
+    { label: 'Name', command: () => this.sortStage((a, b) => a.name.localeCompare(b.name)) },
+  ];
+
+  openMenu(event: Event, stage: string): void {
+    this.menuStage.set(stage);
+    this.stageMenu().toggle(event);
+  }
+
+  private sortStage(compare: (a: Candidate, b: Candidate) => number): void {
+    const stage = this.menuStage();
+    this.columns.update((columns) =>
+      columns.map((column) =>
+        column.id === stage ? { ...column, items: [...column.items].sort(compare) } : column,
+      ),
+    );
+    this.status.set(`${this.titleOf(stage)} sorted.`);
+  }
+
+  // New candidate -----------------------------------------------------------------
+
+  readonly creating = signal(false);
+  private readonly model = signal({ name: '', email: '', role: '', source: 'Applied' as Source });
+  readonly draft = form(this.model, (path) => {
+    required(path.name, { message: 'Enter the full name.' });
+    required(path.email, { message: 'Enter the email.' });
+    email(path.email, { message: 'Enter a valid email.' });
+    required(path.role, { message: 'Enter the current role.' });
+  });
+
+  startCandidate(): void {
+    this.model.set({ name: '', email: '', role: '', source: 'Applied' });
+    this.draft().reset();
+    this.creating.set(true);
+  }
+
+  addCandidate(event: Event): void {
+    event.preventDefault();
+    void submit(this.draft, async () => {
+      const { name, email: address, role, source } = this.model();
+      const candidate = person(name.trim(), address.trim(), role.trim(), source, 'Just now');
+      this.columns.update((columns) =>
+        columns.map((column) =>
+          column.id === 'applied' ? { ...column, items: [candidate, ...column.items] } : column,
+        ),
+      );
+      this.creating.set(false);
+      this.status.set(`${candidate.name} added to Applied.`);
+      return undefined;
+    });
+  }
+
+  // Details ---------------------------------------------------------------------
+
+  private readonly openId = signal<number | null>(null);
+  readonly detailsOpen = signal(false);
+  readonly rejecting = signal(false);
+  readonly selected = computed(() =>
+    this.columns()
+      .flatMap((column) => column.items)
+      .find((candidate) => candidate.id === this.openId()),
+  );
+
+  open(event: CyrKanbanOpenEvent<Candidate>): void {
+    this.openId.set(event.item.id);
+    this.rejecting.set(false);
+    this.rejectionModel.set({ reason: '' });
+    this.rejection().reset();
+    this.detailsOpen.set(true);
+  }
+
+  private stageIdOf(candidateId: number): string {
+    return (
+      this.columns().find((column) =>
+        column.items.some((candidate) => candidate.id === candidateId),
+      )?.id ?? ''
+    );
+  }
+
+  stageOf(candidateId: number): string {
+    return this.titleOf(this.stageIdOf(candidateId));
+  }
+
+  nextStage(candidateId: number): string | null {
+    const next = STAGES[STAGES.indexOf(this.stageIdOf(candidateId)) + 1];
+    return next ? this.titleOf(next) : null;
+  }
+
+  patch(values: Partial<Candidate>): void {
+    const candidateId = this.openId();
+    this.columns.update((columns) =>
+      columns.map((column) => ({
+        ...column,
+        items: column.items.map((candidate) =>
+          candidate.id === candidateId ? { ...candidate, ...values } : candidate,
+        ),
+      })),
+    );
+  }
+
+  advance(): void {
+    const candidate = this.selected();
+    if (!candidate) return;
+    const from = this.stageIdOf(candidate.id);
+    const to = STAGES[STAGES.indexOf(from) + 1];
+    this.columns.update((columns) =>
+      columns.map((column) =>
+        column.id === from
+          ? { ...column, items: column.items.filter((item) => item.id !== candidate.id) }
+          : column.id === to
+            ? { ...column, items: [...column.items, candidate] }
+            : column,
+      ),
+    );
+    this.status.set(`${candidate.name} moved to ${this.titleOf(to)}.`);
+  }
+
+  private readonly rejectionModel = signal({ reason: '' });
+  readonly rejection = form(this.rejectionModel, (path) =>
+    required(path.reason, { message: 'Choose a reason.' }),
+  );
+
+  reject(event: Event): void {
+    event.preventDefault();
+    void submit(this.rejection, async () => {
+      const candidate = this.selected();
+      if (!candidate) return undefined;
+      this.columns.update((columns) =>
+        columns.map((column) => ({
+          ...column,
+          items: column.items.filter((item) => item.id !== candidate.id),
+        })),
+      );
+      this.rejected.update((list) => [
+        { candidate, reason: this.rejectionModel().reason },
+        ...list,
+      ]);
+      this.detailsOpen.set(false);
+      this.status.set(`${candidate.name} turned down.`);
+      return undefined;
+    });
   }
 }
 ```

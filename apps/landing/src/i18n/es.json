@@ -9884,6 +9884,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "kanban": {
+        "name": "Kanban",
+        "description": "Tableros cuyas tarjetas pasan de una columna a otra arrastrándolas o con el teclado, construidos con el componente Kanban."
+      },
       "app-shell": {
         "name": "Estructura de aplicación",
         "description": "El marco de una aplicación: navegación, encabezado y el área del contenido. Cada una funciona en pantallas angostas y con el teclado."
@@ -9898,6 +9902,10 @@
       }
     },
     "pages": {
+      "kanban": {
+        "name": "Kanban",
+        "description": "Kanban muestra el trabajo como tarjetas en columnas que se mueven arrastrándolas o con el teclado. Elija un tablero de tareas, un flujo de trabajo con límites y etapas que se contraen, un embudo de ventas, una cola de soporte con filtros o un proceso de selección."
+      },
       "app-shell": {
         "name": "Estructura de aplicación",
         "description": "Estructura de aplicación organiza la navegación, el encabezado y el contenido de una aplicación. Elija una barra lateral que se contrae a íconos, una flotante o una integrada, un riel con un segundo panel, un encabezado de lado a lado, o pestañas sin barra lateral."
@@ -9908,6 +9916,31 @@
       }
     },
     "items": {
+      "kanban-tasks": {
+        "name": "Kanban de tareas",
+        "description": "Un tablero de tareas con etiquetas, subtareas, fechas de entrega y las personas de cada tarjeta, y un botón para agregar una tarjeta a cualquier columna.",
+        "variant": "Tareas"
+      },
+      "kanban-workflow": {
+        "name": "Kanban de flujo de trabajo",
+        "description": "Un flujo de entrega con un límite de tarjetas por etapa, un aviso cuando una etapa lo supera y etapas que se contraen a un riel.",
+        "variant": "Flujo de trabajo"
+      },
+      "kanban-sales": {
+        "name": "Kanban de ventas",
+        "description": "Un embudo de ventas con el valor y la probabilidad de cada trato, el total de cada etapa y el valor ponderado del trimestre.",
+        "variant": "Ventas"
+      },
+      "kanban-support": {
+        "name": "Kanban de soporte",
+        "description": "Una cola de soporte con búsqueda y un filtro de prioridad, y el tiempo que queda para responder cada ticket. Los movimientos se aplican a toda la cola.",
+        "variant": "Soporte"
+      },
+      "kanban-recruiting": {
+        "name": "Kanban de selección",
+        "description": "Un proceso de selección con el puesto, el puntaje de las entrevistas y el origen de cada candidato, desde la postulación hasta la contratación.",
+        "variant": "Selección"
+      },
       "app-shell": {
         "name": "Estructura de aplicación",
         "description": "Una barra lateral que se contrae a íconos, con selector de espacio de trabajo, un submenú y el menú de la cuenta, junto a una barra superior con migas de pan.",

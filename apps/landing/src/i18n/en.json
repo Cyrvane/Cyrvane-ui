@@ -9884,6 +9884,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "kanban": {
+        "name": "Kanban",
+        "description": "Boards whose cards move between columns by dragging or with the keyboard, built on the Kanban component."
+      },
       "app-shell": {
         "name": "App Shell",
         "description": "The frame of an application: navigation, header and the area for the content. Each one works on narrow screens and with the keyboard."
@@ -9898,6 +9902,10 @@
       }
     },
     "pages": {
+      "kanban": {
+        "name": "Kanban",
+        "description": "Kanban shows work as cards in columns that move by dragging or with the keyboard. Choose a task board, a workflow with limits and collapsible stages, a sales pipeline, a support queue with filters, or a hiring pipeline."
+      },
       "app-shell": {
         "name": "App Shell",
         "description": "App Shell lays out the navigation, the header and the content of an application. Choose a sidebar that collapses to icons, a floating or inset one, a rail with a second panel, a header across the top, or tabs without a sidebar."
@@ -9908,6 +9916,31 @@
       }
     },
     "items": {
+      "kanban-tasks": {
+        "name": "Task Kanban",
+        "description": "A task board with tags, subtasks, due dates and the people on each card, and a button to add a card to any column.",
+        "variant": "Tasks"
+      },
+      "kanban-workflow": {
+        "name": "Workflow Kanban",
+        "description": "A delivery workflow with a limit of cards per stage, a warning when a stage is over it, and stages that collapse to a rail.",
+        "variant": "Workflow"
+      },
+      "kanban-sales": {
+        "name": "Sales Kanban",
+        "description": "A sales pipeline with the value and chance of each deal, the total of each stage and the weighted value of the quarter.",
+        "variant": "Sales"
+      },
+      "kanban-support": {
+        "name": "Support Kanban",
+        "description": "A support queue with search and a priority filter, and the time left to answer each ticket. Moves apply to the whole queue.",
+        "variant": "Support"
+      },
+      "kanban-recruiting": {
+        "name": "Recruiting Kanban",
+        "description": "A hiring pipeline with the role, interview score and source of each candidate, from applied to hired.",
+        "variant": "Recruiting"
+      },
       "app-shell": {
         "name": "App Shell",
         "description": "A sidebar that collapses to icons, with a workspace switcher, a submenu and an account menu, next to a top bar with breadcrumbs.",

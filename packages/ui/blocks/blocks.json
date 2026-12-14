@@ -9,6 +9,10 @@
           "blocks": [{ "page": "app-shell", "variants": [{ "id": "sidebar", "block": "app-shell" }, { "id": "floating", "block": "app-shell-floating" }, { "id": "inset", "block": "app-shell-inset" }, { "id": "dual", "block": "app-shell-dual" }, { "id": "header", "block": "app-shell-header" }, { "id": "topbar", "block": "app-shell-topbar" }] }]
         },
         {
+          "id": "kanban",
+          "blocks": [{ "page": "kanban", "variants": [{ "id": "tasks", "block": "kanban-tasks" }, { "id": "workflow", "block": "kanban-workflow" }, { "id": "sales", "block": "kanban-sales" }, { "id": "support", "block": "kanban-support" }, { "id": "recruiting", "block": "kanban-recruiting" }] }]
+        },
+        {
           "id": "auth",
           "blocks": [{ "page": "sign-in", "variants": [{ "id": "centered", "block": "sign-in" }, { "id": "split", "block": "sign-in-split" }] }, "sso-sign-in", "choose-account", "sign-up", "forgot-password", "reset-password", "two-factor", "two-factor-setup", "passkey-setup", "session-lock", "magic-link", "verify-email", "accept-invite", "workspace-picker", "onboarding"]
         },

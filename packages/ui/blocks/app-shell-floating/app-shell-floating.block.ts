@@ -79,8 +79,7 @@ const PAGES: readonly MenuItem[] = [
     CyrSidebarTriggerComponent,
   ],
   host: {
-    class:
-      'block h-[44rem] overflow-hidden bg-muted/40 text-foreground',
+    class: 'block h-[44rem] overflow-hidden bg-muted/40 text-foreground',
   },
   template: `
     <cyr-sidebar-layout class="h-full">
@@ -97,11 +96,12 @@ const PAGES: readonly MenuItem[] = [
               >Northwind</span
             >
           </div>
-          <button
-            type="button"
-            class="flex h-8 w-full items-center gap-2 overflow-hidden whitespace-nowrap rounded-md border border-sidebar-border bg-background px-[calc(0.5rem-1px)] text-sm text-muted-foreground hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring"
-            aria-keyshortcuts="Control+K Meta+K"
-            (click)="searching.set(true)"
+          <cyr-button
+            variant="outline"
+            size="sm"
+            fluid
+            buttonClass="h-8 justify-start gap-2 overflow-hidden whitespace-nowrap border-sidebar-border bg-background px-[calc(0.5rem-1px)] font-normal text-muted-foreground hover:bg-sidebar-accent"
+            (pressed)="searching.set(true)"
           >
             <svg lucideSearch size="16" class="shrink-0" />
             <span
@@ -113,7 +113,7 @@ const PAGES: readonly MenuItem[] = [
               class="rounded border border-border px-1 font-sans text-xs group-data-[collapsed]/sidebar:opacity-0"
               >Ctrl K</kbd
             >
-          </button>
+          </cyr-button>
         </cyr-sidebar-header>
 
         <cyr-sidebar-content>

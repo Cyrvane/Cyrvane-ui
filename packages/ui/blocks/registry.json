@@ -10,6 +10,7 @@
       "dependencies": [
         "avatar",
         "breadcrumb",
+        "button",
         "menu",
         "sidebar"
       ],
@@ -70,6 +71,7 @@
       "selector": "app-app-shell-dual-block",
       "dependencies": [
         "avatar",
+        "button",
         "sidebar",
         "tooltip"
       ],
@@ -89,6 +91,8 @@
       "selector": "app-app-shell-header-block",
       "dependencies": [
         "avatar",
+        "button",
+        "input-text",
         "menu",
         "sidebar"
       ],
@@ -117,6 +121,136 @@
       ],
       "files": [
         "app-shell-topbar.block.ts"
+      ]
+    },
+    "kanban-tasks": {
+      "description": "A task board with tags, subtasks, due dates and the people on each card, and a button to add a card to any column.",
+      "group": "application",
+      "category": "kanban",
+      "page": "kanban",
+      "variant": "tasks",
+      "selector": "app-kanban-tasks-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "checkbox",
+        "datepicker",
+        "dialog",
+        "input-text",
+        "kanban",
+        "menu",
+        "progress-bar",
+        "select",
+        "textarea"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "kanban-tasks.block.ts"
+      ]
+    },
+    "kanban-workflow": {
+      "description": "A delivery workflow with a limit of cards per stage, a warning when a stage is over it, and stages that collapse to a rail.",
+      "group": "application",
+      "category": "kanban",
+      "page": "kanban",
+      "variant": "workflow",
+      "selector": "app-kanban-workflow-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "dialog",
+        "input-number",
+        "input-text",
+        "kanban",
+        "menu",
+        "message"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "kanban-workflow.block.ts"
+      ]
+    },
+    "kanban-sales": {
+      "description": "A sales pipeline with the value and chance of each deal, the total of each stage and the weighted value of the quarter.",
+      "group": "application",
+      "category": "kanban",
+      "page": "kanban",
+      "variant": "sales",
+      "selector": "app-kanban-sales-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "datepicker",
+        "dialog",
+        "input-number",
+        "input-text",
+        "kanban",
+        "menu",
+        "select",
+        "slider",
+        "textarea"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "kanban-sales.block.ts"
+      ]
+    },
+    "kanban-support": {
+      "description": "A support queue with search and a priority filter, and the time left to answer each ticket. Moves apply to the whole queue.",
+      "group": "application",
+      "category": "kanban",
+      "page": "kanban",
+      "variant": "support",
+      "selector": "app-kanban-support-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "dialog",
+        "input-text",
+        "kanban",
+        "menu",
+        "select",
+        "select-button",
+        "textarea"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "kanban-support.block.ts"
+      ]
+    },
+    "kanban-recruiting": {
+      "description": "A hiring pipeline with the role, interview score and source of each candidate, from applied to hired.",
+      "group": "application",
+      "category": "kanban",
+      "page": "kanban",
+      "variant": "recruiting",
+      "selector": "app-kanban-recruiting-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "dialog",
+        "input-text",
+        "kanban",
+        "menu",
+        "rating",
+        "select",
+        "textarea"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "kanban-recruiting.block.ts"
       ]
     },
     "sign-in": {

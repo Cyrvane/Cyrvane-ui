@@ -62,8 +62,7 @@ type Status = 'Paid' | 'Pending' | 'Refunded';
     CyrSidebarTriggerComponent,
   ],
   host: {
-    class:
-      'block h-[44rem] overflow-hidden bg-sidebar text-foreground',
+    class: 'block h-[44rem] overflow-hidden bg-sidebar text-foreground',
   },
   template: `
     <cyr-sidebar-layout class="h-full">
@@ -114,9 +113,7 @@ type Status = 'Paid' | 'Pending' | 'Refunded';
       </cyr-sidebar>
 
       <div class="flex min-w-0 flex-1 flex-col p-2 md:ps-0">
-        <div
-          class="flex min-h-0 flex-1 flex-col overflow-hidden bg-background shadow-sm"
-        >
+        <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-background shadow-sm">
           <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-4">
             <cyr-sidebar-trigger />
             <span class="mx-1 h-4 w-px bg-border" aria-hidden="true"></span>
