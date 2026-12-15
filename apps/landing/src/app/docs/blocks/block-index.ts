@@ -54,6 +54,17 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
         ]
       }
     ]
+  },
+  {
+    "id": "data-grid",
+    "categories": [
+      {
+        "id": "data-table",
+        "blocks": [
+          "data-table"
+        ]
+      }
+    ]
   }
 ];
 
@@ -81,6 +92,7 @@ export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
   'system-architecture': {"slug":"system-architecture","variants":[{"id":"system-architecture","block":"system-architecture"}]},
   'kanban': {"slug":"kanban","variants":[{"id":"tasks","block":"kanban-tasks"},{"id":"workflow","block":"kanban-workflow"},{"id":"sales","block":"kanban-sales"},{"id":"support","block":"kanban-support"},{"id":"recruiting","block":"kanban-recruiting"}]},
   'rich-text-editor': {"slug":"rich-text-editor","variants":[{"id":"document","block":"rich-text-document"},{"id":"wiki","block":"rich-text-wiki"},{"id":"contract","block":"rich-text-contract"},{"id":"comments","block":"rich-text-comments"},{"id":"assistant","block":"rich-text-assistant"}]},
+  'data-table': {"slug":"data-table","variants":[{"id":"orders","block":"data-table-orders"},{"id":"inventory","block":"data-table-inventory"},{"id":"users","block":"data-table-users"},{"id":"transactions","block":"data-table-transactions"}]},
 };
 
 export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
@@ -120,6 +132,10 @@ export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
   'rich-text-contract': {"slug":"rich-text-contract","page":"rich-text-editor","variant":"contract","group":"application","category":"rich-text-editor","selector":"app-rich-text-contract-block","dependencies":["avatar","badge","button","confirm-dialog","dialog","drawer","input-text","menu","select-button","text-editor","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["rich-text-contract.block.ts"]},
   'rich-text-comments': {"slug":"rich-text-comments","page":"rich-text-editor","variant":"comments","group":"application","category":"rich-text-editor","selector":"app-rich-text-comments-block","dependencies":["avatar","button","input-text","select-button","text-editor","textarea","toast","toggle-switch","tooltip"],"packages":["@lucide/angular@^1.73.0"],"files":["rich-text-comments.block.ts"]},
   'rich-text-assistant': {"slug":"rich-text-assistant","page":"rich-text-editor","variant":"assistant","group":"application","category":"rich-text-editor","selector":"app-rich-text-assistant-block","dependencies":["button","input-text","text-editor"],"packages":["@lucide/angular@^1.73.0"],"files":["rich-text-assistant.block.ts"]},
+  'data-table-orders': {"slug":"data-table-orders","page":"data-table","variant":"orders","group":"data-grid","category":"data-table","selector":"app-data-table-orders-block","dependencies":["badge","button","confirm-dialog","datepicker","drawer","input-text","multi-select","select-button","table","timeline","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["data-table-orders.block.ts"]},
+  'data-table-inventory': {"slug":"data-table-inventory","page":"data-table","variant":"inventory","group":"data-grid","category":"data-table","selector":"app-data-table-inventory-block","dependencies":["badge","button","dialog","input-number","input-text","message","select","select-button","stat-card","table","textarea","toast","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["data-table-inventory.block.ts"]},
+  'data-table-users': {"slug":"data-table-users","page":"data-table","variant":"users","group":"data-grid","category":"data-table","selector":"app-data-table-users-block","dependencies":["avatar","badge","button","confirm-dialog","dialog","input-tags","input-text","menu","progress-bar","select","select-button","table","textarea","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["data-table-users.block.ts"]},
+  'data-table-transactions': {"slug":"data-table-transactions","page":"data-table","variant":"transactions","group":"data-grid","category":"data-table","selector":"app-data-table-transactions-block","dependencies":["badge","button","datepicker","dialog","input-number","input-text","multi-select","select","select-button","stat-card","table","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["data-table-transactions.block.ts"]},
 };
 
 /** The component of each block, in a chunk of its own. */
@@ -160,6 +176,10 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
   'rich-text-contract': () => import('@cyrvane/blocks/rich-text-contract/rich-text-contract.block').then((m) => m.RichTextContractBlock),
   'rich-text-comments': () => import('@cyrvane/blocks/rich-text-comments/rich-text-comments.block').then((m) => m.RichTextCommentsBlock),
   'rich-text-assistant': () => import('@cyrvane/blocks/rich-text-assistant/rich-text-assistant.block').then((m) => m.RichTextAssistantBlock),
+  'data-table-orders': () => import('@cyrvane/blocks/data-table-orders/data-table-orders.block').then((m) => m.DataTableOrdersBlock),
+  'data-table-inventory': () => import('@cyrvane/blocks/data-table-inventory/data-table-inventory.block').then((m) => m.DataTableInventoryBlock),
+  'data-table-users': () => import('@cyrvane/blocks/data-table-users/data-table-users.block').then((m) => m.DataTableUsersBlock),
+  'data-table-transactions': () => import('@cyrvane/blocks/data-table-transactions/data-table-transactions.block').then((m) => m.DataTableTransactionsBlock),
 };
 
 /** The text of the files of each block, loaded when its code is shown. */
@@ -200,4 +220,8 @@ export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
   'rich-text-contract': () => import('./sources/rich-text-contract').then((m) => m.SOURCES),
   'rich-text-comments': () => import('./sources/rich-text-comments').then((m) => m.SOURCES),
   'rich-text-assistant': () => import('./sources/rich-text-assistant').then((m) => m.SOURCES),
+  'data-table-orders': () => import('./sources/data-table-orders').then((m) => m.SOURCES),
+  'data-table-inventory': () => import('./sources/data-table-inventory').then((m) => m.SOURCES),
+  'data-table-users': () => import('./sources/data-table-users').then((m) => m.SOURCES),
+  'data-table-transactions': () => import('./sources/data-table-transactions').then((m) => m.SOURCES),
 };

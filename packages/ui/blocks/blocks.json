@@ -26,7 +26,15 @@
         }
       ]
     },
-    { "id": "data-grid", "categories": [] },
+    {
+      "id": "data-grid",
+      "categories": [
+        {
+          "id": "data-table",
+          "blocks": [{ "page": "data-table", "variants": [{ "id": "orders", "block": "data-table-orders" }, { "id": "inventory", "block": "data-table-inventory" }, { "id": "users", "block": "data-table-users" }, { "id": "transactions", "block": "data-table-transactions" }] }]
+        }
+      ]
+    },
     { "id": "charts", "categories": [] },
     { "id": "ai", "categories": [] },
     { "id": "solutions", "categories": [] },

@@ -9907,6 +9907,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "data-table": {
+        "name": "Tabla de datos",
+        "description": "Tablas de un panel de administración construidas sobre el componente Table: búsqueda, filtros, acciones masivas y detalle, con datos de ejemplo."
+      },
       "kanban": {
         "name": "Kanban",
         "description": "Tableros cuyas tarjetas pasan de una columna a otra arrastrándolas o con el teclado, construidos con el componente Kanban."
@@ -9929,6 +9933,10 @@
       }
     },
     "pages": {
+      "data-table": {
+        "name": "Tabla de datos",
+        "description": "La Tabla de datos lista los registros de un panel de administración. Elija los pedidos de una tienda, un inventario con stock editable, los usuarios de una cuenta, o los pagos y reembolsos de un negocio."
+      },
       "kanban": {
         "name": "Kanban",
         "description": "Kanban muestra el trabajo como tarjetas en columnas que se mueven arrastrándolas o con el teclado. Elija un tablero de tareas, un flujo de trabajo con límites y etapas que se contraen, un embudo de ventas, una cola de soporte con filtros o un proceso de selección."
@@ -9947,6 +9955,26 @@
       }
     },
     "items": {
+      "data-table-orders": {
+        "name": "Tabla de pedidos",
+        "description": "Los pedidos de una tienda con filtro por estado, canales y rango de fechas, columnas ocultables, envío y cancelación masivos, y el detalle de cada pedido en un panel lateral.",
+        "variant": "Pedidos"
+      },
+      "data-table-inventory": {
+        "name": "Tabla de inventario",
+        "description": "Productos con stock por depósito, precio y stock editables en las celdas, alertas de stock bajo y ajustes de stock con motivo.",
+        "variant": "Inventario"
+      },
+      "data-table-users": {
+        "name": "Tabla de usuarios",
+        "description": "Los miembros de una cuenta con su rol y estado, invitaciones por correo, cambios de rol y suspensiones con confirmación.",
+        "variant": "Usuarios"
+      },
+      "data-table-transactions": {
+        "name": "Tabla de transacciones",
+        "description": "Pagos, reembolsos y liquidaciones con su estado y medio, totales del filtro, y reembolsos con confirmación.",
+        "variant": "Transacciones"
+      },
       "kanban-tasks": {
         "name": "Kanban de tareas",
         "description": "Un tablero de tareas con etiquetas, subtareas, fechas de entrega y las personas de cada tarjeta, y un botón para agregar una tarjeta a cualquier columna.",

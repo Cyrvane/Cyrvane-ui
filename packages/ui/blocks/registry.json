@@ -746,6 +746,120 @@
       "files": [
         "rich-text-assistant.block.ts"
       ]
+    },
+    "data-table-orders": {
+      "description": "The orders of a store with a state filter, channels and a date range, hidden columns, bulk shipping and cancelling, and the details of each order in a drawer.",
+      "group": "data-grid",
+      "category": "data-table",
+      "page": "data-table",
+      "variant": "orders",
+      "selector": "app-data-table-orders-block",
+      "dependencies": [
+        "badge",
+        "button",
+        "confirm-dialog",
+        "datepicker",
+        "drawer",
+        "input-text",
+        "multi-select",
+        "select-button",
+        "table",
+        "timeline",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "data-table-orders.block.ts"
+      ]
+    },
+    "data-table-inventory": {
+      "description": "Products with stock by warehouse, editable price and stock in the cells, low stock alerts and stock adjustments with a reason.",
+      "group": "data-grid",
+      "category": "data-table",
+      "page": "data-table",
+      "variant": "inventory",
+      "selector": "app-data-table-inventory-block",
+      "dependencies": [
+        "badge",
+        "button",
+        "dialog",
+        "input-number",
+        "input-text",
+        "message",
+        "select",
+        "select-button",
+        "stat-card",
+        "table",
+        "textarea",
+        "toast",
+        "toggle-switch"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "data-table-inventory.block.ts"
+      ]
+    },
+    "data-table-users": {
+      "description": "The members of an account with their role and state, invitations by email, role changes and suspensions behind a confirmation.",
+      "group": "data-grid",
+      "category": "data-table",
+      "page": "data-table",
+      "variant": "users",
+      "selector": "app-data-table-users-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "confirm-dialog",
+        "dialog",
+        "input-tags",
+        "input-text",
+        "menu",
+        "progress-bar",
+        "select",
+        "select-button",
+        "table",
+        "textarea",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "data-table-users.block.ts"
+      ]
+    },
+    "data-table-transactions": {
+      "description": "Payments, refunds and payouts with their state and method, totals of the filter, and refunds behind a confirmation.",
+      "group": "data-grid",
+      "category": "data-table",
+      "page": "data-table",
+      "variant": "transactions",
+      "selector": "app-data-table-transactions-block",
+      "dependencies": [
+        "badge",
+        "button",
+        "datepicker",
+        "dialog",
+        "input-number",
+        "input-text",
+        "multi-select",
+        "select",
+        "select-button",
+        "stat-card",
+        "table",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "data-table-transactions.block.ts"
+      ]
     }
   }
 }

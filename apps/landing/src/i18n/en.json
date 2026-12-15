@@ -9907,6 +9907,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "data-table": {
+        "name": "Data Table",
+        "description": "Tables of a back office built on the Table component: search, filters, bulk actions and details, with sample data."
+      },
       "kanban": {
         "name": "Kanban",
         "description": "Boards whose cards move between columns by dragging or with the keyboard, built on the Kanban component."
@@ -9929,6 +9933,10 @@
       }
     },
     "pages": {
+      "data-table": {
+        "name": "Data Table",
+        "description": "Data Table lists the records of a back office. Choose the orders of a store, an inventory with editable stock, the users of an account, or the payments and refunds of a business."
+      },
       "kanban": {
         "name": "Kanban",
         "description": "Kanban shows work as cards in columns that move by dragging or with the keyboard. Choose a task board, a workflow with limits and collapsible stages, a sales pipeline, a support queue with filters, or a hiring pipeline."
@@ -9947,6 +9955,26 @@
       }
     },
     "items": {
+      "data-table-orders": {
+        "name": "Orders Table",
+        "description": "The orders of a store with a state filter, channels and a date range, hidden columns, bulk shipping and cancelling, and the details of each order in a drawer.",
+        "variant": "Orders"
+      },
+      "data-table-inventory": {
+        "name": "Inventory Table",
+        "description": "Products with stock by warehouse, editable price and stock in the cells, low stock alerts and stock adjustments with a reason.",
+        "variant": "Inventory"
+      },
+      "data-table-users": {
+        "name": "Users Table",
+        "description": "The members of an account with their role and state, invitations by email, role changes and suspensions behind a confirmation.",
+        "variant": "Users"
+      },
+      "data-table-transactions": {
+        "name": "Transactions Table",
+        "description": "Payments, refunds and payouts with their state and method, totals of the filter, and refunds behind a confirmation.",
+        "variant": "Transactions"
+      },
       "kanban-tasks": {
         "name": "Task Kanban",
         "description": "A task board with tags, subtasks, due dates and the people on each card, and a button to add a card to any column.",

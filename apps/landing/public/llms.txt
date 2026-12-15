@@ -257,6 +257,10 @@ Screens built with the components, copied into a project with `npx @cyrvane/ui a
 - [Contract Redlines](/blocks/rich-text-editor#contract): A contract with suggested insertions and deletions, a review margin to accept or reject each one, markup, final and original views, and new suggestions on the selection.
 - [Collaborative Editor](/blocks/rich-text-editor#comments): A spec with presence, comments anchored to the text with replies and resolve, an offline switch that queues edits and a replay of the teammates.
 - [AI Writing Assistant](/blocks/rich-text-editor#assistant): A plan with an assistant dock: tasks or a typed request, a step trace with stop, suggestions reviewed one by one with undo, and findings that select their text.
+- [Orders Table](/blocks/data-table#orders): The orders of a store with a state filter, channels and a date range, hidden columns, bulk shipping and cancelling, and the details of each order in a drawer.
+- [Inventory Table](/blocks/data-table#inventory): Products with stock by warehouse, editable price and stock in the cells, low stock alerts and stock adjustments with a reason.
+- [Users Table](/blocks/data-table#users): The members of an account with their role and state, invitations by email, role changes and suspensions behind a confirmation.
+- [Transactions Table](/blocks/data-table#transactions): Payments, refunds and payouts with their state and method, totals of the filter, and refunds behind a confirmation.
 
 ## Optional
 

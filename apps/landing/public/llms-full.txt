@@ -24173,3 +24173,2292 @@ export class RichTextAssistantBlock {
   }
 }
 ```
+
+---
+
+# Orders Table
+
+The orders of a store with a state filter, channels and a date range, hidden columns, bulk shipping and cancelling, and the details of each order in a drawer.
+
+Block of Data Grid / Data Table. Selector: `<app-data-table-orders-block>`. Page: /blocks/data-table#orders.
+
+## Install
+
+```bash
+npx @cyrvane/ui add data-table-orders
+```
+
+The CLI copies the block to src/app/blocks/data-table-orders (or --blocks-path) and the components it uses to the components folder, imported as @ui: badge, button, confirm-dialog, datepicker, drawer, input-text, multi-select, select-button, table, timeline, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### data-table-orders.block.ts
+
+```ts
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { LucideDownload, LucidePackageCheck, LucideTruck, LucideX } from '@lucide/angular';
+import {
+  ConfirmationService,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrConfirmDialogComponent,
+  CyrDatepickerComponent,
+  CyrDrawerComponent,
+  CyrInputTextComponent,
+  CyrMultiSelectComponent,
+  CyrSelectButtonComponent,
+  CyrTableCellDirective,
+  CyrTableComponent,
+  CyrTimelineComponent,
+  CyrTimelineContentDirective,
+  CyrToastComponent,
+  CyrToastService,
+  type CyrTableColumn,
+} from '@ui';
+
+type Channel = 'Online store' | 'Marketplace' | 'In store' | 'Phone';
+type Payment = 'Paid' | 'Pending' | 'Refunded';
+type Fulfillment = 'Unfulfilled' | 'Shipped' | 'Delivered' | 'Cancelled';
+type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
+
+interface Line {
+  product: string;
+  quantity: number;
+  price: number;
+}
+
+interface Order {
+  id: string;
+  date: Date;
+  customer: string;
+  email: string;
+  city: string;
+  channel: Channel;
+  lines: readonly Line[];
+  total: number;
+  payment: Payment;
+  fulfillment: Fulfillment;
+  history: readonly { when: Date; text: string }[];
+}
+
+const CUSTOMERS = [
+  ['Ana Ortiz', 'Madrid'],
+  ['Tomás Klein', 'Berlin'],
+  ['Lucía Méndez', 'Buenos Aires'],
+  ['Jonas Berg', 'Oslo'],
+  ['Mei Tanaka', 'Osaka'],
+  ['Priya Shah', 'London'],
+  ['Marco Rossi', 'Milan'],
+  ['Sofia Lund', 'Stockholm'],
+  ['Diego Ramos', 'Lima'],
+  ['Emma Novak', 'Prague'],
+] as const;
+const PRODUCTS = [
+  ['Linen shirt', 49],
+  ['Canvas tote', 24],
+  ['Wool beanie', 19],
+  ['Leather belt', 39],
+  ['Rain jacket', 129],
+  ['Running socks', 12],
+  ['Denim jacket', 89],
+  ['Cotton tee', 22],
+] as const;
+const CHANNELS: Channel[] = ['Online store', 'Marketplace', 'In store', 'Phone'];
+const STATES: Fulfillment[] = ['Unfulfilled', 'Shipped', 'Delivered', 'Cancelled'];
+
+/** Sample orders, the same on every load: a request to the orders service replaces them. */
+function sampleOrders(): Order[] {
+  const today = new Date();
+  return Array.from({ length: 42 }, (_, i) => {
+    const [customer, city] = CUSTOMERS[(i * 7) % CUSTOMERS.length];
+    const lines = Array.from({ length: (i % 3) + 1 }, (_, j) => {
+      const [product, price] = PRODUCTS[(i + j * 3) % PRODUCTS.length];
+      return { product, price, quantity: ((i + j) % 2) + 1 };
+    });
+    const total = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+    const date = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() - Math.floor(i / 2),
+      9 + (i % 9),
+      (i * 13) % 60,
+    );
+    const fulfillment: Fulfillment =
+      i < 9 ? 'Unfulfilled' : i % 11 === 0 ? 'Cancelled' : i < 20 ? 'Shipped' : 'Delivered';
+    const payment: Payment =
+      fulfillment === 'Cancelled' ? 'Refunded' : i % 8 === 3 ? 'Pending' : 'Paid';
+    const history = [{ when: date, text: 'Order placed' }];
+    if (payment === 'Paid') history.push({ when: date, text: 'Payment captured' });
+    if (fulfillment === 'Shipped' || fulfillment === 'Delivered')
+      history.push({ when: date, text: 'Shipped with tracking' });
+    if (fulfillment === 'Delivered') history.push({ when: date, text: 'Delivered' });
+    if (fulfillment === 'Cancelled') history.push({ when: date, text: 'Cancelled and refunded' });
+    return {
+      id: `#${(1084 - i).toString()}`,
+      date,
+      customer,
+      email: `${customer.split(' ')[0].toLowerCase()}@example.com`,
+      city,
+      channel: CHANNELS[(i * 5) % CHANNELS.length],
+      lines,
+      total,
+      payment,
+      fulfillment,
+      history,
+    };
+  });
+}
+
+const money = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' });
+const day = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
+const dayTime = new Intl.DateTimeFormat('en', {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+const PAYMENT_SEVERITY: Record<Payment, Severity> = {
+  Paid: 'success',
+  Pending: 'warn',
+  Refunded: 'secondary',
+};
+const FULFILLMENT_SEVERITY: Record<Fulfillment, Severity> = {
+  Unfulfilled: 'warn',
+  Shipped: 'info',
+  Delivered: 'success',
+  Cancelled: 'secondary',
+};
+
+/**
+ * The orders of a store: search, a state filter with counts, channels and a date range, columns that can
+ * be hidden, bulk actions on the selected orders (ship, export, cancel behind a confirmation) and the
+ * details of an order in a drawer.
+ */
+@Component({
+  selector: 'app-data-table-orders-block',
+  imports: [
+    LucideDownload,
+    LucidePackageCheck,
+    LucideTruck,
+    LucideX,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrConfirmDialogComponent,
+    CyrDatepickerComponent,
+    CyrDrawerComponent,
+    CyrInputTextComponent,
+    CyrMultiSelectComponent,
+    CyrSelectButtonComponent,
+    CyrTableCellDirective,
+    CyrTableComponent,
+    CyrTimelineComponent,
+    CyrTimelineContentDirective,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-end gap-3">
+      <div class="min-w-0 basis-full sm:basis-0 sm:flex-1">
+        <h2 class="text-xl font-semibold">Orders</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Orders from every channel in the last three weeks.
+        </p>
+      </div>
+      <cyr-button outlined (click)="exportAll()"
+        ><svg lucideDownload size="16" /> Export</cyr-button
+      >
+    </div>
+
+    <cyr-select-button
+      class="mt-4 block max-w-full overflow-x-auto"
+      ariaLabel="Fulfillment"
+      size="sm"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      [options]="stateOptions()"
+      [(value)]="state"
+    />
+
+    <div class="mt-3 flex flex-wrap items-end gap-3">
+      <cyr-input-text
+        class="w-full sm:w-64"
+        label="Search orders"
+        type="search"
+        placeholder="Order, customer or city"
+        [debounce]="0"
+        [(value)]="query"
+      />
+      <cyr-multi-select
+        class="w-full sm:w-52"
+        label="Channel"
+        placeholder="All channels"
+        [options]="channels"
+        [(value)]="channelFilter"
+      />
+      <cyr-datepicker
+        class="w-full sm:w-60"
+        label="Date"
+        placeholder="Any date"
+        selectionMode="range"
+        [readonlyInput]="true"
+        [(value)]="range"
+      />
+      <cyr-multi-select
+        class="w-full sm:w-52"
+        label="Hidden columns"
+        placeholder="None"
+        optionLabel="label"
+        optionValue="value"
+        [options]="columnOptions"
+        [(value)]="hidden"
+      />
+    </div>
+
+    @if (selection().length > 0) {
+      <div
+        class="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2"
+        role="region"
+        aria-label="Selected orders"
+      >
+        <p class="me-auto text-sm font-medium">{{ selection().length }} selected</p>
+        <cyr-button size="sm" outlined [disabled]="!canShip()" (click)="ship(selection())">
+          <svg lucideTruck size="14" /> Mark as shipped
+        </cyr-button>
+        <cyr-button size="sm" outlined (click)="exportSelected()"
+          ><svg lucideDownload size="14" /> Export</cyr-button
+        >
+        <cyr-button
+          size="sm"
+          outlined
+          [disabled]="!canCancel()"
+          (click)="confirmCancel(selection())"
+          >Cancel</cyr-button
+        >
+        <cyr-button
+          size="sm"
+          variant="ghost"
+          ariaLabel="Clear the selection"
+          (click)="selection.set([])"
+        >
+          <svg lucideX size="14" />
+        </cyr-button>
+      </div>
+    }
+
+    <cyr-table
+      #table
+      class="mt-4"
+      caption="Orders"
+      selectionMode="multiple"
+      minWidth="56rem"
+      paginator
+      [columns]="columns"
+      [rows]="visible()"
+      [search]="query()"
+      [searchKeys]="['id', 'customer', 'city', 'email']"
+      [pageSizeOptions]="[10, 20, 50]"
+      [(sort)]="sort"
+      [(selection)]="selection"
+      [(hiddenColumns)]="hidden"
+      emptyMessage="No orders match these filters."
+      (rowClick)="open($event)"
+    >
+      <ng-template cyrTableCell="id" [cyrTableCellOf]="table" let-order>
+        <span class="font-medium">{{ order.id }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="date" [cyrTableCellOf]="table" let-order>
+        <span class="whitespace-nowrap text-muted-foreground">{{ dateTime(order.date) }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="customer" [cyrTableCellOf]="table" let-order>
+        <span class="block font-medium">{{ order.customer }}</span>
+        <span class="block text-xs text-muted-foreground">{{ order.city }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="total" [cyrTableCellOf]="table" let-order>
+        <span class="tabular-nums">{{ price(order.total) }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="payment" [cyrTableCellOf]="table" let-order>
+        <cyr-badge size="sm" [value]="order.payment" [severity]="paymentSeverity(order.payment)" />
+      </ng-template>
+      <ng-template cyrTableCell="fulfillment" [cyrTableCellOf]="table" let-order>
+        <cyr-badge
+          size="sm"
+          [value]="order.fulfillment"
+          [severity]="fulfillmentSeverity(order.fulfillment)"
+        />
+      </ng-template>
+    </cyr-table>
+
+    <cyr-drawer
+      position="end"
+      size="28rem"
+      [header]="current() ? 'Order ' + current()!.id : ''"
+      [(visible)]="drawerOpen"
+    >
+      @if (current(); as order) {
+        <div class="grid gap-5 text-sm">
+          <div class="flex flex-wrap gap-2">
+            <cyr-badge [value]="order.payment" [severity]="paymentSeverity(order.payment)" />
+            <cyr-badge
+              [value]="order.fulfillment"
+              [severity]="fulfillmentSeverity(order.fulfillment)"
+            />
+          </div>
+          <section aria-labelledby="order-customer">
+            <h3 id="order-customer" class="font-semibold">Customer</h3>
+            <p class="mt-1">{{ order.customer }}</p>
+            <p class="text-muted-foreground">{{ order.email }} · {{ order.city }}</p>
+            <p class="text-muted-foreground">{{ order.channel }} · {{ dateTime(order.date) }}</p>
+          </section>
+          <section aria-labelledby="order-items">
+            <h3 id="order-items" class="font-semibold">Items</h3>
+            <ul class="mt-2 divide-y divide-border rounded-lg border border-border">
+              @for (line of order.lines; track line.product) {
+                <li class="flex items-center justify-between gap-3 px-3 py-2">
+                  <span
+                    >{{ line.product }}
+                    <span class="text-muted-foreground">× {{ line.quantity }}</span></span
+                  >
+                  <span class="tabular-nums">{{ price(line.price * line.quantity) }}</span>
+                </li>
+              }
+              <li class="flex items-center justify-between gap-3 px-3 py-2 font-semibold">
+                <span>Total</span>
+                <span class="tabular-nums">{{ price(order.total) }}</span>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="order-history">
+            <h3 id="order-history" class="font-semibold">History</h3>
+            <cyr-timeline class="mt-2" ariaLabel="Order history" [events]="historyOf(order)">
+              <ng-template cyrTimelineContent let-event>
+                <p>{{ event.text }}</p>
+                <p class="text-xs text-muted-foreground">{{ event.when }}</p>
+              </ng-template>
+            </cyr-timeline>
+          </section>
+          <div class="flex flex-wrap justify-end gap-2">
+            @if (order.fulfillment !== 'Cancelled' && order.fulfillment !== 'Delivered') {
+              <cyr-button outlined (click)="confirmCancel([order])">Cancel order</cyr-button>
+            }
+            @if (order.fulfillment === 'Unfulfilled') {
+              <cyr-button (click)="ship([order])"
+                ><svg lucidePackageCheck size="16" /> Mark as shipped</cyr-button
+              >
+            }
+          </div>
+        </div>
+      }
+    </cyr-drawer>
+
+    <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+    <cyr-confirm-dialog key="data-table-orders" />
+    <cyr-toast key="data-table-orders" />
+  `,
+})
+export class DataTableOrdersBlock {
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly toasts = inject(CyrToastService);
+  private readonly table = viewChild.required<CyrTableComponent<Order>>('table');
+
+  readonly orders = signal<readonly Order[]>(sampleOrders());
+  readonly state = signal<Fulfillment | 'All'>('All');
+  readonly query = signal('');
+  readonly channelFilter = signal<Channel[]>([]);
+  readonly range = signal<Date[]>([]);
+  readonly hidden = signal<readonly string[]>([]);
+  readonly sort = signal<{ key: string; direction: 'asc' | 'desc' } | null>({
+    key: 'date',
+    direction: 'desc',
+  });
+  readonly selection = signal<readonly Order[]>([]);
+  readonly drawerOpen = signal(false);
+  readonly currentId = signal<string | null>(null);
+  readonly announcement = signal('');
+
+  readonly channels = CHANNELS;
+  readonly columns: CyrTableColumn<Order>[] = [
+    { key: 'id', header: 'Order', sortable: true, width: '6rem' },
+    { key: 'date', header: 'Date', sortable: true, value: (order) => order.date.toISOString() },
+    { key: 'customer', header: 'Customer', sortable: true },
+    { key: 'channel', header: 'Channel', sortable: true },
+    {
+      key: 'items',
+      header: 'Items',
+      align: 'right',
+      value: (order) => order.lines.reduce((n, line) => n + line.quantity, 0),
+    },
+    { key: 'total', header: 'Total', sortable: true, align: 'right' },
+    { key: 'payment', header: 'Payment', sortable: true },
+    { key: 'fulfillment', header: 'Fulfillment', sortable: true },
+  ];
+  readonly columnOptions = this.columns
+    .filter((column) => column.key !== 'id')
+    .map((column) => ({ label: column.header, value: column.key }));
+
+  /** Orders that pass the state, channel and date filters; the table applies the search. */
+  readonly visible = computed(() => {
+    const state = this.state();
+    const channels = this.channelFilter();
+    const [from, to] = this.range();
+    const end = to ?? from;
+    return this.orders().filter(
+      (order) =>
+        (state === 'All' || order.fulfillment === state) &&
+        (channels.length === 0 || channels.includes(order.channel)) &&
+        (from === undefined || (order.date >= startOf(from) && order.date <= endOf(end))),
+    );
+  });
+
+  readonly stateOptions = computed(() => {
+    const orders = this.orders();
+    const count = (state: Fulfillment) =>
+      orders.filter((order) => order.fulfillment === state).length;
+    return [
+      { label: `All (${orders.length})`, value: 'All' },
+      ...STATES.map((state) => ({ label: `${state} (${count(state)})`, value: state })),
+    ];
+  });
+
+  readonly current = computed(
+    () => this.orders().find((order) => order.id === this.currentId()) ?? null,
+  );
+  readonly canShip = computed(() =>
+    this.selection().some((order) => order.fulfillment === 'Unfulfilled'),
+  );
+  readonly canCancel = computed(() =>
+    this.selection().some(
+      (order) => order.fulfillment === 'Unfulfilled' || order.fulfillment === 'Shipped',
+    ),
+  );
+
+  price(value: number): string {
+    return money.format(value);
+  }
+
+  dateTime(value: Date): string {
+    return dayTime.format(value);
+  }
+
+  paymentSeverity(payment: Payment): Severity {
+    return PAYMENT_SEVERITY[payment];
+  }
+
+  fulfillmentSeverity(state: Fulfillment): Severity {
+    return FULFILLMENT_SEVERITY[state];
+  }
+
+  historyOf(order: Order): { text: string; when: string }[] {
+    return order.history.map((event) => ({ text: event.text, when: day.format(event.when) }));
+  }
+
+  open(order: Order): void {
+    this.currentId.set(order.id);
+    this.drawerOpen.set(true);
+  }
+
+  ship(orders: readonly Order[]): void {
+    const ids = new Set(
+      orders.filter((order) => order.fulfillment === 'Unfulfilled').map((order) => order.id),
+    );
+    this.update(ids, (order) => ({
+      ...order,
+      fulfillment: 'Shipped',
+      history: [...order.history, { when: new Date(), text: 'Shipped with tracking' }],
+    }));
+    this.done(`${ids.size} ${ids.size === 1 ? 'order' : 'orders'} marked as shipped`);
+  }
+
+  confirmCancel(orders: readonly Order[]): void {
+    const cancellable = orders.filter(
+      (order) => order.fulfillment === 'Unfulfilled' || order.fulfillment === 'Shipped',
+    );
+    const count = cancellable.length;
+    this.confirmation.confirm({
+      key: 'data-table-orders',
+      header: count === 1 ? `Cancel order ${cancellable[0].id}?` : `Cancel ${count} orders?`,
+      message: 'The customer gets a refund and an email. This cannot be undone.',
+      acceptLabel: count === 1 ? 'Cancel order' : 'Cancel orders',
+      rejectLabel: 'Keep',
+      acceptButtonClass:
+        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+      accept: () => {
+        const ids = new Set(cancellable.map((order) => order.id));
+        this.update(ids, (order) => ({
+          ...order,
+          fulfillment: 'Cancelled',
+          payment: 'Refunded',
+          history: [...order.history, { when: new Date(), text: 'Cancelled and refunded' }],
+        }));
+        this.done(`${count} ${count === 1 ? 'order' : 'orders'} cancelled`);
+      },
+    });
+  }
+
+  exportAll(): void {
+    this.table().exportCsv({ rows: 'filtered', fileName: 'orders.csv' });
+    this.announcement.set('Orders exported');
+  }
+
+  exportSelected(): void {
+    this.table().exportCsv({ rows: 'selected', fileName: 'orders-selected.csv' });
+    this.announcement.set(`${this.selection().length} orders exported`);
+  }
+
+  private update(ids: ReadonlySet<string>, change: (order: Order) => Order): void {
+    this.orders.update((orders) =>
+      orders.map((order) => (ids.has(order.id) ? change(order) : order)),
+    );
+    // The selection keeps the same orders, with their new state.
+    this.selection.update((selected) =>
+      this.orders().filter((order) => selected.some((s) => s.id === order.id)),
+    );
+  }
+
+  private done(message: string): void {
+    this.toasts.show({ key: 'data-table-orders', title: message, severity: 'success', life: 3000 });
+    this.announcement.set(message);
+  }
+}
+
+function startOf(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function endOf(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59);
+}
+```
+
+---
+
+# Inventory Table
+
+Products with stock by warehouse, editable price and stock in the cells, low stock alerts and stock adjustments with a reason.
+
+Block of Data Grid / Data Table. Selector: `<app-data-table-inventory-block>`. Page: /blocks/data-table#inventory.
+
+## Install
+
+```bash
+npx @cyrvane/ui add data-table-inventory
+```
+
+The CLI copies the block to src/app/blocks/data-table-inventory (or --blocks-path) and the components it uses to the components folder, imported as @ui: badge, button, dialog, input-number, input-text, message, select, select-button, stat-card, table, textarea, toast, toggle-switch.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### data-table-inventory.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormField, form, required, submit, validate } from '@angular/forms/signals';
+import { LucidePlus, LucideSlidersHorizontal } from '@lucide/angular';
+import {
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrDialogComponent,
+  CyrInputNumberComponent,
+  CyrInputTextComponent,
+  CyrMessageComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrStatCardComponent,
+  CyrTableCellDirective,
+  CyrTableComponent,
+  CyrTextareaComponent,
+  CyrToastComponent,
+  CyrToastService,
+  CyrToggleSwitchComponent,
+  type CyrTableCellEditEvent,
+  type CyrTableColumn,
+} from '@ui';
+
+type Warehouse = 'Madrid' | 'Berlin';
+type Level = 'In stock' | 'Low stock' | 'Out of stock';
+
+interface Product {
+  sku: string;
+  name: string;
+  category: string;
+  price: number;
+  madrid: number;
+  berlin: number;
+  /** Below this total the product needs a new purchase order. */
+  reorder: number;
+}
+
+interface Adjustment {
+  id: number;
+  sku: string;
+  warehouse: Warehouse;
+  change: number;
+  reason: string;
+  when: Date;
+}
+
+const CATALOG: readonly Product[] = [
+  {
+    sku: 'SH-LIN-01',
+    name: 'Linen shirt',
+    category: 'Shirts',
+    price: 49,
+    madrid: 34,
+    berlin: 21,
+    reorder: 20,
+  },
+  {
+    sku: 'SH-OXF-02',
+    name: 'Oxford shirt',
+    category: 'Shirts',
+    price: 59,
+    madrid: 6,
+    berlin: 4,
+    reorder: 15,
+  },
+  {
+    sku: 'TE-COT-01',
+    name: 'Cotton tee',
+    category: 'T-shirts',
+    price: 22,
+    madrid: 120,
+    berlin: 88,
+    reorder: 60,
+  },
+  {
+    sku: 'TE-POC-02',
+    name: 'Pocket tee',
+    category: 'T-shirts',
+    price: 25,
+    madrid: 0,
+    berlin: 0,
+    reorder: 30,
+  },
+  {
+    sku: 'JK-RAI-01',
+    name: 'Rain jacket',
+    category: 'Outerwear',
+    price: 129,
+    madrid: 12,
+    berlin: 9,
+    reorder: 10,
+  },
+  {
+    sku: 'JK-DEN-02',
+    name: 'Denim jacket',
+    category: 'Outerwear',
+    price: 89,
+    madrid: 3,
+    berlin: 2,
+    reorder: 8,
+  },
+  {
+    sku: 'AC-TOT-01',
+    name: 'Canvas tote',
+    category: 'Accessories',
+    price: 24,
+    madrid: 58,
+    berlin: 40,
+    reorder: 25,
+  },
+  {
+    sku: 'AC-BEA-02',
+    name: 'Wool beanie',
+    category: 'Accessories',
+    price: 19,
+    madrid: 0,
+    berlin: 14,
+    reorder: 20,
+  },
+  {
+    sku: 'AC-BEL-03',
+    name: 'Leather belt',
+    category: 'Accessories',
+    price: 39,
+    madrid: 22,
+    berlin: 17,
+    reorder: 12,
+  },
+  {
+    sku: 'SO-RUN-01',
+    name: 'Running socks',
+    category: 'Socks',
+    price: 12,
+    madrid: 210,
+    berlin: 160,
+    reorder: 80,
+  },
+  {
+    sku: 'SO-WOO-02',
+    name: 'Wool socks',
+    category: 'Socks',
+    price: 16,
+    madrid: 9,
+    berlin: 11,
+    reorder: 40,
+  },
+  {
+    sku: 'PA-CHI-01',
+    name: 'Chino trousers',
+    category: 'Trousers',
+    price: 69,
+    madrid: 27,
+    berlin: 30,
+    reorder: 20,
+  },
+  {
+    sku: 'PA-LIN-02',
+    name: 'Linen trousers',
+    category: 'Trousers',
+    price: 75,
+    madrid: 0,
+    berlin: 0,
+    reorder: 15,
+  },
+  {
+    sku: 'PA-JOG-03',
+    name: 'Cotton joggers',
+    category: 'Trousers',
+    price: 45,
+    madrid: 41,
+    berlin: 36,
+    reorder: 25,
+  },
+];
+
+const REASONS = [
+  'Goods received',
+  'Customer return',
+  'Damaged',
+  'Stock count correction',
+  'Transfer',
+];
+const money = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' });
+const time = new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit' });
+
+const total = (product: Product): number => product.madrid + product.berlin;
+const levelOf = (product: Product): Level =>
+  total(product) === 0
+    ? 'Out of stock'
+    : total(product) < product.reorder
+      ? 'Low stock'
+      : 'In stock';
+
+/**
+ * An inventory: totals of the catalog, a warning with the products under their reorder point, search and
+ * category and warehouse filters, price and stock edited in the cells (Enter or a click, Escape to undo),
+ * and stock adjustments with a reason, logged below the table.
+ */
+@Component({
+  selector: 'app-data-table-inventory-block',
+  imports: [
+    FormField,
+    LucidePlus,
+    LucideSlidersHorizontal,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrDialogComponent,
+    CyrInputNumberComponent,
+    CyrInputTextComponent,
+    CyrMessageComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrStatCardComponent,
+    CyrTableCellDirective,
+    CyrTableComponent,
+    CyrTextareaComponent,
+    CyrToastComponent,
+    CyrToggleSwitchComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-end gap-3">
+      <div class="min-w-0 basis-full sm:basis-0 sm:flex-1">
+        <h2 class="text-xl font-semibold">Inventory</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Click a price or a stock cell to edit it. Enter saves, Escape cancels.
+        </p>
+      </div>
+      <cyr-button (click)="startAdjustment(null)"
+        ><svg lucidePlus size="16" /> Adjust stock</cyr-button
+      >
+    </div>
+
+    <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <cyr-stat-card label="Products" [value]="products().length" />
+      <cyr-stat-card label="Units in stock" [value]="units()" />
+      <cyr-stat-card label="Stock value" [value]="price(stockValue())" />
+      <cyr-stat-card label="Low or out of stock" [value]="attention().length" />
+    </div>
+
+    @if (attention().length > 0 && !onlyAttention()) {
+      <cyr-message class="mt-4" severity="warn" [animate]="false">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span>{{ attention().length }} products are under their reorder point.</span>
+          <cyr-button size="sm" outlined (click)="onlyAttention.set(true)">Show them</cyr-button>
+        </div>
+      </cyr-message>
+    }
+
+    <div class="mt-4 flex flex-wrap items-end gap-3">
+      <cyr-input-text
+        class="w-full sm:w-64"
+        label="Search products"
+        type="search"
+        placeholder="Name or SKU"
+        [debounce]="0"
+        [(value)]="query"
+      />
+      <cyr-select
+        class="w-full sm:w-48"
+        label="Category"
+        [options]="categories"
+        [(value)]="category"
+      />
+      <cyr-select-button
+        ariaLabel="Warehouse"
+        [allowEmpty]="false"
+        [options]="warehouses"
+        [(value)]="warehouse"
+      />
+      <cyr-toggle-switch label="Only low or out of stock" [(value)]="onlyAttention" />
+    </div>
+
+    <cyr-table
+      #table
+      class="mt-4"
+      caption="Inventory"
+      editMode="cell"
+      minWidth="52rem"
+      [columns]="columns()"
+      [rows]="visible()"
+      [search]="query()"
+      [searchKeys]="['name', 'sku']"
+      rowKey="sku"
+      emptyMessage="No products match these filters."
+      (cellEdit)="edited($event)"
+    >
+      <ng-template cyrTableCell="name" [cyrTableCellOf]="table" let-product>
+        <span class="block font-medium">{{ product.name }}</span>
+        <span class="block font-mono text-xs text-muted-foreground">{{ product.sku }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="price" [cyrTableCellOf]="table" let-product>
+        <span class="tabular-nums">{{ price(product.price) }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="level" [cyrTableCellOf]="table" let-product>
+        <cyr-badge size="sm" [value]="level(product)" [severity]="severity(product)" />
+      </ng-template>
+      <ng-template cyrTableCell="actions" [cyrTableCellOf]="table" let-product>
+        <cyr-button
+          size="sm"
+          variant="ghost"
+          ariaHaspopup="dialog"
+          [ariaLabel]="'Adjust the stock of ' + product.name"
+          (click)="startAdjustment(product)"
+        >
+          <svg lucideSlidersHorizontal size="14" /> Adjust
+        </cyr-button>
+      </ng-template>
+    </cyr-table>
+
+    @if (log().length > 0) {
+      <section class="mt-6" aria-labelledby="inventory-log-title">
+        <h3 id="inventory-log-title" class="text-sm font-semibold">Recent adjustments</h3>
+        <ol class="mt-2 grid gap-1 text-sm">
+          @for (entry of log(); track entry.id) {
+            <li class="flex flex-wrap gap-x-2 text-muted-foreground">
+              <span class="tabular-nums">{{ clock(entry.when) }}</span>
+              <span class="font-medium text-foreground">{{ nameOf(entry.sku) }}</span>
+              <span
+                class="tabular-nums"
+                [class]="
+                  entry.change > 0
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-red-700 dark:text-red-400'
+                "
+              >
+                {{ entry.change > 0 ? '+' : '' }}{{ entry.change }}
+              </span>
+              <span>in {{ entry.warehouse }} · {{ entry.reason }}</span>
+            </li>
+          }
+        </ol>
+      </section>
+    }
+
+    <cyr-dialog width="30rem" header="Adjust stock" [(visible)]="adjusting">
+      <form class="grid gap-4" novalidate (submit)="adjust($event)">
+        <cyr-select
+          label="Product"
+          fluid
+          optionLabel="name"
+          optionValue="sku"
+          [filter]="true"
+          [options]="products()"
+          [formField]="draft.sku"
+        />
+        <div class="grid gap-4 sm:grid-cols-2">
+          <cyr-select
+            label="Warehouse"
+            fluid
+            [options]="warehouseNames"
+            [formField]="draft.warehouse"
+          />
+          <cyr-input-number
+            label="Change in units"
+            fluid
+            showButtons
+            helpText="Negative to take units out."
+            [formField]="draft.change"
+          />
+        </div>
+        @if (resulting() !== null) {
+          <p class="text-sm text-muted-foreground" aria-live="polite">
+            Stock in {{ model().warehouse }} goes from {{ current() }} to
+            <span class="font-medium text-foreground">{{ resulting() }}</span>.
+          </p>
+        }
+        <cyr-select label="Reason" fluid [options]="reasons" [formField]="draft.reason" />
+        <cyr-textarea label="Note (optional)" fluid [rows]="2" [formField]="draft.note" />
+        <div class="flex justify-end gap-2">
+          <cyr-button text (click)="adjusting.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit">Save adjustment</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+    <cyr-toast key="data-table-inventory" />
+  `,
+})
+export class DataTableInventoryBlock {
+  private readonly toasts = inject(CyrToastService);
+
+  readonly products = signal<readonly Product[]>(CATALOG);
+  readonly log = signal<readonly Adjustment[]>([]);
+  readonly query = signal('');
+  readonly category = signal('All categories');
+  readonly warehouse = signal<'Both' | Warehouse>('Both');
+  readonly onlyAttention = signal(false);
+  readonly adjusting = signal(false);
+  readonly announcement = signal('');
+  private sequence = 1;
+
+  readonly categories = ['All categories', ...new Set(CATALOG.map((product) => product.category))];
+  readonly warehouses = ['Both', 'Madrid', 'Berlin'];
+  readonly warehouseNames: Warehouse[] = ['Madrid', 'Berlin'];
+  readonly reasons = REASONS;
+
+  /** The stock columns follow the warehouse filter; each one is edited in place. */
+  readonly columns = computed<CyrTableColumn<Product>[]>(() => {
+    const warehouse = this.warehouse();
+    return [
+      { key: 'name', header: 'Product', sortable: true },
+      { key: 'category', header: 'Category', sortable: true },
+      {
+        key: 'price',
+        header: 'Price',
+        sortable: true,
+        align: 'right',
+        editor: 'number',
+        width: '8rem',
+      },
+      ...(warehouse !== 'Berlin'
+        ? [
+            {
+              key: 'madrid',
+              header: 'Madrid',
+              sortable: true,
+              align: 'right',
+              editor: 'number',
+              width: '7rem',
+            } as const,
+          ]
+        : []),
+      ...(warehouse !== 'Madrid'
+        ? [
+            {
+              key: 'berlin',
+              header: 'Berlin',
+              sortable: true,
+              align: 'right',
+              editor: 'number',
+              width: '7rem',
+            } as const,
+          ]
+        : []),
+      {
+        key: 'total',
+        header: 'Total',
+        sortable: true,
+        align: 'right',
+        value: (product) => total(product),
+        width: '6rem',
+      },
+      { key: 'level', header: 'Status', value: (product) => levelOf(product) },
+      { key: 'actions', header: 'Actions', exportable: false, width: '7rem' },
+    ];
+  });
+
+  readonly visible = computed(() => {
+    const category = this.category();
+    return this.products().filter(
+      (product) =>
+        (category === 'All categories' || product.category === category) &&
+        (!this.onlyAttention() || levelOf(product) !== 'In stock'),
+    );
+  });
+
+  readonly attention = computed(() =>
+    this.products().filter((product) => levelOf(product) !== 'In stock'),
+  );
+  readonly units = computed(() =>
+    this.products().reduce((sum, product) => sum + total(product), 0),
+  );
+  readonly stockValue = computed(() =>
+    this.products().reduce((sum, product) => sum + total(product) * product.price, 0),
+  );
+
+  readonly model = signal({
+    sku: '',
+    warehouse: 'Madrid' as Warehouse,
+    change: null as number | null,
+    reason: '',
+    note: '',
+  });
+  readonly draft = form(this.model, (path) => {
+    required(path.sku, { message: 'Choose a product.' });
+    required(path.change, { message: 'Write how many units change.' });
+    required(path.reason, { message: 'Choose a reason.' });
+    validate(path.change, ({ value }) =>
+      value() === 0 ? { kind: 'zero', message: 'The change cannot be zero.' } : undefined,
+    );
+    // A custom rule, not min: min would also clamp the field while typing.
+    validate(path.change, ({ value }) =>
+      (value() ?? 0) < -this.current()
+        ? { kind: 'short', message: 'There are not that many units to take out.' }
+        : undefined,
+    );
+  });
+
+  readonly current = computed(() => {
+    const { sku, warehouse } = this.model();
+    const product = this.products().find((item) => item.sku === sku);
+    return product === undefined ? 0 : warehouse === 'Madrid' ? product.madrid : product.berlin;
+  });
+  readonly resulting = computed(() => {
+    const { sku, change } = this.model();
+    return sku === '' || change === null ? null : this.current() + change;
+  });
+
+  price(value: number): string {
+    return money.format(value);
+  }
+
+  clock(value: Date): string {
+    return time.format(value);
+  }
+
+  level(product: Product): Level {
+    return levelOf(product);
+  }
+
+  severity(product: Product): 'success' | 'warn' | 'danger' {
+    const level = levelOf(product);
+    return level === 'In stock' ? 'success' : level === 'Low stock' ? 'warn' : 'danger';
+  }
+
+  nameOf(sku: string): string {
+    return this.products().find((product) => product.sku === sku)?.name ?? sku;
+  }
+
+  edited(event: CyrTableCellEditEvent<Product>): void {
+    const value = Number(event.value);
+    if (!Number.isFinite(value) || value < 0) {
+      this.toasts.show({
+        key: 'data-table-inventory',
+        title: 'Use a number of zero or more',
+        severity: 'danger',
+        life: 3000,
+      });
+      return;
+    }
+    const key = event.key as 'price' | Lowercase<Warehouse>;
+    this.products.update((products) =>
+      products.map((product) =>
+        product.sku === event.row.sku ? { ...product, [key]: value } : product,
+      ),
+    );
+    if (key !== 'price') {
+      const warehouse: Warehouse = key === 'madrid' ? 'Madrid' : 'Berlin';
+      this.record(event.row.sku, warehouse, value - Number(event.previous), 'Edited in the table');
+    }
+    this.announcement.set(`${event.row.name}: ${key === 'price' ? 'price' : 'stock'} saved`);
+  }
+
+  startAdjustment(product: Product | null): void {
+    this.model.set({
+      sku: product?.sku ?? '',
+      warehouse: 'Madrid',
+      change: null,
+      reason: '',
+      note: '',
+    });
+    this.draft().reset();
+    this.adjusting.set(true);
+  }
+
+  adjust(event: Event): void {
+    event.preventDefault();
+    void submit(this.draft, async () => {
+      const { sku, warehouse, change, reason } = this.model();
+      const key = warehouse === 'Madrid' ? 'madrid' : 'berlin';
+      this.products.update((products) =>
+        products.map((product) =>
+          product.sku === sku ? { ...product, [key]: product[key] + (change ?? 0) } : product,
+        ),
+      );
+      this.record(sku, warehouse, change ?? 0, reason);
+      this.adjusting.set(false);
+      this.toasts.show({
+        key: 'data-table-inventory',
+        title: `Stock of ${this.nameOf(sku)} adjusted`,
+        severity: 'success',
+        life: 3000,
+      });
+    });
+  }
+
+  private record(sku: string, warehouse: Warehouse, change: number, reason: string): void {
+    if (change === 0) {
+      return;
+    }
+    this.log.update((log) =>
+      [{ id: this.sequence++, sku, warehouse, change, reason, when: new Date() }, ...log].slice(
+        0,
+        6,
+      ),
+    );
+  }
+}
+```
+
+---
+
+# Users Table
+
+The members of an account with their role and state, invitations by email, role changes and suspensions behind a confirmation.
+
+Block of Data Grid / Data Table. Selector: `<app-data-table-users-block>`. Page: /blocks/data-table#users.
+
+## Install
+
+```bash
+npx @cyrvane/ui add data-table-users
+```
+
+The CLI copies the block to src/app/blocks/data-table-users (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, badge, button, confirm-dialog, dialog, input-tags, input-text, menu, progress-bar, select, select-button, table, textarea, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### data-table-users.block.ts
+
+```ts
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { FormField, form, required, submit, validate } from '@angular/forms/signals';
+import { LucideEllipsis, LucideUserPlus, LucideX } from '@lucide/angular';
+import {
+  ConfirmationService,
+  CyrAvatarComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrConfirmDialogComponent,
+  CyrDialogComponent,
+  CyrInputTagsComponent,
+  CyrInputTextComponent,
+  CyrMenuComponent,
+  CyrProgressBarComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrTableCellDirective,
+  CyrTableComponent,
+  CyrTextareaComponent,
+  CyrToastComponent,
+  CyrToastService,
+  type CyrTableCellEditEvent,
+  type CyrTableColumn,
+} from '@ui';
+
+type Role = 'Owner' | 'Admin' | 'Editor' | 'Viewer';
+type State = 'Active' | 'Invited' | 'Suspended';
+
+interface Member {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  state: State;
+  /** Days since the last sign in; null while the invitation is pending. */
+  lastSeen: number | null;
+  twoFactor: boolean;
+}
+
+const SEATS = 20;
+const ROLES: Role[] = ['Admin', 'Editor', 'Viewer'];
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const MEMBERS: readonly Member[] = [
+  {
+    id: 1,
+    name: 'Ana Ortiz',
+    email: 'ana@example.com',
+    role: 'Owner',
+    state: 'Active',
+    lastSeen: 0,
+    twoFactor: true,
+  },
+  {
+    id: 2,
+    name: 'Tomás Klein',
+    email: 'tomas@example.com',
+    role: 'Admin',
+    state: 'Active',
+    lastSeen: 0,
+    twoFactor: true,
+  },
+  {
+    id: 3,
+    name: 'Lucía Méndez',
+    email: 'lucia@example.com',
+    role: 'Editor',
+    state: 'Active',
+    lastSeen: 1,
+    twoFactor: true,
+  },
+  {
+    id: 4,
+    name: 'Jonas Berg',
+    email: 'jonas@example.com',
+    role: 'Editor',
+    state: 'Active',
+    lastSeen: 3,
+    twoFactor: false,
+  },
+  {
+    id: 5,
+    name: 'Mei Tanaka',
+    email: 'mei@example.com',
+    role: 'Admin',
+    state: 'Active',
+    lastSeen: 0,
+    twoFactor: true,
+  },
+  {
+    id: 6,
+    name: 'Priya Shah',
+    email: 'priya@example.com',
+    role: 'Viewer',
+    state: 'Active',
+    lastSeen: 12,
+    twoFactor: false,
+  },
+  {
+    id: 7,
+    name: 'Marco Rossi',
+    email: 'marco@example.com',
+    role: 'Editor',
+    state: 'Suspended',
+    lastSeen: 45,
+    twoFactor: false,
+  },
+  {
+    id: 8,
+    name: 'Sofia Lund',
+    email: 'sofia@example.com',
+    role: 'Viewer',
+    state: 'Invited',
+    lastSeen: null,
+    twoFactor: false,
+  },
+  {
+    id: 9,
+    name: 'Diego Ramos',
+    email: 'diego@example.com',
+    role: 'Editor',
+    state: 'Active',
+    lastSeen: 2,
+    twoFactor: true,
+  },
+  {
+    id: 10,
+    name: 'Emma Novak',
+    email: 'emma@example.com',
+    role: 'Viewer',
+    state: 'Invited',
+    lastSeen: null,
+    twoFactor: false,
+  },
+  {
+    id: 11,
+    name: 'Noah Fischer',
+    email: 'noah@example.com',
+    role: 'Viewer',
+    state: 'Active',
+    lastSeen: 6,
+    twoFactor: true,
+  },
+];
+
+const STATE_SEVERITY: Record<State, 'success' | 'info' | 'danger'> = {
+  Active: 'success',
+  Invited: 'info',
+  Suspended: 'danger',
+};
+
+/**
+ * The members of an account: seats in use, search and filters by role and state, roles changed in the
+ * cell (the owner keeps theirs), a menu per member to resend or revoke an invitation, suspend, reactivate
+ * or remove, bulk actions on the selection, and invitations by email with a role and a message.
+ */
+@Component({
+  selector: 'app-data-table-users-block',
+  imports: [
+    FormField,
+    LucideEllipsis,
+    LucideUserPlus,
+    LucideX,
+    CyrAvatarComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrConfirmDialogComponent,
+    CyrDialogComponent,
+    CyrInputTagsComponent,
+    CyrInputTextComponent,
+    CyrMenuComponent,
+    CyrProgressBarComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrTableCellDirective,
+    CyrTableComponent,
+    CyrTextareaComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-end gap-3">
+      <div class="min-w-0 basis-full sm:basis-0 sm:flex-1">
+        <h2 class="text-xl font-semibold">Members</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          People with access to the Acme workspace. Click a role to change it.
+        </p>
+      </div>
+      <cyr-button ariaHaspopup="dialog" [disabled]="freeSeats() === 0" (click)="startInvite()">
+        <svg lucideUserPlus size="16" /> Invite people
+      </cyr-button>
+    </div>
+
+    <div class="mt-4 max-w-md">
+      <div class="flex justify-between text-sm">
+        <span id="seats-label" class="font-medium">Seats</span>
+        <span class="text-muted-foreground">{{ usedSeats() }} of {{ seats }} used</span>
+      </div>
+      <cyr-progress-bar
+        class="mt-1.5"
+        ariaLabelledBy="seats-label"
+        [value]="(usedSeats() / seats) * 100"
+        [showValue]="false"
+        [valueText]="usedSeats() + ' of ' + seats + ' seats used'"
+      />
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-end gap-3">
+      <cyr-input-text
+        class="w-full sm:w-64"
+        label="Search members"
+        type="search"
+        placeholder="Name or email"
+        [debounce]="0"
+        [(value)]="query"
+      />
+      <cyr-select class="w-full sm:w-40" label="Role" [options]="roleFilters" [(value)]="role" />
+      <cyr-select-button
+        ariaLabel="State"
+        [allowEmpty]="false"
+        [options]="states"
+        [(value)]="state"
+      />
+    </div>
+
+    @if (selection().length > 0) {
+      <div
+        class="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2"
+        role="region"
+        aria-label="Selected members"
+      >
+        <p class="me-auto text-sm font-medium">{{ selection().length }} selected</p>
+        <cyr-button size="sm" outlined ariaHaspopup="menu" (pressed)="bulkRoleMenu.toggle($event)"
+          >Change role</cyr-button
+        >
+        <cyr-button size="sm" outlined (click)="confirmSuspend(selection())">Suspend</cyr-button>
+        <cyr-button size="sm" outlined (click)="confirmRemove(selection())">Remove</cyr-button>
+        <cyr-button
+          size="sm"
+          variant="ghost"
+          ariaLabel="Clear the selection"
+          (click)="selection.set([])"
+        >
+          <svg lucideX size="14" />
+        </cyr-button>
+      </div>
+    }
+
+    <cyr-table
+      #table
+      class="mt-4"
+      caption="Members"
+      selectionMode="multiple"
+      editMode="cell"
+      minWidth="48rem"
+      [columns]="columns"
+      [rows]="visible()"
+      [search]="query()"
+      [searchKeys]="['name', 'email']"
+      emptyMessage="No members match these filters."
+      [(selection)]="selection"
+      (cellEdit)="roleEdited($event)"
+    >
+      <ng-template cyrTableCell="name" [cyrTableCellOf]="table" let-member>
+        <span class="flex items-center gap-3">
+          <cyr-avatar size="sm" [initials]="initials(member.name)" />
+          <span class="min-w-0">
+            <span class="block font-medium">{{ member.name }}</span>
+            <span class="block text-xs text-muted-foreground">{{ member.email }}</span>
+          </span>
+        </span>
+      </ng-template>
+      <ng-template cyrTableCell="state" [cyrTableCellOf]="table" let-member>
+        <cyr-badge size="sm" [value]="member.state" [severity]="stateSeverity(member.state)" />
+      </ng-template>
+      <ng-template cyrTableCell="twoFactor" [cyrTableCellOf]="table" let-member>
+        <span [class]="member.twoFactor ? '' : 'text-muted-foreground'">{{
+          member.twoFactor ? 'On' : 'Off'
+        }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="actions" [cyrTableCellOf]="table" let-member>
+        @if (member.role !== 'Owner') {
+          <cyr-button
+            size="icon"
+            variant="ghost"
+            ariaHaspopup="menu"
+            [ariaLabel]="'Actions for ' + member.name"
+            (pressed)="openMenu($event, member)"
+          >
+            <svg lucideEllipsis size="16" />
+          </cyr-button>
+        }
+      </ng-template>
+    </cyr-table>
+
+    <cyr-menu #rowMenu popup ariaLabel="Member actions" [items]="rowItems()" />
+    <cyr-menu #bulkRoleMenu popup ariaLabel="New role" [items]="bulkRoleItems" />
+
+    <cyr-dialog width="32rem" header="Invite people" [(visible)]="inviting">
+      <form class="grid gap-4" novalidate (submit)="invite($event)">
+        <cyr-input-tags
+          label="Email addresses"
+          placeholder="Type an address and press Enter"
+          addOnBlur
+          fluid
+          [helpText]="freeSeats() + ' seats left'"
+          [formField]="draft.emails"
+        />
+        <cyr-select label="Role" fluid [options]="roles" [formField]="draft.role" />
+        <cyr-textarea label="Message (optional)" fluid [rows]="3" [formField]="draft.message" />
+        <div class="flex justify-end gap-2">
+          <cyr-button text (click)="inviting.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit">Send invitations</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+    <cyr-confirm-dialog key="data-table-users" />
+    <cyr-toast key="data-table-users" />
+  `,
+})
+export class DataTableUsersBlock {
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly toasts = inject(CyrToastService);
+  private readonly rowMenu = viewChild.required<CyrMenuComponent>('rowMenu');
+
+  readonly seats = SEATS;
+  readonly roles = ROLES;
+  readonly roleFilters = ['All roles', 'Owner', ...ROLES];
+  readonly states = ['All', 'Active', 'Invited', 'Suspended'];
+
+  readonly members = signal<readonly Member[]>(MEMBERS);
+  readonly query = signal('');
+  readonly role = signal('All roles');
+  readonly state = signal('All');
+  readonly selection = signal<readonly Member[]>([]);
+  readonly menuMember = signal<Member | null>(null);
+  readonly inviting = signal(false);
+  readonly announcement = signal('');
+  private sequence = 100;
+
+  readonly columns: CyrTableColumn<Member>[] = [
+    { key: 'name', header: 'Member', sortable: true },
+    {
+      key: 'role',
+      header: 'Role',
+      sortable: true,
+      editor: 'select',
+      editorOptions: ROLES.map((role) => ({ label: role, value: role })),
+      width: '9rem',
+    },
+    { key: 'state', header: 'State', sortable: true, width: '8rem' },
+    {
+      key: 'lastSeen',
+      header: 'Last active',
+      value: (member) => lastSeen(member.lastSeen),
+      width: '9rem',
+    },
+    { key: 'twoFactor', header: 'Two-factor', width: '7rem' },
+    { key: 'actions', header: 'Actions', exportable: false, width: '5rem', align: 'center' },
+  ];
+
+  readonly visible = computed(() =>
+    this.members().filter(
+      (member) =>
+        (this.role() === 'All roles' || member.role === this.role()) &&
+        (this.state() === 'All' || member.state === this.state()),
+    ),
+  );
+  readonly usedSeats = computed(
+    () => this.members().filter((member) => member.state !== 'Suspended').length,
+  );
+  readonly freeSeats = computed(() => SEATS - this.usedSeats());
+
+  readonly rowItems = computed(() => {
+    const member = this.menuMember();
+    if (member === null) {
+      return [];
+    }
+    return [
+      ...(member.state === 'Invited'
+        ? [
+            {
+              label: 'Resend invitation',
+              command: () => this.done(`Invitation sent again to ${member.email}`),
+            },
+            { label: 'Revoke invitation', command: () => this.confirmRemove([member], true) },
+          ]
+        : member.state === 'Suspended'
+          ? [{ label: 'Reactivate', command: () => this.setState([member], 'Active') }]
+          : [{ label: 'Suspend', command: () => this.confirmSuspend([member]) }]),
+      { separator: true },
+      { label: 'Remove from workspace', command: () => this.confirmRemove([member]) },
+    ];
+  });
+
+  readonly bulkRoleItems = ROLES.map((role) => ({
+    label: role,
+    command: () => this.setRole(this.selection(), role),
+  }));
+
+  readonly model = signal({ emails: [] as string[], role: 'Editor', message: '' });
+  readonly draft = form(this.model, (path) => {
+    required(path.emails, { message: 'Add at least one address.' });
+    validate(path.emails, ({ value }) => {
+      const wrong = value().filter((email) => !EMAIL.test(email));
+      if (wrong.length > 0) {
+        return { kind: 'email', message: `Check ${wrong.join(', ')}.` };
+      }
+      const taken = value().filter((email) =>
+        this.members().some((member) => member.email === email.toLowerCase()),
+      );
+      if (taken.length > 0) {
+        return {
+          kind: 'member',
+          message: `${taken.join(', ')} already ${taken.length === 1 ? 'has' : 'have'} access.`,
+        };
+      }
+      return value().length > this.freeSeats()
+        ? { kind: 'seats', message: `Only ${this.freeSeats()} seats are left.` }
+        : undefined;
+    });
+    required(path.role, { message: 'Choose a role.' });
+  });
+
+  initials(name: string): string {
+    return name
+      .split(' ')
+      .map((part) => part[0])
+      .join('')
+      .slice(0, 2);
+  }
+
+  stateSeverity(state: State): 'success' | 'info' | 'danger' {
+    return STATE_SEVERITY[state];
+  }
+
+  openMenu(event: Event, member: Member): void {
+    this.menuMember.set(member);
+    this.rowMenu().toggle(event);
+  }
+
+  roleEdited(event: CyrTableCellEditEvent<Member>): void {
+    if (event.row.role === 'Owner') {
+      this.toasts.show({
+        key: 'data-table-users',
+        title: 'The owner keeps their role',
+        description: 'Transfer the ownership in the workspace settings first.',
+        severity: 'warn',
+        life: 4000,
+      });
+      return;
+    }
+    this.setRole([event.row], event.value as Role);
+  }
+
+  startInvite(): void {
+    this.model.set({ emails: [], role: 'Editor', message: '' });
+    this.draft().reset();
+    this.inviting.set(true);
+  }
+
+  invite(event: Event): void {
+    event.preventDefault();
+    void submit(this.draft, async () => {
+      const { emails, role } = this.model();
+      const invited = emails.map((email) => ({
+        id: this.sequence++,
+        name: email.split('@')[0].replace(/^\w/, (letter) => letter.toUpperCase()),
+        email: email.toLowerCase(),
+        role: role as Role,
+        state: 'Invited' as State,
+        lastSeen: null,
+        twoFactor: false,
+      }));
+      this.members.update((members) => [...members, ...invited]);
+      this.inviting.set(false);
+      this.done(`${invited.length} ${invited.length === 1 ? 'invitation' : 'invitations'} sent`);
+    });
+  }
+
+  confirmSuspend(members: readonly Member[]): void {
+    const targets = members.filter(
+      (member) => member.role !== 'Owner' && member.state === 'Active',
+    );
+    if (targets.length === 0) {
+      this.done('Only active members other than the owner can be suspended');
+      return;
+    }
+    this.confirmation.confirm({
+      key: 'data-table-users',
+      header:
+        targets.length === 1 ? `Suspend ${targets[0].name}?` : `Suspend ${targets.length} members?`,
+      message:
+        'They are signed out and cannot sign in until you reactivate them. Their seat is freed.',
+      acceptLabel: 'Suspend',
+      rejectLabel: 'Cancel',
+      acceptButtonClass:
+        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+      accept: () => this.setState(targets, 'Suspended'),
+    });
+  }
+
+  confirmRemove(members: readonly Member[], revoke = false): void {
+    const targets = members.filter((member) => member.role !== 'Owner');
+    if (targets.length === 0) {
+      return;
+    }
+    const one = targets.length === 1;
+    this.confirmation.confirm({
+      key: 'data-table-users',
+      header: revoke
+        ? `Revoke the invitation to ${targets[0].email}?`
+        : one
+          ? `Remove ${targets[0].name}?`
+          : `Remove ${targets.length} members?`,
+      message: revoke
+        ? 'The link in the email stops working.'
+        : 'They lose access to every project. Their work stays in the workspace.',
+      acceptLabel: revoke ? 'Revoke' : 'Remove',
+      rejectLabel: 'Cancel',
+      acceptButtonClass:
+        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+      accept: () => {
+        const ids = new Set(targets.map((member) => member.id));
+        this.members.update((all) => all.filter((member) => !ids.has(member.id)));
+        this.selection.update((selected) => selected.filter((member) => !ids.has(member.id)));
+        this.done(
+          revoke
+            ? 'Invitation revoked'
+            : one
+              ? `${targets[0].name} removed`
+              : `${targets.length} members removed`,
+        );
+      },
+    });
+  }
+
+  private setRole(members: readonly Member[], role: Role): void {
+    const ids = new Set(
+      members.filter((member) => member.role !== 'Owner').map((member) => member.id),
+    );
+    this.update(ids, (member) => ({ ...member, role }));
+    this.done(ids.size === 1 ? `Role changed to ${role}` : `${ids.size} members are now ${role}`);
+  }
+
+  private setState(members: readonly Member[], state: State): void {
+    if (state === 'Active' && this.freeSeats() < members.length) {
+      this.done('There are no free seats to reactivate them');
+      return;
+    }
+    this.update(new Set(members.map((member) => member.id)), (member) => ({ ...member, state }));
+    this.done(
+      members.length === 1
+        ? `${members[0].name} ${state === 'Active' ? 'reactivated' : 'suspended'}`
+        : `${members.length} members ${state === 'Active' ? 'reactivated' : 'suspended'}`,
+    );
+  }
+
+  private update(ids: ReadonlySet<number>, change: (member: Member) => Member): void {
+    this.members.update((members) =>
+      members.map((member) => (ids.has(member.id) ? change(member) : member)),
+    );
+    this.selection.update((selected) =>
+      this.members().filter((member) => selected.some((s) => s.id === member.id)),
+    );
+  }
+
+  private done(message: string): void {
+    this.toasts.show({ key: 'data-table-users', title: message, severity: 'success', life: 3000 });
+    this.announcement.set(message);
+  }
+}
+
+function lastSeen(days: number | null): string {
+  if (days === null) {
+    return 'Never';
+  }
+  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`;
+}
+```
+
+---
+
+# Transactions Table
+
+Payments, refunds and payouts with their state and method, totals of the filter, and refunds behind a confirmation.
+
+Block of Data Grid / Data Table. Selector: `<app-data-table-transactions-block>`. Page: /blocks/data-table#transactions.
+
+## Install
+
+```bash
+npx @cyrvane/ui add data-table-transactions
+```
+
+The CLI copies the block to src/app/blocks/data-table-transactions (or --blocks-path) and the components it uses to the components folder, imported as @ui: badge, button, datepicker, dialog, input-number, input-text, multi-select, select, select-button, stat-card, table, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### data-table-transactions.block.ts
+
+```ts
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { FormField, form, required, submit, validate } from '@angular/forms/signals';
+import { LucideDownload, LucideUndo2 } from '@lucide/angular';
+import {
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrDatepickerComponent,
+  CyrDialogComponent,
+  CyrInputNumberComponent,
+  CyrInputTextComponent,
+  CyrMultiSelectComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrStatCardComponent,
+  CyrTableCellDirective,
+  CyrTableComponent,
+  CyrTableExpansionDirective,
+  CyrToastComponent,
+  CyrToastService,
+  type CyrTableColumn,
+} from '@ui';
+
+type Kind = 'Payment' | 'Refund' | 'Payout';
+type Status = 'Succeeded' | 'Pending' | 'Failed';
+type Method = 'Card' | 'Bank transfer' | 'Wallet';
+
+interface Transaction {
+  id: string;
+  date: Date;
+  kind: Kind;
+  status: Status;
+  method: Method;
+  /** Last four digits of the card, or the bank of the transfer. */
+  detail: string;
+  customer: string;
+  description: string;
+  /** Positive for money in, negative for money out. */
+  amount: number;
+  fee: number;
+  /** Amount already refunded, for payments. */
+  refunded: number;
+  /** Payment a refund belongs to. */
+  source?: string;
+  failure?: string;
+}
+
+const PEOPLE = [
+  'Ana Ortiz',
+  'Tomás Klein',
+  'Lucía Méndez',
+  'Jonas Berg',
+  'Mei Tanaka',
+  'Priya Shah',
+  'Marco Rossi',
+  'Sofia Lund',
+];
+const ITEMS = [
+  'Annual plan',
+  'Monthly plan',
+  'Extra seats',
+  'Onboarding package',
+  'Monthly plan',
+  'Annual plan',
+];
+const METHODS: Method[] = ['Card', 'Card', 'Wallet', 'Bank transfer'];
+const FAILURES = ['Card declined by the bank', 'Not enough funds', 'Card expired'];
+const REASONS = [
+  'Requested by the customer',
+  'Duplicate charge',
+  'Fraudulent',
+  'Service not delivered',
+];
+
+/** Sample movements, the same on every load: a request to the payments service replaces them. */
+function sampleTransactions(): Transaction[] {
+  const today = new Date();
+  const list: Transaction[] = [];
+  for (let i = 0; i < 34; i++) {
+    const date = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() - Math.floor(i / 2),
+      8 + (i % 10),
+      (i * 17) % 60,
+    );
+    if (i % 9 === 4) {
+      const amount = -(1200 + i * 35);
+      list.push({
+        id: `po_${2400 - i}`,
+        date,
+        kind: 'Payout',
+        status: i < 6 ? 'Pending' : 'Succeeded',
+        method: 'Bank transfer',
+        detail: 'Northbank ••0921',
+        customer: 'Acme Inc.',
+        description: 'Payout to the bank account',
+        amount,
+        fee: 0,
+        refunded: 0,
+      });
+      continue;
+    }
+    const method = METHODS[i % METHODS.length];
+    const amount = [29, 290, 58, 450, 29, 290][i % 6] + (i % 4) * 10;
+    const status: Status = i % 11 === 7 ? 'Failed' : i < 3 ? 'Pending' : 'Succeeded';
+    list.push({
+      id: `pay_${5600 - i}`,
+      date,
+      kind: 'Payment',
+      status,
+      method,
+      detail:
+        method === 'Card'
+          ? `Visa ••${4242 + i * 7}`.slice(0, 11)
+          : method === 'Wallet'
+            ? 'Digital wallet'
+            : 'Northbank',
+      customer: PEOPLE[(i * 3) % PEOPLE.length],
+      description: ITEMS[i % ITEMS.length],
+      amount,
+      fee: status === 'Succeeded' ? Math.round(amount * 0.029 * 100) / 100 + 0.3 : 0,
+      refunded: 0,
+      failure: status === 'Failed' ? FAILURES[i % FAILURES.length] : undefined,
+    });
+  }
+  return list;
+}
+
+const money = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' });
+const dayTime = new Intl.DateTimeFormat('en', {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const STATUS_SEVERITY: Record<Status, 'success' | 'warn' | 'danger'> = {
+  Succeeded: 'success',
+  Pending: 'warn',
+  Failed: 'danger',
+};
+
+/**
+ * The money movements of a business: totals that follow the filters, search, type, status, method and
+ * date filters, each row expanded for its details (fees, net, the reason of a failure), refunds of a
+ * payment in full or in part with a reason, and an export of what the filters show.
+ */
+@Component({
+  selector: 'app-data-table-transactions-block',
+  imports: [
+    FormField,
+    LucideDownload,
+    LucideUndo2,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrDatepickerComponent,
+    CyrDialogComponent,
+    CyrInputNumberComponent,
+    CyrInputTextComponent,
+    CyrMultiSelectComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrStatCardComponent,
+    CyrTableCellDirective,
+    CyrTableComponent,
+    CyrTableExpansionDirective,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-end gap-3">
+      <div class="min-w-0 basis-full sm:basis-0 sm:flex-1">
+        <h2 class="text-xl font-semibold">Transactions</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Payments, refunds and payouts. Expand a row to see its details.
+        </p>
+      </div>
+      <cyr-button outlined (click)="exportCsv()"
+        ><svg lucideDownload size="16" /> Export</cyr-button
+      >
+    </div>
+
+    <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <cyr-stat-card label="Gross volume" [value]="price(totals().gross)" />
+      <cyr-stat-card label="Refunded" [value]="price(totals().refunds)" />
+      <cyr-stat-card label="Fees" [value]="price(totals().fees)" />
+      <cyr-stat-card label="Net" [value]="price(totals().net)" />
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-end gap-3">
+      <cyr-input-text
+        class="w-full sm:w-60"
+        label="Search"
+        type="search"
+        placeholder="ID, customer or description"
+        [debounce]="0"
+        [(value)]="query"
+      />
+      <cyr-multi-select
+        class="w-full sm:w-44"
+        label="Type"
+        placeholder="All types"
+        [options]="kinds"
+        [(value)]="kindFilter"
+      />
+      <cyr-select class="w-full sm:w-44" label="Method" [options]="methods" [(value)]="method" />
+      <cyr-datepicker
+        class="w-full sm:w-60"
+        label="Date"
+        placeholder="Any date"
+        selectionMode="range"
+        [readonlyInput]="true"
+        [(value)]="range"
+      />
+      <cyr-select-button
+        ariaLabel="Status"
+        [allowEmpty]="false"
+        [options]="statuses"
+        [(value)]="status"
+      />
+    </div>
+
+    <cyr-table
+      #table
+      class="mt-4"
+      caption="Transactions"
+      minWidth="56rem"
+      paginator
+      [columns]="columns"
+      [rows]="visible()"
+      [search]="query()"
+      [searchKeys]="['id', 'customer', 'description']"
+      [pageSizeOptions]="[10, 25, 50]"
+      [(sort)]="sort"
+      [(expandedKeys)]="expanded"
+      emptyMessage="No transactions match these filters."
+    >
+      <ng-template cyrTableCell="id" [cyrTableCellOf]="table" let-tx>
+        <span class="font-mono text-xs">{{ tx.id }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="date" [cyrTableCellOf]="table" let-tx>
+        <span class="whitespace-nowrap text-muted-foreground">{{ when(tx.date) }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="customer" [cyrTableCellOf]="table" let-tx>
+        <span class="block font-medium">{{ tx.customer }}</span>
+        <span class="block text-xs text-muted-foreground">{{ tx.description }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="method" [cyrTableCellOf]="table" let-tx>
+        <span class="block">{{ tx.method }}</span>
+        <span class="block text-xs text-muted-foreground">{{ tx.detail }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="status" [cyrTableCellOf]="table" let-tx>
+        <span class="flex flex-wrap gap-1">
+          <cyr-badge size="sm" [value]="tx.status" [severity]="statusSeverity(tx.status)" />
+          @if (tx.refunded > 0) {
+            <cyr-badge
+              size="sm"
+              severity="secondary"
+              [value]="tx.refunded >= tx.amount ? 'Refunded' : 'Partly refunded'"
+            />
+          }
+        </span>
+      </ng-template>
+      <ng-template cyrTableCell="amount" [cyrTableCellOf]="table" let-tx>
+        <span
+          class="tabular-nums font-medium"
+          [class]="tx.amount < 0 ? 'text-red-700 dark:text-red-400' : ''"
+          >{{ price(tx.amount) }}</span
+        >
+      </ng-template>
+      <ng-template cyrTableExpansion [cyrTableExpansionOf]="table" let-tx>
+        <div class="grid gap-4 py-1 text-sm sm:grid-cols-[1fr_auto]">
+          <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+            <dt class="text-muted-foreground">Type</dt>
+            <dd>{{ tx.kind }}{{ tx.source ? ' of ' + tx.source : '' }}</dd>
+            <dt class="text-muted-foreground">Amount</dt>
+            <dd class="tabular-nums">{{ price(tx.amount) }}</dd>
+            <dt class="text-muted-foreground">Fee</dt>
+            <dd class="tabular-nums">{{ price(-tx.fee) }}</dd>
+            <dt class="text-muted-foreground">Net</dt>
+            <dd class="tabular-nums font-medium">{{ price(tx.amount - tx.fee) }}</dd>
+            @if (tx.refunded > 0) {
+              <dt class="text-muted-foreground">Refunded</dt>
+              <dd class="tabular-nums">{{ price(tx.refunded) }}</dd>
+            }
+            @if (tx.failure) {
+              <dt class="text-muted-foreground">Failure</dt>
+              <dd class="text-red-700 dark:text-red-400">{{ tx.failure }}</dd>
+            }
+          </dl>
+          @if (refundable(tx) > 0) {
+            <div class="self-end">
+              <cyr-button size="sm" outlined ariaHaspopup="dialog" (click)="startRefund(tx)">
+                <svg lucideUndo2 size="14" /> Refund
+              </cyr-button>
+            </div>
+          }
+        </div>
+      </ng-template>
+    </cyr-table>
+
+    <cyr-dialog
+      width="28rem"
+      [header]="refunding() ? 'Refund ' + refunding()!.id : 'Refund'"
+      [visible]="refunding() !== null"
+      (visibleChange)="!$event && refunding.set(null)"
+    >
+      @if (refunding(); as tx) {
+        <form class="grid gap-4" novalidate (submit)="refund($event)">
+          <p class="text-sm text-muted-foreground">
+            {{ tx.customer }} paid {{ price(tx.amount) }}. Up to {{ price(refundable(tx)) }} can be
+            refunded.
+          </p>
+          <cyr-input-number
+            label="Amount"
+            fluid
+            mode="currency"
+            currency="USD"
+            locale="en-US"
+            [formField]="draft.amount"
+          />
+          <cyr-select label="Reason" fluid [options]="reasons" [formField]="draft.reason" />
+          <p class="text-sm text-muted-foreground">
+            The money reaches the customer in 5 to 10 business days. The fee is not returned.
+          </p>
+          <div class="flex justify-end gap-2">
+            <cyr-button text (click)="refunding.set(null)">Cancel</cyr-button>
+            <cyr-button type="submit">Refund {{ price(model().amount ?? 0) }}</cyr-button>
+          </div>
+        </form>
+      }
+    </cyr-dialog>
+
+    <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+    <cyr-toast key="data-table-transactions" />
+  `,
+})
+export class DataTableTransactionsBlock {
+  private readonly toasts = inject(CyrToastService);
+  private readonly table = viewChild.required<CyrTableComponent<Transaction>>('table');
+
+  readonly kinds: Kind[] = ['Payment', 'Refund', 'Payout'];
+  readonly methods = ['All methods', 'Card', 'Bank transfer', 'Wallet'];
+  readonly statuses = ['All', 'Succeeded', 'Pending', 'Failed'];
+  readonly reasons = REASONS;
+
+  readonly transactions = signal<readonly Transaction[]>(sampleTransactions());
+  readonly query = signal('');
+  readonly kindFilter = signal<Kind[]>([]);
+  readonly method = signal('All methods');
+  readonly status = signal('All');
+  readonly range = signal<Date[]>([]);
+  readonly sort = signal<{ key: string; direction: 'asc' | 'desc' } | null>({
+    key: 'date',
+    direction: 'desc',
+  });
+  readonly expanded = signal<readonly unknown[]>([]);
+  readonly refunding = signal<Transaction | null>(null);
+  readonly announcement = signal('');
+  private sequence = 1;
+
+  readonly columns: CyrTableColumn<Transaction>[] = [
+    { key: 'id', header: 'ID', width: '8rem' },
+    { key: 'date', header: 'Date', sortable: true, value: (tx) => tx.date.toISOString() },
+    { key: 'customer', header: 'Customer', sortable: true },
+    { key: 'kind', header: 'Type', sortable: true, width: '7rem' },
+    { key: 'method', header: 'Method' },
+    { key: 'status', header: 'Status', sortable: true },
+    { key: 'amount', header: 'Amount', sortable: true, align: 'right', width: '8rem' },
+  ];
+
+  /** Rows that pass every filter but the search, which the table applies. */
+  readonly visible = computed(() => {
+    const kinds = this.kindFilter();
+    const [from, to] = this.range();
+    const end = to ?? from;
+    return this.transactions().filter(
+      (tx) =>
+        (kinds.length === 0 || kinds.includes(tx.kind)) &&
+        (this.method() === 'All methods' || tx.method === this.method()) &&
+        (this.status() === 'All' || tx.status === this.status()) &&
+        (from === undefined ||
+          (tx.date >= new Date(from.getFullYear(), from.getMonth(), from.getDate()) &&
+            tx.date <= new Date(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59))),
+    );
+  });
+
+  /** Totals of the succeeded movements that the filters show. */
+  readonly totals = computed(() => {
+    const done = this.visible().filter((tx) => tx.status === 'Succeeded');
+    const gross = done
+      .filter((tx) => tx.kind === 'Payment')
+      .reduce((sum, tx) => sum + tx.amount, 0);
+    const refunds = done
+      .filter((tx) => tx.kind === 'Refund')
+      .reduce((sum, tx) => sum - tx.amount, 0);
+    const fees = done.reduce((sum, tx) => sum + tx.fee, 0);
+    return { gross, refunds, fees, net: gross - refunds - fees };
+  });
+
+  readonly model = signal({ amount: null as number | null, reason: '' });
+  readonly draft = form(this.model, (path) => {
+    required(path.amount, { message: 'Write the amount to refund.' });
+    required(path.reason, { message: 'Choose a reason.' });
+    validate(path.amount, ({ value }) => {
+      const tx = this.refunding();
+      const amount = value() ?? 0;
+      if (amount <= 0) {
+        return { kind: 'positive', message: 'The amount has to be above zero.' };
+      }
+      return tx !== null && amount > this.refundable(tx)
+        ? { kind: 'max', message: `No more than ${this.price(this.refundable(tx))}.` }
+        : undefined;
+    });
+  });
+
+  price(value: number): string {
+    return money.format(value);
+  }
+
+  when(value: Date): string {
+    return dayTime.format(value);
+  }
+
+  statusSeverity(status: Status): 'success' | 'warn' | 'danger' {
+    return STATUS_SEVERITY[status];
+  }
+
+  refundable(tx: Transaction): number {
+    return tx.kind === 'Payment' && tx.status === 'Succeeded'
+      ? Math.round((tx.amount - tx.refunded) * 100) / 100
+      : 0;
+  }
+
+  startRefund(tx: Transaction): void {
+    this.model.set({ amount: this.refundable(tx), reason: '' });
+    this.draft().reset();
+    this.refunding.set(tx);
+  }
+
+  refund(event: Event): void {
+    event.preventDefault();
+    void submit(this.draft, async () => {
+      const tx = this.refunding();
+      const amount = this.model().amount ?? 0;
+      if (tx === null) {
+        return;
+      }
+      const refund: Transaction = {
+        id: `re_${900 + this.sequence++}`,
+        date: new Date(),
+        kind: 'Refund',
+        status: 'Pending',
+        method: tx.method,
+        detail: tx.detail,
+        customer: tx.customer,
+        description: this.model().reason,
+        amount: -amount,
+        fee: 0,
+        refunded: 0,
+        source: tx.id,
+      };
+      this.transactions.update((list) => [
+        refund,
+        ...list.map((item) =>
+          item.id === tx.id ? { ...item, refunded: item.refunded + amount } : item,
+        ),
+      ]);
+      this.refunding.set(null);
+      const message = `${this.price(amount)} refunded to ${tx.customer}`;
+      this.toasts.show({
+        key: 'data-table-transactions',
+        title: message,
+        severity: 'success',
+        life: 3000,
+      });
+      this.announcement.set(message);
+    });
+  }
+
+  exportCsv(): void {
+    this.table().exportCsv({ rows: 'filtered', fileName: 'transactions.csv' });
+    this.announcement.set('Transactions exported');
+  }
+}
+```
