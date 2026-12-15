@@ -21,11 +21,19 @@ const VIEWPORT = { width: 960, height: 600 };
 const SCALE = 1;
 const SCHEMES = ['light', 'dark'];
 
-const pages = BLOCK_GROUPS.flatMap((group) => group.categories.flatMap((category) => category.blocks));
+const all = BLOCK_GROUPS.flatMap((group) => group.categories.flatMap((category) => category.blocks));
+// Page slugs to picture, for example `pnpm blocks:previews data-table kanban`; none pictures every page.
+const wanted = process.argv.slice(2);
+const unknown = wanted.filter((slug) => !all.includes(slug));
+if (unknown.length > 0) {
+  console.error(`blocks: unknown ${unknown.join(', ')}`);
+  process.exit(1);
+}
+const pages = wanted.length > 0 ? wanted : all;
 
 // The folder stays, so a dev server that is running keeps serving it; only stale pictures go.
 await mkdir(output, { recursive: true });
-const expected = new Set(pages.flatMap((slug) => SCHEMES.map((scheme) => `${slug}-${scheme}.jpg`)));
+const expected = new Set(all.flatMap((slug) => SCHEMES.map((scheme) => `${slug}-${scheme}.jpg`)));
 for (const file of await readdir(output)) {
   if (!expected.has(file)) {
     await rm(path.join(output, file), { force: true });
