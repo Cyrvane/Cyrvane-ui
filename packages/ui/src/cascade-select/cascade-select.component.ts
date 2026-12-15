@@ -26,7 +26,7 @@ import { CyrCountryFlagDirective } from '../country-flag/country-flag.directive'
 import { type CyrCountryCodeFormat, readOptionCountryCode } from '../country-flag/country-codes';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef } from '../overlay/overlay';
+import { CyrOverlayRef, cyrFlipInside } from '../overlay/overlay';
 import { CyrI18n } from '../utils/i18n';
 import {
   cyrFieldDisabledStateClass,
@@ -925,6 +925,7 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
     panel.style.top = `${field.getBoundingClientRect().bottom - hostRect.top}px`;
     panel.style.left = '0px';
     panel.style.marginTop = '4px';
+    cyrFlipInside(panel, field, container);
     return true;
   }
 

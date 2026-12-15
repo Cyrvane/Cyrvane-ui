@@ -23,7 +23,7 @@ import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { CyrTooltipDirective, type CyrTooltipOptions } from '../tooltip/tooltip.directive';
 import { cyrPanelClass } from '../utils/classes';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef } from '../overlay/overlay';
+import { CyrOverlayRef, cyrFlipInside } from '../overlay/overlay';
 import { CyrI18n } from '../utils/i18n';
 import { type MotionOptions, type CyrAppendToTarget, type CyrMenuItem } from '../utils/models';
 import { type SplitButtonIconPosition } from './split-button.models';
@@ -659,6 +659,7 @@ export class CyrSplitButtonComponent {
     panel.style.top = this.devicePx(rect.height + 4);
     panel.style.left = '0px';
     panel.style.minWidth = `${rect.width}px`;
+    cyrFlipInside(panel, anchor, container);
     return true;
   }
 

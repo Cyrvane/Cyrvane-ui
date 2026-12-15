@@ -27,7 +27,7 @@ import { CyrColor } from '../color/cyr-color';
 import { CyrSelectComponent } from '../select/select.component';
 import { cyrHelpTextClass, cyrInvalidTextClass } from '../utils/classes';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef } from '../overlay/overlay';
+import { CyrOverlayRef, cyrFlipInside } from '../overlay/overlay';
 import { resolveFieldLabelClass } from '../utils/field-label';
 import { injectCyrFormField, joinCyrIds, nextCyrFieldId } from '../utils/form-field';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
@@ -1067,6 +1067,7 @@ export class CyrInputColorComponent implements ControlValueAccessor, AfterViewIn
     const overflow = triggerRect.left + panel.offsetWidth - (this.document.documentElement.clientWidth - 8);
     const shift = Math.min(Math.max(overflow, 0), Math.max(triggerRect.left - 8, 0));
     panel.style.left = `${triggerRect.left - hostRect.left - shift}px`;
+    cyrFlipInside(panel, anchor, container, 8);
     return true;
   }
 

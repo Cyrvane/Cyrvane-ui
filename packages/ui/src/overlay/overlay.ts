@@ -9,6 +9,30 @@ export type CyrOverlaySide = 'top' | 'bottom' | 'left' | 'right';
 export type CyrOverlayAlign = 'start' | 'center' | 'end';
 
 /**
+ * For a panel placed inside its component, below `field`: moves it above the field when it does not
+ * fit below and there is more room above, as the floating panels do. Call it after placing the panel
+ * below; it returns whether the panel opened above.
+ */
+export function cyrFlipInside(panel: HTMLElement, field: Element, container: Element, gap = 4): boolean {
+  const view = panel.ownerDocument.defaultView;
+  if (view === null) {
+    return false;
+  }
+  const fieldRect = field.getBoundingClientRect();
+  const height = panel.offsetHeight;
+  const below = view.innerHeight - fieldRect.bottom;
+  const above = fieldRect.top;
+  if (height + gap <= below || above <= below) {
+    panel.removeAttribute('data-side');
+    return false;
+  }
+  panel.style.top = `${fieldRect.top - container.getBoundingClientRect().top - gap - height}px`;
+  panel.style.marginTop = '0px';
+  panel.setAttribute('data-side', 'top');
+  return true;
+}
+
+/**
  * How the panel width follows the anchor: `min` keeps it at least as wide (lists of a select),
  * `equal` makes it as wide, `none` leaves it to its content.
  */

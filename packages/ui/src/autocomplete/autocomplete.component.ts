@@ -35,7 +35,7 @@ import {
   cyrPanelClass,
 } from '../utils/classes';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef } from '../overlay/overlay';
+import { CyrOverlayRef, cyrFlipInside } from '../overlay/overlay';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import { CyrFieldIconComponent } from '../icon/field-icon.component';
 import {
@@ -1780,6 +1780,7 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
     panel.style.left = '0px';
     panel.style.marginTop = '4px';
     panel.style.width = '100%';
+    cyrFlipInside(panel, root.nativeElement, root.nativeElement);
     return true;
   }
 

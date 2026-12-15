@@ -25,7 +25,7 @@ import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { injectCyrFormField, joinCyrIds, optionalBooleanAttribute } from '../utils/form-field';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef } from '../overlay/overlay';
+import { CyrOverlayRef, cyrFlipInside } from '../overlay/overlay';
 import { toMinHeight } from '../utils/min-height';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import {
@@ -1093,6 +1093,7 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
     panel.style.left = '0px';
     panel.style.marginTop = '4px';
     panel.style.width = '100%';
+    cyrFlipInside(panel, anchor, container);
     return true;
   }
 

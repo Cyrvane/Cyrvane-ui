@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Panels that open inside their field (`appendTo="self"`) in `cyr-select`, `cyr-multi-select`, `cyr-autocomplete`, `cyr-cascade-select`, `cyr-tree-select`, `cyr-input-tags`, `cyr-input-color` and `cyr-split-button` open above the field when they do not fit below and there is more room above, as the floating panels do.
 - `cyr-text-editor`: the toolbar uses the library controls: the block style is a `cyr-select` and the text and highlight colors open a `cyr-input-color` (the color is applied when the picker closes), and the placeholder hides as soon as the content shows a list, a quote, a heading or a code block, even without text.
 - `cyr-sidebar`: collapsing to icons no longer moves the icons. The labels, badges and group titles fade out in place, and the default `collapsedWidth` is now `calc(var(--spacing-ui-2) * 4 + 1rem)` (3rem at the default density), the width that keeps each icon where it is in the open sidebar.
 
