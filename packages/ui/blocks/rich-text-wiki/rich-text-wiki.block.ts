@@ -247,6 +247,10 @@ const MENTION_CLASS =
                   type="button"
                   class="-ms-px block w-full cursor-pointer border-s-2 border-transparent py-1 text-start text-sm text-muted-foreground outline-none hover:border-border hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   [class]="heading.level === 1 ? 'ps-3' : heading.level === 2 ? 'ps-5' : 'ps-7'"
+                  [class.!border-foreground]="$index === activeHeading()"
+                  [class.!text-foreground]="$index === activeHeading()"
+                  [class.font-medium]="$index === activeHeading()"
+                  [attr.aria-current]="$index === activeHeading() ? 'location' : null"
                   (click)="goTo($index)"
                 >
                   {{ heading.text }}
@@ -344,6 +348,7 @@ export class RichTextWikiBlock {
   readonly menuAt = signal<{ top: number; left: number } | null>(null);
   readonly bubble = signal<{ top: number; left: number } | null>(null);
   readonly announcement = signal('');
+  readonly activeHeading = signal(0);
 
   readonly editorClass = computed(() =>
     [
@@ -356,8 +361,7 @@ export class RichTextWikiBlock {
   readonly outline = computed(() =>
     Array.from(this.content().matchAll(/<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/g), (match) => ({
       level: Number(match[1]),
-      text: match[2]
-        .replace(/<[^>]+>/g, '')
+      text: stripTags(match[2])
         .replace(/&nbsp;/g, ' ')
         .trim(),
     })).filter((heading) => heading.text.length > 0),
@@ -530,6 +534,7 @@ export class RichTextWikiBlock {
   }
 
   updateBubble(): void {
+    this.trackHeading();
     if (this.trigger() !== null) {
       return;
     }
@@ -555,14 +560,36 @@ export class RichTextWikiBlock {
     if (!(heading instanceof HTMLElement)) {
       return;
     }
-    heading.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    this.activeHeading.set(index);
+    // Only scrolls when the heading is out of view, and the focus does not scroll the page again.
+    heading.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     const range = document.createRange();
     range.selectNodeContents(heading);
     range.collapse(false);
-    this.editor().focus();
+    this.editor().contentElement()?.focus({ preventScroll: true });
     const selection = document.getSelection();
     selection?.removeAllRanges();
     selection?.addRange(range);
+  }
+
+  /** The heading of the section that holds the caret, marked in the outline. */
+  private trackHeading(): void {
+    const node = document.getSelection()?.anchorNode;
+    const headings = this.editor().contentElement()?.querySelectorAll('h1, h2, h3');
+    if (!node || !headings) {
+      return;
+    }
+    let active = 0;
+    headings.forEach((heading, index) => {
+      if (
+        heading === node ||
+        heading.contains(node) ||
+        heading.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING
+      ) {
+        active = index;
+      }
+    });
+    this.activeHeading.set(active);
   }
 
   private toggleLock(): void {
@@ -607,4 +634,20 @@ export class RichTextWikiBlock {
       element.removeAttribute('aria-activedescendant');
     }
   }
+}
+
+/** Text of an HTML string: everything between < and > is dropped, character by character. */
+function stripTags(html: string): string {
+  let text = '';
+  let inTag = false;
+  for (const char of html) {
+    if (char === '<') {
+      inTag = true;
+    } else if (char === '>' && inTag) {
+      inTag = false;
+    } else if (!inTag) {
+      text += char;
+    }
+  }
+  return text;
 }

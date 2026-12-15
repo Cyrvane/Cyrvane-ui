@@ -59,7 +59,7 @@ const CHANGE = /<(ins|del)\b([^>]*)>([\s\S]*?)<\/\1>/g;
 
 const attr = (attributes: string, name: string): string =>
   new RegExp(`${name}="([^"]*)"`).exec(attributes)?.[1] ?? '';
-const plain = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
+const plain = (html: string): string => stripTags(html).replace(/&nbsp;/g, ' ');
 
 /** Keeps one side of the changes: accepting drops the deletions and keeps the insertions, rejecting the opposite. */
 function resolve(html: string, keep: 'ins' | 'del', id?: string): string {
@@ -552,4 +552,20 @@ export class RichTextContractBlock {
         .forEach((element) => element.setAttribute('data-active', ''));
     }
   }
+}
+
+/** Text of an HTML string: everything between < and > is dropped, character by character. */
+function stripTags(html: string): string {
+  let text = '';
+  let inTag = false;
+  for (const char of html) {
+    if (char === '<') {
+      inTag = true;
+    } else if (char === '>' && inTag) {
+      inTag = false;
+    } else if (!inTag) {
+      text += char;
+    }
+  }
+  return text;
 }

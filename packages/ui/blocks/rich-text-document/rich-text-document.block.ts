@@ -289,8 +289,21 @@ export class RichTextDocumentBlock {
 }
 
 function textOf(html: string): string {
-  return html
-    .replace(/<\/(p|h\d|li|pre|blockquote)>/g, ' ')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ');
+  return stripTags(html.replace(/<\/(p|h\d|li|pre|blockquote)>/g, ' ')).replace(/&nbsp;/g, ' ');
+}
+
+/** Text of an HTML string: everything between < and > is dropped, character by character. */
+function stripTags(html: string): string {
+  let text = '';
+  let inTag = false;
+  for (const char of html) {
+    if (char === '<') {
+      inTag = true;
+    } else if (char === '>' && inTag) {
+      inTag = false;
+    } else if (!inTag) {
+      text += char;
+    }
+  }
+  return text;
 }

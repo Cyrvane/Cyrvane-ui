@@ -132,7 +132,7 @@ const AUTHOR = 'data-author="Assistant"';
 const SUGGESTION = /<(ins|del)\b([^>]*)>([\s\S]*?)<\/\1>/g;
 const idOf = (attributes: string): string =>
   /data-suggestion="([^"]*)"/.exec(attributes)?.[1] ?? '';
-const plain = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
+const plain = (html: string): string => stripTags(html).replace(/&nbsp;/g, ' ');
 
 /** Applies a replacement to the text between tags, never inside a tag. */
 function replaceText(html: string, find: string, make: (match: string) => string): string {
@@ -608,4 +608,20 @@ export class RichTextAssistantBlock {
     }
     this.scrolledTo = id;
   }
+}
+
+/** Text of an HTML string: everything between < and > is dropped, character by character. */
+function stripTags(html: string): string {
+  let text = '';
+  let inTag = false;
+  for (const char of html) {
+    if (char === '<') {
+      inTag = true;
+    } else if (char === '>' && inTag) {
+      inTag = false;
+    } else if (!inTag) {
+      text += char;
+    }
+  }
+  return text;
 }
