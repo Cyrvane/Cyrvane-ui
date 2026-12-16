@@ -1176,6 +1176,147 @@
         "availability.block.ts"
       ]
     },
+    "not-found": {
+      "description": "The address that failed with a guess at the right one, a search across the app, popular places and a way to report the broken link.",
+      "group": "application",
+      "category": "states",
+      "page": "error-pages",
+      "variant": "not-found",
+      "selector": "app-not-found-block",
+      "dependencies": [
+        "button",
+        "input-text",
+        "text"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "not-found.block.ts"
+      ]
+    },
+    "server-error": {
+      "description": "An error that does not blame the person: a retry with a countdown, the reference for support, the state of the service and contact.",
+      "group": "application",
+      "category": "states",
+      "page": "error-pages",
+      "variant": "server-error",
+      "selector": "app-server-error-block",
+      "dependencies": [
+        "button",
+        "copy"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "server-error.block.ts"
+      ]
+    },
+    "maintenance": {
+      "description": "Planned maintenance in the local time zone, a countdown, the steps of the work, team updates and an email when it is back.",
+      "group": "application",
+      "category": "states",
+      "page": "error-pages",
+      "variant": "maintenance",
+      "selector": "app-maintenance-block",
+      "dependencies": [
+        "button",
+        "input-text",
+        "progress-bar"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "maintenance.block.ts"
+      ]
+    },
+    "empty-states": {
+      "description": "A first visit with ways to start, a search with no results and its filters, a page without access with a request, and a lost connection that retries.",
+      "group": "application",
+      "category": "states",
+      "selector": "app-empty-states-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "chip",
+        "input-text",
+        "select-button",
+        "textarea"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "empty-states.block.ts"
+      ]
+    },
+    "activity-log": {
+      "description": "Who did what and from where, filtered by person, kind and period, risky actions marked, the changes of each entry and an export.",
+      "group": "application",
+      "category": "states",
+      "page": "activity",
+      "variant": "log",
+      "selector": "app-activity-log-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "checkbox",
+        "dialog",
+        "input-text",
+        "select",
+        "table",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "activity-log.block.ts"
+      ]
+    },
+    "notifications": {
+      "description": "Notifications grouped by day, filtered by unread, mentions or requests, answered and replied to in place, with the header bell in step.",
+      "group": "application",
+      "category": "states",
+      "page": "activity",
+      "variant": "notifications",
+      "selector": "app-notifications-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "empty-state",
+        "notification-center",
+        "select-button",
+        "textarea"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "notifications.block.ts"
+      ]
+    },
+    "onboarding-checklist": {
+      "description": "Setup steps with progress and time left, the next step open with its action, optional steps to skip, a guided tour that points at the app and a finish state.",
+      "group": "application",
+      "category": "states",
+      "selector": "app-onboarding-checklist-block",
+      "dependencies": [
+        "accordion",
+        "button",
+        "popover",
+        "progress-bar"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "onboarding-checklist.block.ts"
+      ]
+    },
     "data-table-orders": {
       "description": "The orders of a store with a state filter, channels and a date range, hidden columns, bulk shipping and cancelling, and the details of each order in a drawer.",
       "group": "data-grid",

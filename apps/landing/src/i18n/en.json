@@ -9986,6 +9986,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "states": {
+        "name": "App States",
+        "description": "The screens that complete any app: errors, empty moments, activity and the first steps inside it."
+      },
       "scheduling": {
         "name": "Scheduling",
         "description": "Appointments for clinics, salons, rentals and field teams: the schedule, booking and working hours."
@@ -10032,6 +10036,22 @@
       }
     },
     "pages": {
+      "in-app-onboarding": {
+        "name": "In-app Onboarding",
+        "description": "The first days inside an app, with setup steps and a guided tour."
+      },
+      "activity": {
+        "name": "Activity",
+        "description": "What happened in the workspace. Choose the audit log or the notifications of a person."
+      },
+      "empty-states": {
+        "name": "Empty States",
+        "description": "Empty moments inside the page where they happen, each with a way forward."
+      },
+      "error-pages": {
+        "name": "Error Pages",
+        "description": "When something fails, with a way forward. Choose a missing page, a server error or planned maintenance."
+      },
       "scheduling": {
         "name": "Scheduling",
         "description": "Appointments from three sides. Choose the staff schedule, the booking flow of a customer or the working hours."
@@ -10102,6 +10122,41 @@
       }
     },
     "items": {
+      "onboarding-checklist": {
+        "name": "Onboarding Checklist",
+        "description": "Setup steps with progress and time left, the next step open with its action, optional steps to skip, a guided tour that points at the app and a finish state.",
+        "variant": "Checklist"
+      },
+      "notifications": {
+        "name": "Notifications",
+        "description": "Notifications grouped by day, filtered by unread, mentions or requests, answered and replied to in place, with the header bell in step.",
+        "variant": "Notifications"
+      },
+      "activity-log": {
+        "name": "Audit Log",
+        "description": "Who did what and from where, filtered by person, kind and period, risky actions marked, the changes of each entry and an export.",
+        "variant": "Audit log"
+      },
+      "empty-states": {
+        "name": "Empty States",
+        "description": "A first visit with ways to start, a search with no results and its filters, a page without access with a request, and a lost connection that retries.",
+        "variant": "Scenarios"
+      },
+      "maintenance": {
+        "name": "Maintenance",
+        "description": "Planned maintenance in the local time zone, a countdown, the steps of the work, team updates and an email when it is back.",
+        "variant": "Maintenance"
+      },
+      "server-error": {
+        "name": "Server Error",
+        "description": "An error that does not blame the person: a retry with a countdown, the reference for support, the state of the service and contact.",
+        "variant": "500"
+      },
+      "not-found": {
+        "name": "Not Found",
+        "description": "The address that failed with a guess at the right one, a search across the app, popular places and a way to report the broken link.",
+        "variant": "404"
+      },
       "availability": {
         "name": "Availability",
         "description": "Hours for each weekday with several ranges, exceptions and public holidays, booking rules and a preview of the coming week.",

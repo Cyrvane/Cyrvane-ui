@@ -9986,6 +9986,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "states": {
+        "name": "Estados de la aplicación",
+        "description": "Las pantallas que completan cualquier aplicación: errores, momentos vacíos, actividad y los primeros pasos dentro de ella."
+      },
       "scheduling": {
         "name": "Agenda y turnos",
         "description": "Turnos para clínicas, peluquerías, alquileres y equipos de campo: la agenda, las reservas y los horarios de atención."
@@ -10032,6 +10036,22 @@
       }
     },
     "pages": {
+      "in-app-onboarding": {
+        "name": "Primeros pasos en la aplicación",
+        "description": "Los primeros días dentro de una aplicación, con pasos de configuración y un recorrido guiado."
+      },
+      "activity": {
+        "name": "Actividad",
+        "description": "Lo que pasó en el espacio de trabajo. Elija el registro de auditoría o las notificaciones de una persona."
+      },
+      "empty-states": {
+        "name": "Estados vacíos",
+        "description": "Los momentos vacíos dentro de la página donde ocurren, cada uno con una salida."
+      },
+      "error-pages": {
+        "name": "Páginas de error",
+        "description": "Cuando algo falla, con una salida. Elija una página inexistente, un error del servidor o un mantenimiento programado."
+      },
       "scheduling": {
         "name": "Agenda y turnos",
         "description": "Los turnos desde tres lados. Elija la agenda del equipo, la reserva de un cliente o los horarios de atención."
@@ -10102,6 +10122,41 @@
       }
     },
     "items": {
+      "onboarding-checklist": {
+        "name": "Lista de primeros pasos",
+        "description": "Pasos de configuración con progreso y tiempo restante, el próximo paso abierto con su acción, pasos opcionales que se omiten, un recorrido guiado por la aplicación y un estado final.",
+        "variant": "Lista"
+      },
+      "notifications": {
+        "name": "Notificaciones",
+        "description": "Notificaciones agrupadas por día, con filtros de no leídas, menciones o solicitudes, respondidas en el lugar y con la campana del encabezado sincronizada.",
+        "variant": "Notificaciones"
+      },
+      "activity-log": {
+        "name": "Registro de auditoría",
+        "description": "Quién hizo qué y desde dónde, con filtros por persona, tipo y período, acciones riesgosas marcadas, los cambios de cada registro y una exportación.",
+        "variant": "Auditoría"
+      },
+      "empty-states": {
+        "name": "Estados vacíos",
+        "description": "Una primera visita con formas de empezar, una búsqueda sin resultados con sus filtros, una página sin acceso con una solicitud y una conexión perdida que reintenta.",
+        "variant": "Escenarios"
+      },
+      "maintenance": {
+        "name": "Mantenimiento",
+        "description": "Un mantenimiento programado en la zona horaria local, una cuenta regresiva, los pasos del trabajo, novedades del equipo y un aviso por correo al volver.",
+        "variant": "Mantenimiento"
+      },
+      "server-error": {
+        "name": "Error del servidor",
+        "description": "Un error que no culpa a la persona: un reintento con cuenta regresiva, la referencia para soporte, el estado del servicio y el contacto.",
+        "variant": "500"
+      },
+      "not-found": {
+        "name": "Página no encontrada",
+        "description": "La dirección que falló con una sugerencia de la correcta, una búsqueda en la aplicación, lugares frecuentes y una forma de avisar del enlace roto.",
+        "variant": "404"
+      },
       "availability": {
         "name": "Disponibilidad",
         "description": "Horarios para cada día de la semana con varias franjas, excepciones y feriados, reglas de reserva y una vista previa de la próxima semana.",

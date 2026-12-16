@@ -275,6 +275,13 @@ Screens built with the components, copied into a project with `npx @cyrvane/ui a
 - [Schedule](/blocks/scheduling#schedule): The week of every practitioner or a day with a column each, appointments booked on free time, moved or resized with a double-booking check, and check-in or no-show.
 - [Booking](/blocks/scheduling#booking): A service with its length and price, a professional or whoever is free first, the next two weeks with the times that fit, contact details and a confirmation.
 - [Availability](/blocks/scheduling#availability): Hours for each weekday with several ranges, exceptions and public holidays, booking rules and a preview of the coming week.
+- [Not Found](/blocks/error-pages#not-found): The address that failed with a guess at the right one, a search across the app, popular places and a way to report the broken link.
+- [Server Error](/blocks/error-pages#server-error): An error that does not blame the person: a retry with a countdown, the reference for support, the state of the service and contact.
+- [Maintenance](/blocks/error-pages#maintenance): Planned maintenance in the local time zone, a countdown, the steps of the work, team updates and an email when it is back.
+- [Empty States](/blocks/empty-states): A first visit with ways to start, a search with no results and its filters, a page without access with a request, and a lost connection that retries.
+- [Audit Log](/blocks/activity#log): Who did what and from where, filtered by person, kind and period, risky actions marked, the changes of each entry and an export.
+- [Notifications](/blocks/activity#notifications): Notifications grouped by day, filtered by unread, mentions or requests, answered and replied to in place, with the header bell in step.
+- [Onboarding Checklist](/blocks/onboarding-checklist): Setup steps with progress and time left, the next step open with its action, optional steps to skip, a guided tour that points at the app and a finish state.
 - [Orders Table](/blocks/data-table#orders): The orders of a store with a state filter, channels and a date range, hidden columns, bulk shipping and cancelling, and the details of each order in a drawer.
 - [Inventory Table](/blocks/data-table#inventory): Products with stock by warehouse, editable price and stock in the cells, low stock alerts and stock adjustments with a reason.
 - [Users Table](/blocks/data-table#users): The members of an account with their role and state, invitations by email, role changes and suspensions behind a confirmation.

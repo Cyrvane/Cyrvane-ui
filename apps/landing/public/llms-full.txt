@@ -31951,6 +31951,1515 @@ export class AvailabilityBlock {
 
 ---
 
+# Not Found
+
+The address that failed with a guess at the right one, a search across the app, popular places and a way to report the broken link.
+
+Block of Application / App States. Selector: `<app-not-found-block>`. Page: /blocks/error-pages#not-found.
+
+## Install
+
+```bash
+npx @cyrvane/ui add not-found
+```
+
+The CLI copies the block to src/app/blocks/not-found (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, input-text, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### not-found.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { LucideArrowLeft, LucideCompass, LucideHouse } from '@lucide/angular';
+import { CyrButtonComponent, CyrInputTextComponent, CyrTextDirective } from '@ui';
+
+interface Page {
+  title: string;
+  path: string;
+  hint: string;
+}
+
+const PAGES: Page[] = [
+  { title: 'Dashboard', path: '/dashboard', hint: 'Your numbers at a glance' },
+  { title: 'Projects', path: '/projects', hint: 'Every project of the workspace' },
+  { title: 'Project settings', path: '/projects/settings', hint: 'Members, permissions and archive' },
+  { title: 'Reports', path: '/reports', hint: 'Exports and scheduled reports' },
+  { title: 'Billing', path: '/settings/billing', hint: 'Plan, invoices and payment cards' },
+  { title: 'Help center', path: '/help', hint: 'Guides and answers' },
+];
+
+const MISSING = '/projets/q4-launch';
+
+/**
+ * A page that does not exist, with the address that failed and a guess at what was meant, a search
+ * across the pages of the app, the most visited places, going back or home, and a way to report the
+ * broken link that brought the person here.
+ */
+@Component({
+  selector: 'app-not-found-block',
+  imports: [LucideArrowLeft, LucideCompass, LucideHouse, CyrButtonComponent, CyrInputTextComponent, CyrTextDirective],
+  host: { class: 'flex min-h-[36rem] flex-col bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <header class="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 border-b border-border pb-4">
+      <a class="flex items-center gap-2 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">
+        <span class="grid size-7 place-items-center rounded-md bg-primary text-sm text-primary-foreground" aria-hidden="true">A</span>Acme
+      </a>
+      <a class="text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">Help center</a>
+    </header>
+    <main class="grid flex-1 place-items-center">
+    <div class="mx-auto grid w-full max-w-xl gap-8 py-12">
+      <div>
+        <span class="grid size-12 place-items-center rounded-full bg-muted text-muted-foreground" aria-hidden="true"><svg lucideCompass size="22" /></span>
+        <p class="mt-4 font-mono text-sm font-semibold text-primary">Error 404</p>
+        <h2 class="mt-2 text-3xl font-semibold tracking-tight">This page does not exist</h2>
+        <p class="mt-3 text-muted-foreground">
+          Nothing lives at <code class="rounded bg-muted px-1.5 py-0.5 font-mono text-sm text-foreground">{{ missing }}</code>.
+          It may have moved, or the address has a typo.
+        </p>
+        <p class="mt-3 rounded-md border border-border px-4 py-3 text-sm" cyrText>
+          Did you mean <a href="#" (click)="$event.preventDefault()">/projects/q4-launch</a>?
+        </p>
+      </div>
+
+      <form class="grid gap-3" role="search" novalidate (submit)="$event.preventDefault()">
+        <cyr-input-text icon="search" label="Search the app" placeholder="A page, a project or a setting" [(value)]="query" />
+        <ul class="grid min-h-48 content-start gap-1" aria-live="polite" aria-label="Results">
+          @for (page of results(); track page.path) {
+            <li>
+              <a class="flex items-center justify-between gap-4 rounded-md px-3 py-2 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">
+                <span><span class="font-medium">{{ page.title }}</span><span class="block text-muted-foreground">{{ page.hint }}</span></span>
+                <span class="shrink-0 font-mono text-xs text-muted-foreground">{{ page.path }}</span>
+              </a>
+            </li>
+          } @empty {
+            <li class="px-3 py-2 text-sm text-muted-foreground">No page matches “{{ query() }}”. Try the help center.</li>
+          }
+        </ul>
+      </form>
+
+      <div class="flex flex-wrap gap-2">
+        <cyr-button variant="outline"><svg lucideArrowLeft size="16" aria-hidden="true" />Go back</cyr-button>
+        <cyr-button><svg lucideHouse size="16" aria-hidden="true" />Home</cyr-button>
+      </div>
+
+      <p class="border-t border-border pt-6 text-sm text-muted-foreground" aria-live="polite">
+        @if (reported()) {
+          Thanks. We will fix the link that brought you here.
+        } @else {
+          Followed a link from our app or emails?
+          <cyr-button variant="link" buttonClass="!h-auto !px-0 !py-0" (pressed)="reported.set(true)">Report a broken link</cyr-button>
+        }
+      </p>
+    </div>
+    </main>
+  `,
+})
+export class NotFoundBlock {
+  protected readonly missing = MISSING;
+  protected readonly query = signal('');
+  protected readonly reported = signal(false);
+
+  protected readonly results = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    return query ? PAGES.filter((page) => `${page.title} ${page.hint} ${page.path}`.toLowerCase().includes(query)) : PAGES.slice(0, 4);
+  });
+
+}
+```
+
+---
+
+# Server Error
+
+An error that does not blame the person: a retry with a countdown, the reference for support, the state of the service and contact.
+
+Block of Application / App States. Selector: `<app-server-error-block>`. Page: /blocks/error-pages#server-error.
+
+## Install
+
+```bash
+npx @cyrvane/ui add server-error
+```
+
+The CLI copies the block to src/app/blocks/server-error (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, copy.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### server-error.block.ts
+
+```ts
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { LucideCircleCheck, LucideExternalLink, LucideLifeBuoy, LucideRotateCw, LucideServerCrash } from '@lucide/angular';
+import { CyrButtonComponent, CyrCopyComponent } from '@ui';
+
+const ERROR_ID = 'req_8f3a2c91d4e7';
+const AUTO_RETRY = 20;
+
+/**
+ * An error on the server side that does not blame the person: a retry that runs by itself after a
+ * countdown, the reference to give support with a copy button, the current state of the service, and
+ * a way to reach support. The first retry fails and the second one works, to show both outcomes.
+ */
+@Component({
+  selector: 'app-server-error-block',
+  imports: [LucideCircleCheck, LucideExternalLink, LucideLifeBuoy, LucideRotateCw, LucideServerCrash, CyrButtonComponent, CyrCopyComponent],
+  host: { class: 'flex min-h-[36rem] flex-col bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <header class="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 border-b border-border pb-4">
+      <a class="flex items-center gap-2 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">
+        <span class="grid size-7 place-items-center rounded-md bg-primary text-sm text-primary-foreground" aria-hidden="true">A</span>Acme
+      </a>
+      <a class="text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">Status page</a>
+    </header>
+    <main class="grid flex-1 place-items-center">
+    <div class="mx-auto grid w-full max-w-xl gap-8 py-12">
+      @if (recovered()) {
+        <div class="grid justify-items-start gap-3" role="status">
+          <svg lucideCircleCheck size="40" class="text-green-600 dark:text-green-400" aria-hidden="true" />
+          <h2 class="text-3xl font-semibold tracking-tight">Back to normal</h2>
+          <p class="text-muted-foreground">The page loaded this time. Anything you had not saved before the error is still in the form.</p>
+          <cyr-button class="mt-2">Continue</cyr-button>
+        </div>
+      } @else {
+        <div>
+          <span class="grid size-12 place-items-center rounded-full bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400" aria-hidden="true"><svg lucideServerCrash size="22" /></span>
+          <p class="mt-4 font-mono text-sm font-semibold text-destructive">Error 500</p>
+          <h2 class="mt-2 text-3xl font-semibold tracking-tight">Something went wrong on our side</h2>
+          <p class="mt-3 text-muted-foreground">It is not something you did. Your data is safe; this page just could not load.</p>
+        </div>
+
+        <div class="grid gap-2 rounded-lg border border-border p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm" aria-live="polite">
+              @if (retrying()) {
+                Trying again…
+              } @else if (failedAgain()) {
+                Still not working. Trying again in {{ seconds() }} seconds.
+              } @else {
+                Trying again in {{ seconds() }} seconds.
+              }
+            </p>
+            <cyr-button [loading]="retrying()" (pressed)="retry()"><svg lucideRotateCw size="16" aria-hidden="true" />Try now</cyr-button>
+          </div>
+          <div class="h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <div class="h-full bg-primary transition-[width] duration-1000 ease-linear motion-reduce:transition-none" [style.width.%]="(seconds() / autoRetry) * 100"></div>
+          </div>
+        </div>
+
+        <div class="grid gap-3 rounded-lg bg-muted p-4 text-sm">
+          <p class="flex items-center gap-2">
+            <span class="size-2 rounded-full bg-amber-500" aria-hidden="true"></span>
+            <span><span class="font-medium">Investigating</span> · some pages load slowly or fail since 2:14 PM.</span>
+          </p>
+          <a class="inline-flex w-fit items-center gap-1 font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">
+            Status page<svg lucideExternalLink size="14" aria-hidden="true" />
+          </a>
+        </div>
+
+        <div class="grid gap-2 border-t border-border pt-6 text-sm">
+          <p class="text-muted-foreground">If it keeps happening, write to support with this reference:</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <code class="rounded-md bg-muted px-3 py-1.5 font-mono">{{ errorId }}</code>
+            <cyr-copy variant="outline" size="md" label="Copy" copiedLabel="Copied" ariaLabel="Copy the reference" [value]="errorId" />
+            <cyr-button variant="ghost"><svg lucideLifeBuoy size="16" aria-hidden="true" />Contact support</cyr-button>
+          </div>
+        </div>
+      }
+    </div>
+    </main>
+  `,
+})
+export class ServerErrorBlock {
+  protected readonly errorId = ERROR_ID;
+  protected readonly autoRetry = AUTO_RETRY;
+  protected readonly seconds = signal(AUTO_RETRY);
+  protected readonly retrying = signal(false);
+  protected readonly failedAgain = signal(false);
+  protected readonly recovered = signal(false);
+  private attempts = 0;
+
+  constructor() {
+    const timer = setInterval(() => {
+      if (this.recovered() || this.retrying()) return;
+      if (this.seconds() <= 1) {
+        void this.retry();
+      } else {
+        this.seconds.update((value) => value - 1);
+      }
+    }, 1000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  protected async retry(): Promise<void> {
+    this.retrying.set(true);
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    this.retrying.set(false);
+    this.attempts++;
+    if (this.attempts >= 2) {
+      this.recovered.set(true);
+      return;
+    }
+    this.failedAgain.set(true);
+    this.seconds.set(AUTO_RETRY);
+  }
+}
+```
+
+---
+
+# Maintenance
+
+Planned maintenance in the local time zone, a countdown, the steps of the work, team updates and an email when it is back.
+
+Block of Application / App States. Selector: `<app-maintenance-block>`. Page: /blocks/error-pages#maintenance.
+
+## Install
+
+```bash
+npx @cyrvane/ui add maintenance
+```
+
+The CLI copies the block to src/app/blocks/maintenance (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, input-text, progress-bar.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### maintenance.block.ts
+
+```ts
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { FormField, email, form, required, submit } from '@angular/forms/signals';
+import { LucideCheck, LucideCircleCheck, LucideLoaderCircle, LucideWrench } from '@lucide/angular';
+import { CyrButtonComponent, CyrInputTextComponent, CyrProgressBarComponent } from '@ui';
+
+type StepState = 'done' | 'running' | 'waiting';
+
+interface Step {
+  name: string;
+  state: StepState;
+}
+
+/**
+ * Planned maintenance: the window in the person's own time zone, a countdown to the expected end,
+ * the steps of the work with the one running, updates from the team, and an email to be told when it
+ * is back. Data and scheduled jobs are reassured as safe.
+ */
+@Component({
+  selector: 'app-maintenance-block',
+  imports: [FormField, LucideCheck, LucideCircleCheck, LucideLoaderCircle, LucideWrench, CyrButtonComponent, CyrInputTextComponent, CyrProgressBarComponent],
+  host: { class: 'flex min-h-[36rem] flex-col bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <header class="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 border-b border-border pb-4">
+      <a class="flex items-center gap-2 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">
+        <span class="grid size-7 place-items-center rounded-md bg-primary text-sm text-primary-foreground" aria-hidden="true">A</span>Acme
+      </a>
+      <a class="text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">Status page</a>
+    </header>
+    <main class="grid flex-1 place-items-center">
+    <div class="mx-auto grid w-full max-w-xl gap-8 py-12">
+      <div>
+        <span class="grid size-12 place-items-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400" aria-hidden="true"><svg lucideWrench size="22" /></span>
+        <h2 class="mt-4 text-3xl font-semibold tracking-tight">We are upgrading the database</h2>
+        <p class="mt-3 text-muted-foreground">
+          The app is paused from {{ startText }} to {{ endText }} ({{ zone }}). Your data is safe and scheduled jobs run when we are back.
+        </p>
+      </div>
+
+      <div class="grid gap-3 rounded-lg border border-border p-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <p class="text-sm font-medium">Expected back in</p>
+          <p class="font-mono text-2xl font-semibold tabular-nums" aria-live="off">{{ countdown() }}</p>
+        </div>
+        <cyr-progress-bar size="sm" ariaLabel="Maintenance progress" [showValue]="false" [value]="progress()" />
+        <ol class="grid gap-2 text-sm">
+          @for (step of steps(); track step.name) {
+            <li class="flex items-center gap-2" [class.text-muted-foreground]="step.state === 'waiting'">
+              @switch (step.state) {
+                @case ('done') { <svg lucideCheck size="16" class="text-green-600 dark:text-green-400" aria-hidden="true" /> }
+                @case ('running') { <svg lucideLoaderCircle size="16" class="animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" /> }
+                @default { <span class="size-4 rounded-full border-2 border-border" aria-hidden="true"></span> }
+              }
+              <span>{{ step.name }}<span class="sr-only">, {{ step.state === 'done' ? 'done' : step.state === 'running' ? 'in progress' : 'next' }}</span></span>
+            </li>
+          }
+        </ol>
+      </div>
+
+      <section aria-labelledby="maintenance-updates">
+        <h3 id="maintenance-updates" class="text-sm font-semibold">Updates</h3>
+        <ul class="mt-3 grid gap-3 text-sm">
+          <li><p class="text-muted-foreground">{{ minutesAgo(12) }}</p><p>Data copied to the new servers. Checking that every record arrived.</p></li>
+          <li><p class="text-muted-foreground">{{ minutesAgo(41) }}</p><p>Maintenance started on time. Sign-ins are paused.</p></li>
+        </ul>
+      </section>
+
+      <div class="border-t border-border pt-6" aria-live="polite">
+        @if (subscribed()) {
+          <p class="flex items-center gap-2 text-sm"><svg lucideCircleCheck size="16" class="text-green-600 dark:text-green-400" aria-hidden="true" />We will email {{ model().email }} as soon as it is back.</p>
+        } @else {
+          <form class="grid gap-2" novalidate (submit)="subscribe($event)">
+            <div class="flex items-end gap-2">
+              <cyr-input-text class="min-w-0 flex-1" label="Tell me when it is back" type="email" autocomplete="email" placeholder="you@example.com" [showInvalidText]="false" [formField]="subscribeForm.email" />
+              <cyr-button type="submit" variant="outline">Notify me</cyr-button>
+            </div>
+            @if (error()) {
+              <p class="text-sm text-destructive" role="alert">{{ error() }}</p>
+            }
+          </form>
+        }
+      </div>
+    </div>
+    </main>
+  `,
+})
+export class MaintenanceBlock {
+  private readonly start = new Date(Date.now() - 41 * 60_000);
+  private readonly end = new Date(Date.now() + 37 * 60_000 + 12_000);
+  private readonly format = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
+  protected readonly startText = this.format.format(this.start);
+  protected readonly endText = this.format.format(this.end);
+  protected readonly zone = Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, ' ');
+
+  private readonly now = signal(Date.now());
+  protected readonly subscribed = signal(false);
+  protected readonly tried = signal(false);
+  protected readonly model = signal({ email: '' });
+  protected readonly subscribeForm = form(this.model, (path) => {
+    required(path.email, { message: 'Enter your email.' });
+    email(path.email, { message: 'Enter a valid email.' });
+  });
+
+  protected readonly error = computed(() => (this.tried() ? (this.subscribeForm.email().errors()[0]?.message ?? '') : ''));
+
+  protected readonly countdown = computed(() => {
+    const left = Math.max(0, Math.round((this.end.getTime() - this.now()) / 1000));
+    return `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+  });
+
+  protected readonly progress = computed(() => {
+    const total = this.end.getTime() - this.start.getTime();
+    return Math.min(100, Math.round(((this.now() - this.start.getTime()) / total) * 100));
+  });
+
+  protected readonly steps = computed<Step[]>(() => {
+    const names = ['Back up every workspace', 'Copy the data to the new servers', 'Check that every record arrived', 'Switch the app to the new database', 'Turn sign-ins back on'];
+    const running = Math.min(names.length - 1, Math.floor((this.progress() / 100) * names.length));
+    return names.map((name, index) => ({ name, state: index < running ? 'done' : index === running ? 'running' : 'waiting' }));
+  });
+
+  constructor() {
+    const timer = setInterval(() => this.now.set(Date.now()), 1000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  protected minutesAgo(minutes: number): string {
+    return this.format.format(new Date(Date.now() - minutes * 60_000));
+  }
+
+  protected subscribe(event: Event): void {
+    event.preventDefault();
+    this.tried.set(true);
+    void submit(this.subscribeForm, async () => {
+      this.subscribed.set(true);
+      return undefined;
+    });
+  }
+}
+```
+
+---
+
+# Empty States
+
+A first visit with ways to start, a search with no results and its filters, a page without access with a request, and a lost connection that retries.
+
+Block of Application / App States. Selector: `<app-empty-states-block>`. Page: /blocks/empty-states.
+
+## Install
+
+```bash
+npx @cyrvane/ui add empty-states
+```
+
+The CLI copies the block to src/app/blocks/empty-states (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, chip, input-text, select-button, textarea.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### empty-states.block.ts
+
+```ts
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  LucideChartColumn,
+  LucideCircleCheck,
+  LucideCloudOff,
+  LucideFileUp,
+  LucideFolder,
+  LucideFolderPlus,
+  LucideHouse,
+  LucideLayoutTemplate,
+  LucideListFilter,
+  LucideLock,
+  LucidePlus,
+  LucideRotateCw,
+  LucideSearchX,
+  LucideWifiOff,
+} from '@lucide/angular';
+import { CyrAvatarComponent, CyrButtonComponent, CyrChipComponent, CyrInputTextComponent, CyrSelectButtonComponent, CyrTextareaComponent } from '@ui';
+
+type Scene = 'first' | 'search' | 'denied' | 'offline';
+
+const CACHED = [
+  { name: 'Website relaunch', meta: '24 tasks · updated 2 h ago' },
+  { name: 'Q1 hiring', meta: '9 tasks · updated yesterday' },
+  { name: 'Customer onboarding', meta: '15 tasks · updated Dec 11' },
+];
+
+/**
+ * The empty moments of an app, shown where they really happen, inside the page with its menu and
+ * toolbar: the first visit with ways to start, a search with no results beside the search box and the
+ * active filters, a page without permission with its owner and a request, and a lost connection where
+ * what was already loaded stays usable while it retries.
+ */
+@Component({
+  selector: 'app-empty-states-block',
+  imports: [
+    LucideChartColumn,
+    LucideCircleCheck,
+    LucideCloudOff,
+    LucideFileUp,
+    LucideFolder,
+    LucideFolderPlus,
+    LucideHouse,
+    LucideLayoutTemplate,
+    LucideListFilter,
+    LucideLock,
+    LucidePlus,
+    LucideRotateCw,
+    LucideSearchX,
+    LucideWifiOff,
+    CyrAvatarComponent,
+    CyrButtonComponent,
+    CyrChipComponent,
+    CyrInputTextComponent,
+    CyrSelectButtonComponent,
+    CyrTextareaComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] gap-4">
+      <cyr-select-button class="block max-w-full overflow-x-auto" ariaLabel="Example" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="scenes" [value]="scene()" (valueChange)="setScene($event)" />
+
+      <div class="grid h-[34rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-xl border border-border md:grid-cols-[12rem_minmax(0,1fr)]">
+        <nav class="hidden border-r border-border bg-muted/40 p-3 text-sm md:block" aria-label="Main">
+          <p class="px-2 pb-3 font-semibold">Acme</p>
+          <ul class="grid gap-0.5">
+            <li><a class="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-background" href="#" (click)="$event.preventDefault()"><svg lucideHouse size="16" aria-hidden="true" />Home</a></li>
+            <li><a class="flex items-center gap-2 rounded-md px-2 py-1.5" [class.bg-background]="scene() !== 'denied'" [class.font-medium]="scene() !== 'denied'" [class.shadow-sm]="scene() !== 'denied'" href="#" [attr.aria-current]="scene() !== 'denied' ? 'page' : null" (click)="$event.preventDefault()"><svg lucideFolder size="16" aria-hidden="true" />Projects</a></li>
+            <li><a class="flex items-center gap-2 rounded-md px-2 py-1.5" [class.bg-background]="scene() === 'denied'" [class.font-medium]="scene() === 'denied'" [class.shadow-sm]="scene() === 'denied'" href="#" [attr.aria-current]="scene() === 'denied' ? 'page' : null" (click)="$event.preventDefault()"><svg lucideChartColumn size="16" aria-hidden="true" />Reports</a></li>
+          </ul>
+        </nav>
+
+        <section class="flex min-h-0 min-w-0 flex-col" aria-labelledby="empty-page-title">
+          @if (scene() === 'offline') {
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-amber-50 px-5 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200" role="status">
+              <span class="flex items-center gap-2"><svg lucideWifiOff size="16" aria-hidden="true" />You are offline. Changes are saved on this device and sent when you reconnect.</span>
+              <span aria-live="polite">{{ checking() ? 'Reconnecting…' : 'Retrying in ' + seconds() + ' s' }}</span>
+            </div>
+          }
+
+          <header class="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3">
+            <h2 id="empty-page-title" class="mr-auto flex items-center gap-2 font-semibold">
+              @if (scene() === 'denied') {
+                <svg lucideLock size="16" aria-hidden="true" />Finance reports
+              } @else {
+                Projects
+              }
+            </h2>
+            @if (scene() !== 'denied') {
+              <cyr-input-text class="w-full sm:w-64" icon="search" ariaLabel="Search projects" placeholder="Search projects" [disabled]="scene() === 'first'" [(value)]="query" />
+              <cyr-button variant="outline" [disabled]="scene() === 'first'"><svg lucideListFilter size="16" aria-hidden="true" />Filters{{ filters().length ? ' · ' + filters().length : '' }}</cyr-button>
+              <cyr-button [disabled]="scene() === 'offline'"><svg lucidePlus size="16" aria-hidden="true" />New project</cyr-button>
+            }
+          </header>
+
+          @if (scene() === 'search' && filters().length) {
+            <div class="flex flex-wrap items-center gap-2 border-b border-border px-5 py-2" role="group" aria-label="Active filters">
+              @for (filter of filters(); track filter) {
+                <cyr-chip [label]="filter" [removable]="true" (removed)="removeFilter(filter)" />
+              }
+              <cyr-button size="sm" variant="ghost" (pressed)="filters.set([])">Clear all</cyr-button>
+            </div>
+          }
+
+          <div class="min-h-0 flex-1 overflow-y-auto">
+            @switch (scene()) {
+              @case ('first') {
+                <div class="mx-auto grid max-w-2xl justify-items-center gap-6 px-5 py-12 text-center">
+                  <div>
+                    <h3 class="text-xl font-semibold">Start your first project</h3>
+                    <p class="mt-2 text-sm text-muted-foreground">A project holds the tasks, files and people of one piece of work.</p>
+                  </div>
+                  <div class="grid w-full gap-3 sm:grid-cols-3">
+                    @for (way of ways; track way.title) {
+                      <cyr-button variant="outline" [fluid]="true" buttonClass="!h-full !flex-col !items-start !gap-2 !p-4 !text-left !whitespace-normal">
+                        @switch (way.icon) {
+                          @case ('blank') { <svg lucideFolderPlus size="20" class="text-primary" aria-hidden="true" /> }
+                          @case ('template') { <svg lucideLayoutTemplate size="20" class="text-primary" aria-hidden="true" /> }
+                          @default { <svg lucideFileUp size="20" class="text-primary" aria-hidden="true" /> }
+                        }
+                        <span class="font-medium">{{ way.title }}</span>
+                        <span class="text-sm font-normal text-muted-foreground">{{ way.hint }}</span>
+                      </cyr-button>
+                    }
+                  </div>
+                  <p class="text-sm text-muted-foreground">Joining a team? Ask an admin to add you to their projects.</p>
+                </div>
+              }
+              @case ('search') {
+                <div class="mx-auto grid max-w-md justify-items-center gap-4 px-5 py-12 text-center">
+                  <span class="grid size-12 place-items-center rounded-full bg-muted" aria-hidden="true"><svg lucideSearchX size="22" /></span>
+                  <div>
+                    <h3 class="text-xl font-semibold">No projects match “{{ query() }}”</h3>
+                    <p class="mt-2 text-sm text-muted-foreground">{{ filters().length ? 'With ' + filters().length + ' filters on. Clearing them may help.' : 'Check the spelling or try a shorter word.' }}</p>
+                  </div>
+                  @if (suggestion()) {
+                    <p class="text-sm">Did you mean <cyr-button variant="link" buttonClass="!h-auto !px-0 !py-0" (pressed)="query.set(suggestion())">{{ suggestion() }}</cyr-button>? It has 3 projects.</p>
+                  }
+                </div>
+              }
+              @case ('denied') {
+                <div class="mx-auto grid max-w-md justify-items-center gap-4 px-5 py-12 text-center">
+                  <span class="grid size-12 place-items-center rounded-full bg-muted" aria-hidden="true"><svg lucideLock size="22" /></span>
+                  <div>
+                    <h3 class="text-xl font-semibold">You need access to see this</h3>
+                    <p class="mt-2 text-sm text-muted-foreground">Finance reports are shared only with the finance team.</p>
+                  </div>
+                  <div class="flex items-center gap-3 rounded-lg border border-border px-4 py-3 text-left text-sm">
+                    <cyr-avatar size="sm" initials="MO" />
+                    <span><span class="font-medium">Morgan Okafor</span> owns this page<span class="block text-muted-foreground">Usually answers within a day</span></span>
+                  </div>
+                  @if (requested()) {
+                    <p class="flex items-center gap-2 text-sm" role="status"><svg lucideCircleCheck size="16" class="text-green-600 dark:text-green-400" aria-hidden="true" />Request sent. You get an email when Morgan answers.</p>
+                  } @else {
+                    <form class="grid w-full gap-2 text-left" novalidate (submit)="request($event)">
+                      <cyr-textarea label="Why do you need it? (optional)" [rows]="2" placeholder="For the Q4 budget review" [(value)]="reason" />
+                      <cyr-button type="submit" class="justify-self-center">Request access</cyr-button>
+                    </form>
+                  }
+                </div>
+              }
+              @case ('offline') {
+                <ul class="divide-y divide-border border-b border-border">
+                  @for (project of cached; track project.name) {
+                    <li class="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                      <span><span class="font-medium">{{ project.name }}</span><span class="block text-muted-foreground">{{ project.meta }}</span></span>
+                      <span class="text-xs text-muted-foreground">Saved on this device</span>
+                    </li>
+                  }
+                </ul>
+                <div class="grid justify-items-center gap-3 px-5 py-8 text-center">
+                  <span class="grid size-10 place-items-center rounded-full bg-muted" aria-hidden="true"><svg lucideCloudOff size="18" /></span>
+                  <p class="max-w-sm text-sm text-muted-foreground">9 more projects load when you are back online. 3 changes are waiting to be sent.</p>
+                  <cyr-button variant="outline" [loading]="checking()" (pressed)="check()"><svg lucideRotateCw size="16" aria-hidden="true" />Try now</cyr-button>
+                </div>
+              }
+            }
+          </div>
+        </section>
+      </div>
+    </div>
+  `,
+})
+export class EmptyStatesBlock {
+  protected readonly scenes = [
+    { value: 'first', label: 'First visit' },
+    { value: 'search', label: 'No results' },
+    { value: 'denied', label: 'No access' },
+    { value: 'offline', label: 'Offline' },
+  ];
+  protected readonly ways = [
+    { icon: 'blank', title: 'Blank project', hint: 'Start empty and add tasks as you go.' },
+    { icon: 'template', title: 'From a template', hint: 'Product launch, hiring, events and more.' },
+    { icon: 'import', title: 'Import', hint: 'Bring tasks from a spreadsheet file.' },
+  ];
+  protected readonly cached = CACHED;
+
+  protected readonly scene = signal<Scene>('first');
+  protected readonly query = signal('');
+  protected readonly filters = signal<string[]>([]);
+  protected readonly reason = signal('');
+  protected readonly requested = signal(false);
+  protected readonly seconds = signal(15);
+  protected readonly checking = signal(false);
+
+  protected readonly suggestion = computed(() => (this.query().toLowerCase().includes('onbaording') ? 'onboarding' : ''));
+
+  constructor() {
+    const timer = setInterval(() => {
+      if (this.scene() !== 'offline' || this.checking()) return;
+      if (this.seconds() <= 1) void this.check();
+      else this.seconds.update((value) => value - 1);
+    }, 1000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  /** Each example starts from the state that shows it, such as a typo and two filters for the search. */
+  protected setScene(scene: Scene): void {
+    this.scene.set(scene);
+    this.query.set(scene === 'search' ? 'onbaording' : '');
+    this.filters.set(scene === 'search' ? ['Status: Archived', 'Owner: Me'] : []);
+  }
+
+  protected removeFilter(filter: string): void {
+    this.filters.update((list) => list.filter((item) => item !== filter));
+  }
+
+  protected request(event: Event): void {
+    event.preventDefault();
+    this.requested.set(true);
+  }
+
+  protected async check(): Promise<void> {
+    this.checking.set(true);
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    this.checking.set(false);
+    this.seconds.set(30);
+  }
+}
+```
+
+---
+
+# Audit Log
+
+Who did what and from where, filtered by person, kind and period, risky actions marked, the changes of each entry and an export.
+
+Block of Application / App States. Selector: `<app-activity-log-block>`. Page: /blocks/activity#log.
+
+## Install
+
+```bash
+npx @cyrvane/ui add activity-log
+```
+
+The CLI copies the block to src/app/blocks/activity-log (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, badge, button, checkbox, dialog, input-text, select, table, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### activity-log.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { LucideDownload } from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrDialogComponent,
+  CyrInputTextComponent,
+  CyrSelectComponent,
+  CyrTableCellDirective,
+  CyrTableComponent,
+  CyrToastComponent,
+  CyrToastService,
+  type CyrTableColumn,
+} from '@ui';
+
+type Category = 'Security' | 'Members' | 'Billing' | 'Content' | 'Settings';
+
+interface Change {
+  field: string;
+  before: string;
+  after: string;
+}
+
+interface Entry {
+  id: number;
+  when: Date;
+  actor: string;
+  action: string;
+  target: string;
+  category: Category;
+  ip: string;
+  place: string;
+  risky?: boolean;
+  changes?: readonly Change[];
+}
+
+const KEY = 'activity-log';
+const ACTORS = ['Avery Chen', 'Jordan Blake', 'Priya Nair', 'Tomás Ortega', 'API key “Production sync”'];
+const PLACES: [string, string][] = [['203.0.113.24', 'Portland, US'], ['198.51.100.7', 'Seattle, US'], ['192.0.2.181', 'Lisbon, PT'], ['203.0.113.90', 'Austin, US']];
+
+const TEMPLATES: { action: string; target: string; category: Category; risky?: boolean; changes?: Change[] }[] = [
+  { action: 'Signed in', target: 'Web app', category: 'Security' },
+  { action: 'Changed the role of', target: 'Mei Tanaka', category: 'Members', changes: [{ field: 'Role', before: 'Member', after: 'Admin' }] },
+  { action: 'Exported', target: 'Customers report (2,410 rows)', category: 'Content', risky: true },
+  { action: 'Updated', target: 'Payment card', category: 'Billing', changes: [{ field: 'Default card', before: 'Visa ending 4242', after: 'Mastercard ending 5100' }] },
+  { action: 'Turned off two-factor for', target: 'their account', category: 'Security', risky: true, changes: [{ field: 'Two-factor', before: 'Authenticator app', after: 'Off' }] },
+  { action: 'Invited', target: 'lena@example.com', category: 'Members' },
+  { action: 'Deleted', target: 'Project “Spring campaign”', category: 'Content', risky: true },
+  { action: 'Changed', target: 'Workspace name', category: 'Settings', changes: [{ field: 'Name', before: 'Acme', after: 'Acme Design Co.' }] },
+  { action: 'Created an API key', target: '“Reporting”', category: 'Security', changes: [{ field: 'Access', before: '—', after: 'Read only' }] },
+  { action: 'Upgraded the plan to', target: 'Pro', category: 'Billing', changes: [{ field: 'Plan', before: 'Free', after: 'Pro, monthly' }] },
+  { action: 'Failed to sign in', target: 'Web app (wrong password)', category: 'Security', risky: true },
+  { action: 'Shared', target: 'Board “Q1 roadmap” with a guest', category: 'Content' },
+];
+
+const seed = (): Entry[] => {
+  const now = Date.now();
+  return Array.from({ length: 46 }, (_, i) => {
+    const template = TEMPLATES[(i * 7) % TEMPLATES.length];
+    const [ip, place] = template.action === 'Failed to sign in' ? ['185.220.101.4', 'Frankfurt, DE'] : PLACES[(i * 3) % PLACES.length];
+    return { id: i + 1, when: new Date(now - (i * 97 + (i % 5) * 13) * 60_000), actor: template.action === 'Failed to sign in' ? 'Unknown' : ACTORS[(i * 3 + Math.floor(i / 4)) % ACTORS.length], ip, place, ...template };
+  });
+};
+
+const PERIODS = [
+  { label: 'Last 24 hours', hours: 24 },
+  { label: 'Last 7 days', hours: 168 },
+  { label: 'Last 30 days', hours: 720 },
+];
+
+const SEVERITY: Record<Category, 'danger' | 'info' | 'warn' | 'secondary' | 'success'> = {
+  Security: 'danger',
+  Members: 'info',
+  Billing: 'warn',
+  Content: 'secondary',
+  Settings: 'success',
+};
+
+/**
+ * An audit log: who did what, to what, when and from where, filtered by person, kind and period and
+ * searched by text, risky actions marked, each entry opened to see what changed before and after, and
+ * the filtered list exported as a file.
+ */
+@Component({
+  selector: 'app-activity-log-block',
+  imports: [
+    LucideDownload,
+    CyrAvatarComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrDialogComponent,
+    CyrInputTextComponent,
+    CyrSelectComponent,
+    CyrTableCellDirective,
+    CyrTableComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-4">
+      <header class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-semibold tracking-tight">Audit log</h2>
+          <p class="mt-1 text-sm text-muted-foreground">Every change in the workspace, kept for 1 year.</p>
+        </div>
+        <cyr-button variant="outline" (pressed)="exportCsv()"><svg lucideDownload size="16" aria-hidden="true" />Export {{ visible().length }} entries</cyr-button>
+      </header>
+
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_12rem_10rem_11rem]">
+        <cyr-input-text icon="search" ariaLabel="Search the log" placeholder="Search an action, a person or an address" [(value)]="query" />
+        <cyr-select ariaLabel="Person" [options]="actorOptions" [(value)]="actor" />
+        <cyr-select ariaLabel="Kind" [options]="categoryOptions" [(value)]="category" />
+        <cyr-select ariaLabel="Period" optionLabel="label" optionValue="hours" [options]="periods" [(value)]="hours" />
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <cyr-checkbox [label]="'Only actions to review (' + riskyCount() + ')'" [(value)]="onlyRisky" />
+        <span class="text-muted-foreground">Times in your time zone</span>
+      </div>
+
+      <cyr-table
+        #table
+        caption="Audit log"
+        size="sm"
+        minWidth="52rem"
+        [paginator]="true"
+        [pageSize]="10"
+        emptyMessage="Nothing matches these filters."
+        [columns]="columns"
+        [rows]="visible()"
+      >
+        <ng-template cyrTableCell="when" [cyrTableCellOf]="table" let-entry>
+          <span class="block tabular-nums">{{ time(entry.when) }}</span>
+          <span class="block text-xs text-muted-foreground">{{ day(entry.when) }}</span>
+        </ng-template>
+        <ng-template cyrTableCell="actor" [cyrTableCellOf]="table" let-entry>
+          <span class="flex items-center gap-2">
+            <cyr-avatar size="sm" [initials]="initials(entry.actor)" />
+            <span class="truncate">{{ entry.actor }}</span>
+          </span>
+        </ng-template>
+        <ng-template cyrTableCell="action" [cyrTableCellOf]="table" let-entry>
+          <cyr-button variant="link" buttonClass="!h-auto !px-0 !py-0 !text-left !whitespace-normal !font-normal !text-foreground" [ariaLabel]="'Details: ' + entry.actor + ' ' + entry.action + ' ' + entry.target" (pressed)="open(entry)">
+            {{ entry.action }} <span class="font-medium">{{ entry.target }}</span>
+          </cyr-button>
+          @if (entry.risky) {
+            <span class="ml-2 inline-block rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800 dark:bg-red-950 dark:text-red-300">Review</span>
+          }
+        </ng-template>
+        <ng-template cyrTableCell="category" [cyrTableCellOf]="table" let-entry>
+          <cyr-badge size="sm" [severity]="severity[entry.category]" [value]="entry.category" />
+        </ng-template>
+        <ng-template cyrTableCell="place" [cyrTableCellOf]="table" let-entry>
+          <span class="block">{{ entry.place }}</span>
+          <span class="block font-mono text-xs text-muted-foreground">{{ entry.ip }}</span>
+        </ng-template>
+      </cyr-table>
+    </div>
+
+    <cyr-dialog width="34rem" header="Entry details" [(visible)]="detailOpen">
+      @if (selected(); as entry) {
+        <div class="grid gap-4 text-sm">
+          <p><span class="font-medium">{{ entry.actor }}</span> {{ entry.action }} <span class="font-medium">{{ entry.target }}</span></p>
+          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+            <dt class="text-muted-foreground">When</dt><dd>{{ day(entry.when) }}, {{ time(entry.when) }}</dd>
+            <dt class="text-muted-foreground">From</dt><dd>{{ entry.place }} · <span class="font-mono">{{ entry.ip }}</span></dd>
+            <dt class="text-muted-foreground">Kind</dt><dd>{{ entry.category }}</dd>
+            <dt class="text-muted-foreground">Entry</dt><dd class="font-mono">evt_{{ 90000 + entry.id }}</dd>
+          </dl>
+          @if (entry.changes?.length) {
+            <table class="w-full overflow-hidden rounded-md border border-border">
+              <caption class="sr-only">What changed</caption>
+              <thead><tr class="bg-muted/50 text-left"><th scope="col" class="px-3 py-1.5 font-medium">Field</th><th scope="col" class="px-3 py-1.5 font-medium">Before</th><th scope="col" class="px-3 py-1.5 font-medium">After</th></tr></thead>
+              <tbody>
+                @for (change of entry.changes; track change.field) {
+                  <tr class="border-t border-border">
+                    <th scope="row" class="px-3 py-1.5 text-left font-normal">{{ change.field }}</th>
+                    <td class="px-3 py-1.5"><span class="rounded bg-red-50 px-1 text-red-800 line-through dark:bg-red-950/40 dark:text-red-300">{{ change.before }}</span></td>
+                    <td class="px-3 py-1.5"><span class="rounded bg-green-50 px-1 text-green-800 dark:bg-green-950/40 dark:text-green-300">{{ change.after }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="text-muted-foreground">No fields changed.</p>
+          }
+        </div>
+      }
+    </cyr-dialog>
+
+    <cyr-toast [key]="key" />
+  `,
+})
+export class ActivityLogBlock {
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly key = KEY;
+  protected readonly severity = SEVERITY;
+  protected readonly periods = PERIODS;
+  protected readonly actorOptions = ['Everyone', ...ACTORS];
+  protected readonly categoryOptions = ['All kinds', 'Security', 'Members', 'Billing', 'Content', 'Settings'];
+  protected readonly columns: CyrTableColumn<Entry>[] = [
+    { key: 'when', header: 'When', width: '8rem' },
+    { key: 'actor', header: 'Who', width: '13rem' },
+    { key: 'action', header: 'What' },
+    { key: 'category', header: 'Kind', width: '7rem' },
+    { key: 'place', header: 'From', width: '10rem' },
+  ];
+
+  private readonly entries = signal(seed());
+  protected readonly query = signal('');
+  protected readonly actor = signal('Everyone');
+  protected readonly category = signal('All kinds');
+  protected readonly hours = signal(168);
+  protected readonly onlyRisky = signal(false);
+  protected readonly riskyCount = computed(() => this.inPeriod().filter((entry) => entry.risky).length);
+  private readonly inPeriod = computed(() => this.entries().filter((entry) => entry.when.getTime() >= Date.now() - this.hours() * 3_600_000));
+  protected readonly detailOpen = signal(false);
+  protected readonly selected = signal<Entry | null>(null);
+
+  protected readonly visible = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    const since = Date.now() - this.hours() * 3_600_000;
+    return this.entries().filter(
+      (entry) =>
+        entry.when.getTime() >= since &&
+        (!this.onlyRisky() || entry.risky) &&
+        (this.actor() === 'Everyone' || entry.actor === this.actor()) &&
+        (this.category() === 'All kinds' || entry.category === this.category()) &&
+        (!query || `${entry.actor} ${entry.action} ${entry.target} ${entry.ip} ${entry.place}`.toLowerCase().includes(query)),
+    );
+  });
+
+  protected initials(name: string): string {
+    return name === 'Unknown' ? '?' : name.startsWith('API') ? 'API' : name.split(' ').map((part) => part[0]).join('');
+  }
+
+  protected time(date: Date): string {
+    return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  }
+
+  protected day(date: Date): string {
+    const today = new Date();
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    if (date.toDateString() === today.toDateString()) return 'Today';
+    if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+
+  protected open(entry: Entry): void {
+    this.selected.set(entry);
+    this.detailOpen.set(true);
+  }
+
+  protected exportCsv(): void {
+    this.toasts.show({ key: KEY, title: 'Export started', description: `audit-log.csv with ${this.visible().length} entries. It downloads in a moment.`, severity: 'success', life: 4000 });
+  }
+}
+```
+
+---
+
+# Notifications
+
+Notifications grouped by day, filtered by unread, mentions or requests, answered and replied to in place, with the header bell in step.
+
+Block of Application / App States. Selector: `<app-notifications-block>`. Page: /blocks/activity#notifications.
+
+## Install
+
+```bash
+npx @cyrvane/ui add notifications
+```
+
+The CLI copies the block to src/app/blocks/notifications (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, empty-state, notification-center, select-button, textarea.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### notifications.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { LucideCheck, LucideCheckCheck, LucideMail, LucideMailOpen, LucideSettings } from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrButtonComponent,
+  CyrEmptyStateComponent,
+  CyrNotificationCenterComponent,
+  CyrSelectButtonComponent,
+  CyrTextareaComponent,
+  type CyrNotification,
+} from '@ui';
+
+type Kind = 'mention' | 'request' | 'update' | 'system';
+
+interface Item {
+  id: string;
+  kind: Kind;
+  actor: string;
+  action: string;
+  target: string;
+  quote?: string;
+  minutes: number;
+  read: boolean;
+  /** For requests and mentions, what the person already did. */
+  done?: string;
+}
+
+const ITEMS: Item[] = [
+  { id: 'n1', kind: 'mention', actor: 'Priya Nair', action: 'mentioned you in', target: 'Homepage redesign', quote: '@Avery can you check the new hero copy before Friday?', minutes: 4, read: false },
+  { id: 'n2', kind: 'request', actor: 'Tomás Ortega', action: 'asked to join', target: 'Finance reports', minutes: 38, read: false },
+  { id: 'n3', kind: 'update', actor: 'Jordan Blake', action: 'moved', target: 'Billing page polish to Done', minutes: 95, read: false },
+  { id: 'n4', kind: 'system', actor: 'Workspace', action: 'Your export is ready:', target: 'Customers report (2,410 rows)', minutes: 180, read: true },
+  { id: 'n5', kind: 'mention', actor: 'Mei Tanaka', action: 'replied to you in', target: 'Onboarding emails', quote: 'Agreed, the second version reads better. Shipping it.', minutes: 60 * 20, read: true },
+  { id: 'n6', kind: 'request', actor: 'Sam Okafor', action: 'requested a review of', target: 'Pricing page copy', minutes: 60 * 26, read: false },
+  { id: 'n7', kind: 'update', actor: 'Priya Nair', action: 'assigned you', target: 'Accessibility audit', minutes: 60 * 30, read: true },
+  { id: 'n8', kind: 'system', actor: 'Workspace', action: 'Your plan renews on', target: 'January 1', minutes: 60 * 72, read: true },
+];
+
+const FILTERS = [
+  { value: 'all', label: 'All' },
+  { value: 'unread', label: 'Unread' },
+  { value: 'mention', label: 'Mentions' },
+  { value: 'request', label: 'Requests' },
+];
+
+/**
+ * A notifications page: grouped by day, filtered by unread, mentions or requests with their counts,
+ * requests answered in place, mentions replied to without leaving, read on open and marked unread
+ * again, everything marked as read at once, and the bell of the header kept in step with the page.
+ */
+@Component({
+  selector: 'app-notifications-block',
+  imports: [LucideCheck, LucideCheckCheck, LucideMail, LucideMailOpen, LucideSettings, CyrAvatarComponent, CyrButtonComponent, CyrEmptyStateComponent, CyrNotificationCenterComponent, CyrSelectButtonComponent, CyrTextareaComponent],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="mx-auto grid w-full max-w-3xl gap-4">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-2xl font-semibold tracking-tight">Notifications</h2>
+        <div class="flex items-center gap-1">
+          <cyr-button variant="ghost" [disabled]="!unreadCount()" (pressed)="markAll()"><svg lucideCheckCheck size="16" aria-hidden="true" />Mark all as read</cyr-button>
+          <cyr-button size="icon" variant="ghost" ariaLabel="Notification settings"><svg lucideSettings size="16" /></cyr-button>
+          <cyr-notification-center [notifications]="bell()" (notificationsChange)="syncFromBell($event)" (itemClick)="openById($event.id)" />
+        </div>
+      </header>
+
+      <cyr-select-button class="block max-w-full overflow-x-auto" ariaLabel="Show" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="filterOptions()" [value]="filter()" (valueChange)="setFilter($event)" />
+
+      <div class="min-h-[28rem]">
+        @for (group of groups(); track group.name) {
+          <section class="mb-6" [attr.aria-labelledby]="'group-' + group.name">
+            <h3 [id]="'group-' + group.name" class="mb-2 text-sm font-semibold text-muted-foreground">{{ group.name }}</h3>
+            <ul class="divide-y divide-border overflow-hidden rounded-xl border border-border">
+              @for (item of group.items; track item.id) {
+                <li class="relative flex gap-3 p-4" [class.bg-primary/5]="!item.read">
+                  <cyr-avatar size="sm" [initials]="initials(item.actor)" />
+                  <div class="grid min-w-0 flex-1 gap-2">
+                    <div class="flex items-start justify-between gap-3">
+                      <p class="text-sm">
+                        @if (!item.read) { <span class="sr-only">Unread: </span> }
+                        <span class="font-medium">{{ item.actor }}</span> {{ item.action }} <span class="font-medium">{{ item.target }}</span>
+                        <span class="block text-xs text-muted-foreground">{{ ago(item.minutes) }}</span>
+                      </p>
+                      <div class="flex shrink-0 items-center gap-1">
+                        @if (!item.read) { <span class="size-2 rounded-full bg-primary" aria-hidden="true"></span> }
+                        <cyr-button size="icon" variant="ghost" [ariaLabel]="(item.read ? 'Mark as unread: ' : 'Mark as read: ') + item.target" (pressed)="toggleRead(item.id)">
+                          @if (item.read) { <svg lucideMail size="16" /> } @else { <svg lucideMailOpen size="16" /> }
+                        </cyr-button>
+                      </div>
+                    </div>
+                    @if (item.quote) {
+                      <p class="rounded-md border-l-2 border-border bg-muted px-3 py-2 text-sm">{{ item.quote }}</p>
+                    }
+                    @if (item.done) {
+                      <p class="flex items-center gap-1.5 text-sm text-muted-foreground"><svg lucideCheck size="14" aria-hidden="true" />{{ item.done }}</p>
+                    } @else if (item.kind === 'request') {
+                      <div class="flex gap-2">
+                        <cyr-button size="sm" (pressed)="answer(item.id, 'Approved')">Approve</cyr-button>
+                        <cyr-button size="sm" variant="outline" (pressed)="answer(item.id, 'Declined')">Decline</cyr-button>
+                      </div>
+                    } @else if (item.kind === 'mention') {
+                      @if (replying() === item.id) {
+                        <form class="grid gap-2" novalidate (submit)="reply($event, item.id)">
+                          <cyr-textarea [ariaLabel]="'Reply to ' + item.actor" [rows]="2" [autofocus]="true" [(value)]="draft" />
+                          <div class="flex gap-2">
+                            <cyr-button type="submit" size="sm" [disabled]="!draft().trim()">Send reply</cyr-button>
+                            <cyr-button size="sm" variant="ghost" (pressed)="replying.set(null)">Cancel</cyr-button>
+                          </div>
+                        </form>
+                      } @else {
+                        <div><cyr-button size="sm" variant="outline" (pressed)="startReply(item.id)">Reply</cyr-button></div>
+                      }
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          </section>
+        } @empty {
+          <cyr-empty-state icon="bell" [header]="filter() === 'unread' ? 'You are all caught up' : 'Nothing here yet'" description="New notifications show up here and in the bell." />
+        }
+      </div>
+    </div>
+  `,
+})
+export class NotificationsBlock {
+  protected readonly items = signal<readonly Item[]>(ITEMS);
+  private readonly filterValue = signal('all');
+  /** Items read while the Unread filter is on stay in view until the filter changes, so nothing jumps away mid-action. */
+  private readonly kept = signal<ReadonlySet<string>>(new Set());
+  protected readonly filter = computed(() => this.filterValue());
+  protected readonly replying = signal<string | null>(null);
+  protected readonly draft = signal('');
+
+  protected readonly unreadCount = computed(() => this.items().filter((item) => !item.read).length);
+
+  protected readonly filterOptions = computed(() =>
+    FILTERS.map((option) => {
+      const count = option.value === 'all' ? 0 : this.items().filter((item) => this.matches(item, option.value) && !item.read).length;
+      return { value: option.value, label: count ? `${option.label} ${count}` : option.label };
+    }),
+  );
+
+  protected readonly groups = computed(() => {
+    const list = this.items().filter((item) => this.matches(item, this.filter()));
+    const groups = [
+      { name: 'Today', items: list.filter((item) => item.minutes < 60 * 12) },
+      { name: 'Yesterday', items: list.filter((item) => item.minutes >= 60 * 12 && item.minutes < 60 * 36) },
+      { name: 'Earlier', items: list.filter((item) => item.minutes >= 60 * 36) },
+    ];
+    return groups.filter((group) => group.items.length);
+  });
+
+  /** The same list in the shape of the bell in the header. */
+  protected readonly bell = computed<CyrNotification[]>(() =>
+    this.items().map((item) => ({
+      id: item.id,
+      title: `${item.actor} ${item.action} ${item.target}`,
+      body: item.quote,
+      date: new Date(Date.now() - item.minutes * 60_000),
+      read: item.read,
+      icon: item.kind === 'mention' ? 'user' : item.kind === 'request' ? 'question' : item.kind === 'system' ? 'info' : 'check',
+    })),
+  );
+
+  protected initials(name: string): string {
+    return name === 'Workspace' ? 'W' : name.split(' ').map((part) => part[0]).join('');
+  }
+
+  protected ago(minutes: number): string {
+    if (minutes < 60) return `${minutes} min ago`;
+    if (minutes < 60 * 24) return `${Math.round(minutes / 60)} h ago`;
+    return `${Math.round(minutes / 1440)} days ago`;
+  }
+
+  protected toggleRead(id: string): void {
+    this.update(id, (item) => ({ read: !item.read }));
+  }
+
+  protected markAll(): void {
+    this.items.update((list) => list.map((item) => ({ ...item, read: true })));
+  }
+
+  protected answer(id: string, result: 'Approved' | 'Declined'): void {
+    this.update(id, (item) => ({ read: true, done: `${result}. ${item.actor} was told.` }));
+  }
+
+  protected startReply(id: string): void {
+    this.draft.set('');
+    this.replying.set(id);
+  }
+
+  protected reply(event: Event, id: string): void {
+    event.preventDefault();
+    this.update(id, () => ({ read: true, done: 'You replied in the thread.' }));
+    this.replying.set(null);
+  }
+
+  protected openById(id: string): void {
+    this.setFilter('all');
+    this.update(id, () => ({ read: true }));
+  }
+
+  protected syncFromBell(list: readonly CyrNotification[]): void {
+    const state = new Map(list.map((item) => [item.id, item.read]));
+    this.items.update((items) => items.filter((item) => state.has(item.id)).map((item) => ({ ...item, read: !!state.get(item.id) })));
+  }
+
+  private matches(item: Item, filter: string): boolean {
+    if (filter === 'unread') return !item.read || this.kept().has(item.id);
+    if (filter === 'mention' || filter === 'request') return item.kind === filter;
+    return true;
+  }
+
+  protected setFilter(value: string): void {
+    this.kept.set(new Set());
+    this.filterValue.set(value);
+  }
+
+  private update(id: string, change: (item: Item) => Partial<Item>): void {
+    if (this.filterValue() === 'unread') this.kept.update((set) => new Set(set).add(id));
+    this.items.update((list) => list.map((item) => (item.id === id ? { ...item, ...change(item) } : item)));
+  }
+}
+```
+
+---
+
+# Onboarding Checklist
+
+Setup steps with progress and time left, the next step open with its action, optional steps to skip, a guided tour that points at the app and a finish state.
+
+Block of Application / App States. Selector: `<app-onboarding-checklist-block>`. Page: /blocks/onboarding-checklist.
+
+## Install
+
+```bash
+npx @cyrvane/ui add onboarding-checklist
+```
+
+The CLI copies the block to src/app/blocks/onboarding-checklist (or --blocks-path) and the components it uses to the components folder, imported as @ui: accordion, button, popover, progress-bar.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### onboarding-checklist.block.ts
+
+```ts
+import { Component, ElementRef, computed, signal, viewChild } from '@angular/core';
+import { LucideBell, LucideCheck, LucideFolder, LucideHouse, LucideInbox, LucideChartColumn, LucideSettings, LucideSparkles, LucideX } from '@lucide/angular';
+import {
+  CyrAccordionComponent,
+  CyrAccordionItemComponent,
+  CyrButtonComponent,
+  CyrPopoverComponent,
+  CyrProgressBarComponent,
+} from '@ui';
+
+interface Task {
+  id: string;
+  title: string;
+  hint: string;
+  action: string;
+  minutes: number;
+  optional?: boolean;
+}
+
+interface TourStep {
+  target: 'nav-projects' | 'nav-inbox' | 'nav-reports' | 'checklist' | 'search';
+  title: string;
+  text: string;
+}
+
+const TASKS: Task[] = [
+  { id: 'profile', title: 'Add your photo and title', hint: 'So teammates know who they are working with.', action: 'Edit profile', minutes: 1 },
+  { id: 'project', title: 'Create your first project', hint: 'Start blank or from a template. You can import tasks later.', action: 'Create project', minutes: 2 },
+  { id: 'invite', title: 'Invite your team', hint: 'Projects work better together. Guests are free.', action: 'Invite people', minutes: 1 },
+  { id: 'calendar', title: 'Connect your calendar', hint: 'See due dates next to your meetings.', action: 'Connect', minutes: 2, optional: true },
+  { id: 'tour', title: 'Take the 1-minute tour', hint: 'Where everything lives, in four steps.', action: 'Start the tour', minutes: 1 },
+];
+
+const TOUR: TourStep[] = [
+  { target: 'nav-projects', title: 'Your projects', text: 'Every project you belong to. Star the ones you open most to pin them on top.' },
+  { target: 'nav-inbox', title: 'Inbox', text: 'Mentions, assignments and requests land here. Clear it like an email inbox.' },
+  { target: 'nav-reports', title: 'Reports', text: 'Progress and workload across projects, ready to share or export.' },
+  { target: 'checklist', title: 'This checklist', text: 'It stays here until every step is done. Hide it any time; it comes back from Help.' },
+];
+
+/**
+ * The first days inside an app: a checklist of setup steps with the progress and the time each one
+ * takes, the next step open with its action, optional steps that can be skipped, a short guided tour
+ * that points at the parts of the app one by one, hiding the list for later, and a finish state.
+ */
+@Component({
+  selector: 'app-onboarding-checklist-block',
+  imports: [
+    LucideBell,
+    LucideChartColumn,
+    LucideCheck,
+    LucideFolder,
+    LucideHouse,
+    LucideInbox,
+    LucideSettings,
+    LucideSparkles,
+    LucideX,
+    CyrAccordionComponent,
+    CyrAccordionItemComponent,
+    CyrButtonComponent,
+    CyrPopoverComponent,
+    CyrProgressBarComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="grid min-h-[36rem] w-full grid-cols-[minmax(0,1fr)] overflow-hidden rounded-xl border border-border md:grid-cols-[13rem_minmax(0,1fr)]">
+      <nav class="hidden border-r border-border bg-muted/40 p-3 md:block" aria-label="Main">
+        <p class="px-2 pb-3 text-sm font-semibold">Acme Design Co.</p>
+        <ul class="grid gap-0.5 text-sm">
+          <li><a class="flex items-center gap-2 rounded-md bg-background px-2 py-1.5 font-medium shadow-sm" href="#" aria-current="page" (click)="$event.preventDefault()"><svg lucideHouse size="16" aria-hidden="true" />Home</a></li>
+          <li><a #navProjects class="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-background" [class.ring-2]="spot() === 'nav-projects'" [class.ring-primary]="spot() === 'nav-projects'" [class.bg-background]="spot() === 'nav-projects'" href="#" (click)="$event.preventDefault()"><svg lucideFolder size="16" aria-hidden="true" />Projects</a></li>
+          <li><a #navInbox class="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-background" [class.ring-2]="spot() === 'nav-inbox'" [class.ring-primary]="spot() === 'nav-inbox'" [class.bg-background]="spot() === 'nav-inbox'" href="#" (click)="$event.preventDefault()"><svg lucideInbox size="16" aria-hidden="true" />Inbox<span class="ml-auto rounded-full bg-primary px-1.5 text-xs text-primary-foreground">3</span></a></li>
+          <li><a #navReports class="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-background" [class.ring-2]="spot() === 'nav-reports'" [class.ring-primary]="spot() === 'nav-reports'" [class.bg-background]="spot() === 'nav-reports'" href="#" (click)="$event.preventDefault()"><svg lucideChartColumn size="16" aria-hidden="true" />Reports</a></li>
+          <li><a class="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-background" href="#" (click)="$event.preventDefault()"><svg lucideSettings size="16" aria-hidden="true" />Settings</a></li>
+        </ul>
+      </nav>
+
+      <main class="grid content-start gap-6 p-5 sm:p-8">
+        <header class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-semibold tracking-tight">Welcome, Avery</h2>
+            <p class="mt-1 text-sm text-muted-foreground">Here is what is new in your workspace.</p>
+          </div>
+          <cyr-button size="icon" variant="ghost" ariaLabel="Notifications"><svg lucideBell size="18" /></cyr-button>
+        </header>
+
+        @if (hidden()) {
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border px-4 py-3 text-sm">
+            <span>Setup is {{ percent() }}% done.</span>
+            <cyr-button size="sm" variant="ghost" (pressed)="hidden.set(false)">Show the checklist</cyr-button>
+          </div>
+        } @else {
+          <section #checklist class="rounded-xl border border-border" [class.ring-2]="spot() === 'checklist'" [class.ring-primary]="spot() === 'checklist'" aria-labelledby="checklist-title">
+            @if (allDone()) {
+              <div class="grid justify-items-center gap-3 p-8 text-center" role="status">
+                <span class="grid size-12 place-items-center rounded-full bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400" aria-hidden="true"><svg lucideSparkles size="22" /></span>
+                <h3 id="checklist-title" class="text-lg font-semibold">You are all set</h3>
+                <p class="max-w-sm text-sm text-muted-foreground">Your workspace is ready. Help is always one click away in the menu.</p>
+                <cyr-button variant="outline" (pressed)="hidden.set(true)">Close the checklist</cyr-button>
+              </div>
+            } @else {
+              <div class="grid gap-3 border-b border-border p-5">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 id="checklist-title" class="font-semibold">Set up your workspace</h3>
+                    <p class="text-sm text-muted-foreground">{{ doneCount() }} of {{ tasks.length }} done · about {{ minutesLeft() }} min left</p>
+                  </div>
+                  <cyr-button size="icon" variant="ghost" ariaLabel="Hide the checklist" (pressed)="hidden.set(true)"><svg lucideX size="16" /></cyr-button>
+                </div>
+                <cyr-progress-bar size="sm" ariaLabel="Setup progress" [showValue]="false" [value]="percent()" />
+              </div>
+              <cyr-accordion variant="bordered" class="block [&>*]:rounded-none [&>*]:border-x-0 [&>*]:border-b-0" [(value)]="open">
+                @for (task of tasks; track task.id) {
+                  @let state = stateOf(task.id);
+                  <cyr-accordion-item [value]="task.id">
+                    <ng-template #header>
+                      <span class="flex items-center gap-3">
+                        <span class="grid size-6 shrink-0 place-items-center rounded-full border-2" [class]="state === 'done' ? 'border-green-600 bg-green-600 text-white' : state === 'skipped' ? 'border-border text-muted-foreground' : 'border-border'" aria-hidden="true">
+                          @if (state === 'done') { <svg lucideCheck size="14" /> }
+                        </span>
+                        <span [class.line-through]="state !== 'open'" [class.text-muted-foreground]="state !== 'open'">{{ task.title }}</span>
+                        <span class="sr-only">{{ state === 'done' ? ', done' : state === 'skipped' ? ', skipped' : '' }}</span>
+                        @if (task.optional && state === 'open') { <span class="text-xs text-muted-foreground">Optional</span> }
+                      </span>
+                    </ng-template>
+                    <div class="grid gap-3 pl-9">
+                      <p class="text-sm text-muted-foreground">{{ task.hint }} About {{ task.minutes }} min.</p>
+                      @if (state === 'open') {
+                        <div class="flex flex-wrap gap-2">
+                          <cyr-button size="sm" (pressed)="run(task)">{{ task.action }}</cyr-button>
+                          @if (task.optional) {
+                            <cyr-button size="sm" variant="ghost" (pressed)="mark(task.id, 'skipped')">Skip</cyr-button>
+                          }
+                        </div>
+                      } @else {
+                        <cyr-button size="sm" variant="ghost" buttonClass="!px-0" (pressed)="mark(task.id, 'open')">Mark as not done</cyr-button>
+                      }
+                    </div>
+                  </cyr-accordion-item>
+                }
+              </cyr-accordion>
+            }
+          </section>
+        }
+
+        <section class="grid gap-3 sm:grid-cols-3" aria-label="Overview">
+          @for (card of cards; track card.label) {
+            <div class="rounded-lg border border-border p-4">
+              <p class="text-sm text-muted-foreground">{{ card.label }}</p>
+              <p class="mt-1 text-2xl font-semibold">{{ card.value }}</p>
+            </div>
+          }
+        </section>
+      </main>
+    </div>
+
+    <cyr-popover #tour [ariaLabel]="'Tour, step ' + (step() + 1) + ' of ' + tourSteps.length" [dismissable]="false" (onHide)="tourHidden()">
+      @if (tourOpen()) {
+        <div class="grid w-72 max-w-[calc(100vw-2rem)] gap-3">
+          <p class="text-xs font-medium text-muted-foreground">Step {{ step() + 1 }} of {{ tourSteps.length }}</p>
+          <h3 class="font-semibold">{{ tourSteps[step()].title }}</h3>
+          <p class="text-sm text-muted-foreground">{{ tourSteps[step()].text }}</p>
+          <div class="flex items-center justify-between gap-2">
+            <cyr-button size="sm" variant="ghost" (pressed)="endTour(false)">Skip tour</cyr-button>
+            <div class="flex gap-2">
+              @if (step() > 0) {
+                <cyr-button size="sm" variant="outline" (pressed)="goTo(step() - 1)">Back</cyr-button>
+              }
+              <cyr-button size="sm" (pressed)="step() === tourSteps.length - 1 ? endTour(true) : goTo(step() + 1)">{{ step() === tourSteps.length - 1 ? 'Done' : 'Next' }}</cyr-button>
+            </div>
+          </div>
+        </div>
+      }
+    </cyr-popover>
+  `,
+})
+export class OnboardingChecklistBlock {
+  private readonly tour = viewChild.required<CyrPopoverComponent>('tour');
+  private readonly navProjects = viewChild<ElementRef<HTMLElement>>('navProjects');
+  private readonly navInbox = viewChild<ElementRef<HTMLElement>>('navInbox');
+  private readonly navReports = viewChild<ElementRef<HTMLElement>>('navReports');
+  private readonly checklist = viewChild<ElementRef<HTMLElement>>('checklist');
+
+  protected readonly tasks = TASKS;
+  protected readonly tourSteps = TOUR;
+  protected readonly cards = [
+    { label: 'Open tasks', value: '12' },
+    { label: 'Due this week', value: '4' },
+    { label: 'Team members', value: '1' },
+  ];
+
+  protected readonly states = signal<Record<string, 'open' | 'done' | 'skipped'>>({ profile: 'done' });
+  protected readonly open = signal<string | null>('project');
+  protected readonly hidden = signal(false);
+  protected readonly tourOpen = signal(false);
+  protected readonly step = signal(0);
+  /** The part of the app the tour points at, outlined while its step is open. */
+  protected readonly spot = computed(() => (this.tourOpen() ? this.spotted() : null));
+  private readonly spotted = signal<TourStep['target'] | null>(null);
+  private moving = false;
+
+  protected readonly doneCount = computed(() => TASKS.filter((task) => this.stateOf(task.id) !== 'open').length);
+  protected readonly percent = computed(() => Math.round((this.doneCount() / TASKS.length) * 100));
+  protected readonly allDone = computed(() => this.doneCount() === TASKS.length);
+  protected readonly minutesLeft = computed(() => TASKS.filter((task) => this.stateOf(task.id) === 'open').reduce((sum, task) => sum + task.minutes, 0));
+
+  protected stateOf(id: string): 'open' | 'done' | 'skipped' {
+    return this.states()[id] ?? 'open';
+  }
+
+  protected run(task: Task): void {
+    if (task.id === 'tour') {
+      this.goTo(0);
+      return;
+    }
+    this.mark(task.id, 'done');
+  }
+
+  protected mark(id: string, state: 'open' | 'done' | 'skipped'): void {
+    this.states.update((states) => ({ ...states, [id]: state }));
+    if (state !== 'open') {
+      this.open.set(TASKS.find((task) => this.stateOf(task.id) === 'open')?.id ?? null);
+    }
+  }
+
+  protected goTo(index: number): void {
+    const target = this.targetOf(TOUR[index].target);
+    const reopen = this.tourOpen();
+    this.step.set(index);
+    this.tourOpen.set(true);
+    this.spotted.set(target === this.checklist()?.nativeElement ? 'checklist' : TOUR[index].target);
+    target?.scrollIntoView({ block: 'nearest' });
+    if (reopen) {
+      // The panel only places itself when it opens, so it closes and opens again on the new target.
+      this.moving = true;
+      this.tour().hide();
+    }
+    setTimeout(() => {
+      this.moving = false;
+      this.tour().show(undefined, target);
+    });
+  }
+
+  protected tourHidden(): void {
+    if (!this.moving) {
+      this.tourOpen.set(false);
+    }
+  }
+
+  protected endTour(finished: boolean): void {
+    this.tour().hide();
+    if (finished) {
+      this.mark('tour', 'done');
+    }
+  }
+
+  private targetOf(target: TourStep['target']): HTMLElement | undefined {
+    const map = { 'nav-projects': this.navProjects(), 'nav-inbox': this.navInbox(), 'nav-reports': this.navReports(), checklist: this.checklist(), search: undefined };
+    const element = map[target]?.nativeElement;
+    // On small screens the menu is hidden: point at the checklist instead.
+    return element && element.offsetParent !== null ? element : this.checklist()?.nativeElement;
+  }
+}
+```
+
+---
+
 # Orders Table
 
 The orders of a store with a state filter, channels and a date range, hidden columns, bulk shipping and cancelling, and the details of each order in a drawer.

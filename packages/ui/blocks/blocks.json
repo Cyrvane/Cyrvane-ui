@@ -35,6 +35,10 @@
         {
           "id": "scheduling",
           "blocks": [{ "page": "scheduling", "variants": [{ "id": "schedule", "block": "calendar-week" }, { "id": "booking", "block": "booking" }, { "id": "availability", "block": "availability" }] }]
+        },
+        {
+          "id": "states",
+          "blocks": [{ "page": "error-pages", "variants": [{ "id": "not-found", "block": "not-found" }, { "id": "server-error", "block": "server-error" }, { "id": "maintenance", "block": "maintenance" }] }, { "page": "empty-states", "variants": [{ "id": "default", "block": "empty-states" }] }, { "page": "activity", "variants": [{ "id": "log", "block": "activity-log" }, { "id": "notifications", "block": "notifications" }] }, { "page": "in-app-onboarding", "variants": [{ "id": "checklist", "block": "onboarding-checklist" }] }]
         }
       ]
     },

@@ -76,6 +76,15 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
         "blocks": [
           "scheduling"
         ]
+      },
+      {
+        "id": "states",
+        "blocks": [
+          "error-pages",
+          "empty-states",
+          "activity",
+          "in-app-onboarding"
+        ]
       }
     ]
   },
@@ -151,6 +160,10 @@ export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
   'approvals': {"slug":"approvals","variants":[{"id":"default","block":"approvals"}]},
   'data-import': {"slug":"data-import","variants":[{"id":"default","block":"data-import"}]},
   'scheduling': {"slug":"scheduling","variants":[{"id":"schedule","block":"calendar-week"},{"id":"booking","block":"booking"},{"id":"availability","block":"availability"}]},
+  'error-pages': {"slug":"error-pages","variants":[{"id":"not-found","block":"not-found"},{"id":"server-error","block":"server-error"},{"id":"maintenance","block":"maintenance"}]},
+  'empty-states': {"slug":"empty-states","variants":[{"id":"default","block":"empty-states"}]},
+  'activity': {"slug":"activity","variants":[{"id":"log","block":"activity-log"},{"id":"notifications","block":"notifications"}]},
+  'in-app-onboarding': {"slug":"in-app-onboarding","variants":[{"id":"checklist","block":"onboarding-checklist"}]},
   'data-table': {"slug":"data-table","variants":[{"id":"orders","block":"data-table-orders"},{"id":"inventory","block":"data-table-inventory"},{"id":"users","block":"data-table-users"},{"id":"transactions","block":"data-table-transactions"}]},
   'dashboard': {"slug":"dashboard","variants":[{"id":"sales","block":"dashboard-sales"},{"id":"operations","block":"dashboard-operations"},{"id":"saas","block":"dashboard-saas"},{"id":"finance","block":"dashboard-finance"}]},
   'product-list': {"slug":"product-list","variants":[{"id":"filters","block":"product-list"},{"id":"sidebar","block":"product-list-sidebar"}]},
@@ -214,6 +227,13 @@ export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
   'calendar-week': {"slug":"calendar-week","page":"scheduling","variant":"schedule","group":"application","category":"scheduling","selector":"app-calendar-week-block","dependencies":["badge","button","calendar","checkbox","datepicker","dialog","input-number","input-text","menu","popover","select","textarea","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["calendar-week.block.ts"]},
   'booking': {"slug":"booking","page":"scheduling","variant":"booking","group":"application","category":"scheduling","selector":"app-booking-block","dependencies":["avatar","button","input-mask","input-text","radio-button","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["booking.block.ts"]},
   'availability': {"slug":"availability","page":"scheduling","variant":"availability","group":"application","category":"scheduling","selector":"app-availability-block","dependencies":["button","checkbox","datepicker","select","select-button","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["availability.block.ts"]},
+  'not-found': {"slug":"not-found","page":"error-pages","variant":"not-found","group":"application","category":"states","selector":"app-not-found-block","dependencies":["button","input-text","text"],"packages":["@lucide/angular@^1.73.0"],"files":["not-found.block.ts"]},
+  'server-error': {"slug":"server-error","page":"error-pages","variant":"server-error","group":"application","category":"states","selector":"app-server-error-block","dependencies":["button","copy"],"packages":["@lucide/angular@^1.73.0"],"files":["server-error.block.ts"]},
+  'maintenance': {"slug":"maintenance","page":"error-pages","variant":"maintenance","group":"application","category":"states","selector":"app-maintenance-block","dependencies":["button","input-text","progress-bar"],"packages":["@lucide/angular@^1.73.0"],"files":["maintenance.block.ts"]},
+  'empty-states': {"slug":"empty-states","page":"empty-states","variant":"default","group":"application","category":"states","selector":"app-empty-states-block","dependencies":["avatar","button","chip","input-text","select-button","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["empty-states.block.ts"]},
+  'activity-log': {"slug":"activity-log","page":"activity","variant":"log","group":"application","category":"states","selector":"app-activity-log-block","dependencies":["avatar","badge","button","checkbox","dialog","input-text","select","table","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["activity-log.block.ts"]},
+  'notifications': {"slug":"notifications","page":"activity","variant":"notifications","group":"application","category":"states","selector":"app-notifications-block","dependencies":["avatar","button","empty-state","notification-center","select-button","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["notifications.block.ts"]},
+  'onboarding-checklist': {"slug":"onboarding-checklist","page":"in-app-onboarding","variant":"checklist","group":"application","category":"states","selector":"app-onboarding-checklist-block","dependencies":["accordion","button","popover","progress-bar"],"packages":["@lucide/angular@^1.73.0"],"files":["onboarding-checklist.block.ts"]},
   'data-table-orders': {"slug":"data-table-orders","page":"data-table","variant":"orders","group":"data-grid","category":"data-table","selector":"app-data-table-orders-block","dependencies":["badge","button","confirm-dialog","datepicker","drawer","input-text","multi-select","select-button","table","timeline","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["data-table-orders.block.ts"]},
   'data-table-inventory': {"slug":"data-table-inventory","page":"data-table","variant":"inventory","group":"data-grid","category":"data-table","selector":"app-data-table-inventory-block","dependencies":["badge","button","dialog","input-number","input-text","message","select","select-button","stat-card","table","textarea","toast","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["data-table-inventory.block.ts"]},
   'data-table-users': {"slug":"data-table-users","page":"data-table","variant":"users","group":"data-grid","category":"data-table","selector":"app-data-table-users-block","dependencies":["avatar","badge","button","confirm-dialog","dialog","input-tags","input-text","menu","progress-bar","select","select-button","table","textarea","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["data-table-users.block.ts"]},
@@ -286,6 +306,13 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
   'calendar-week': () => import('@cyrvane/blocks/calendar-week/calendar-week.block').then((m) => m.CalendarWeekBlock),
   'booking': () => import('@cyrvane/blocks/booking/booking.block').then((m) => m.BookingBlock),
   'availability': () => import('@cyrvane/blocks/availability/availability.block').then((m) => m.AvailabilityBlock),
+  'not-found': () => import('@cyrvane/blocks/not-found/not-found.block').then((m) => m.NotFoundBlock),
+  'server-error': () => import('@cyrvane/blocks/server-error/server-error.block').then((m) => m.ServerErrorBlock),
+  'maintenance': () => import('@cyrvane/blocks/maintenance/maintenance.block').then((m) => m.MaintenanceBlock),
+  'empty-states': () => import('@cyrvane/blocks/empty-states/empty-states.block').then((m) => m.EmptyStatesBlock),
+  'activity-log': () => import('@cyrvane/blocks/activity-log/activity-log.block').then((m) => m.ActivityLogBlock),
+  'notifications': () => import('@cyrvane/blocks/notifications/notifications.block').then((m) => m.NotificationsBlock),
+  'onboarding-checklist': () => import('@cyrvane/blocks/onboarding-checklist/onboarding-checklist.block').then((m) => m.OnboardingChecklistBlock),
   'data-table-orders': () => import('@cyrvane/blocks/data-table-orders/data-table-orders.block').then((m) => m.DataTableOrdersBlock),
   'data-table-inventory': () => import('@cyrvane/blocks/data-table-inventory/data-table-inventory.block').then((m) => m.DataTableInventoryBlock),
   'data-table-users': () => import('@cyrvane/blocks/data-table-users/data-table-users.block').then((m) => m.DataTableUsersBlock),
@@ -358,6 +385,13 @@ export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
   'calendar-week': () => import('./sources/calendar-week').then((m) => m.SOURCES),
   'booking': () => import('./sources/booking').then((m) => m.SOURCES),
   'availability': () => import('./sources/availability').then((m) => m.SOURCES),
+  'not-found': () => import('./sources/not-found').then((m) => m.SOURCES),
+  'server-error': () => import('./sources/server-error').then((m) => m.SOURCES),
+  'maintenance': () => import('./sources/maintenance').then((m) => m.SOURCES),
+  'empty-states': () => import('./sources/empty-states').then((m) => m.SOURCES),
+  'activity-log': () => import('./sources/activity-log').then((m) => m.SOURCES),
+  'notifications': () => import('./sources/notifications').then((m) => m.SOURCES),
+  'onboarding-checklist': () => import('./sources/onboarding-checklist').then((m) => m.SOURCES),
   'data-table-orders': () => import('./sources/data-table-orders').then((m) => m.SOURCES),
   'data-table-inventory': () => import('./sources/data-table-inventory').then((m) => m.SOURCES),
   'data-table-users': () => import('./sources/data-table-users').then((m) => m.SOURCES),
