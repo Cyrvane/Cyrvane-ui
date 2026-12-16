@@ -55,6 +55,8 @@
       "dashboard": "Dashboard"
     },
     "style": "Style",
+    "menu": "Menu",
+    "openMenu": "Open the menu",
     "searchLabel": "Search"
   },
   "search": {

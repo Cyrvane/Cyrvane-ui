@@ -1,33 +1,42 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { BLOCK_NAV } from '../../docs/blocks/block-nav';
-import { DOCS_NAV } from '../../docs/docs-nav';
-import { SHOW_BLOCKS } from '../../docs/sections';
+import { LucideMenu } from '@lucide/angular';
+import { CyrButtonComponent, CyrDrawerComponent } from '@cyrvane/ui';
 import { DocsSidebarComponent } from '../../shared/docs-sidebar/docs-sidebar.component';
 import { SiteHeaderComponent } from '../../shared/site-header/site-header.component';
 
 @Component({
   selector: 'app-docs-shell-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, DocsSidebarComponent, SiteHeaderComponent, TranslocoPipe],
+  imports: [RouterOutlet, DocsSidebarComponent, SiteHeaderComponent, TranslocoPipe, LucideMenu, CyrButtonComponent, CyrDrawerComponent],
   template: `
-    <app-site-header [solid]="true" />
+    <app-site-header [solid]="true">
+      <!-- On narrow screens the sidebar lives in a drawer, opened from the end of the header. -->
+      <span siteHeaderEnd class="menu-toggle">
+        <cyr-button
+          size="icon"
+          variant="ghost"
+          [ariaLabel]="'nav.openMenu' | transloco"
+          ariaHaspopup="dialog"
+          [ariaExpanded]="menuOpen()"
+          (pressed)="menuOpen.set(true)"
+        >
+          <svg lucideMenu size="20"></svg>
+        </cyr-button>
+      </span>
+    </app-site-header>
     <div class="shell">
       <app-docs-sidebar class="shell__sidebar" />
       <main class="shell__content">
-        <label class="mobile-nav">
-          <span>{{ 'nav.docs' | transloco }}</span>
-          <select [value]="router.url" (change)="go($event)">
-            @for (category of nav; track category.id) {
-              <optgroup [label]="category.labelKey | transloco">
-                @for (link of category.links; track link.slug) {
-                  <option [value]="link.route">{{ link.labelKey | transloco }}</option>
-                }
-              </optgroup>
-            }
-          </select>
-        </label>
+        <cyr-drawer
+          size="min(20rem, 88vw)"
+          contentClass="!p-0 flex min-h-0 flex-col"
+          [header]="'nav.menu' | transloco"
+          [(visible)]="menuOpen"
+        >
+          <app-docs-sidebar class="drawer-sidebar" (click)="pick($event)" />
+        </cyr-drawer>
         <router-outlet />
       </main>
     </div>
@@ -54,23 +63,24 @@ import { SiteHeaderComponent } from '../../shared/site-header/site-header.compon
       padding: 1.5rem 1.15rem 3rem;
     }
 
-    .mobile-nav {
-      display: grid;
-      gap: 0.4rem;
-      margin-bottom: 1.25rem;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--site-muted);
+    .menu-toggle {
+      display: inline-flex;
     }
 
-    .mobile-nav select {
-      width: 100%;
-      border: 1px solid var(--site-line);
-      border-radius: 0.65rem;
-      background: var(--site-card);
-      color: var(--site-ink);
-      padding: 0.7rem 0.8rem;
-      font: inherit;
+    /* The sidebar of wide screens, filling the drawer instead of standing beside the page. */
+    .drawer-sidebar {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .drawer-sidebar ::ng-deep .sidebar {
+      position: static;
+      flex: 1;
+      min-height: 0;
+      height: auto;
+      border-right: 0;
     }
 
     @media (min-width: 960px) {
@@ -86,21 +96,20 @@ import { SiteHeaderComponent } from '../../shared/site-header/site-header.compon
         padding: 2rem 3rem 4rem;
       }
 
-      .mobile-nav {
+      .menu-toggle {
         display: none;
       }
     }
   `,
 })
 export class DocsShellPage {
-  readonly router = inject(Router);
-  readonly nav = SHOW_BLOCKS ? [...DOCS_NAV, ...BLOCK_NAV] : DOCS_NAV;
+  /** The drawer with the sidebar, on narrow screens. */
+  protected readonly menuOpen = signal(false);
 
-  go(event: Event): void {
-    const target = event.target;
-    if (!(target instanceof HTMLSelectElement)) {
-      throw new Error('Se esperaba un select de navegación.');
+  /** A page chosen in the list closes the drawer; a section button only changes the list. */
+  protected pick(event: MouseEvent): void {
+    if ((event.target as HTMLElement).closest('.sidebar__list a')) {
+      this.menuOpen.set(false);
     }
-    void this.router.navigateByUrl(target.value);
   }
 }

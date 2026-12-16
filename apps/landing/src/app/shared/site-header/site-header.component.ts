@@ -12,6 +12,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucidePalette, LucideSearch } from '@lucide/angular';
 import { CyrToggleSwitchComponent, cyrStyles, type CyrStyle } from '@cyrvane/ui';
 import { ColorSchemeService, type ColorScheme } from '../../core/theme/color-scheme.service';
 import { ThemeConfigService } from '../../core/theme/theme-config.service';
@@ -63,7 +64,7 @@ interface SurfaceOption {
 @Component({
   selector: 'app-site-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive, TranslocoPipe, SiteSearchComponent, CyrToggleSwitchComponent],
+  imports: [RouterLink, RouterLinkActive, TranslocoPipe, LucidePalette, LucideSearch, SiteSearchComponent, CyrToggleSwitchComponent],
   template: `
     <header class="site-header" [class.site-header--solid]="solid()">
       <a class="brand" routerLink="/">
@@ -95,7 +96,8 @@ interface SurfaceOption {
             aria-keyshortcuts="Control+K Meta+K"
             (click)="toggleSearch()"
           >
-            {{ 'nav.searchLabel' | transloco }}
+            <svg lucideSearch size="18" class="trigger__icon" aria-hidden="true"></svg>
+            <span class="trigger__label">{{ 'nav.searchLabel' | transloco }}</span>
           </button>
         </div>
         <div class="config" #picker>
@@ -106,8 +108,9 @@ interface SurfaceOption {
             aria-controls="theme-config"
             (click)="toggleTheme()"
           >
-            {{ 'nav.theme' | transloco }}
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            <svg lucidePalette size="18" class="trigger__icon" aria-hidden="true"></svg>
+            <span class="trigger__label">{{ 'nav.theme' | transloco }}</span>
+            <svg class="trigger__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
           @if (open()) {
             <div
@@ -254,6 +257,8 @@ interface SurfaceOption {
             <path d="M3 3h18v18H3V3Zm3 3v12h6V9h3v9h3V6H6Z" />
           </svg>
         </a>
+        <!-- What a page adds at the end of the header, such as the button that opens the docs menu on phones. -->
+        <ng-content select="[siteHeaderEnd]" />
         <!--
         <a routerLink="/installation">
           <cyr-button size="sm">{{ 'nav.getStarted' | transloco }}</cyr-button> //
@@ -486,7 +491,7 @@ interface SurfaceOption {
       position: relative;
     }
 
-    .config__trigger svg {
+    .config__trigger .trigger__chevron {
       width: 0.9rem;
       height: 0.9rem;
       fill: none;
@@ -497,7 +502,7 @@ interface SurfaceOption {
       transition: transform 0.2s;
     }
 
-    .config__trigger[aria-expanded='true'] svg {
+    .config__trigger[aria-expanded='true'] .trigger__chevron {
       transform: rotate(180deg);
     }
 
@@ -752,6 +757,55 @@ interface SurfaceOption {
       clip: rect(0, 0, 0, 0);
       white-space: nowrap;
       border: 0;
+    }
+
+    /* Icons stand for Search and Theme only on phones, where the header has room for little else. */
+    .trigger__icon {
+      display: none;
+    }
+
+    @media (max-width: 479px) {
+      .site-header {
+        gap: 0.75rem;
+        padding-inline: 1rem;
+      }
+
+      .search__trigger,
+      .config__trigger {
+        padding: 0 0.55rem;
+      }
+
+      .trigger__icon {
+        display: block;
+      }
+
+      .trigger__chevron {
+        display: none;
+      }
+
+      /* Still the name of the button for screen readers. */
+      .trigger__label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+    }
+
+    /* The narrowest phones: the mark and the name of the brand, without the product label. */
+    @media (max-width: 359px) {
+      .brand__product {
+        display: none;
+      }
+
+      .actions {
+        gap: 0;
+      }
     }
 
     @media (min-width: 768px) {
