@@ -17197,6 +17197,2466 @@ export class OnboardingBlock {
 
 ---
 
+# Profile Settings
+
+Photo, name, username and bio, a verified email that changes after confirmation, language, time zone and date format with an example, a bar for unsaved changes and account deletion.
+
+Block of Application / Settings. Selector: `<app-settings-profile-block>`. Page: /blocks/settings#profile.
+
+## Install
+
+```bash
+npx @cyrvane/ui add settings-profile
+```
+
+The CLI copies the block to src/app/blocks/settings-profile (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, dialog, file-upload, image-editor, input-text, select, tab-nav, textarea.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### settings-profile.block.ts
+
+```ts
+import { Component, computed, signal, viewChild } from '@angular/core';
+import { FormField, email, form, maxLength, required, submit } from '@angular/forms/signals';
+import { LucideBadgeCheck, LucideCircleCheck, LucideMapPin, LucideTrash2 } from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrButtonComponent,
+  CyrDialogComponent,
+  CyrFileUploadComponent,
+  CyrImageEditorComponent,
+  CyrInputTextComponent,
+  CyrSelectComponent,
+  CyrTabNavComponent,
+  CyrTabNavLinkDirective,
+  CyrTextareaComponent,
+  type FileSelectEvent,
+} from '@ui';
+
+interface Profile {
+  name: string;
+  username: string;
+  title: string;
+  bio: string;
+  language: string;
+  timeZone: string;
+  dateFormat: string;
+}
+
+const SAVED: Profile = {
+  name: 'Avery Chen',
+  username: 'avery',
+  title: 'Product designer',
+  bio: 'Designs the onboarding and billing flows. Ask me about forms.',
+  language: 'English (United States)',
+  timeZone: 'America/Los_Angeles',
+  dateFormat: 'MM/DD/YYYY',
+};
+
+const TABS = ['Profile', 'Security', 'Notifications', 'Billing', 'Team', 'API'];
+const LANGUAGES = ['English (United States)', 'English (United Kingdom)', 'Español', 'Français', 'Deutsch', 'Português (Brasil)'];
+const TIME_ZONES = ['America/Los_Angeles', 'America/Denver', 'America/Chicago', 'America/New_York', 'America/Sao_Paulo', 'Europe/London', 'Europe/Madrid', 'Asia/Tokyo', 'Australia/Sydney'];
+const DATE_FORMATS = ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'];
+const BIO_MAX = 160;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The profile page of the account settings: photo with preview, name, public username, title and a short
+ * bio, the sign-in email with a verified mark and a change that needs confirmation, language, time zone
+ * and date format with a live example, a bar that appears with unsaved changes, and account deletion that
+ * asks to type the username.
+ */
+@Component({
+  selector: 'app-settings-profile-block',
+  imports: [
+    FormField,
+    LucideBadgeCheck,
+    LucideCircleCheck,
+    LucideMapPin,
+    LucideTrash2,
+    CyrAvatarComponent,
+    CyrButtonComponent,
+    CyrDialogComponent,
+    CyrFileUploadComponent,
+    CyrImageEditorComponent,
+    CyrInputTextComponent,
+    CyrSelectComponent,
+    CyrTabNavComponent,
+    CyrTabNavLinkDirective,
+    CyrTextareaComponent,
+  ],
+  host: { class: 'block bg-background p-4 pb-24 text-foreground sm:p-6 sm:pb-24' },
+  template: `
+    <div class="mx-auto w-full max-w-5xl">
+      <header>
+        <h2 class="text-2xl font-semibold tracking-tight">Settings</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Manage your account and how the workspace works for you.</p>
+      </header>
+      <cyr-tab-nav class="mt-6" ariaLabel="Settings">
+        @for (tab of tabs; track tab) {
+          <a cyrTabNavLink href="#" [active]="tab === 'Profile'" (click)="$event.preventDefault()">{{ tab }}</a>
+        }
+      </cyr-tab-nav>
+
+      <form id="profile-form" novalidate (submit)="save($event)">
+        <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="profile-public">
+          <div>
+            <h3 id="profile-public" class="font-semibold">Public profile</h3>
+            <p class="mt-1 text-sm text-muted-foreground">What your teammates see next to your comments and tasks.</p>
+          </div>
+          <div class="grid gap-5">
+            <div class="flex flex-wrap items-center gap-4">
+              <cyr-avatar size="xl" [src]="photo()" [initials]="initials()" [alt]="'Photo of ' + model().name" />
+              <div class="grid gap-1.5">
+                <div class="flex flex-wrap gap-2">
+                  <cyr-file-upload mode="basic" [showFileLabel]="false" accept="image/png,image/jpeg,image/webp" chooseLabel="Change photo" [maxFileSize]="2000000" [auto]="true" [customUpload]="true" (onSelect)="pickPhoto($event)" />
+                  @if (photo()) {
+                    <cyr-button variant="ghost" (pressed)="photo.set('')">Remove</cyr-button>
+                  }
+                </div>
+                <p class="text-xs text-muted-foreground">PNG, JPG or WebP, up to 2 MB. Square images look best.</p>
+              </div>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <cyr-input-text label="Full name" autocomplete="name" [formField]="profileForm.name" />
+              <cyr-input-text label="Username" autocomplete="username" [helpText]="'Your profile is at app.example.com/' + (model().username || 'username')" [formField]="profileForm.username" />
+              <cyr-input-text class="sm:col-span-2" label="Title" helpText="Optional. Shown under your name." [formField]="profileForm.title" />
+              <div class="sm:col-span-2">
+                <cyr-textarea label="Bio" [rows]="3" [formField]="profileForm.bio" />
+                <p class="mt-1.5 text-right text-xs" [class.text-destructive]="model().bio.length > bioMax" [class.text-muted-foreground]="model().bio.length <= bioMax" aria-live="polite">
+                  {{ model().bio.length }} / {{ bioMax }}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="profile-email">
+          <div>
+            <h3 id="profile-email" class="font-semibold">Email</h3>
+            <p class="mt-1 text-sm text-muted-foreground">Used to sign in and for receipts. Never shown to others.</p>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border p-4">
+            <div class="min-w-0">
+              <p class="flex items-center gap-2 font-medium">
+                <span class="truncate">{{ email() }}</span>
+                <span class="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">
+                  <svg lucideBadgeCheck size="12" aria-hidden="true" />Verified
+                </span>
+              </p>
+              @if (pendingEmail()) {
+                <p class="mt-1 text-sm text-muted-foreground">We sent a link to {{ pendingEmail() }}. The change applies when you open it.</p>
+              }
+            </div>
+            <cyr-button variant="outline" (pressed)="changingEmail.set(true)">Change email</cyr-button>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="profile-region">
+          <div>
+            <h3 id="profile-region" class="font-semibold">Language and region</h3>
+            <p class="mt-1 text-sm text-muted-foreground">How dates, times and the interface appear to you.</p>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <cyr-select class="sm:col-span-2" label="Language" [options]="languages" [formField]="profileForm.language" />
+            <div class="grid gap-1.5">
+              <cyr-select label="Time zone" [options]="timeZones" [formField]="profileForm.timeZone" />
+              <cyr-button variant="link" buttonClass="!h-auto !px-0 !py-0" (pressed)="detectZone()">
+                <svg lucideMapPin size="14" aria-hidden="true" />Use the time zone of this device
+              </cyr-button>
+            </div>
+            <cyr-select label="Date format" [options]="dateFormats" [formField]="profileForm.dateFormat" />
+            <p class="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground sm:col-span-2">
+              Example: <span class="font-medium text-foreground">{{ example() }}</span>
+            </p>
+          </div>
+        </section>
+      </form>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="profile-delete">
+        <div>
+          <h3 id="profile-delete" class="font-semibold">Delete account</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Removes your profile and signs you out everywhere.</p>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-destructive/40 p-4">
+          <p class="max-w-md text-sm">Your tasks and comments stay in the workspace, shown as from a former member. This cannot be undone.</p>
+          <cyr-button variant="destructive" (pressed)="deleting.set(true)"><svg lucideTrash2 size="16" aria-hidden="true" />Delete account</cyr-button>
+        </div>
+      </section>
+    </div>
+
+    @if (dirty() || saved()) {
+      <div class="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 backdrop-blur" role="region" aria-label="Unsaved changes">
+        <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          @if (saved() && !dirty()) {
+            <p class="flex items-center gap-2 text-sm" role="status"><svg lucideCircleCheck size="16" class="text-green-600 dark:text-green-400" aria-hidden="true" />Changes saved</p>
+          } @else {
+            <p class="text-sm" role="status">You have unsaved changes</p>
+            <div class="flex gap-2">
+              <cyr-button variant="ghost" [disabled]="saving()" (pressed)="discard()">Discard</cyr-button>
+              <cyr-button [loading]="saving()" (pressed)="save()">Save changes</cyr-button>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <cyr-dialog width="34rem" header="Adjust your photo" [(visible)]="cropping" (onShow)="startCrop()">
+      <div class="grid gap-4">
+        <p class="text-sm text-muted-foreground">Drag the square to choose what shows in your avatar. You can also rotate the photo.</p>
+        @if (rawPhoto()) {
+          <cyr-image-editor #editor ariaLabel="Photo to crop" [src]="rawPhoto()" [aspectRatio]="1" [showAdjustments]="false" [downloadable]="false" />
+        }
+        <div class="flex justify-end gap-2">
+          <cyr-button variant="ghost" (pressed)="cropping.set(false)">Cancel</cyr-button>
+          <cyr-button (pressed)="applyPhoto()">Use photo</cyr-button>
+        </div>
+      </div>
+    </cyr-dialog>
+
+    <cyr-dialog width="28rem" header="Change email" [(visible)]="changingEmail">
+      <form class="grid gap-4" novalidate (submit)="sendEmailLink($event)">
+        <p class="text-sm text-muted-foreground">We send a link to the new address. Until you open it, you keep signing in with {{ email() }}.</p>
+        <cyr-input-text label="New email" type="email" autocomplete="email" [formField]="emailForm.email" />
+        <div class="flex justify-end gap-2">
+          <cyr-button variant="ghost" (pressed)="changingEmail.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit" [loading]="sending()">Send link</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-dialog width="28rem" header="Delete your account?" [(visible)]="deleting">
+      <div class="grid gap-4">
+        <p class="text-sm text-muted-foreground">To confirm, type your username <span class="font-mono font-medium text-foreground">{{ savedProfile().username }}</span>.</p>
+        <cyr-input-text label="Username" autocomplete="off" [(value)]="confirmText" />
+        <div class="flex justify-end gap-2">
+          <cyr-button variant="ghost" (pressed)="deleting.set(false)">Cancel</cyr-button>
+          <cyr-button variant="destructive" [disabled]="confirmText() !== savedProfile().username" (pressed)="deleting.set(false)">Delete account</cyr-button>
+        </div>
+      </div>
+    </cyr-dialog>
+  `,
+})
+export class SettingsProfileBlock {
+  protected readonly tabs = TABS;
+  protected readonly languages = LANGUAGES;
+  protected readonly timeZones = TIME_ZONES;
+  protected readonly dateFormats = DATE_FORMATS;
+  protected readonly bioMax = BIO_MAX;
+
+  protected readonly savedProfile = signal<Profile>(SAVED);
+  protected readonly model = signal<Profile>({ ...SAVED });
+  protected readonly profileForm = form(this.model, (path) => {
+    required(path.name, { message: 'Enter your name.' });
+    required(path.username, { message: 'Choose a username.' });
+    maxLength(path.bio, BIO_MAX, { message: `Keep the bio under ${BIO_MAX} characters.` });
+  });
+
+  protected readonly photo = signal('');
+  protected readonly rawPhoto = signal('');
+  protected readonly cropping = signal(false);
+  private readonly editor = viewChild<CyrImageEditorComponent>('editor');
+  private readonly savedPhoto = signal('');
+  protected readonly saving = signal(false);
+  protected readonly saved = signal(false);
+
+  protected readonly email = signal('avery@example.com');
+  protected readonly pendingEmail = signal('');
+  protected readonly changingEmail = signal(false);
+  protected readonly sending = signal(false);
+  protected readonly emailModel = signal({ email: '' });
+  protected readonly emailForm = form(this.emailModel, (path) => {
+    required(path.email, { message: 'Enter the new email.' });
+    email(path.email, { message: 'Enter a valid email.' });
+  });
+
+  protected readonly deleting = signal(false);
+  protected readonly confirmText = signal('');
+
+  protected readonly dirty = computed(
+    () => JSON.stringify(this.model()) !== JSON.stringify(this.savedProfile()) || this.photo() !== this.savedPhoto(),
+  );
+
+  protected readonly initials = computed(() =>
+    this.model()
+      .name.split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join(''),
+  );
+
+  protected readonly example = computed(() => {
+    const { timeZone, dateFormat } = this.model();
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', minute: '2-digit' }).formatToParts(new Date());
+    const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+    const date = dateFormat.replace('YYYY', get('year')).replace('MM', get('month')).replace('DD', get('day'));
+    return `${date}, ${get('hour')}:${get('minute')} ${get('dayPeriod')}`;
+  });
+
+  protected pickPhoto(event: FileSelectEvent): void {
+    const file = event.files[0];
+    if (file) {
+      this.rawPhoto.set(URL.createObjectURL(file));
+      this.cropping.set(true);
+    }
+  }
+
+  protected startCrop(): void {
+    setTimeout(() => this.editor()?.startCrop(), 150);
+  }
+
+  protected applyPhoto(): void {
+    const editor = this.editor();
+    editor?.applyCrop();
+    const url = editor?.toDataURL('image/jpeg', 0.9);
+    if (url) {
+      this.photo.set(url);
+    }
+    this.cropping.set(false);
+  }
+
+  protected detectZone(): void {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    this.model.update((profile) => ({ ...profile, timeZone: TIME_ZONES.includes(zone) ? zone : profile.timeZone }));
+  }
+
+  protected discard(): void {
+    this.model.set({ ...this.savedProfile() });
+    this.photo.set(this.savedPhoto());
+  }
+
+  protected save(event?: Event): void {
+    event?.preventDefault();
+    void submit(this.profileForm, async () => {
+      this.saving.set(true);
+      await wait(800);
+      this.savedProfile.set({ ...this.model() });
+      this.savedPhoto.set(this.photo());
+      this.saving.set(false);
+      this.saved.set(true);
+      setTimeout(() => this.saved.set(false), 2500);
+      return undefined;
+    });
+  }
+
+  protected sendEmailLink(event: Event): void {
+    event.preventDefault();
+    void submit(this.emailForm, async () => {
+      this.sending.set(true);
+      await wait(700);
+      this.sending.set(false);
+      this.pendingEmail.set(this.emailModel().email);
+      this.emailModel.set({ email: '' });
+      this.changingEmail.set(false);
+      return undefined;
+    });
+  }
+}
+```
+
+---
+
+# Security Settings
+
+Password change with a strength meter, two-factor methods with recovery codes, passkeys to add, rename and remove, and active sessions closed one by one or all at once.
+
+Block of Application / Settings. Selector: `<app-settings-security-block>`. Page: /blocks/settings#security.
+
+## Install
+
+```bash
+npx @cyrvane/ui add settings-security
+```
+
+The CLI copies the block to src/app/blocks/settings-security (or --blocks-path) and the components it uses to the components folder, imported as @ui: badge, button, confirm-dialog, copy, dialog, input-password, input-text, tab-nav, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### settings-security.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormField, form, required, submit, validate } from '@angular/forms/signals';
+import { LucideFingerprint, LucideKeyRound, LucideLaptop, LucideMessageSquare, LucideMonitor, LucideShieldCheck, LucideSmartphone, LucideTablet } from '@lucide/angular';
+import {
+  ConfirmationService,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrConfirmDialogComponent,
+  CyrCopyComponent,
+  CyrDialogComponent,
+  CyrInputPasswordComponent,
+  CyrInputTextComponent,
+  CyrTabNavComponent,
+  CyrTabNavLinkDirective,
+  CyrToastComponent,
+  CyrToastService,
+} from '@ui';
+
+type Device = 'laptop' | 'desktop' | 'phone' | 'tablet';
+
+interface Session {
+  id: number;
+  device: Device;
+  name: string;
+  place: string;
+  ip: string;
+  active: string;
+  current?: boolean;
+}
+
+interface Passkey {
+  id: number;
+  name: string;
+  added: string;
+  used: string;
+}
+
+const TABS = ['Profile', 'Security', 'Notifications', 'Billing', 'Team', 'API'];
+const KEY = 'settings-security';
+const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+
+const SESSIONS: Session[] = [
+  { id: 1, device: 'laptop', name: 'Browser on macOS', place: 'Portland, United States', ip: '203.0.113.24', active: 'Active now', current: true },
+  { id: 2, device: 'phone', name: 'Mobile app on iOS', place: 'Portland, United States', ip: '203.0.113.24', active: '2 hours ago' },
+  { id: 3, device: 'desktop', name: 'Browser on Windows', place: 'Seattle, United States', ip: '198.51.100.7', active: '3 days ago' },
+  { id: 4, device: 'tablet', name: 'Browser on Android', place: 'Lisbon, Portugal', ip: '192.0.2.181', active: '2 weeks ago' },
+];
+
+const PASSKEYS: Passkey[] = [
+  { id: 1, name: 'MacBook fingerprint', added: 'Added Mar 4, 2026', used: 'Used today' },
+  { id: 2, name: 'Security key', added: 'Added Jan 18, 2026', used: 'Used 3 weeks ago' },
+];
+
+const makeCodes = () =>
+  Array.from({ length: 10 }, () =>
+    Array.from({ length: 2 }, () => Math.random().toString(36).slice(2, 7)).join('-'),
+  );
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The security page of the account settings: password change with the current one and a strength meter,
+ * two-factor methods with recovery codes to view, copy and replace, passkeys to add, rename and remove, and
+ * the active sessions with their device, place and last activity, each one closed remotely or all at once.
+ */
+@Component({
+  selector: 'app-settings-security-block',
+  imports: [
+    FormField,
+    LucideFingerprint,
+    LucideKeyRound,
+    LucideLaptop,
+    LucideMessageSquare,
+    LucideMonitor,
+    LucideShieldCheck,
+    LucideSmartphone,
+    LucideTablet,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrConfirmDialogComponent,
+    CyrCopyComponent,
+    CyrDialogComponent,
+    CyrInputPasswordComponent,
+    CyrInputTextComponent,
+    CyrTabNavComponent,
+    CyrTabNavLinkDirective,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="mx-auto w-full max-w-5xl">
+      <header>
+        <h2 class="text-2xl font-semibold tracking-tight">Settings</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Manage your account and how the workspace works for you.</p>
+      </header>
+      <cyr-tab-nav class="mt-6" ariaLabel="Settings">
+        @for (tab of tabs; track tab) {
+          <a cyrTabNavLink href="#" [active]="tab === 'Security'" (click)="$event.preventDefault()">{{ tab }}</a>
+        }
+      </cyr-tab-nav>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="security-password">
+        <div>
+          <h3 id="security-password" class="font-semibold">Password</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Changing it signs you out of the other sessions.</p>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border p-4">
+          <div>
+            <p class="font-medium">••••••••••••</p>
+            <p class="mt-0.5 text-sm text-muted-foreground">Last changed {{ passwordChanged() }}</p>
+          </div>
+          <cyr-button variant="outline" (pressed)="changingPassword.set(true)">Change password</cyr-button>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="security-2fa">
+        <div>
+          <h3 id="security-2fa" class="font-semibold">Two-factor authentication</h3>
+          <p class="mt-1 text-sm text-muted-foreground">A second step after the password, so a leaked password is not enough.</p>
+        </div>
+        <ul class="divide-y divide-border rounded-lg border border-border">
+          <li class="flex flex-wrap items-center gap-4 p-4">
+            <span class="grid size-10 shrink-0 place-items-center rounded-full bg-muted" aria-hidden="true"><svg lucideShieldCheck size="18" /></span>
+            <div class="min-w-0 flex-1 basis-56">
+              <p class="flex flex-wrap items-center gap-2 font-medium">Authenticator app
+                @if (appOn()) { <cyr-badge size="sm" severity="success" value="On" /> <cyr-badge size="sm" severity="secondary" value="Preferred" /> }
+              </p>
+              <p class="mt-0.5 text-sm text-muted-foreground">{{ appOn() ? 'Codes from the app on your phone. Set up Feb 2, 2026.' : 'Use codes from an authenticator app.' }}</p>
+            </div>
+            @if (appOn()) {
+              <cyr-button variant="ghost" (pressed)="turnOffApp()">Turn off</cyr-button>
+            } @else {
+              <cyr-button variant="outline" (pressed)="appOn.set(true)">Set up</cyr-button>
+            }
+          </li>
+          <li class="flex flex-wrap items-center gap-4 p-4">
+            <span class="grid size-10 shrink-0 place-items-center rounded-full bg-muted" aria-hidden="true"><svg lucideMessageSquare size="18" /></span>
+            <div class="min-w-0 flex-1 basis-56">
+              <p class="flex flex-wrap items-center gap-2 font-medium">Text message
+                @if (phone()) { <cyr-badge size="sm" severity="success" value="On" /> }
+              </p>
+              <p class="mt-0.5 text-sm text-muted-foreground">{{ phone() ? 'Codes sent to ' + phone() + '. Backup method.' : 'A backup for when you do not have the app.' }}</p>
+            </div>
+            @if (phone()) {
+              <cyr-button variant="ghost" (pressed)="phone.set('')">Remove</cyr-button>
+            } @else {
+              <cyr-button variant="outline" (pressed)="addingPhone.set(true)">Add phone</cyr-button>
+            }
+          </li>
+          <li class="flex flex-wrap items-center gap-4 p-4">
+            <span class="grid size-10 shrink-0 place-items-center rounded-full bg-muted" aria-hidden="true"><svg lucideKeyRound size="18" /></span>
+            <div class="min-w-0 flex-1 basis-56">
+              <p class="font-medium">Recovery codes</p>
+              <p class="mt-0.5 text-sm" [class.text-muted-foreground]="codesLeft() > 3" [class.text-amber-700]="codesLeft() <= 3" [class.dark:text-amber-400]="codesLeft() <= 3">
+                {{ codesLeft() }} of 10 left. Each one works once if you lose your phone.
+              </p>
+            </div>
+            <cyr-button variant="outline" (pressed)="showingCodes.set(true)">View codes</cyr-button>
+          </li>
+        </ul>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="security-passkeys">
+        <div>
+          <h3 id="security-passkeys" class="font-semibold">Passkeys</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Sign in with your fingerprint, face or a security key, without a password.</p>
+        </div>
+        <div class="grid gap-3">
+          @if (passkeys().length) {
+            <ul class="divide-y divide-border rounded-lg border border-border">
+              @for (key of passkeys(); track key.id) {
+                <li class="flex flex-wrap items-center gap-4 p-4">
+                  <span class="grid size-10 shrink-0 place-items-center rounded-full bg-muted" aria-hidden="true"><svg lucideFingerprint size="18" /></span>
+                  <div class="min-w-0 flex-1 basis-56">
+                    <p class="font-medium">{{ key.name }}</p>
+                    <p class="mt-0.5 text-sm text-muted-foreground">{{ key.added }} · {{ key.used }}</p>
+                  </div>
+                  <div class="flex gap-1">
+                    <cyr-button variant="ghost" [ariaLabel]="'Rename ' + key.name" (pressed)="startRename(key)">Rename</cyr-button>
+                    <cyr-button variant="ghost" [ariaLabel]="'Remove ' + key.name" (pressed)="removePasskey(key)">Remove</cyr-button>
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">No passkeys yet.</p>
+          }
+          <div>
+            <cyr-button variant="outline" [loading]="addingPasskey()" (pressed)="addPasskey()">Add a passkey</cyr-button>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="security-sessions">
+        <div>
+          <h3 id="security-sessions" class="font-semibold">Where you are signed in</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Sign out of a device you do not recognize, then change your password.</p>
+        </div>
+        <div class="grid gap-3">
+          <ul class="divide-y divide-border rounded-lg border border-border">
+            @for (session of sessions(); track session.id) {
+              <li class="flex flex-wrap items-center gap-4 p-4">
+                <span class="grid size-10 shrink-0 place-items-center rounded-full bg-muted" aria-hidden="true">
+                  @switch (session.device) {
+                    @case ('phone') { <svg lucideSmartphone size="18" /> }
+                    @case ('tablet') { <svg lucideTablet size="18" /> }
+                    @case ('desktop') { <svg lucideMonitor size="18" /> }
+                    @default { <svg lucideLaptop size="18" /> }
+                  }
+                </span>
+                <div class="min-w-0 flex-1 basis-56">
+                  <p class="flex flex-wrap items-center gap-2 font-medium">{{ session.name }}
+                    @if (session.current) { <cyr-badge size="sm" severity="info" value="This device" /> }
+                  </p>
+                  <p class="mt-0.5 text-sm text-muted-foreground">{{ session.place }} · {{ session.ip }} · {{ session.active }}</p>
+                </div>
+                @if (!session.current) {
+                  <cyr-button variant="ghost" [ariaLabel]="'Sign out of ' + session.name + ' in ' + session.place" (pressed)="signOut(session)">Sign out</cyr-button>
+                }
+              </li>
+            }
+          </ul>
+          @if (sessions().length > 1) {
+            <div>
+              <cyr-button variant="outline" (pressed)="signOutOthers()">Sign out of all other sessions</cyr-button>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+
+    <cyr-dialog width="28rem" header="Change password" [(visible)]="changingPassword">
+      <form class="grid gap-4" novalidate (submit)="savePassword($event)">
+        <cyr-input-password label="Current password" autocomplete="current-password" helpText="Try anything except 'wrong'." [formField]="passwordForm.current" />
+        <cyr-input-password label="New password" autocomplete="new-password" [feedback]="true" [formField]="passwordForm.next" />
+        <cyr-input-password label="Confirm new password" autocomplete="new-password" [formField]="passwordForm.confirm" />
+        @if (wrongPassword()) {
+          <p class="text-sm text-destructive" role="alert">The current password is not right.</p>
+        }
+        <div class="flex justify-end gap-2">
+          <cyr-button variant="ghost" (pressed)="changingPassword.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit" [loading]="savingPassword()">Change password</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-dialog width="28rem" header="Add a phone" [(visible)]="addingPhone">
+      <form class="grid gap-4" novalidate (submit)="savePhone($event)">
+        <p class="text-sm text-muted-foreground">We text a code to this number when you sign in on a new device and the app is not at hand.</p>
+        <cyr-input-text label="Mobile number" type="tel" autocomplete="tel" [(value)]="phoneDraft" />
+        <div class="flex justify-end gap-2">
+          <cyr-button variant="ghost" (pressed)="addingPhone.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit" [disabled]="phoneDraft().replace(nonDigits, '').length < 10">Add phone</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-dialog width="30rem" header="Recovery codes" [(visible)]="showingCodes">
+      <div class="grid gap-4">
+        <p class="text-sm text-muted-foreground">Keep them somewhere safe, like a password manager. Used codes are crossed out.</p>
+        <ul class="grid grid-cols-2 gap-2 rounded-lg bg-muted p-4 font-mono text-sm">
+          @for (code of codes(); track code; let i = $index) {
+            <li [class.line-through]="i < usedCodes()" [class.text-muted-foreground]="i < usedCodes()">{{ code }}</li>
+          }
+        </ul>
+        <div class="flex flex-wrap justify-between gap-2">
+          <cyr-button variant="ghost" (pressed)="regenerate()">Replace with new codes</cyr-button>
+          <cyr-copy variant="outline" size="md" label="Copy codes" copiedLabel="Copied" [value]="codes().slice(usedCodes()).join('\\n')" />
+        </div>
+      </div>
+    </cyr-dialog>
+
+    <cyr-dialog width="26rem" header="Rename passkey" [(visible)]="renaming">
+      <form class="grid gap-4" novalidate (submit)="saveRename($event)">
+        <cyr-input-text label="Name" helpText="So you can tell your passkeys apart." [(value)]="renameDraft" />
+        <div class="flex justify-end gap-2">
+          <cyr-button variant="ghost" (pressed)="renaming.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit" [disabled]="!renameDraft().trim()">Save</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-confirm-dialog [key]="key" />
+    <cyr-toast [key]="key" />
+  `,
+})
+export class SettingsSecurityBlock {
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly tabs = TABS;
+  protected readonly key = KEY;
+  protected readonly nonDigits = /\D/g;
+
+  protected readonly passwordChanged = signal('4 months ago');
+  protected readonly changingPassword = signal(false);
+  protected readonly savingPassword = signal(false);
+  protected readonly wrongPassword = signal(false);
+  protected readonly passwords = signal({ current: '', next: '', confirm: '' });
+  protected readonly passwordForm = form(this.passwords, (path) => {
+    required(path.current, { message: 'Enter your current password.' });
+    required(path.next, { message: 'Enter a new password.' });
+    validate(path.next, ({ value }) => (value().length === 0 || value().length >= 10 ? undefined : { kind: 'length', message: 'Use at least 10 characters.' }));
+    validate(path.confirm, ({ value, valueOf }) => (value() === valueOf(path.next) ? undefined : { kind: 'match', message: 'The passwords do not match.' }));
+  });
+
+  protected readonly appOn = signal(true);
+  protected readonly phone = signal('');
+  protected readonly addingPhone = signal(false);
+  protected readonly phoneDraft = signal('');
+
+  protected readonly codes = signal(makeCodes());
+  protected readonly usedCodes = signal(2);
+  protected readonly codesLeft = computed(() => this.codes().length - this.usedCodes());
+  protected readonly showingCodes = signal(false);
+
+  protected readonly passkeys = signal<readonly Passkey[]>(PASSKEYS);
+  protected readonly addingPasskey = signal(false);
+  protected readonly renaming = signal(false);
+  protected readonly renameDraft = signal('');
+  private renameId = 0;
+  private passkeySequence = 10;
+
+  protected readonly sessions = signal<readonly Session[]>(SESSIONS);
+
+  protected savePassword(event: Event): void {
+    event.preventDefault();
+    void submit(this.passwordForm, async () => {
+      this.savingPassword.set(true);
+      this.wrongPassword.set(false);
+      await wait(800);
+      this.savingPassword.set(false);
+      if (this.passwords().current === 'wrong') {
+        this.wrongPassword.set(true);
+        return undefined;
+      }
+      this.passwords.set({ current: '', next: '', confirm: '' });
+      this.changingPassword.set(false);
+      this.passwordChanged.set('just now');
+      this.sessions.update((list) => list.filter((session) => session.current));
+      this.notify('Password changed', 'You were signed out of the other sessions.');
+      return undefined;
+    });
+  }
+
+  protected turnOffApp(): void {
+    this.confirmation.confirm({
+      key: KEY,
+      header: 'Turn off the authenticator app?',
+      message: this.phone()
+        ? 'Text messages become your only second step. They are easier to intercept than app codes.'
+        : 'Your account is protected only by the password until you set up a method again.',
+      acceptLabel: 'Turn off',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: DESTRUCTIVE,
+      accept: () => this.appOn.set(false),
+    });
+  }
+
+  protected savePhone(event: Event): void {
+    event.preventDefault();
+    const digits = this.phoneDraft().replace(/\D/g, '');
+    this.phone.set(`•••• ${digits.slice(-4)}`);
+    this.phoneDraft.set('');
+    this.addingPhone.set(false);
+  }
+
+  protected regenerate(): void {
+    this.confirmation.confirm({
+      key: KEY,
+      header: 'Replace your recovery codes?',
+      message: 'The current codes stop working right away. Save the new ones before you close this window.',
+      acceptLabel: 'Replace codes',
+      rejectLabel: 'Cancel',
+      accept: () => {
+        this.codes.set(makeCodes());
+        this.usedCodes.set(0);
+      },
+    });
+  }
+
+  protected async addPasskey(): Promise<void> {
+    this.addingPasskey.set(true);
+    await wait(1200);
+    this.addingPasskey.set(false);
+    const id = ++this.passkeySequence;
+    this.passkeys.update((list) => [...list, { id, name: 'Phone face unlock', added: 'Added today', used: 'Never used' }]);
+    this.notify('Passkey added', 'Next time, sign in with it instead of your password.');
+  }
+
+  protected startRename(key: Passkey): void {
+    this.renameId = key.id;
+    this.renameDraft.set(key.name);
+    this.renaming.set(true);
+  }
+
+  protected saveRename(event: Event): void {
+    event.preventDefault();
+    const name = this.renameDraft().trim();
+    this.passkeys.update((list) => list.map((key) => (key.id === this.renameId ? { ...key, name } : key)));
+    this.renaming.set(false);
+  }
+
+  protected removePasskey(key: Passkey): void {
+    this.confirmation.confirm({
+      key: KEY,
+      header: `Remove ${key.name}?`,
+      message: 'You can no longer sign in with it. Remove it from the device too, so it does not keep offering it.',
+      acceptLabel: 'Remove',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: DESTRUCTIVE,
+      accept: () => this.passkeys.update((list) => list.filter((item) => item.id !== key.id)),
+    });
+  }
+
+  protected signOut(session: Session): void {
+    this.sessions.update((list) => list.filter((item) => item.id !== session.id));
+    this.notify('Signed out', `${session.name} in ${session.place} needs to sign in again.`);
+  }
+
+  protected signOutOthers(): void {
+    const others = this.sessions().length - 1;
+    this.confirmation.confirm({
+      key: KEY,
+      header: `Sign out of ${others} other ${others === 1 ? 'session' : 'sessions'}?`,
+      message: 'Those devices need your password and second step to get back in.',
+      acceptLabel: 'Sign out',
+      rejectLabel: 'Cancel',
+      accept: () => {
+        this.sessions.update((list) => list.filter((session) => session.current));
+        this.notify('Signed out everywhere else', 'Only this device stays signed in.');
+      },
+    });
+  }
+
+  private notify(title: string, description: string): void {
+    this.toasts.show({ key: KEY, title, description, severity: 'success', life: 4000 });
+  }
+}
+```
+
+---
+
+# Notification Settings
+
+A pause for everything, channels turned on or off, a grid of events by channel with security alerts always on, email digests and quiet hours.
+
+Block of Application / Settings. Selector: `<app-settings-notifications-block>`. Page: /blocks/settings#notifications.
+
+## Install
+
+```bash
+npx @cyrvane/ui add settings-notifications
+```
+
+The CLI copies the block to src/app/blocks/settings-notifications (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, checkbox, radio-button, select, tab-nav, toggle-switch.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### settings-notifications.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { LucideBellOff, LucideCircleCheck, LucideLock } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrRadioButtonComponent,
+  CyrRadioGroupComponent,
+  CyrSelectComponent,
+  CyrTabNavComponent,
+  CyrTabNavLinkDirective,
+  CyrToggleSwitchComponent,
+} from '@ui';
+
+type Channel = 'email' | 'app' | 'mobile';
+
+interface Event {
+  id: string;
+  name: string;
+  hint: string;
+  /** Channels that cannot be turned off, such as security alerts by email. */
+  locked?: readonly Channel[];
+}
+
+interface Group {
+  name: string;
+  events: readonly Event[];
+}
+
+interface Prefs {
+  channels: Record<Channel, boolean>;
+  matrix: Record<string, Record<Channel, boolean>>;
+  digest: string;
+  quiet: boolean;
+  quietFrom: string;
+  quietTo: string;
+  weekends: boolean;
+}
+
+const TABS = ['Profile', 'Security', 'Notifications', 'Billing', 'Team', 'API'];
+const CHANNELS: { id: Channel; name: string }[] = [
+  { id: 'email', name: 'Email' },
+  { id: 'app', name: 'In the app' },
+  { id: 'mobile', name: 'Mobile push' },
+];
+
+const GROUPS: Group[] = [
+  {
+    name: 'Your work',
+    events: [
+      { id: 'mention', name: 'Mentions', hint: 'Someone writes @ and your name.' },
+      { id: 'assigned', name: 'Assigned to you', hint: 'A task or review lands on you.' },
+      { id: 'comment', name: 'Comments on your tasks', hint: 'Replies in tasks you created or follow.' },
+      { id: 'due', name: 'Due soon', hint: 'A day before the due date of your tasks.' },
+    ],
+  },
+  {
+    name: 'Projects',
+    events: [
+      { id: 'status', name: 'Status changes', hint: 'A project you follow moves to another stage.' },
+      { id: 'joined', name: 'New members', hint: 'Someone joins a project you own.' },
+    ],
+  },
+  {
+    name: 'Account',
+    events: [
+      { id: 'billing', name: 'Billing', hint: 'Receipts, failed payments and plan changes.' },
+      { id: 'security', name: 'Security alerts', hint: 'New sign-ins and changes to your password.', locked: ['email'] },
+    ],
+  },
+];
+
+const on = (email: boolean, app: boolean, mobile: boolean) => ({ email, app, mobile });
+
+const SAVED: Prefs = {
+  channels: { email: true, app: true, mobile: true },
+  matrix: {
+    mention: on(true, true, true),
+    assigned: on(true, true, true),
+    comment: on(false, true, false),
+    due: on(true, true, false),
+    status: on(false, true, false),
+    joined: on(false, true, false),
+    billing: on(true, false, false),
+    security: on(true, true, true),
+  },
+  digest: 'Daily digest',
+  quiet: true,
+  quietFrom: '10:00 PM',
+  quietTo: '8:00 AM',
+  weekends: true,
+};
+
+const HOURS = Array.from({ length: 24 }, (_, hour) => `${hour % 12 || 12}:00 ${hour < 12 ? 'AM' : 'PM'}`);
+const PAUSES = ['1 hour', 'Until tomorrow', '1 week'];
+
+const clone = (prefs: Prefs): Prefs => JSON.parse(JSON.stringify(prefs)) as Prefs;
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The notifications page of the account settings: a pause for all of them, the channels (email, in the
+ * app and mobile push) turned on or off as a whole, a grid of events by channel where security alerts by
+ * email cannot be turned off, how often emails arrive, quiet hours with weekends, and the same bar for
+ * unsaved changes as the profile page.
+ */
+@Component({
+  selector: 'app-settings-notifications-block',
+  imports: [
+    LucideBellOff,
+    LucideCircleCheck,
+    LucideLock,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrRadioButtonComponent,
+    CyrRadioGroupComponent,
+    CyrSelectComponent,
+    CyrTabNavComponent,
+    CyrTabNavLinkDirective,
+    CyrToggleSwitchComponent,
+  ],
+  host: { class: 'block bg-background p-4 pb-24 text-foreground sm:p-6 sm:pb-24' },
+  template: `
+    <div class="mx-auto w-full max-w-5xl">
+      <header>
+        <h2 class="text-2xl font-semibold tracking-tight">Settings</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Manage your account and how the workspace works for you.</p>
+      </header>
+      <cyr-tab-nav class="mt-6" ariaLabel="Settings">
+        @for (tab of tabs; track tab) {
+          <a cyrTabNavLink href="#" [active]="tab === 'Notifications'" (click)="$event.preventDefault()">{{ tab }}</a>
+        }
+      </cyr-tab-nav>
+
+      <div class="mt-8 flex flex-wrap items-center gap-4 rounded-lg border border-border p-4" [class.bg-muted]="pausedUntil()">
+        <span class="grid size-10 shrink-0 place-items-center rounded-full bg-muted" aria-hidden="true"><svg lucideBellOff size="18" /></span>
+        <div class="min-w-0 flex-1 basis-56">
+          <p class="font-medium">{{ pausedUntil() ? 'Notifications paused' : 'Pause notifications' }}</p>
+          <p class="mt-0.5 text-sm text-muted-foreground">{{ pausedUntil() ? 'Nothing reaches you until ' + pausedUntil() + '. Security alerts still do.' : 'Focus for a while. Everything waits in the inbox of the app.' }}</p>
+        </div>
+        @if (pausedUntil()) {
+          <cyr-button variant="outline" (pressed)="pausedUntil.set('')">Resume</cyr-button>
+        } @else {
+          <div class="flex items-end gap-2">
+            <cyr-select ariaLabel="Pause for" [options]="pauses" [(value)]="pauseFor" />
+            <cyr-button variant="outline" (pressed)="pause()">Pause</cyr-button>
+          </div>
+        }
+      </div>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="notify-channels">
+        <div>
+          <h3 id="notify-channels" class="font-semibold">Channels</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Turn a channel off to silence it everywhere, keeping your choices below.</p>
+        </div>
+        <ul class="divide-y divide-border rounded-lg border border-border">
+          @for (channel of channels; track channel.id) {
+            <li class="flex items-center justify-between gap-4 p-4">
+              <div>
+                <p class="font-medium" [id]="'channel-' + channel.id">{{ channel.name }}</p>
+                <p class="mt-0.5 text-sm text-muted-foreground">{{ channelHint(channel.id) }}</p>
+              </div>
+              <cyr-toggle-switch [ariaLabelledBy]="'channel-' + channel.id" [value]="prefs().channels[channel.id]" (valueChange)="setChannel(channel.id, $event)" />
+            </li>
+          }
+        </ul>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="notify-events">
+        <div>
+          <h3 id="notify-events" class="font-semibold">What to tell you about</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Choose per event where it reaches you.</p>
+        </div>
+        <div class="min-w-0 overflow-x-auto rounded-lg border border-border">
+          <table class="w-full min-w-[34rem] text-sm">
+            <caption class="sr-only">Notifications by event and channel</caption>
+            @for (group of groups; track group.name) {
+              <thead>
+                <tr class="border-b border-border bg-muted/50">
+                  <th scope="col" class="px-4 py-2.5 text-left font-semibold">{{ group.name }}</th>
+                  @for (channel of channels; track channel.id) {
+                    <th scope="col" class="w-28 px-2 py-2.5 text-center font-medium text-muted-foreground">{{ channel.name }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (event of group.events; track event.id) {
+                  <tr class="border-b border-border last:border-b-0">
+                    <th scope="row" class="px-4 py-3 text-left font-normal">
+                      <span class="block font-medium">{{ event.name }}</span>
+                      <span class="block text-muted-foreground">{{ event.hint }}</span>
+                    </th>
+                    @for (channel of channels; track channel.id) {
+                      <td class="px-2 py-3 text-center">
+                        @if (event.locked?.includes(channel.id)) {
+                          <span class="inline-flex items-center gap-1 text-xs text-muted-foreground" [attr.aria-label]="event.name + ' by ' + channel.name + ': always on'">
+                            <svg lucideLock size="12" aria-hidden="true" />Always
+                          </span>
+                        } @else {
+                          <span class="inline-flex">
+                            <cyr-checkbox
+                              [ariaLabel]="event.name + ' by ' + channel.name"
+                              [disabled]="!prefs().channels[channel.id]"
+                              [value]="prefs().matrix[event.id][channel.id] && prefs().channels[channel.id]"
+                              (valueChange)="setCell(event.id, channel.id, $event)"
+                            />
+                          </span>
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            }
+          </table>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="notify-email">
+        <div>
+          <h3 id="notify-email" class="font-semibold">Email frequency</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Security alerts and billing are always sent right away.</p>
+        </div>
+        <cyr-radio-group label="Email frequency" [disabled]="!prefs().channels.email" [value]="prefs().digest" (valueChange)="patch({ digest: $event })">
+          @for (digest of digests; track digest.id) {
+            <cyr-radio-button [option]="digest.id">
+              <span>
+                <span class="block font-medium">{{ digest.id }}</span>
+                <span class="block text-sm text-muted-foreground">{{ digest.hint }}</span>
+              </span>
+            </cyr-radio-button>
+          }
+        </cyr-radio-group>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="notify-quiet">
+        <div>
+          <h3 id="notify-quiet" class="font-semibold">Quiet hours</h3>
+          <p class="mt-1 text-sm text-muted-foreground">No mobile push in these hours, in your time zone (Pacific Time).</p>
+        </div>
+        <div class="grid gap-4 rounded-lg border border-border p-4">
+          <cyr-toggle-switch label="Mute mobile push at night" [value]="prefs().quiet" (valueChange)="patch({ quiet: $event })" />
+          <div class="grid gap-4 sm:grid-cols-2">
+            <cyr-select label="From" [options]="hours" [disabled]="!prefs().quiet" [value]="prefs().quietFrom" (valueChange)="patch({ quietFrom: $event })" />
+            <cyr-select label="To" [options]="hours" [disabled]="!prefs().quiet" [value]="prefs().quietTo" (valueChange)="patch({ quietTo: $event })" />
+          </div>
+          <cyr-checkbox label="Also mute all day on weekends" [disabled]="!prefs().quiet" [value]="prefs().weekends" (valueChange)="patch({ weekends: $event })" />
+        </div>
+      </section>
+    </div>
+
+    @if (dirty() || saved()) {
+      <div class="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 backdrop-blur" role="region" aria-label="Unsaved changes">
+        <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          @if (saved() && !dirty()) {
+            <p class="flex items-center gap-2 text-sm" role="status"><svg lucideCircleCheck size="16" class="text-green-600 dark:text-green-400" aria-hidden="true" />Changes saved</p>
+          } @else {
+            <p class="text-sm" role="status">You have unsaved changes</p>
+            <div class="flex gap-2">
+              <cyr-button variant="ghost" [disabled]="saving()" (pressed)="discard()">Discard</cyr-button>
+              <cyr-button [loading]="saving()" (pressed)="save()">Save changes</cyr-button>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  `,
+})
+export class SettingsNotificationsBlock {
+  protected readonly tabs = TABS;
+  protected readonly channels = CHANNELS;
+  protected readonly groups = GROUPS;
+  protected readonly hours = HOURS;
+  protected readonly pauses = PAUSES;
+  protected readonly digests = [
+    { id: 'Right away', hint: 'One email per event, as it happens.' },
+    { id: 'Daily digest', hint: 'One summary every morning at 9:00 AM, only on days with news.' },
+    { id: 'Weekly digest', hint: 'One summary on Monday at 9:00 AM.' },
+  ];
+
+  private readonly savedPrefs = signal<Prefs>(clone(SAVED));
+  protected readonly prefs = signal<Prefs>(clone(SAVED));
+  protected readonly saving = signal(false);
+  protected readonly saved = signal(false);
+  protected readonly pauseFor = signal(PAUSES[0]);
+  protected readonly pausedUntil = signal('');
+
+  protected readonly dirty = computed(() => JSON.stringify(this.prefs()) !== JSON.stringify(this.savedPrefs()));
+
+
+  protected channelHint(channel: Channel): string {
+    const count = Object.values(this.prefs().matrix).filter((cell) => cell[channel]).length;
+    const where = { email: 'avery@example.com', app: 'The bell at the top of the app', mobile: '2 devices with the app' }[channel];
+    return this.prefs().channels[channel] ? `${where} · ${count} events` : 'Off';
+  }
+
+  protected setChannel(channel: Channel, value: boolean): void {
+    this.prefs.update((prefs) => ({ ...prefs, channels: { ...prefs.channels, [channel]: value } }));
+  }
+
+  protected setCell(event: string, channel: Channel, value: boolean): void {
+    this.prefs.update((prefs) => ({
+      ...prefs,
+      matrix: { ...prefs.matrix, [event]: { ...prefs.matrix[event], [channel]: value } },
+    }));
+  }
+
+  protected patch(change: Partial<Prefs>): void {
+    this.prefs.update((prefs) => ({ ...prefs, ...change }));
+  }
+
+  protected pause(): void {
+    const until = { '1 hour': 'in an hour', 'Until tomorrow': 'tomorrow at 8:00 AM', '1 week': 'next week' }[this.pauseFor()] ?? 'later';
+    this.pausedUntil.set(until);
+  }
+
+  protected discard(): void {
+    this.prefs.set(clone(this.savedPrefs()));
+  }
+
+  protected async save(): Promise<void> {
+    this.saving.set(true);
+    await wait(700);
+    this.savedPrefs.set(clone(this.prefs()));
+    this.saving.set(false);
+    this.saved.set(true);
+    setTimeout(() => this.saved.set(false), 2500);
+  }
+}
+```
+
+---
+
+# Billing Settings
+
+The current plan and usage against its limits, a plan change that compares monthly and yearly prices, payment cards with an expiring warning, and invoices with a failed payment to retry.
+
+Block of Application / Settings. Selector: `<app-settings-billing-block>`. Page: /blocks/settings#billing.
+
+## Install
+
+```bash
+npx @cyrvane/ui add settings-billing
+```
+
+The CLI copies the block to src/app/blocks/settings-billing (or --blocks-path) and the components it uses to the components folder, imported as @ui: alert, badge, button, confirm-dialog, dialog, input-mask, input-text, meter-group, progress-bar, radio-button, select-button, tab-nav, table, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### settings-billing.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormField, form, required, submit, validate } from '@angular/forms/signals';
+import { LucideCheck, LucideCircleAlert, LucideCreditCard, LucideDownload } from '@lucide/angular';
+import {
+  ConfirmationService,
+  CyrAlertComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrConfirmDialogComponent,
+  CyrDialogComponent,
+  CyrInputMaskDirective,
+  CyrInputTextComponent,
+  CyrMeterGroupComponent,
+  CyrProgressBarComponent,
+  CyrRadioButtonComponent,
+  CyrSelectButtonComponent,
+  CyrTabNavComponent,
+  CyrTabNavLinkDirective,
+  CyrTableCellDirective,
+  CyrTableComponent,
+  CyrToastComponent,
+  CyrToastService,
+  type CyrMeterItem,
+  type CyrTableColumn,
+} from '@ui';
+
+type PlanId = 'free' | 'pro' | 'business';
+type Cycle = 'monthly' | 'annual';
+type InvoiceState = 'Paid' | 'Failed' | 'Refunded';
+
+interface Plan {
+  id: PlanId;
+  name: string;
+  /** Price per seat and month, billed monthly. Annual billing takes 20% off. */
+  price: number;
+  seats: number;
+  storage: number;
+  runs: number;
+  features: readonly string[];
+}
+
+interface Card {
+  id: number;
+  brand: string;
+  last4: string;
+  expiry: string;
+  expiring?: boolean;
+}
+
+interface Invoice {
+  id: string;
+  date: string;
+  period: string;
+  amount: number;
+  state: InvoiceState;
+}
+
+const TABS = ['Profile', 'Security', 'Notifications', 'Billing', 'Team', 'API'];
+const KEY = 'settings-billing';
+const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const SEATS_USED = 8;
+const ANNUAL_OFF = 0.2;
+
+const PLANS: Plan[] = [
+  { id: 'free', name: 'Free', price: 0, seats: 3, storage: 5, runs: 500, features: ['Up to 3 members', '5 GB of storage', '500 automation runs'] },
+  { id: 'pro', name: 'Pro', price: 15, seats: 10, storage: 100, runs: 10000, features: ['Up to 10 members', '100 GB of storage', '10,000 automation runs', 'Guests and permissions'] },
+  { id: 'business', name: 'Business', price: 29, seats: 250, storage: 1000, runs: 100000, features: ['Up to 250 members', '1 TB of storage', '100,000 automation runs', 'Single sign-on and audit log', 'Priority support'] },
+];
+
+const CARDS: Card[] = [
+  { id: 1, brand: 'Visa', last4: '4242', expiry: '01/27', expiring: true },
+  { id: 2, brand: 'Mastercard', last4: '5100', expiry: '08/29' },
+];
+
+const INVOICES: Invoice[] = [
+  { id: 'INV-2026-012', date: 'Dec 1, 2026', period: 'Dec 2026', amount: 120, state: 'Failed' },
+  { id: 'INV-2026-011', date: 'Nov 1, 2026', period: 'Nov 2026', amount: 120, state: 'Paid' },
+  { id: 'INV-2026-010', date: 'Oct 1, 2026', period: 'Oct 2026', amount: 105, state: 'Paid' },
+  { id: 'INV-2026-009', date: 'Sep 1, 2026', period: 'Sep 2026', amount: 105, state: 'Refunded' },
+  { id: 'INV-2026-008', date: 'Aug 1, 2026', period: 'Aug 2026', amount: 90, state: 'Paid' },
+  { id: 'INV-2026-007', date: 'Jul 1, 2026', period: 'Jul 2026', amount: 90, state: 'Paid' },
+];
+
+const SEVERITY: Record<InvoiceState, 'success' | 'danger' | 'secondary'> = { Paid: 'success', Failed: 'danger', Refunded: 'secondary' };
+
+const money = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: value % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The billing page of the account settings: the current plan with its next charge, usage of seats,
+ * automation runs and storage against the limits, a plan change that compares plans by monthly or annual
+ * billing, previews the charge today and blocks a downgrade that does not fit, payment cards with the
+ * default one and an expiring warning, and the invoices with a failed payment to retry.
+ */
+@Component({
+  selector: 'app-settings-billing-block',
+  imports: [
+    FormField,
+    LucideCheck,
+    LucideCircleAlert,
+    LucideCreditCard,
+    LucideDownload,
+    CyrAlertComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrConfirmDialogComponent,
+    CyrDialogComponent,
+    CyrInputMaskDirective,
+    CyrInputTextComponent,
+    CyrMeterGroupComponent,
+    CyrProgressBarComponent,
+    CyrRadioButtonComponent,
+    CyrSelectButtonComponent,
+    CyrTabNavComponent,
+    CyrTabNavLinkDirective,
+    CyrTableCellDirective,
+    CyrTableComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="mx-auto w-full max-w-5xl">
+      <header>
+        <h2 class="text-2xl font-semibold tracking-tight">Settings</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Manage your account and how the workspace works for you.</p>
+      </header>
+      <cyr-tab-nav class="mt-6" ariaLabel="Settings">
+        @for (tab of tabs; track tab) {
+          <a cyrTabNavLink href="#" [active]="tab === 'Billing'" (click)="$event.preventDefault()">{{ tab }}</a>
+        }
+      </cyr-tab-nav>
+
+      @if (failed()) {
+        <div class="mt-8"><cyr-alert severity="danger" header="The December payment failed" description="The Visa ending 4242 was declined. Retry it or pay with another card before Dec 15 to keep Pro." /></div>
+      }
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="billing-plan">
+        <div>
+          <h3 id="billing-plan" class="font-semibold">Plan</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Billed per member. Changes apply right away and are prorated.</p>
+        </div>
+        <div class="grid gap-6 rounded-lg border border-border p-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p class="flex items-center gap-2 text-lg font-semibold">{{ plan().name }}
+                <cyr-badge size="sm" severity="secondary" [value]="cycle() === 'annual' ? 'Annual' : 'Monthly'" />
+              </p>
+              <p class="mt-1 text-sm text-muted-foreground">
+                @if (plan().price) {
+                  {{ money(seatPrice(plan(), cycle())) }} per member each month · {{ seatsUsed }} members · next charge {{ money(charge(plan(), cycle())) }} on {{ cycle() === 'annual' ? 'Jan 1, 2027' : 'Jan 1' }}
+                } @else {
+                  No charges. Upgrade when you need more members or storage.
+                }
+              </p>
+            </div>
+            <cyr-button (pressed)="openPlans()">Change plan</cyr-button>
+          </div>
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div class="grid gap-2">
+              <p class="flex flex-wrap justify-between gap-x-3 text-sm"><span id="usage-seats" class="font-medium">Members</span><span class="text-muted-foreground">{{ seatsUsed }} of {{ plan().seats }}</span></p>
+              <cyr-progress-bar size="sm" ariaLabelledBy="usage-seats" [showValue]="false" [value]="percent(seatsUsed, plan().seats)" [severity]="percent(seatsUsed, plan().seats) >= 80 ? 'warn' : 'primary'" />
+            </div>
+            <div class="grid gap-2">
+              <p class="flex flex-wrap justify-between gap-x-3 text-sm"><span id="usage-runs" class="font-medium">Automation runs</span><span class="text-muted-foreground">{{ runs.toLocaleString('en-US') }} of {{ plan().runs.toLocaleString('en-US') }} · resets Jan 1</span></p>
+              <cyr-progress-bar size="sm" ariaLabelledBy="usage-runs" [showValue]="false" [value]="percent(runs, plan().runs)" [severity]="percent(runs, plan().runs) >= 80 ? 'warn' : 'primary'" />
+            </div>
+            <div class="grid gap-2 sm:col-span-2">
+              <p class="flex flex-wrap justify-between gap-x-3 text-sm"><span class="font-medium">Storage</span><span class="text-muted-foreground">{{ storageUsed }} GB of {{ plan().storage }} GB</span></p>
+              <cyr-meter-group unit=" GB" legendValue="value" [max]="plan().storage" [values]="storage" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="billing-cards">
+        <div>
+          <h3 id="billing-cards" class="font-semibold">Payment methods</h3>
+          <p class="mt-1 text-sm text-muted-foreground">The default card is charged first; the other one is the backup.</p>
+        </div>
+        <div class="grid gap-3">
+          <ul class="divide-y divide-border rounded-lg border border-border">
+            @for (card of cards(); track card.id) {
+              <li class="flex flex-wrap items-center gap-4 p-4">
+                <span class="grid size-10 shrink-0 place-items-center rounded-md bg-muted" aria-hidden="true"><svg lucideCreditCard size="18" /></span>
+                <div class="min-w-0 flex-1 basis-56">
+                  <p class="flex flex-wrap items-center gap-2 font-medium">{{ card.brand }} ending {{ card.last4 }}
+                    @if (card.id === defaultCard()) { <cyr-badge size="sm" severity="secondary" value="Default" /> }
+                  </p>
+                  <p class="mt-0.5 flex items-center gap-1 text-sm" [class.text-muted-foreground]="!card.expiring" [class.text-amber-700]="card.expiring" [class.dark:text-amber-400]="card.expiring">
+                    @if (card.expiring) { <svg lucideCircleAlert size="14" aria-hidden="true" /> }
+                    Expires {{ card.expiry }}{{ card.expiring ? ', next month' : '' }}
+                  </p>
+                </div>
+                <div class="flex gap-1">
+                  @if (card.id !== defaultCard()) {
+                    <cyr-button variant="ghost" [ariaLabel]="'Make default: ' + card.brand + ' ending ' + card.last4" (pressed)="defaultCard.set(card.id)">Make default</cyr-button>
+                    <cyr-button variant="ghost" [ariaLabel]="'Remove ' + card.brand + ' ending ' + card.last4" (pressed)="removeCard(card)">Remove</cyr-button>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+          <div>
+            <cyr-button variant="outline" (pressed)="addingCard.set(true)">Add a card</cyr-button>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="billing-invoices">
+        <div>
+          <h3 id="billing-invoices" class="font-semibold">Invoices</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Sent to billing&#64;example.com when they are issued.</p>
+        </div>
+        <cyr-table #table caption="Invoices" size="sm" minWidth="36rem" [columns]="columns" [rows]="invoices()">
+          <ng-template cyrTableCell="amount" [cyrTableCellOf]="table" let-invoice>{{ money(invoice.amount) }}</ng-template>
+          <ng-template cyrTableCell="state" [cyrTableCellOf]="table" let-invoice>
+            <cyr-badge size="sm" [value]="invoice.state" [severity]="severity[invoice.state]" />
+          </ng-template>
+          <ng-template cyrTableCell="actions" [cyrTableCellOf]="table" let-invoice>
+            <span class="flex justify-end gap-1">
+              @if (invoice.state === 'Failed') {
+                <cyr-button size="sm" [loading]="retrying()" (pressed)="retry(invoice)">Retry payment</cyr-button>
+              }
+              <cyr-button size="icon" variant="ghost" [ariaLabel]="'Download ' + invoice.id" (pressed)="download(invoice)"><svg lucideDownload size="16" /></cyr-button>
+            </span>
+          </ng-template>
+        </cyr-table>
+      </section>
+    </div>
+
+    <cyr-dialog width="56rem" header="Change plan" [(visible)]="choosing">
+      <div class="grid gap-5">
+        <div class="flex flex-wrap items-center gap-3">
+          <cyr-select-button ariaLabel="Billing" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="cycles" [(value)]="draftCycle" />
+          <span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">Save 20% yearly</span>
+        </div>
+        <div class="grid gap-4 md:grid-cols-3" role="radiogroup" aria-label="Plans">
+          @for (option of plans; track option.id) {
+            @let current = option.id === planId() && draftCycle() === cycle();
+            @let blocked = seatsUsed > option.seats;
+            <div class="rounded-lg border p-4 transition-colors" [class.border-primary]="draftPlan() === option.id" [class.ring-1]="draftPlan() === option.id" [class.ring-primary]="draftPlan() === option.id" [class.border-border]="draftPlan() !== option.id" [class.opacity-60]="blocked">
+              <cyr-radio-button class="w-full" name="plan" [value]="option.id" [disabled]="blocked" [(modelValue)]="draftPlan">
+                <span class="flex flex-1 items-center justify-between gap-2 font-semibold">{{ option.name }}
+                  @if (current) { <cyr-badge size="sm" severity="secondary" value="Current" /> }
+                </span>
+              </cyr-radio-button>
+              <p class="mt-2 text-2xl font-semibold">{{ money(seatPrice(option, draftCycle())) }}<span class="text-sm font-normal text-muted-foreground"> / member / month</span></p>
+              <p class="mt-1 text-xs text-muted-foreground">{{ option.price ? (draftCycle() === 'annual' ? 'Billed yearly' : 'Billed monthly') : 'Free forever' }}</p>
+              <ul class="mt-4 grid gap-1.5 text-sm">
+                @for (feature of option.features; track feature) {
+                  <li class="flex gap-2"><svg lucideCheck size="16" class="mt-0.5 shrink-0 text-primary" aria-hidden="true" />{{ feature }}</li>
+                }
+              </ul>
+              @if (blocked) {
+                <p class="mt-4 text-xs text-destructive">You have {{ seatsUsed }} members. Remove {{ seatsUsed - option.seats }} to switch.</p>
+              }
+            </div>
+          }
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-muted p-4">
+          <p class="text-sm">{{ preview() }}</p>
+          <div class="flex gap-2">
+            <cyr-button variant="ghost" (pressed)="choosing.set(false)">Cancel</cyr-button>
+            <cyr-button [disabled]="draftPlan() === planId() && draftCycle() === cycle()" [loading]="switching()" (pressed)="switchPlan()">Confirm change</cyr-button>
+          </div>
+        </div>
+      </div>
+    </cyr-dialog>
+
+    <cyr-dialog width="28rem" header="Add a card" [(visible)]="addingCard">
+      <form class="grid gap-4 sm:grid-cols-2" novalidate (submit)="saveCard($event)">
+        <cyr-input-text class="sm:col-span-2" label="Card number" autocomplete="cc-number" inputmode="numeric" cyrInputMask="9999 9999 9999 9999" [formField]="cardForm.number" />
+        <cyr-input-text label="Expiry" autocomplete="cc-exp" placeholder="MM/YY" cyrInputMask="99/99" [formField]="cardForm.expiry" />
+        <cyr-input-text label="CVC" autocomplete="cc-csc" inputmode="numeric" cyrInputMask="999" [formField]="cardForm.cvc" />
+        <div class="flex justify-end gap-2 sm:col-span-2">
+          <cyr-button variant="ghost" (pressed)="addingCard.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit" [loading]="savingCard()">Add card</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-confirm-dialog [key]="key" />
+    <cyr-toast [key]="key" />
+  `,
+})
+export class SettingsBillingBlock {
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly tabs = TABS;
+  protected readonly key = KEY;
+  protected readonly plans = PLANS;
+  protected readonly severity = SEVERITY;
+  protected readonly money = money;
+  protected readonly seatsUsed = SEATS_USED;
+  protected readonly runs = 8240;
+  protected readonly storageUsed = 61;
+  protected readonly storage: CyrMeterItem[] = [
+    { label: 'Files', value: 38 },
+    { label: 'Attachments', value: 17 },
+    { label: 'Backups', value: 6 },
+  ];
+  protected readonly cycles = [
+    { label: 'Monthly', value: 'monthly' },
+    { label: 'Yearly', value: 'annual' },
+  ];
+  protected readonly columns: CyrTableColumn<Invoice>[] = [
+    { key: 'date', header: 'Date' },
+    { key: 'id', header: 'Invoice' },
+    { key: 'period', header: 'Period' },
+    { key: 'amount', header: 'Amount', align: 'right' },
+    { key: 'state', header: 'Status' },
+    { key: 'actions', header: 'Actions', align: 'right' },
+  ];
+
+  protected readonly planId = signal<PlanId>('pro');
+  protected readonly cycle = signal<Cycle>('monthly');
+  protected readonly plan = computed(() => PLANS.find((plan) => plan.id === this.planId())!);
+  protected readonly choosing = signal(false);
+  protected readonly draftPlan = signal<PlanId>('pro');
+  protected readonly draftCycle = signal<Cycle>('monthly');
+  protected readonly switching = signal(false);
+
+  protected readonly cards = signal<readonly Card[]>(CARDS);
+  protected readonly defaultCard = signal(1);
+  protected readonly addingCard = signal(false);
+  protected readonly savingCard = signal(false);
+  protected readonly card = signal({ number: '', expiry: '', cvc: '' });
+  protected readonly cardForm = form(this.card, (path) => {
+    required(path.number, { message: 'Enter the card number.' });
+    validate(path.number, ({ value }) => (value().replace(/\D/g, '').length === 16 ? undefined : { kind: 'number', message: 'Enter the 16 digits of the card.' }));
+    validate(path.expiry, ({ value }) => {
+      const [month, year] = value().split('/').map(Number);
+      if (!month || !year || month > 12) {
+        return { kind: 'expiry', message: 'Enter the month and year, as MM/YY.' };
+      }
+      return year * 12 + month < 26 * 12 + 12 ? { kind: 'expired', message: 'This card has expired.' } : undefined;
+    });
+    validate(path.cvc, ({ value }) => (value().replace(/\D/g, '').length === 3 ? undefined : { kind: 'cvc', message: 'Enter the 3 digits on the back.' }));
+  });
+
+  protected readonly invoices = signal<readonly Invoice[]>(INVOICES);
+  protected readonly retrying = signal(false);
+  protected readonly failed = computed(() => this.invoices().some((invoice) => invoice.state === 'Failed'));
+
+  protected readonly preview = computed(() => {
+    const next = PLANS.find((plan) => plan.id === this.draftPlan())!;
+    if (next.id === this.planId() && this.draftCycle() === this.cycle()) {
+      return 'This is your current plan.';
+    }
+    if (!next.price) {
+      return `You move to Free on Jan 1 and keep ${this.plan().name} until then. No refund for this month.`;
+    }
+    const today = Math.max(0, this.charge(next, this.draftCycle()) - this.charge(this.plan(), this.cycle()) * 0.5);
+    const renews = this.draftCycle() === 'annual' ? 'then each year on Dec 15' : 'then each month on the 15th';
+    return `You pay ${money(today)} today, prorated for the rest of the period, ${renews}: ${money(this.charge(next, this.draftCycle()))}.`;
+  });
+
+  protected seatPrice(plan: Plan, cycle: Cycle): number {
+    return cycle === 'annual' ? plan.price * (1 - ANNUAL_OFF) : plan.price;
+  }
+
+  protected charge(plan: Plan, cycle: Cycle): number {
+    return this.seatPrice(plan, cycle) * SEATS_USED * (cycle === 'annual' ? 12 : 1);
+  }
+
+  protected percent(value: number, max: number): number {
+    return Math.min(100, Math.round((value / max) * 100));
+  }
+
+  protected openPlans(): void {
+    this.draftPlan.set(this.planId());
+    this.draftCycle.set(this.cycle());
+    this.choosing.set(true);
+  }
+
+  protected async switchPlan(): Promise<void> {
+    this.switching.set(true);
+    await wait(900);
+    this.switching.set(false);
+    this.planId.set(this.draftPlan());
+    this.cycle.set(this.draftCycle());
+    this.choosing.set(false);
+    this.notify('Plan changed', `You are on ${this.plan().name} now.`);
+  }
+
+  protected removeCard(card: Card): void {
+    this.confirmation.confirm({
+      key: KEY,
+      header: `Remove the ${card.brand} ending ${card.last4}?`,
+      message: 'It is no longer charged, not even as a backup.',
+      acceptLabel: 'Remove',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: DESTRUCTIVE,
+      accept: () => this.cards.update((list) => list.filter((item) => item.id !== card.id)),
+    });
+  }
+
+  protected saveCard(event: Event): void {
+    event.preventDefault();
+    void submit(this.cardForm, async () => {
+      this.savingCard.set(true);
+      await wait(900);
+      this.savingCard.set(false);
+      const { number, expiry } = this.card();
+      const id = Date.now();
+      this.cards.update((list) => [...list, { id, brand: number.startsWith('5') ? 'Mastercard' : 'Visa', last4: number.replace(/\D/g, '').slice(-4), expiry }]);
+      this.card.set({ number: '', expiry: '', cvc: '' });
+      this.addingCard.set(false);
+      this.notify('Card added', 'Make it the default to charge it first.');
+      return undefined;
+    });
+  }
+
+  protected async retry(invoice: Invoice): Promise<void> {
+    this.retrying.set(true);
+    await wait(1100);
+    this.retrying.set(false);
+    const fallback = this.cards().find((card) => card.id !== 1);
+    if (this.defaultCard() === 1 && !fallback) {
+      this.toasts.show({ key: KEY, title: 'Declined again', description: 'Add another card and retry.', severity: 'danger', life: 5000 });
+      return;
+    }
+    this.invoices.update((list) => list.map((item) => (item.id === invoice.id ? { ...item, state: 'Paid' } : item)));
+    this.notify('Payment received', `${invoice.id} is paid. Thanks.`);
+  }
+
+  protected download(invoice: Invoice): void {
+    this.notify('Download started', `${invoice.id}.pdf`);
+  }
+
+  private notify(title: string, description: string): void {
+    this.toasts.show({ key: KEY, title, description, severity: 'success', life: 4000 });
+  }
+}
+```
+
+---
+
+# Team Settings
+
+Seats in use, invitations to several emails with a role, an invite link and company email joining, roles changed in place, and pending invitations to resend or revoke.
+
+Block of Application / Settings. Selector: `<app-settings-team-block>`. Page: /blocks/settings#team.
+
+## Install
+
+```bash
+npx @cyrvane/ui add settings-team
+```
+
+The CLI copies the block to src/app/blocks/settings-team (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, badge, button, confirm-dialog, copy, input-tags, progress-bar, select, tab-nav, toast, toggle-switch.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### settings-team.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { LucideLink, LucideMail, LucideRefreshCw } from '@lucide/angular';
+import {
+  ConfirmationService,
+  CyrAvatarComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrConfirmDialogComponent,
+  CyrCopyComponent,
+  CyrInputTagsComponent,
+  CyrProgressBarComponent,
+  CyrSelectComponent,
+  CyrTabNavComponent,
+  CyrTabNavLinkDirective,
+  CyrToastComponent,
+  CyrToastService,
+  CyrToggleSwitchComponent,
+} from '@ui';
+
+type Role = 'Owner' | 'Admin' | 'Member' | 'Guest';
+
+interface Member {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  active: string;
+  you?: boolean;
+}
+
+interface Invite {
+  id: number;
+  email: string;
+  role: Role;
+  sent: string;
+  expired?: boolean;
+}
+
+const TABS = ['Profile', 'Security', 'Notifications', 'Billing', 'Team', 'API'];
+const KEY = 'settings-team';
+const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const SEATS = 10;
+const ROLES: Role[] = ['Admin', 'Member', 'Guest'];
+const ROLE_HINTS: Record<Role, string> = {
+  Owner: 'Everything, including billing and deleting the workspace.',
+  Admin: 'Manages members, settings and every project.',
+  Member: 'Creates projects and works in the ones they join.',
+  Guest: 'Sees only the projects shared with them. Does not take a seat.',
+};
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const MEMBERS: Member[] = [
+  { id: 1, name: 'Avery Chen', email: 'avery@example.com', role: 'Owner', active: 'Active now', you: true },
+  { id: 2, name: 'Jordan Blake', email: 'jordan@example.com', role: 'Admin', active: '5 minutes ago' },
+  { id: 3, name: 'Priya Nair', email: 'priya@example.com', role: 'Member', active: '1 hour ago' },
+  { id: 4, name: 'Tomás Ortega', email: 'tomas@example.com', role: 'Member', active: 'Yesterday' },
+  { id: 5, name: 'Mei Tanaka', email: 'mei@example.com', role: 'Member', active: '3 days ago' },
+  { id: 6, name: 'Sam Okafor', email: 'sam@partner.example.net', role: 'Guest', active: '2 weeks ago' },
+];
+
+const INVITES: Invite[] = [
+  { id: 1, email: 'lena@example.com', role: 'Member', sent: 'Sent 2 days ago' },
+  { id: 2, email: 'ravi@example.com', role: 'Admin', sent: 'Sent 9 days ago', expired: true },
+];
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+
+/**
+ * The team page of the account settings: seats in use, invitations by email for several people at once
+ * with a role, an invite link to copy, turn off or reset, joining by company email, the members with their
+ * role changed in place (the owner keeps theirs and an admin cannot be left without), pending and expired
+ * invitations to resend or revoke, and removal with confirmation.
+ */
+@Component({
+  selector: 'app-settings-team-block',
+  imports: [
+    LucideLink,
+    LucideMail,
+    LucideRefreshCw,
+    CyrAvatarComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrConfirmDialogComponent,
+    CyrCopyComponent,
+    CyrInputTagsComponent,
+    CyrProgressBarComponent,
+    CyrSelectComponent,
+    CyrTabNavComponent,
+    CyrTabNavLinkDirective,
+    CyrToastComponent,
+    CyrToggleSwitchComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="mx-auto w-full max-w-5xl">
+      <header>
+        <h2 class="text-2xl font-semibold tracking-tight">Settings</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Manage your account and how the workspace works for you.</p>
+      </header>
+      <cyr-tab-nav class="mt-6" ariaLabel="Settings">
+        @for (tab of tabs; track tab) {
+          <a cyrTabNavLink href="#" [active]="tab === 'Team'" (click)="$event.preventDefault()">{{ tab }}</a>
+        }
+      </cyr-tab-nav>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="team-invite">
+        <div>
+          <h3 id="team-invite" class="font-semibold">Invite people</h3>
+          <p class="mt-1 text-sm text-muted-foreground">They get an email with a link that works for 7 days.</p>
+        </div>
+        <div class="grid gap-4">
+          <div class="grid gap-2 rounded-lg border border-border p-4">
+            <p class="flex flex-wrap justify-between gap-x-3 text-sm"><span id="team-seats" class="font-medium">Seats</span><span class="text-muted-foreground">{{ seatsUsed() }} of {{ seats }} used · guests are free</span></p>
+            <cyr-progress-bar size="sm" ariaLabelledBy="team-seats" [showValue]="false" [value]="(seatsUsed() / seats) * 100" [severity]="seatsLeft() <= 2 ? 'warn' : 'primary'" />
+          </div>
+          <form class="grid gap-3" novalidate (submit)="invite($event)">
+            <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem] sm:items-start">
+              <cyr-input-tags label="Emails" placeholder="name@example.com" helpText="Press Enter or comma after each one." [invalid]="!!inviteError()" [invalidText]="inviteError()" [(value)]="emails" />
+              <cyr-select label="Role" [options]="roles" [(value)]="inviteRole" />
+            </div>
+            <p class="text-sm text-muted-foreground">{{ roleHints[inviteRole()] }}</p>
+            <div>
+              <cyr-button type="submit" [disabled]="!emails().length"><svg lucideMail size="16" aria-hidden="true" />Send {{ emails().length > 1 ? emails().length + ' invitations' : 'invitation' }}</cyr-button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="team-link">
+        <div>
+          <h3 id="team-link" class="font-semibold">Other ways to join</h3>
+          <p class="mt-1 text-sm text-muted-foreground">New people join as members and take a seat.</p>
+        </div>
+        <ul class="divide-y divide-border rounded-lg border border-border">
+          <li class="grid grid-cols-[minmax(0,1fr)] gap-3 p-4">
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <p id="team-link-label" class="font-medium">Invite link</p>
+                <p class="mt-0.5 text-sm text-muted-foreground">Anyone with the link can join. Reset it if it leaks.</p>
+              </div>
+              <cyr-toggle-switch ariaLabelledBy="team-link-label" [(value)]="linkOn" />
+            </div>
+            @if (linkOn()) {
+              <div class="flex flex-wrap items-center gap-2">
+                <code class="flex min-w-0 flex-1 items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm"><svg lucideLink size="14" class="shrink-0" aria-hidden="true" /><span class="truncate">{{ link() }}</span></code>
+                <cyr-copy variant="outline" size="md" label="Copy link" copiedLabel="Copied" [value]="link()" />
+                <cyr-button variant="ghost" (pressed)="resetLink()"><svg lucideRefreshCw size="16" aria-hidden="true" />Reset</cyr-button>
+              </div>
+            }
+          </li>
+          <li class="flex items-center justify-between gap-4 p-4">
+            <div>
+              <p id="team-domain-label" class="font-medium">Join with a company email</p>
+              <p class="mt-0.5 text-sm text-muted-foreground">People who sign up with an &#64;example.com address join without an invitation.</p>
+            </div>
+            <cyr-toggle-switch ariaLabelledBy="team-domain-label" [(value)]="domainOn" />
+          </li>
+        </ul>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="team-members">
+        <div>
+          <h3 id="team-members" class="font-semibold">Members</h3>
+          <p class="mt-1 text-sm text-muted-foreground">{{ members().length }} people and {{ invites().length }} pending invitations.</p>
+        </div>
+        <div class="grid gap-6">
+          <ul class="divide-y divide-border rounded-lg border border-border">
+            @for (member of members(); track member.id) {
+              <li class="flex flex-wrap items-center gap-4 p-4">
+                <cyr-avatar [initials]="initials(member.name)" />
+                <div class="min-w-0 flex-1 basis-56">
+                  <p class="flex flex-wrap items-center gap-2 font-medium">{{ member.name }}
+                    @if (member.you) { <cyr-badge size="sm" severity="secondary" value="You" /> }
+                  </p>
+                  <p class="mt-0.5 truncate text-sm text-muted-foreground">{{ member.email }} · {{ member.active }}</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  @if (member.role === 'Owner') {
+                    <span class="w-36 px-3 text-sm text-muted-foreground">Owner</span>
+                  } @else {
+                    <cyr-select class="w-36" [ariaLabel]="'Role of ' + member.name" [options]="roles" [value]="member.role" (valueChange)="setRole(member, $event)" />
+                  }
+                  <cyr-button variant="ghost" [disabled]="member.role === 'Owner'" [ariaLabel]="'Remove ' + member.name" (pressed)="remove(member)">Remove</cyr-button>
+                </div>
+              </li>
+            }
+          </ul>
+
+          @if (invites().length) {
+            <div>
+              <h4 class="mb-3 text-sm font-semibold">Pending invitations</h4>
+              <ul class="divide-y divide-border rounded-lg border border-border">
+                @for (pending of invites(); track pending.id) {
+                  <li class="flex flex-wrap items-center gap-4 p-4">
+                    <cyr-avatar icon="mail" [ariaLabel]="pending.email" />
+                    <div class="min-w-0 flex-1 basis-56">
+                      <p class="flex flex-wrap items-center gap-2 font-medium"><span class="truncate">{{ pending.email }}</span>
+                        @if (pending.expired) { <cyr-badge size="sm" severity="warn" value="Expired" /> } @else { <cyr-badge size="sm" severity="info" value="Pending" /> }
+                      </p>
+                      <p class="mt-0.5 text-sm text-muted-foreground">{{ pending.role }} · {{ pending.sent }}</p>
+                    </div>
+                    <div class="flex gap-1">
+                      <cyr-button variant="ghost" [ariaLabel]="'Resend the invitation to ' + pending.email" (pressed)="resend(pending)">Resend</cyr-button>
+                      <cyr-button variant="ghost" [ariaLabel]="'Revoke the invitation to ' + pending.email" (pressed)="revoke(pending)">Revoke</cyr-button>
+                    </div>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+
+    <cyr-confirm-dialog [key]="key" />
+    <cyr-toast [key]="key" />
+  `,
+})
+export class SettingsTeamBlock {
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly tabs = TABS;
+  protected readonly key = KEY;
+  protected readonly seats = SEATS;
+  protected readonly roles = ROLES;
+  protected readonly roleHints = ROLE_HINTS;
+  protected readonly initials = initials;
+
+  protected readonly members = signal<readonly Member[]>(MEMBERS);
+  protected readonly invites = signal<readonly Invite[]>(INVITES);
+  protected readonly emails = signal<string[]>([]);
+  protected readonly inviteRole = signal<Role>('Member');
+  protected readonly inviteError = signal('');
+  protected readonly linkOn = signal(true);
+  protected readonly domainOn = signal(false);
+  private readonly token = signal('k7Qm2xTa');
+  private sequence = 100;
+
+  protected readonly link = computed(() => `https://app.example.com/join/${this.token()}`);
+  protected readonly seatsUsed = computed(
+    () =>
+      this.members().filter((member) => member.role !== 'Guest').length +
+      this.invites().filter((pending) => pending.role !== 'Guest' && !pending.expired).length,
+  );
+  protected readonly seatsLeft = computed(() => SEATS - this.seatsUsed());
+
+  protected invite(event: Event): void {
+    event.preventDefault();
+    const list = this.emails().map((value) => value.trim().toLowerCase());
+    const wrong = list.filter((value) => !EMAIL.test(value));
+    const taken = list.filter((value) => this.members().some((member) => member.email === value) || this.invites().some((pending) => pending.email === value));
+    if (wrong.length) {
+      this.inviteError.set(`Check ${wrong.join(', ')}: ${wrong.length === 1 ? 'it is not' : 'they are not'} a valid email.`);
+      return;
+    }
+    if (taken.length) {
+      this.inviteError.set(`${taken.join(', ')} ${taken.length === 1 ? 'is' : 'are'} already in the team or invited.`);
+      return;
+    }
+    if (this.inviteRole() !== 'Guest' && list.length > this.seatsLeft()) {
+      this.inviteError.set(`Only ${this.seatsLeft()} seats left. Invite them as guests or add seats in Billing.`);
+      return;
+    }
+    this.inviteError.set('');
+    this.invites.update((current) => [...list.map((email) => ({ id: ++this.sequence, email, role: this.inviteRole(), sent: 'Sent just now' })), ...current]);
+    this.emails.set([]);
+    this.notify(list.length === 1 ? 'Invitation sent' : `${list.length} invitations sent`, `They join as ${this.inviteRole().toLowerCase()}s.`);
+  }
+
+  protected setRole(member: Member, role: Role): void {
+    this.members.update((list) => list.map((item) => (item.id === member.id ? { ...item, role } : item)));
+    this.notify('Role changed', `${member.name} is ${role === 'Admin' ? 'an' : 'a'} ${role.toLowerCase()} now.`);
+  }
+
+  protected remove(member: Member): void {
+    this.confirmation.confirm({
+      key: KEY,
+      header: `Remove ${member.name}?`,
+      message: 'They lose access right away. Their tasks stay, unassigned, and their seat is freed.',
+      acceptLabel: 'Remove',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: DESTRUCTIVE,
+      accept: () => this.members.update((list) => list.filter((item) => item.id !== member.id)),
+    });
+  }
+
+  protected resend(pending: Invite): void {
+    this.invites.update((list) => list.map((item) => (item.id === pending.id ? { ...item, sent: 'Sent just now', expired: false } : item)));
+    this.notify('Invitation sent again', `The new link for ${pending.email} works for 7 days.`);
+  }
+
+  protected revoke(pending: Invite): void {
+    this.invites.update((list) => list.filter((item) => item.id !== pending.id));
+    this.notify('Invitation revoked', `The link sent to ${pending.email} no longer works.`);
+  }
+
+  protected resetLink(): void {
+    this.confirmation.confirm({
+      key: KEY,
+      header: 'Reset the invite link?',
+      message: 'The current link stops working. People who already joined stay.',
+      acceptLabel: 'Reset link',
+      rejectLabel: 'Cancel',
+      accept: () => this.token.set(Math.random().toString(36).slice(2, 10)),
+    });
+  }
+
+  private notify(title: string, description: string): void {
+    this.toasts.show({ key: KEY, title, description, severity: 'success', life: 4000 });
+  }
+}
+```
+
+---
+
+# API Settings
+
+API keys shown once to copy, with access, last use and expiry, and webhooks with events, a signing secret, recent deliveries and a test send.
+
+Block of Application / Settings. Selector: `<app-settings-api-block>`. Page: /blocks/settings#api.
+
+## Install
+
+```bash
+npx @cyrvane/ui add settings-api
+```
+
+The CLI copies the block to src/app/blocks/settings-api (or --blocks-path) and the components it uses to the components folder, imported as @ui: alert, badge, button, checkbox, confirm-dialog, copy, dialog, input-text, select, select-button, tab-nav, table, toast, toggle-switch.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### settings-api.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormField, form, required, submit, validate } from '@angular/forms/signals';
+import { LucideCircleAlert, LucideCircleCheck, LucideEye, LucideEyeOff, LucideSend, LucideTriangleAlert } from '@lucide/angular';
+import {
+  ConfirmationService,
+  CyrAlertComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrConfirmDialogComponent,
+  CyrCopyComponent,
+  CyrDialogComponent,
+  CyrInputTextComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrTabNavComponent,
+  CyrTabNavLinkDirective,
+  CyrTableCellDirective,
+  CyrTableComponent,
+  CyrToastComponent,
+  CyrToastService,
+  CyrToggleSwitchComponent,
+  type CyrTableColumn,
+} from '@ui';
+
+type Access = 'Read only' | 'Read and write';
+
+interface ApiKey {
+  id: number;
+  name: string;
+  prefix: string;
+  access: Access;
+  created: string;
+  used: string;
+  expires: string;
+}
+
+interface Delivery {
+  event: string;
+  code: number;
+  time: string;
+  ms: number;
+}
+
+interface Hook {
+  id: number;
+  url: string;
+  events: readonly string[];
+  enabled: boolean;
+  secret: string;
+  deliveries: readonly Delivery[];
+}
+
+const TABS = ['Profile', 'Security', 'Notifications', 'Billing', 'Team', 'API'];
+const KEY = 'settings-api';
+const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const EVENTS = ['task.created', 'task.updated', 'task.completed', 'project.archived', 'member.joined', 'invoice.paid'];
+const EXPIRY = ['30 days', '90 days', '1 year', 'Never'];
+
+const KEYS: ApiKey[] = [
+  { id: 1, name: 'Production sync', prefix: 'sk_live_4fQ2', access: 'Read and write', created: 'Aug 12, 2026', used: '3 minutes ago', expires: 'Aug 12, 2027' },
+  { id: 2, name: 'Reporting', prefix: 'sk_live_9mXa', access: 'Read only', created: 'Oct 2, 2026', used: 'Yesterday', expires: 'Never' },
+  { id: 3, name: 'Old import script', prefix: 'sk_live_c1Rt', access: 'Read and write', created: 'Jan 5, 2026', used: '5 months ago', expires: 'Jan 5, 2027' },
+];
+
+const HOOKS: Hook[] = [
+  {
+    id: 1,
+    url: 'https://hooks.example.com/tasks',
+    events: ['task.created', 'task.completed'],
+    enabled: true,
+    secret: 'whsec_8Jd2kQpZ1mN4vR7x',
+    deliveries: [
+      { event: 'task.completed', code: 200, time: '2 minutes ago', ms: 142 },
+      { event: 'task.created', code: 200, time: '18 minutes ago', ms: 188 },
+      { event: 'task.created', code: 200, time: '1 hour ago', ms: 131 },
+    ],
+  },
+  {
+    id: 2,
+    url: 'https://billing.example.org/webhook',
+    events: ['invoice.paid'],
+    enabled: true,
+    secret: 'whsec_Tq5yB0cLw3aE9hUs',
+    deliveries: [
+      { event: 'invoice.paid', code: 500, time: '10 minutes ago', ms: 2004 },
+      { event: 'invoice.paid', code: 500, time: '40 minutes ago', ms: 2011 },
+      { event: 'invoice.paid', code: 200, time: 'Yesterday', ms: 220 },
+    ],
+  },
+];
+
+const randomKey = () => Array.from({ length: 32 }, () => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 56)]).join('');
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The API page of the account settings: keys with their access, last use and expiry, created in a dialog
+ * that shows the full key only once to copy, and revoked with confirmation; webhooks with their events,
+ * a switch to pause them, the signing secret hidden until asked, the last deliveries with a failing
+ * endpoint marked, and a test delivery that shows the response.
+ */
+@Component({
+  selector: 'app-settings-api-block',
+  imports: [
+    FormField,
+    LucideCircleAlert,
+    LucideCircleCheck,
+    LucideEye,
+    LucideEyeOff,
+    LucideSend,
+    LucideTriangleAlert,
+    CyrAlertComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrConfirmDialogComponent,
+    CyrCopyComponent,
+    CyrDialogComponent,
+    CyrInputTextComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrTabNavComponent,
+    CyrTabNavLinkDirective,
+    CyrTableCellDirective,
+    CyrTableComponent,
+    CyrToastComponent,
+    CyrToggleSwitchComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="mx-auto w-full max-w-5xl">
+      <header>
+        <h2 class="text-2xl font-semibold tracking-tight">Settings</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Manage your account and how the workspace works for you.</p>
+      </header>
+      <cyr-tab-nav class="mt-6" ariaLabel="Settings">
+        @for (tab of tabs; track tab) {
+          <a cyrTabNavLink href="#" [active]="tab === 'API'" (click)="$event.preventDefault()">{{ tab }}</a>
+        }
+      </cyr-tab-nav>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="api-keys">
+        <div>
+          <h3 id="api-keys" class="font-semibold">API keys</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Act as this workspace. Keep them on your server, never in a browser or an app.</p>
+        </div>
+        <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+          <cyr-table #table caption="API keys" size="sm" minWidth="40rem" emptyMessage="No keys yet." [columns]="columns" [rows]="keys()">
+            <ng-template cyrTableCell="name" [cyrTableCellOf]="table" let-key>
+              <span class="block font-medium">{{ key.name }}</span>
+              <span class="block font-mono text-xs text-muted-foreground">{{ key.prefix }}••••••••</span>
+            </ng-template>
+            <ng-template cyrTableCell="access" [cyrTableCellOf]="table" let-key>
+              <cyr-badge size="sm" [severity]="key.access === 'Read only' ? 'secondary' : 'info'" [value]="key.access" />
+            </ng-template>
+            <ng-template cyrTableCell="used" [cyrTableCellOf]="table" let-key>
+              <span [class.text-amber-700]="key.used.includes('months')" [class.dark:text-amber-400]="key.used.includes('months')">{{ key.used }}</span>
+            </ng-template>
+            <ng-template cyrTableCell="actions" [cyrTableCellOf]="table" let-key>
+              <span class="flex justify-end">
+                <cyr-button variant="ghost" [ariaLabel]="'Revoke ' + key.name" (pressed)="revoke(key)">Revoke</cyr-button>
+              </span>
+            </ng-template>
+          </cyr-table>
+          <div>
+            <cyr-button (pressed)="openCreate()">Create key</cyr-button>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="api-hooks">
+        <div>
+          <h3 id="api-hooks" class="font-semibold">Webhooks</h3>
+          <p class="mt-1 text-sm text-muted-foreground">We send a POST to your URL when something happens. After 5 failures in a row the endpoint is paused.</p>
+        </div>
+        <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+          @for (hook of hooks(); track hook.id) {
+            @let failing = hook.deliveries[0].code >= 400;
+            <article class="rounded-lg border border-border" [attr.aria-label]="hook.url">
+              <div class="flex flex-wrap items-start gap-4 p-4">
+                <div class="min-w-0 flex-1 basis-56">
+                  <p class="flex flex-wrap items-center gap-2">
+                    <span class="truncate font-mono text-sm font-medium">{{ hook.url }}</span>
+                    @if (!hook.enabled) {
+                      <cyr-badge size="sm" severity="secondary" value="Paused" />
+                    } @else if (failing) {
+                      <cyr-badge size="sm" severity="danger" value="Failing" />
+                    } @else {
+                      <cyr-badge size="sm" severity="success" value="Healthy" />
+                    }
+                  </p>
+                  <p class="mt-1.5 flex flex-wrap gap-1.5">
+                    @for (event of hook.events; track event) {
+                      <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{{ event }}</span>
+                    }
+                  </p>
+                </div>
+                <cyr-toggle-switch [ariaLabel]="'Send to ' + hook.url" [value]="hook.enabled" (valueChange)="toggle(hook, $event)" />
+              </div>
+
+              @if (failing && hook.enabled) {
+                <p class="mx-4 mb-4 flex items-start gap-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
+                  <svg lucideTriangleAlert size="16" class="mt-0.5 shrink-0" aria-hidden="true" />The last 2 deliveries got a 500 from your server. We retry each one for 24 hours.
+                </p>
+              }
+
+              <div class="grid gap-2 border-t border-border p-4">
+                <p class="text-sm font-medium" [id]="'secret-' + hook.id">Signing secret</p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <code class="min-w-0 flex-1 truncate rounded-md bg-muted px-3 py-2 text-sm" [attr.aria-labelledby]="'secret-' + hook.id">{{ revealed().has(hook.id) ? hook.secret : 'whsec_••••••••••••••••' }}</code>
+                  <cyr-button size="icon" variant="ghost" [ariaLabel]="revealed().has(hook.id) ? 'Hide the secret' : 'Show the secret'" [ariaPressed]="revealed().has(hook.id)" (pressed)="reveal(hook.id)">
+                    @if (revealed().has(hook.id)) { <svg lucideEyeOff size="16" /> } @else { <svg lucideEye size="16" /> }
+                  </cyr-button>
+                  <cyr-copy variant="outline" size="md" ariaLabel="Copy the secret" [value]="hook.secret" />
+                </div>
+              </div>
+
+              <div class="border-t border-border p-4">
+                <div class="mb-2 flex items-center justify-between gap-2">
+                  <h4 class="text-sm font-medium">Recent deliveries</h4>
+                  <cyr-button size="sm" variant="outline" [disabled]="!hook.enabled" [loading]="testing() === hook.id" (pressed)="test(hook)"><svg lucideSend size="14" aria-hidden="true" />Send test</cyr-button>
+                </div>
+                <ul class="grid gap-1 text-sm" aria-live="polite">
+                  @for (delivery of hook.deliveries; track $index) {
+                    <li class="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-2 py-1.5 even:bg-muted/50">
+                      @if (delivery.code < 400) {
+                        <svg lucideCircleCheck size="14" class="text-green-600 dark:text-green-400" aria-hidden="true" />
+                      } @else {
+                        <svg lucideCircleAlert size="14" class="text-destructive" aria-hidden="true" />
+                      }
+                      <span class="w-10 font-mono" [class.text-red-700]="delivery.code >= 400" [class.dark:text-red-400]="delivery.code >= 400">{{ delivery.code }}</span>
+                      <span class="min-w-0 flex-1 truncate font-mono text-xs">{{ delivery.event }}</span>
+                      <span class="text-xs text-muted-foreground">{{ delivery.ms }} ms · {{ delivery.time }}</span>
+                    </li>
+                  }
+                </ul>
+              </div>
+
+              <div class="flex justify-end border-t border-border p-2">
+                <cyr-button variant="ghost" [ariaLabel]="'Delete endpoint ' + hook.url" (pressed)="deleteHook(hook)">Delete endpoint</cyr-button>
+              </div>
+            </article>
+          }
+          <div>
+            <cyr-button variant="outline" (pressed)="addingHook.set(true)">Add endpoint</cyr-button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <cyr-dialog width="30rem" [header]="createdKey() ? 'Copy your new key' : 'Create an API key'" [closable]="!createdKey()" [closeOnEscape]="!createdKey()" [dismissableMask]="!createdKey()" [(visible)]="creating">
+      @if (createdKey(); as secret) {
+        <div class="grid gap-4">
+          <cyr-alert severity="warn" header="This is the only time you see it" description="Store it in your server's secrets. If you lose it, revoke it and create another." />
+          <div class="flex items-center gap-2">
+            <code class="min-w-0 flex-1 break-all rounded-md bg-muted px-3 py-2 font-mono text-sm">{{ secret }}</code>
+            <cyr-copy variant="outline" size="md" label="Copy" copiedLabel="Copied" [value]="secret" (copied)="copiedOnce.set(true)" />
+          </div>
+          <cyr-checkbox label="I saved the key somewhere safe" [(value)]="savedKey" />
+          <div class="flex justify-end">
+            <cyr-button [disabled]="!savedKey()" (pressed)="finishCreate()">Done</cyr-button>
+          </div>
+        </div>
+      } @else {
+        <form class="grid gap-4" novalidate (submit)="create($event)">
+          <cyr-input-text label="Name" helpText="Where it is used, so you know what breaks if you revoke it." [formField]="keyForm.name" />
+          <div class="grid gap-2">
+            <span id="key-access" class="text-sm font-medium">Access</span>
+            <cyr-select-button ariaLabelledBy="key-access" [allowEmpty]="false" [options]="accessOptions" [formField]="keyForm.access" />
+            <p class="text-sm text-muted-foreground">{{ keyDraft().access === 'Read only' ? 'Reads tasks, projects and members. Cannot change anything.' : 'Reads and changes tasks and projects. Cannot touch billing or members.' }}</p>
+          </div>
+          <cyr-select label="Expires in" [options]="expiry" [formField]="keyForm.expires" />
+          <div class="flex justify-end gap-2">
+            <cyr-button variant="ghost" (pressed)="creating.set(false)">Cancel</cyr-button>
+            <cyr-button type="submit" [loading]="saving()">Create key</cyr-button>
+          </div>
+        </form>
+      }
+    </cyr-dialog>
+
+    <cyr-dialog width="32rem" header="Add endpoint" [(visible)]="addingHook">
+      <form class="grid gap-4" novalidate (submit)="addHook($event)">
+        <cyr-input-text label="Endpoint URL" type="url" placeholder="https://" helpText="Must use HTTPS and answer with a 2xx within 10 seconds." [formField]="hookForm.url" />
+        <fieldset class="grid gap-2">
+          <legend class="mb-2 text-sm font-medium">Events</legend>
+          <div class="grid gap-2 sm:grid-cols-2">
+            @for (event of events; track event) {
+              <cyr-checkbox [value]="hookDraft().events.includes(event)" (valueChange)="toggleEvent(event, $event)"><span class="font-mono text-sm">{{ event }}</span></cyr-checkbox>
+            }
+          </div>
+          @if (eventsError()) {
+            <p class="text-sm text-destructive" role="alert">Choose at least one event.</p>
+          }
+        </fieldset>
+        <div class="flex justify-end gap-2">
+          <cyr-button variant="ghost" (pressed)="addingHook.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit">Add endpoint</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-confirm-dialog [key]="key" />
+    <cyr-toast [key]="key" />
+  `,
+})
+export class SettingsApiBlock {
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly tabs = TABS;
+  protected readonly key = KEY;
+  protected readonly events = EVENTS;
+  protected readonly expiry = EXPIRY;
+  protected readonly accessOptions: Access[] = ['Read only', 'Read and write'];
+  protected readonly columns: CyrTableColumn<ApiKey>[] = [
+    { key: 'name', header: 'Name' },
+    { key: 'access', header: 'Access' },
+    { key: 'used', header: 'Last used' },
+    { key: 'expires', header: 'Expires' },
+    { key: 'actions', header: 'Actions', align: 'right' },
+  ];
+
+  protected readonly keys = signal<readonly ApiKey[]>(KEYS);
+  protected readonly creating = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly createdKey = signal('');
+  protected readonly copiedOnce = signal(false);
+  protected readonly savedKey = signal(false);
+  protected readonly keyDraft = signal({ name: '', access: 'Read only' as Access, expires: '90 days' });
+  protected readonly keyForm = form(this.keyDraft, (path) => {
+    required(path.name, { message: 'Name the key.' });
+  });
+
+  protected readonly hooks = signal<readonly Hook[]>(HOOKS);
+  protected readonly revealed = signal<ReadonlySet<number>>(new Set());
+  protected readonly testing = signal(0);
+  protected readonly addingHook = signal(false);
+  protected readonly eventsError = signal(false);
+  protected readonly hookDraft = signal({ url: '', events: [] as string[] });
+  protected readonly hookForm = form(this.hookDraft, (path) => {
+    required(path.url, { message: 'Enter the URL.' });
+    validate(path.url, ({ value }) => (!value() || /^https:\/\/[^\s/]+\.[^\s]+$/.test(value()) ? undefined : { kind: 'https', message: 'Enter a full URL that starts with https://.' }));
+  });
+
+  private sequence = 100;
+
+  protected openCreate(): void {
+    this.createdKey.set('');
+    this.savedKey.set(false);
+    this.keyDraft.set({ name: '', access: 'Read only', expires: '90 days' });
+    this.creating.set(true);
+  }
+
+  protected create(event: Event): void {
+    event.preventDefault();
+    void submit(this.keyForm, async () => {
+      this.saving.set(true);
+      await wait(700);
+      this.saving.set(false);
+      const secret = `sk_live_${randomKey()}`;
+      const { name, access, expires } = this.keyDraft();
+      this.keys.update((list) => [{ id: ++this.sequence, name, access, prefix: secret.slice(0, 12), created: 'Today', used: 'Never', expires: expires === 'Never' ? 'Never' : `In ${expires}` }, ...list]);
+      this.createdKey.set(secret);
+      return undefined;
+    });
+  }
+
+  protected finishCreate(): void {
+    this.creating.set(false);
+    this.createdKey.set('');
+  }
+
+  protected revoke(key: ApiKey): void {
+    this.confirmation.confirm({
+      key: KEY,
+      header: `Revoke ${key.name}?`,
+      message: `Requests with ${key.prefix}… fail from now on. It was last used ${key.used.toLowerCase()}.`,
+      acceptLabel: 'Revoke key',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: DESTRUCTIVE,
+      accept: () => {
+        this.keys.update((list) => list.filter((item) => item.id !== key.id));
+        this.toasts.show({ key: KEY, title: 'Key revoked', description: key.name, severity: 'success', life: 4000 });
+      },
+    });
+  }
+
+  protected toggle(hook: Hook, enabled: boolean): void {
+    this.hooks.update((list) => list.map((item) => (item.id === hook.id ? { ...item, enabled } : item)));
+  }
+
+  protected reveal(id: number): void {
+    this.revealed.update((set) => {
+      const next = new Set(set);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  protected async test(hook: Hook): Promise<void> {
+    this.testing.set(hook.id);
+    await wait(900);
+    this.testing.set(0);
+    const ok = !hook.url.includes('billing');
+    const delivery: Delivery = { event: 'ping', code: ok ? 200 : 500, time: 'Just now', ms: ok ? 120 + Math.round(Math.random() * 80) : 2003 };
+    this.hooks.update((list) => list.map((item) => (item.id === hook.id ? { ...item, deliveries: [delivery, ...item.deliveries].slice(0, 5) } : item)));
+    this.toasts.show({
+      key: KEY,
+      title: ok ? 'Test delivered' : 'Test failed',
+      description: ok ? `Your server answered 200 in ${delivery.ms} ms.` : 'Your server answered 500. Check its logs for the ping event.',
+      severity: ok ? 'success' : 'danger',
+      life: 5000,
+    });
+  }
+
+  protected toggleEvent(event: string, on: boolean): void {
+    this.eventsError.set(false);
+    this.hookDraft.update((draft) => ({ ...draft, events: on ? [...draft.events, event] : draft.events.filter((item) => item !== event) }));
+  }
+
+  protected addHook(event: Event): void {
+    event.preventDefault();
+    if (!this.hookDraft().events.length) {
+      this.eventsError.set(true);
+    }
+    void submit(this.hookForm, async () => {
+      if (!this.hookDraft().events.length) {
+        return undefined;
+      }
+      const { url, events } = this.hookDraft();
+      this.hooks.update((list) => [...list, { id: ++this.sequence, url, events, enabled: true, secret: `whsec_${randomKey().slice(0, 16)}`, deliveries: [{ event: 'ping', code: 200, time: 'Just now', ms: 164 }] }]);
+      this.hookDraft.set({ url: '', events: [] });
+      this.addingHook.set(false);
+      return undefined;
+    });
+  }
+
+  protected deleteHook(hook: Hook): void {
+    this.confirmation.confirm({
+      key: KEY,
+      header: 'Delete this endpoint?',
+      message: `${hook.url} stops receiving events. Pending retries are dropped.`,
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: DESTRUCTIVE,
+      accept: () => this.hooks.update((list) => list.filter((item) => item.id !== hook.id)),
+    });
+  }
+}
+```
+
+---
+
 # Automation Studio
 
 Automation Studio lays out an automation as steps joined by conditions. Trace a journey to highlight its path, add a step after the selected one, and edit its name, description and kind in the side panel.

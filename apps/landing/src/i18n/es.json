@@ -10017,6 +10017,10 @@
       "diagram": {
         "name": "Diagrama",
         "description": "Aplicaciones construidas sobre el mismo cyr-diagram: arrastrar, conectar, deshacer y el teclado funcionan como en el diagrama, y los datos son de ejemplo."
+      },
+      "settings": {
+        "name": "Configuración",
+        "description": "Las páginas de cuenta que toda aplicación termina necesitando: perfil, seguridad, notificaciones, facturación, equipo y acceso a la API."
       }
     },
     "pages": {
@@ -10051,6 +10055,10 @@
       "sign-in": {
         "name": "Inicio de sesión",
         "description": "Inicio de sesión pide el correo y la contraseña para entrar a la aplicación. Se ofrece como una tarjeta centrada, o dividida junto a un panel de marca con llave de acceso e inicio de sesión único."
+      },
+      "settings": {
+        "name": "Configuración",
+        "description": "Configuración de la cuenta en secciones, con pestañas para pasar de una página a otra. Elija la página que necesita."
       }
     },
     "items": {
@@ -10287,6 +10295,36 @@
       "system-architecture": {
         "name": "System Architecture",
         "description": "System Architecture muestra qué servicios necesita cada uno. Busque un servicio para centrarlo, resalte todo lo que depende de uno que falla, lea sus dependencias directas en el panel lateral y ordene el mapa en capas."
+      },
+      "settings-profile": {
+        "name": "Configuración de perfil",
+        "description": "Foto, nombre, usuario y biografía, un correo verificado que cambia tras confirmarlo, idioma, zona horaria y formato de fecha con un ejemplo, una barra de cambios sin guardar y la eliminación de la cuenta.",
+        "variant": "Perfil"
+      },
+      "settings-security": {
+        "name": "Configuración de seguridad",
+        "description": "Cambio de contraseña con medidor de fortaleza, métodos de doble factor con códigos de recuperación, llaves de acceso para agregar, renombrar y quitar, y sesiones activas que se cierran de a una o todas juntas.",
+        "variant": "Seguridad"
+      },
+      "settings-notifications": {
+        "name": "Configuración de notificaciones",
+        "description": "Una pausa para todo, canales que se activan o desactivan, una grilla de eventos por canal con las alertas de seguridad siempre activas, resúmenes por correo y horario de silencio.",
+        "variant": "Notificaciones"
+      },
+      "settings-billing": {
+        "name": "Configuración de facturación",
+        "description": "El plan actual y su uso frente a los límites, un cambio de plan que compara precios mensuales y anuales, tarjetas con aviso de vencimiento y facturas con un pago fallido para reintentar.",
+        "variant": "Facturación"
+      },
+      "settings-team": {
+        "name": "Configuración de equipo",
+        "description": "Puestos en uso, invitaciones a varios correos con un rol, un enlace de invitación y el ingreso con correo de la empresa, roles que se cambian en el lugar e invitaciones pendientes para reenviar o revocar.",
+        "variant": "Equipo"
+      },
+      "settings-api": {
+        "name": "Configuración de API",
+        "description": "Claves de API que se muestran una sola vez para copiar, con acceso, último uso y vencimiento, y webhooks con eventos, secreto de firma, entregas recientes y un envío de prueba.",
+        "variant": "API"
       }
     },
     "ui": {

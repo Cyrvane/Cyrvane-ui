@@ -13,6 +13,10 @@
           "blocks": [{ "page": "sign-in", "variants": [{ "id": "centered", "block": "sign-in" }, { "id": "split", "block": "sign-in-split" }] }, "sso-sign-in", "choose-account", "sign-up", "forgot-password", "reset-password", "two-factor", "two-factor-setup", "passkey-setup", "session-lock", "magic-link", "verify-email", "accept-invite", "workspace-picker", "onboarding"]
         },
         {
+          "id": "settings",
+          "blocks": [{ "page": "settings", "variants": [{ "id": "profile", "block": "settings-profile" }, { "id": "security", "block": "settings-security" }, { "id": "notifications", "block": "settings-notifications" }, { "id": "billing", "block": "settings-billing" }, { "id": "team", "block": "settings-team" }, { "id": "api", "block": "settings-api" }] }]
+        },
+        {
           "id": "diagram",
           "blocks": ["automation-studio", "data-modeler", "flowchart-builder", "system-architecture"]
         },

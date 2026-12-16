@@ -33,6 +33,12 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
         ]
       },
       {
+        "id": "settings",
+        "blocks": [
+          "settings"
+        ]
+      },
+      {
         "id": "diagram",
         "blocks": [
           "automation-studio",
@@ -112,6 +118,7 @@ export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
   'accept-invite': {"slug":"accept-invite","variants":[{"id":"accept-invite","block":"accept-invite"}]},
   'workspace-picker': {"slug":"workspace-picker","variants":[{"id":"workspace-picker","block":"workspace-picker"}]},
   'onboarding': {"slug":"onboarding","variants":[{"id":"onboarding","block":"onboarding"}]},
+  'settings': {"slug":"settings","variants":[{"id":"profile","block":"settings-profile"},{"id":"security","block":"settings-security"},{"id":"notifications","block":"settings-notifications"},{"id":"billing","block":"settings-billing"},{"id":"team","block":"settings-team"},{"id":"api","block":"settings-api"}]},
   'automation-studio': {"slug":"automation-studio","variants":[{"id":"automation-studio","block":"automation-studio"}]},
   'data-modeler': {"slug":"data-modeler","variants":[{"id":"data-modeler","block":"data-modeler"}]},
   'flowchart-builder': {"slug":"flowchart-builder","variants":[{"id":"flowchart-builder","block":"flowchart-builder"}]},
@@ -150,6 +157,12 @@ export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
   'accept-invite': {"slug":"accept-invite","page":"accept-invite","variant":"accept-invite","group":"application","category":"auth","selector":"app-accept-invite-block","dependencies":["avatar","badge","button","input-password","input-text","text"],"packages":["@lucide/angular@^1.73.0"],"files":["accept-invite.block.ts"]},
   'workspace-picker': {"slug":"workspace-picker","page":"workspace-picker","variant":"workspace-picker","group":"application","category":"auth","selector":"app-workspace-picker-block","dependencies":["avatar","badge","button","input-text","message","progress-spinner","text"],"packages":["@lucide/angular@^1.73.0"],"files":["workspace-picker.block.ts"]},
   'onboarding': {"slug":"onboarding","page":"onboarding","variant":"onboarding","group":"application","category":"auth","selector":"app-onboarding-block","dependencies":["button","input-text","progress-bar","select","select-button","text","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["onboarding.block.ts"]},
+  'settings-profile': {"slug":"settings-profile","page":"settings","variant":"profile","group":"application","category":"settings","selector":"app-settings-profile-block","dependencies":["avatar","button","dialog","file-upload","image-editor","input-text","select","tab-nav","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["settings-profile.block.ts"]},
+  'settings-security': {"slug":"settings-security","page":"settings","variant":"security","group":"application","category":"settings","selector":"app-settings-security-block","dependencies":["badge","button","confirm-dialog","copy","dialog","input-password","input-text","tab-nav","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["settings-security.block.ts"]},
+  'settings-notifications': {"slug":"settings-notifications","page":"settings","variant":"notifications","group":"application","category":"settings","selector":"app-settings-notifications-block","dependencies":["button","checkbox","radio-button","select","tab-nav","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["settings-notifications.block.ts"]},
+  'settings-billing': {"slug":"settings-billing","page":"settings","variant":"billing","group":"application","category":"settings","selector":"app-settings-billing-block","dependencies":["alert","badge","button","confirm-dialog","dialog","input-mask","input-text","meter-group","progress-bar","radio-button","select-button","tab-nav","table","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["settings-billing.block.ts"]},
+  'settings-team': {"slug":"settings-team","page":"settings","variant":"team","group":"application","category":"settings","selector":"app-settings-team-block","dependencies":["avatar","badge","button","confirm-dialog","copy","input-tags","progress-bar","select","tab-nav","toast","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["settings-team.block.ts"]},
+  'settings-api': {"slug":"settings-api","page":"settings","variant":"api","group":"application","category":"settings","selector":"app-settings-api-block","dependencies":["alert","badge","button","checkbox","confirm-dialog","copy","dialog","input-text","select","select-button","tab-nav","table","toast","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["settings-api.block.ts"]},
   'automation-studio': {"slug":"automation-studio","page":"automation-studio","variant":"automation-studio","group":"application","category":"diagram","selector":"app-automation-studio-block","dependencies":["diagram"],"packages":["@lucide/angular@^1.73.0"],"files":["automation-studio.block.ts"]},
   'data-modeler': {"slug":"data-modeler","page":"data-modeler","variant":"data-modeler","group":"application","category":"diagram","selector":"app-data-modeler-block","dependencies":["diagram"],"packages":["@lucide/angular@^1.73.0"],"files":["data-modeler.block.ts"]},
   'flowchart-builder': {"slug":"flowchart-builder","page":"flowchart-builder","variant":"flowchart-builder","group":"application","category":"diagram","selector":"app-flowchart-builder-block","dependencies":["diagram"],"packages":["@lucide/angular@^1.73.0"],"files":["flowchart-builder.block.ts"]},
@@ -205,6 +218,12 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
   'accept-invite': () => import('@cyrvane/blocks/accept-invite/accept-invite.block').then((m) => m.AcceptInviteBlock),
   'workspace-picker': () => import('@cyrvane/blocks/workspace-picker/workspace-picker.block').then((m) => m.WorkspacePickerBlock),
   'onboarding': () => import('@cyrvane/blocks/onboarding/onboarding.block').then((m) => m.OnboardingBlock),
+  'settings-profile': () => import('@cyrvane/blocks/settings-profile/settings-profile.block').then((m) => m.SettingsProfileBlock),
+  'settings-security': () => import('@cyrvane/blocks/settings-security/settings-security.block').then((m) => m.SettingsSecurityBlock),
+  'settings-notifications': () => import('@cyrvane/blocks/settings-notifications/settings-notifications.block').then((m) => m.SettingsNotificationsBlock),
+  'settings-billing': () => import('@cyrvane/blocks/settings-billing/settings-billing.block').then((m) => m.SettingsBillingBlock),
+  'settings-team': () => import('@cyrvane/blocks/settings-team/settings-team.block').then((m) => m.SettingsTeamBlock),
+  'settings-api': () => import('@cyrvane/blocks/settings-api/settings-api.block').then((m) => m.SettingsApiBlock),
   'automation-studio': () => import('@cyrvane/blocks/automation-studio/automation-studio.block').then((m) => m.AutomationStudioBlock),
   'data-modeler': () => import('@cyrvane/blocks/data-modeler/data-modeler.block').then((m) => m.DataModelerBlock),
   'flowchart-builder': () => import('@cyrvane/blocks/flowchart-builder/flowchart-builder.block').then((m) => m.FlowchartBuilderBlock),
@@ -260,6 +279,12 @@ export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
   'accept-invite': () => import('./sources/accept-invite').then((m) => m.SOURCES),
   'workspace-picker': () => import('./sources/workspace-picker').then((m) => m.SOURCES),
   'onboarding': () => import('./sources/onboarding').then((m) => m.SOURCES),
+  'settings-profile': () => import('./sources/settings-profile').then((m) => m.SOURCES),
+  'settings-security': () => import('./sources/settings-security').then((m) => m.SOURCES),
+  'settings-notifications': () => import('./sources/settings-notifications').then((m) => m.SOURCES),
+  'settings-billing': () => import('./sources/settings-billing').then((m) => m.SOURCES),
+  'settings-team': () => import('./sources/settings-team').then((m) => m.SOURCES),
+  'settings-api': () => import('./sources/settings-api').then((m) => m.SOURCES),
   'automation-studio': () => import('./sources/automation-studio').then((m) => m.SOURCES),
   'data-modeler': () => import('./sources/data-modeler').then((m) => m.SOURCES),
   'flowchart-builder': () => import('./sources/flowchart-builder').then((m) => m.SOURCES),

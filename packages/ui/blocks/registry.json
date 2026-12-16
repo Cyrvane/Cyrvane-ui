@@ -441,6 +441,165 @@
         "onboarding.block.ts"
       ]
     },
+    "settings-profile": {
+      "description": "Photo, name, username and bio, a verified email that changes after confirmation, language, time zone and date format with an example, a bar for unsaved changes and account deletion.",
+      "group": "application",
+      "category": "settings",
+      "page": "settings",
+      "variant": "profile",
+      "selector": "app-settings-profile-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "dialog",
+        "file-upload",
+        "image-editor",
+        "input-text",
+        "select",
+        "tab-nav",
+        "textarea"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "settings-profile.block.ts"
+      ]
+    },
+    "settings-security": {
+      "description": "Password change with a strength meter, two-factor methods with recovery codes, passkeys to add, rename and remove, and active sessions closed one by one or all at once.",
+      "group": "application",
+      "category": "settings",
+      "page": "settings",
+      "variant": "security",
+      "selector": "app-settings-security-block",
+      "dependencies": [
+        "badge",
+        "button",
+        "confirm-dialog",
+        "copy",
+        "dialog",
+        "input-password",
+        "input-text",
+        "tab-nav",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "settings-security.block.ts"
+      ]
+    },
+    "settings-notifications": {
+      "description": "A pause for everything, channels turned on or off, a grid of events by channel with security alerts always on, email digests and quiet hours.",
+      "group": "application",
+      "category": "settings",
+      "page": "settings",
+      "variant": "notifications",
+      "selector": "app-settings-notifications-block",
+      "dependencies": [
+        "button",
+        "checkbox",
+        "radio-button",
+        "select",
+        "tab-nav",
+        "toggle-switch"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "settings-notifications.block.ts"
+      ]
+    },
+    "settings-billing": {
+      "description": "The current plan and usage against its limits, a plan change that compares monthly and yearly prices, payment cards with an expiring warning, and invoices with a failed payment to retry.",
+      "group": "application",
+      "category": "settings",
+      "page": "settings",
+      "variant": "billing",
+      "selector": "app-settings-billing-block",
+      "dependencies": [
+        "alert",
+        "badge",
+        "button",
+        "confirm-dialog",
+        "dialog",
+        "input-mask",
+        "input-text",
+        "meter-group",
+        "progress-bar",
+        "radio-button",
+        "select-button",
+        "tab-nav",
+        "table",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "settings-billing.block.ts"
+      ]
+    },
+    "settings-team": {
+      "description": "Seats in use, invitations to several emails with a role, an invite link and company email joining, roles changed in place, and pending invitations to resend or revoke.",
+      "group": "application",
+      "category": "settings",
+      "page": "settings",
+      "variant": "team",
+      "selector": "app-settings-team-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "confirm-dialog",
+        "copy",
+        "input-tags",
+        "progress-bar",
+        "select",
+        "tab-nav",
+        "toast",
+        "toggle-switch"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "settings-team.block.ts"
+      ]
+    },
+    "settings-api": {
+      "description": "API keys shown once to copy, with access, last use and expiry, and webhooks with events, a signing secret, recent deliveries and a test send.",
+      "group": "application",
+      "category": "settings",
+      "page": "settings",
+      "variant": "api",
+      "selector": "app-settings-api-block",
+      "dependencies": [
+        "alert",
+        "badge",
+        "button",
+        "checkbox",
+        "confirm-dialog",
+        "copy",
+        "dialog",
+        "input-text",
+        "select",
+        "select-button",
+        "tab-nav",
+        "table",
+        "toast",
+        "toggle-switch"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "settings-api.block.ts"
+      ]
+    },
     "automation-studio": {
       "description": "Automation Studio lays out an automation as steps joined by conditions. Trace a journey to highlight its path, add a step after the selected one, and edit its name, description and kind in the side panel.",
       "group": "application",

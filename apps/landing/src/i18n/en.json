@@ -10017,6 +10017,10 @@
       "diagram": {
         "name": "Diagram",
         "description": "Applications built on the same cyr-diagram: drag, connect, undo and the keyboard work as in the diagram, and the data is a sample."
+      },
+      "settings": {
+        "name": "Settings",
+        "description": "The account pages every app ends up needing: profile, security, notifications, billing, team and API access."
       }
     },
     "pages": {
@@ -10051,6 +10055,10 @@
       "sign-in": {
         "name": "Sign In",
         "description": "Sign In asks for the email and password to enter the app. It comes as a centered card, or split next to a brand panel with a passkey and single sign-on."
+      },
+      "settings": {
+        "name": "Settings",
+        "description": "Account settings in sections with tabs to move between pages. Choose the page you need."
       }
     },
     "items": {
@@ -10287,6 +10295,36 @@
       "system-architecture": {
         "name": "System Architecture",
         "description": "System Architecture shows which services each one needs. Find a service to center it, highlight everything that depends on one that fails, read its direct dependencies in the side panel, and arrange the map in layers."
+      },
+      "settings-profile": {
+        "name": "Profile Settings",
+        "description": "Photo, name, username and bio, a verified email that changes after confirmation, language, time zone and date format with an example, a bar for unsaved changes and account deletion.",
+        "variant": "Profile"
+      },
+      "settings-security": {
+        "name": "Security Settings",
+        "description": "Password change with a strength meter, two-factor methods with recovery codes, passkeys to add, rename and remove, and active sessions closed one by one or all at once.",
+        "variant": "Security"
+      },
+      "settings-notifications": {
+        "name": "Notification Settings",
+        "description": "A pause for everything, channels turned on or off, a grid of events by channel with security alerts always on, email digests and quiet hours.",
+        "variant": "Notifications"
+      },
+      "settings-billing": {
+        "name": "Billing Settings",
+        "description": "The current plan and usage against its limits, a plan change that compares monthly and yearly prices, payment cards with an expiring warning, and invoices with a failed payment to retry.",
+        "variant": "Billing"
+      },
+      "settings-team": {
+        "name": "Team Settings",
+        "description": "Seats in use, invitations to several emails with a role, an invite link and company email joining, roles changed in place, and pending invitations to resend or revoke.",
+        "variant": "Team"
+      },
+      "settings-api": {
+        "name": "API Settings",
+        "description": "API keys shown once to copy, with access, last use and expiry, and webhooks with events, a signing secret, recent deliveries and a test send.",
+        "variant": "API"
       }
     },
     "ui": {
