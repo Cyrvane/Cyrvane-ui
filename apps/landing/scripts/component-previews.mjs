@@ -67,6 +67,8 @@ const ACTIONS = {
   'input-color': 'none',
   // The editor with its text: its block style and color pickers stay closed.
   'text-editor': 'none',
+  // The week with its events: the menu of views stays closed.
+  calendar: 'none',
   // A signature drawn on the pad, so it is not an empty box.
   'signature-pad': 'sign',
 };
