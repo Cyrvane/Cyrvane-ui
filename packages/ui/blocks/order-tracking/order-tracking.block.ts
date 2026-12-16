@@ -13,6 +13,7 @@ import {
   CyrSelectComponent,
   CyrTimelineComponent,
   CyrTimelineContentDirective,
+  CyrTimelineMarkerDirective,
   CyrToastComponent,
   CyrToastService,
   type CyrBadgeSeverity,
@@ -141,6 +142,7 @@ const SHIPMENTS: Shipment[] = [
     CyrSelectComponent,
     CyrTimelineComponent,
     CyrTimelineContentDirective,
+    CyrTimelineMarkerDirective,
     CyrToastComponent,
   ],
   host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
@@ -233,11 +235,19 @@ const SHIPMENTS: Shipment[] = [
               }
             </ul>
 
-            <cyr-accordion class="border-t border-border" variant="separated">
+            <cyr-accordion class="block border-t border-border px-4 [&>*]:border-b-0" variant="separated">
               <cyr-accordion-item value="history" header="Tracking history">
+                <!-- Newest scan first: the latest one is the current state, every one below it already happened. -->
                 <cyr-timeline [ariaLabel]="'Tracking history of ' + shipment.id" [events]="shipment.scans" [activeIndex]="0">
-                  <ng-template cyrTimelineContent let-scan>
-                    <p class="text-sm font-medium">{{ scan.status }}</p>
+                  <ng-template cyrTimelineMarker let-index="index">
+                    @if (index === 0) {
+                      <span class="grid size-3.5 shrink-0 place-items-center rounded-full" [class]="latestMarker(shipment).halo"><span class="size-2.5 rounded-full" [class]="latestMarker(shipment).dot"></span></span>
+                    } @else {
+                      <span class="grid size-3.5 shrink-0 place-items-center"><span class="size-2 rounded-full bg-muted-foreground/60"></span></span>
+                    }
+                  </ng-template>
+                  <ng-template cyrTimelineContent let-scan let-index="index">
+                    <p class="text-sm" [class]="index === 0 ? 'font-semibold text-foreground' : 'font-medium text-foreground'">{{ scan.status }}</p>
                     <p class="text-xs text-muted-foreground">{{ scan.when }} · {{ scan.place }}</p>
                   </ng-template>
                 </cyr-timeline>
@@ -420,6 +430,15 @@ export class OrderTrackingBlock {
 
   protected severity(shipment: Shipment): CyrBadgeSeverity {
     return shipment.status === 'Delivered' ? 'success' : shipment.status === 'Delivery attempted' ? 'warn' : 'info';
+  }
+
+  /**
+   * The latest scan, a dot in the color of the shipment's state inside a soft halo. The halo stays
+   * within the marker's box: the accordion's panel clips anything drawn outside it.
+   */
+  protected latestMarker(shipment: Shipment): { halo: string; dot: string } {
+    if (shipment.status === 'Delivered') return { halo: 'bg-green-600/25', dot: 'bg-green-600' };
+    return shipment.status === 'Delivery attempted' ? { halo: 'bg-amber-500/30', dot: 'bg-amber-500' } : { halo: 'bg-primary/20', dot: 'bg-primary' };
   }
 
   protected inReturn(id: string): string | null {

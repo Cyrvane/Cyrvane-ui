@@ -46,9 +46,9 @@ export class CyrTimelineMarkerDirective<T = any> {
   template: `
     <ol [class]="listClasses()" [attr.aria-label]="ariaLabel()">
       @for (event of events(); track $index; let i = $index; let last = $last) {
-        <li [class]="itemClasses(i)" [attr.aria-current]="activeIndex() === i ? 'step' : null">
+        <li [class]="itemClasses(i, last)" [attr.aria-current]="activeIndex() === i ? 'step' : null">
           @if (showOpposite()) {
-            <div [class]="oppositeClasses(i)">
+            <div [class]="oppositeClasses(i, last)">
               @if (oppositeTemplate(); as tpl) {
                 <ng-container *ngTemplateOutlet="tpl.template; context: { $implicit: event, event: event, index: i }" />
               }
@@ -58,13 +58,17 @@ export class CyrTimelineMarkerDirective<T = any> {
             @if (markerTemplate(); as tpl) {
               <ng-container *ngTemplateOutlet="tpl.template; context: { $implicit: event, event: event, index: i }" />
             } @else {
-              <span [class]="markerClasses(i)"></span>
+              <span [class]="markerClasses(i)">
+                @if (stateOf(i) === 'current') {
+                  <span class="size-2 rounded-full bg-primary"></span>
+                }
+              </span>
             }
             @if (!last) {
               <span [class]="connectorClasses(i)"></span>
             }
           </div>
-          <div [class]="contentClasses(i)">
+          <div [class]="contentClasses(i, last)">
             @if (contentTemplate(); as tpl) {
               <ng-container *ngTemplateOutlet="tpl.template; context: { $implicit: event, event: event, index: i }" />
             }
@@ -107,23 +111,27 @@ export class CyrTimelineComponent<T = unknown> {
     return align === 'start' || (align === 'alternate' && index % 2 === 1);
   }
 
-  protected itemClasses(index: number): string {
+  /*
+   * The height and the padding of an event are the room before the next one, so the last event
+   * keeps neither: the timeline ends with its last line of text.
+   */
+  protected itemClasses(index: number, last = false): string {
     const reverse = this.contentFirst(index);
     return this.vertical()
-      ? cn('flex min-h-16 gap-ui-3', reverse && 'flex-row-reverse')
+      ? cn('flex gap-ui-3', !last && 'min-h-16', reverse && 'flex-row-reverse')
       : cn('flex min-w-36 flex-1 flex-col gap-ui-2', reverse && 'flex-col-reverse');
   }
 
-  protected oppositeClasses(index: number): string {
+  protected oppositeClasses(index: number, last = false): string {
     const reverse = this.contentFirst(index);
     return this.vertical()
-      ? cn('min-w-0 flex-1 basis-0 pb-ui-4 text-ui-sm text-muted-foreground', reverse ? 'text-left' : 'text-right')
-      : 'min-h-6 pe-ui-4 text-ui-sm text-muted-foreground';
+      ? cn('min-w-0 flex-1 basis-0 text-ui-sm text-muted-foreground', !last && 'pb-ui-4', reverse ? 'text-left' : 'text-right')
+      : cn('min-h-6 text-ui-sm text-muted-foreground', !last && 'pe-ui-4');
   }
 
-  protected contentClasses(index: number): string {
+  protected contentClasses(index: number, last = false): string {
     const reverse = this.contentFirst(index);
-    return this.vertical() ? cn('min-w-0 flex-1 basis-0 pb-ui-4', reverse && 'text-right') : 'min-h-6 pe-ui-4';
+    return this.vertical() ? cn('min-w-0 flex-1 basis-0', !last && 'pb-ui-4', reverse && 'text-right') : cn('min-h-6', !last && 'pe-ui-4');
   }
 
   protected readonly separatorClasses = computed(() =>
@@ -131,7 +139,7 @@ export class CyrTimelineComponent<T = unknown> {
   );
 
   /** State of an event relative to activeIndex. */
-  private stateOf(index: number): 'done' | 'current' | 'pending' | 'none' {
+  protected stateOf(index: number): 'done' | 'current' | 'pending' | 'none' {
     const active = this.activeIndex();
     if (active == null) {
       return 'none';
@@ -142,9 +150,13 @@ export class CyrTimelineComponent<T = unknown> {
   protected markerClasses(index: number): string {
     const state = this.stateOf(index);
     return cn(
-      'size-3.5 shrink-0 rounded-full border-2',
-      state === 'pending' ? 'border-muted-foreground/50 bg-background' : 'border-primary',
-      state === 'done' ? 'bg-primary' : state === 'current' ? 'bg-background ring-4 ring-primary/20' : state === 'none' && 'bg-background',
+      'size-3.5 shrink-0 rounded-full',
+      // The current event is a dot inside a soft halo, drawn within the marker's box: a ring outside
+      // it would be cut off by a container that clips its content, such as an accordion's panel.
+      state === 'current' ? 'grid place-items-center bg-primary/20' : 'border-2',
+      state === 'pending' && 'border-muted-foreground/50 bg-background',
+      state === 'done' && 'border-primary bg-primary',
+      state === 'none' && 'border-primary bg-background',
     );
   }
 
