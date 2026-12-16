@@ -11,11 +11,13 @@ export const BLOCK_SLUGS: readonly string[] = BLOCK_PAGE_SLUGS.flatMap((page) =>
 );
 
 /**
- * Where the name and description of a page live: a page with variants has texts of its own,
- * a page of one block shows the texts of that block.
+ * Where the name and description of a page live: a page of one block with the same name shows
+ * the texts of that block; a page with variants, or whose block has another name (the page
+ * crm shows the block crm-contact), has texts of its own.
  */
 export function pageTextKey(page: string): string {
-  return (BLOCK_PAGES[page]?.variants.length ?? 0) > 1 ? `blocks.pages.${page}` : `blocks.items.${page}`;
+  const variants = BLOCK_PAGES[page]?.variants ?? [];
+  return variants.length === 1 && variants[0].block === page ? `blocks.items.${page}` : `blocks.pages.${page}`;
 }
 
 export interface BlockNavLink {
