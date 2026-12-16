@@ -9904,12 +9904,14 @@
       "zero": {
         "title": "Antes de la 1.0",
         "body": "La librería está en 0.x mientras la API se estabiliza. En esta etapa una versión menor (0.1 → 0.2) puede incluir cambios que rompen, siempre detallados en el [changelog](/guides/changelog). La versión 1.0 llegará cuando los bloques y las plantillas estén completos y probados en aplicaciones reales.",
-        "pin": "Mientras esté en 0.x, fije la versión menor en su `package.json` (por ejemplo `~0.3.0`) para que una actualización no rompa su build de forma inesperada."
+        "pin": "Mientras esté en 0.x, fije la versión menor en su `package.json` (por ejemplo `~0.4.0`) para que una actualización no rompa su build de forma inesperada."
       },
       "compatibility": {
         "title": "Compatibilidad con Angular",
         "body": "Cada versión declara las versiones de Angular que soporta en `peerDependencies`:",
         "rows": {
+          "v04": "22.2 o posterior",
+          "v03": "22.2 o posterior",
           "v02": "22.2 o posterior",
           "v01": "22.2 o posterior"
         },
@@ -9945,6 +9947,14 @@
       "releases": {
         "title": "Versiones",
         "body": "Cada versión con sus cambios. Las notas completas están en `CHANGELOG.md` y en los releases de GitHub.",
+        "v040": {
+          "title": "0.4.0 · 16 de diciembre de 2026",
+          "blocks": "Agregado: [bloques](/blocks) de tableros, tablas de datos, tienda, configuración de cuenta, back office, agenda, estados de la aplicación, secciones de landing, asistentes de IA y pantallas por rubro, listos para copiar con `npx @cyrvane/ui add <bloque>`.",
+          "components": "Agregado: los componentes [Calendar](/components/calendar) y [Kanban](/components/kanban).",
+          "inputs": "Agregado: `ariaHaspopup`, `ariaExpanded`, `ariaPressed` y `ariaControls` en [Button](/components/button), `showFileLabel` en [File Upload](/components/file-upload), herramientas de lista de tareas y bloque de código en [Text Editor](/components/text-editor), y la plantilla `cyrSidebarNavIcon` en [Sidebar](/components/sidebar).",
+          "changed": "Cambiado: los paneles que se abren dentro de su campo se abren arriba cuando ahí hay más lugar, y el [Sidebar](/components/sidebar) contraído mantiene sus íconos en su lugar.",
+          "fixed": "Corregido: [Checkbox](/components/checkbox) anuncia el estado mixto recién cuando el input lo tiene, y [Timeline](/components/timeline) ya no deja espacio después de su último evento."
+        },
         "v030": {
           "title": "0.3.0 · 10 de diciembre de 2026",
           "blocks": "Agregado: dieciséis [bloques](/blocks) de autenticación, del inicio de sesión y el registro a la verificación en dos pasos, las llaves de acceso y la bienvenida, listos para copiar con `npx @cyrvane/ui add <bloque>`.",

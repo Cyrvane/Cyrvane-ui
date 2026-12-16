@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
 ### Added
 
 - Industry screens: the home of a store's admin with tasks that clear in one click, the latest orders and stock to reorder, and the front desk of a clinic where each visit checks in, goes in and checks out, copays are collected and new visits go into free slots, both in an app layout with a drawer on phones.
@@ -34,6 +36,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `cyr-text-editor`: the toolbar uses the library controls: the block style is a `cyr-select` and the text and highlight colors open a `cyr-input-color` (the color is applied when the picker closes), and the placeholder hides as soon as the content shows a list, a quote, a heading or a code block, even without text.
 - `cyr-sidebar`: collapsing to icons no longer moves the icons. The labels, badges and group titles fade out in place, and the default `collapsedWidth` is now `calc(var(--spacing-ui-2) * 4 + 1rem)` (3rem at the default density), the width that keeps each icon where it is in the open sidebar.
 
+### Fixed
+
+- `cyr-checkbox`: a page rendered on the server announced an indeterminate checkbox as mixed before it hydrated, while the input was not indeterminate yet; `aria-checked` now appears once the input is in step with the state.
+- Blocks: contrast and labels in states that open later. The cart, product, checkout, invoice list and data import use darker green, amber and red on tinted backgrounds; the plan you cannot switch to in billing is no longer dimmed; the days of the booking flow are named by their visible text.
+- Blocks that create API keys, webhook secrets, recovery codes, invite links and share links use the browser's cryptographic random source instead of `Math.random()`, which can be predicted.
+- `cyr-timeline`: the last event kept the minimum height and the bottom padding that separate it from the next one, leaving empty space under the timeline. The current event's halo was drawn outside the marker and got cut off inside containers that clip their content, such as an accordion; it is now drawn within the marker.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added
@@ -60,10 +69,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- `cyr-checkbox`: a page rendered on the server announced an indeterminate checkbox as mixed before it hydrated, while the input was not indeterminate yet; `aria-checked` now appears once the input is in step with the state.
-- Blocks: contrast and labels in states that open later. The cart, product, checkout, invoice list and data import use darker green, amber and red on tinted backgrounds; the plan you cannot switch to in billing is no longer dimmed; the days of the booking flow are named by their visible text.
-- Blocks that create API keys, webhook secrets, recovery codes, invite links and share links use the browser's cryptographic random source instead of `Math.random()`, which can be predicted.
-- `cyr-timeline`: the last event kept the minimum height and the bottom padding that separate it from the next one, leaving empty space under the timeline. The current event's halo was drawn outside the marker and got cut off inside containers that clip their content, such as an accordion; it is now drawn within the marker.
 - `cyr-checkbox`: after a click on an indeterminate checkbox, the native input's `checked` property could disagree with the drawn state and with `aria-checked`.
 
 ## [0.1.0] - 2026-12-09
@@ -78,7 +83,8 @@ First public version.
 - CLI (`init`, `add`, `list`) to copy components into a project.
 - MCP server and `llms.txt` with the documentation for AI assistants.
 
-[Unreleased]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Cyrvane/Cyrvane-ui/releases/tag/v0.1.0

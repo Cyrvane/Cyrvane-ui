@@ -508,7 +508,7 @@ const performance: readonly GuideSection[] = [
 const versioning: readonly GuideSection[] = [
   { id: 'scheme', blocks: [text('body'), list('major', 'minor', 'patch')] },
   { id: 'zero', blocks: [text('body'), note('pin')] },
-  { id: 'compatibility', blocks: [text('body'), table(['head.version', 'head.angular'], [['0.2.x', 'rows.v02'], ['0.1.x', 'rows.v01']])] },
+  { id: 'compatibility', blocks: [text('body'), table(['head.version', 'head.angular'], [['0.4.x', 'rows.v04'], ['0.3.x', 'rows.v03'], ['0.2.x', 'rows.v02'], ['0.1.x', 'rows.v01']])] },
   { id: 'update', blocks: [text('body'), code('bash', 'npm install @cyrvane/ui@latest'), text('cli'), note('diff')] },
 ];
 
@@ -519,6 +519,8 @@ const changelog: readonly GuideSection[] = [
     id: 'releases',
     blocks: [
       text('body'),
+      heading('v040.title', 'v0-4-0'),
+      list('v040.blocks', 'v040.components', 'v040.inputs', 'v040.changed', 'v040.fixed'),
       heading('v030.title', 'v0-3-0'),
       list('v030.blocks', 'v030.animate', 'v030.mcp'),
       heading('v020.title', 'v0-2-0'),
