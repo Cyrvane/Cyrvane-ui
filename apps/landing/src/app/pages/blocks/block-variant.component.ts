@@ -16,6 +16,8 @@ type Width = 'desktop' | 'tablet' | 'mobile';
 const WIDTHS: Readonly<Record<Width, string>> = { desktop: '100%', tablet: '768px', mobile: '375px' };
 /** Height of the frame until the block inside reports its own. */
 const INITIAL_HEIGHT = 640;
+/** Tallest each preview gets, like the screen of that device; a longer block scrolls inside the frame. */
+const MAX_HEIGHTS: Readonly<Record<Width, number>> = { desktop: 900, tablet: 1024, mobile: 812 };
 
 /**
  * One block on its page: its preview in an iframe at real size, the code of its files and the CLI
@@ -65,7 +67,7 @@ const INITIAL_HEIGHT = 640;
         [src]="frameUrl()"
         [title]="'blocks.ui.frame' | transloco: { name }"
         [style.width]="frameWidth()"
-        [style.height.px]="height()"
+        [style.height.px]="frameHeight()"
         (window:message)="onMessage($event)"
       ></iframe>
     </div>
@@ -286,6 +288,9 @@ export class BlockVariantComponent {
    */
   protected readonly frameUrl = computed(() => (this.browser ? this.sanitizer.bypassSecurityTrustResourceUrl(this.viewPath()) : null));
   protected readonly frameWidth = computed(() => WIDTHS[this.width()] ?? WIDTHS.desktop);
+  protected readonly frameHeight = computed(() =>
+    Math.min(this.height(), MAX_HEIGHTS[this.width()] ?? MAX_HEIGHTS.desktop),
+  );
   protected readonly command = computed(() => `npx @cyrvane/ui add ${this.slug()}`);
   protected readonly dependencies = computed(() =>
     this.entry().dependencies.map((name) => ({ name, documented: COMPONENT_SLUGS.includes(name) })),
