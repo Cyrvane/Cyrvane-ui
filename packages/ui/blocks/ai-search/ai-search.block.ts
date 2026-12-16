@@ -134,6 +134,21 @@ const ANSWERS: { match: RegExp; answer: Answer }[] = [
 const POPULAR = ['How do I give a customer a partial refund?', 'Can I change an invoice after sending it?', 'How do I create a refund with the API?', 'How do shipping rates work at checkout?'];
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Random characters from the browser's cryptographic source, for keys, codes and links that must not
+ * be guessed. Bytes that would favor some characters of the alphabet are skipped.
+ */
+function secureRandom(length: number, alphabet = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'): string {
+  const limit = 256 - (256 % alphabet.length);
+  let out = '';
+  while (out.length < length) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(length * 2))) {
+      if (byte < limit && out.length < length) out += alphabet[byte % alphabet.length];
+    }
+  }
+  return out;
+}
+
 
 /**
  * An answer engine for a help center: ask in plain words within a scope, see what it searched and read,
@@ -409,7 +424,7 @@ export class AiSearchBlock {
   }
 
   protected share(): void {
-    void navigator.clipboard?.writeText(`https://help.acme.example/ask/${Math.random().toString(36).slice(2, 10)}`);
+    void navigator.clipboard?.writeText(`https://help.acme.example/ask/${secureRandom(12)}`);
     this.toasts.show({ key: 'ai-search', title: 'Link copied', description: 'Anyone with it sees these questions and answers.', severity: 'success', life: 3000 });
   }
 

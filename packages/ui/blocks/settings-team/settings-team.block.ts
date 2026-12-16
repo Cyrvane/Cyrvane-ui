@@ -76,7 +76,22 @@ const initials = (name: string) =>
  * with a role, an invite link to copy, turn off or reset, joining by company email, the members with their
  * role changed in place (the owner keeps theirs and an admin cannot be left without), pending and expired
  * invitations to resend or revoke, and removal with confirmation.
+ *//**
+ * Random characters from the browser's cryptographic source, for keys, codes and links that must not
+ * be guessed. Bytes that would favor some characters of the alphabet are skipped.
  */
+function secureRandom(length: number, alphabet = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'): string {
+  const limit = 256 - (256 % alphabet.length);
+  let out = '';
+  while (out.length < length) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(length * 2))) {
+      if (byte < limit && out.length < length) out += alphabet[byte % alphabet.length];
+    }
+  }
+  return out;
+}
+
+
 @Component({
   selector: 'app-settings-team-block',
   imports: [
@@ -308,7 +323,7 @@ export class SettingsTeamBlock {
       message: 'The current link stops working. People who already joined stay.',
       acceptLabel: 'Reset link',
       rejectLabel: 'Cancel',
-      accept: () => this.token.set(Math.random().toString(36).slice(2, 10)),
+      accept: () => this.token.set(secureRandom(8)),
     });
   }
 

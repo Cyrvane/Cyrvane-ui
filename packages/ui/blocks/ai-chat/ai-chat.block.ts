@@ -226,6 +226,21 @@ function blockWords(block: Block): number {
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Random characters from the browser's cryptographic source, for keys, codes and links that must not
+ * be guessed. Bytes that would favor some characters of the alphabet are skipped.
+ */
+function secureRandom(length: number, alphabet = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'): string {
+  const limit = 256 - (256 % alphabet.length);
+  let out = '';
+  while (out.length < length) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(length * 2))) {
+      if (byte < limit && out.length < length) out += alphabet[byte % alphabet.length];
+    }
+  }
+  return out;
+}
+
 
 /**
  * A full assistant app for a team: conversations grouped by date with search, pins, rename, share and
@@ -755,7 +770,7 @@ export class AiChatBlock {
   }
 
   protected createLink(): void {
-    this.shareLink.set(`https://chat.acme.example/share/${Math.random().toString(36).slice(2, 10)}`);
+    this.shareLink.set(`https://chat.acme.example/share/${secureRandom(12)}`);
   }
 
   protected rate(pair: Pair, feedback: 'good' | 'bad'): void {
