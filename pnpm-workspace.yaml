@@ -16,3 +16,10 @@ minimumReleaseAgeExclude:
   - '@angular/cli@22.2.7'
   - '@angular/ssr@22.2.7'
   - '@schematics/angular@22.2.7'
+
+# Patched versions of dependencies of @angular/build 22.2.x, until Angular moves to 22.3:
+# vite before 8.3.7 lets a dev server exposed on the network run code (GHSA-p4f5-76q4-ffq7),
+# and semver before 7.8.6 has a ReDoS in range parsing (GHSA-rfgr-cjwv-66j6).
+overrides:
+  'vite@>=8.3.0 <8.3.7': 8.3.8
+  'semver@>=7.0.0 <7.8.6': ^7.8.6
