@@ -154,6 +154,16 @@ Add `components.<slug>` to both [`apps/landing/src/i18n/en.json`](../../apps/lan
 
 The catalog cards draw a small schematic per component. By default a slug gets the generic drawing. To give it its own, add an `@case ('<kind>')` SVG to [`component-thumb.component.ts`](../../apps/landing/src/app/shared/component-thumb/component-thumb.component.ts), add `<kind>` to `ThumbKind`, and map the slug in `BY_SLUG` in [`component-thumb.ts`](../../apps/landing/src/app/shared/component-thumb/component-thumb.ts) if the kind name differs from the slug.
 
+### 3.5 Preview pictures
+
+The cards of the component index and the docs menu show a picture of the first example, in light and dark mode. With the dev server running, once the examples are final:
+
+```bash
+pnpm --filter cyrvane-ui-landing components:previews <slug>
+```
+
+This writes `apps/landing/public/images/components/<slug>-light.jpg` and `-dark.jpg`; commit them with the component. The script opens the first control that opens something (a menu, a listbox) so overlays show in their picture. When that control is not the component itself, such as the view menu of the calendar, add the slug to `ACTIONS` in [`component-previews.mjs`](../../apps/landing/scripts/component-previews.mjs) with `'none'`. Open both pictures before committing. `pnpm test:e2e` fails while a component has no pictures. A dev server started before the pictures existed shows them only after a restart.
+
 ## 4. Generated docs for AI assistants
 
 ```bash
@@ -182,6 +192,7 @@ This regenerates `packages/ui/mcp/docs.json` (served by the MCP server) and `app
 - [ ] Demos, plus the `@case` in `component-demo.component.ts`
 - [ ] `components.<slug>` in `en.json` and `es.json`
 - [ ] Thumbnail (optional)
+- [ ] Preview pictures in light and dark mode, opened and checked
 - [ ] `pnpm --filter @cyrvane/ui docs:export`
 - [ ] `CHANGELOG.md` and the count in `README.md`
 - [ ] Keyboard, themes and AXE checks pass
