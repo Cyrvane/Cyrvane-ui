@@ -860,6 +860,88 @@
       "files": [
         "data-table-transactions.block.ts"
       ]
+    },
+    "dashboard-sales": {
+      "description": "Revenue, orders and conversion for a period, revenue by day and channel, and the best sellers.",
+      "group": "charts",
+      "category": "dashboard",
+      "page": "dashboard",
+      "variant": "sales",
+      "selector": "app-dashboard-sales-block",
+      "dependencies": [
+        "bar-chart",
+        "chart",
+        "line-chart",
+        "pie-chart",
+        "select-button",
+        "stat-card",
+        "table"
+      ],
+      "files": [
+        "dashboard-sales.block.ts"
+      ]
+    },
+    "dashboard-operations": {
+      "description": "Orders to ship, on-time rate, delivery times, returns by reason, deliveries by region and late orders.",
+      "group": "charts",
+      "category": "dashboard",
+      "page": "dashboard",
+      "variant": "operations",
+      "selector": "app-dashboard-operations-block",
+      "dependencies": [
+        "badge",
+        "bar-chart",
+        "chart",
+        "gauge-chart",
+        "heatmap-chart",
+        "line-chart",
+        "select",
+        "stat-card",
+        "table"
+      ],
+      "files": [
+        "dashboard-operations.block.ts"
+      ]
+    },
+    "dashboard-saas": {
+      "description": "Recurring revenue, active users and churn, retention by signup cohort and the signup funnel.",
+      "group": "charts",
+      "category": "dashboard",
+      "page": "dashboard",
+      "variant": "saas",
+      "selector": "app-dashboard-saas-block",
+      "dependencies": [
+        "bar-chart",
+        "chart",
+        "combo-chart",
+        "heatmap-chart",
+        "select-button",
+        "stat-card"
+      ],
+      "files": [
+        "dashboard-saas.block.ts"
+      ]
+    },
+    "dashboard-finance": {
+      "description": "Income and expenses, spending by category, cash balance and overdue invoices.",
+      "group": "charts",
+      "category": "dashboard",
+      "page": "dashboard",
+      "variant": "finance",
+      "selector": "app-dashboard-finance-block",
+      "dependencies": [
+        "badge",
+        "bar-chart",
+        "chart",
+        "line-chart",
+        "pie-chart",
+        "select",
+        "stat-card",
+        "table"
+      ],
+      "files": [
+        "dashboard-finance.block.ts"
+      ]
     }
   }
 }

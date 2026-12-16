@@ -26670,3 +26670,773 @@ export class DataTableTransactionsBlock {
   }
 }
 ```
+
+---
+
+# Sales Dashboard
+
+Revenue, orders and conversion for a period, revenue by day and channel, and the best sellers.
+
+Block of Charts / Dashboard. Selector: `<app-dashboard-sales-block>`. Page: /blocks/dashboard#sales.
+
+## Install
+
+```bash
+npx @cyrvane/ui add dashboard-sales
+```
+
+The CLI copies the block to src/app/blocks/dashboard-sales (or --blocks-path) and the components it uses to the components folder, imported as @ui: bar-chart, chart, line-chart, pie-chart, select-button, stat-card, table.
+
+## Code
+
+### dashboard-sales.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import {
+  CyrBarChartComponent,
+  CyrLineChartComponent,
+  CyrPieChartComponent,
+  CyrSelectButtonComponent,
+  CyrStatCardComponent,
+  CyrTableComponent,
+  type CyrChartSeries,
+  type CyrPieSlice,
+  type CyrTableColumn,
+} from '@ui';
+
+type Period = 7 | 30 | 90;
+
+interface TopProduct {
+  name: string;
+  units: number;
+  revenue: number;
+}
+
+const DAY = 86_400_000;
+const TODAY = Date.UTC(2026, 11, 15);
+
+/** Deterministic daily sales, with a weekly rhythm and a slow climb. */
+function dailySales(days: number, offset = 0): number[] {
+  return Array.from({ length: days }, (_, i) => {
+    const d = i + offset;
+    const weekly = [0.82, 0.9, 0.95, 1, 1.12, 1.35, 1.2][d % 7];
+    return Math.round((4200 + d * 18) * weekly + ((d * 37) % 11) * 60);
+  });
+}
+
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+
+@Component({
+  selector: 'app-dashboard-sales-block',
+  imports: [
+    CyrBarChartComponent,
+    CyrLineChartComponent,
+    CyrPieChartComponent,
+    CyrSelectButtonComponent,
+    CyrStatCardComponent,
+    CyrTableComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-semibold">Sales overview</h2>
+        <p class="text-sm text-muted-foreground">Store performance for the selected period.</p>
+      </div>
+      <cyr-select-button
+        ariaLabel="Period"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [options]="periods"
+        [(value)]="period"
+      />
+    </div>
+
+    <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <cyr-stat-card label="Revenue" changeLabel="vs previous period" [value]="fmt(kpis().revenue)" [change]="kpis().revenueChange" />
+      <cyr-stat-card label="Orders" changeLabel="vs previous period" [value]="kpis().orders" [change]="kpis().ordersChange" />
+      <cyr-stat-card label="Average order" changeLabel="vs previous period" [value]="fmt(kpis().average)" [change]="kpis().averageChange" />
+      <cyr-stat-card label="Conversion" changeLabel="vs previous period" [value]="kpis().conversion + '%'" [change]="-0.4" />
+    </div>
+
+    <div class="mt-4 grid gap-4 lg:grid-cols-3">
+      <section class="min-w-0 rounded-lg border border-border p-4 lg:col-span-2">
+        <cyr-line-chart
+          heading="Revenue by day"
+          height="18rem"
+          [description]="trendSummary()"
+          [labels]="days()"
+          [series]="trend()"
+          [yAxis]="{ format: compact }"
+        />
+      </section>
+      <section class="min-w-0 rounded-lg border border-border p-4">
+        <cyr-pie-chart
+          heading="Revenue by channel"
+          height="18rem"
+          [innerRadius]="0.6"
+          [centerLabel]="fmt(kpis().revenue)"
+          [valueFormat]="currency"
+          [description]="channelSummary()"
+          [data]="channels()"
+        />
+      </section>
+    </div>
+
+    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+      <section class="min-w-0 rounded-lg border border-border p-4">
+        <cyr-bar-chart
+          heading="Orders by weekday"
+          height="16rem"
+          legend="none"
+          [labels]="weekdays"
+          [series]="byWeekday()"
+        />
+      </section>
+      <section class="min-w-0 rounded-lg border border-border p-4">
+        <h3 class="mb-3 font-medium">Best sellers</h3>
+        <cyr-table caption="Best sellers" [columns]="productColumns" [rows]="products()" />
+      </section>
+    </div>
+  `,
+})
+export class DashboardSalesBlock {
+  protected readonly periods = [
+    { label: '7 days', value: 7 },
+    { label: '30 days', value: 30 },
+    { label: '90 days', value: 90 },
+  ];
+  protected readonly period = signal<Period>(30);
+  protected readonly weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  protected readonly compact: Intl.NumberFormatOptions = { style: 'currency', currency: 'USD', notation: 'compact' };
+  protected readonly currency: Intl.NumberFormatOptions = { style: 'currency', currency: 'USD', maximumFractionDigits: 0 };
+
+  private readonly current = computed(() => dailySales(this.period(), 90));
+  private readonly previous = computed(() => dailySales(this.period(), 90 - this.period()));
+
+  protected readonly days = computed(() =>
+    this.current().map((_, i) => new Date(TODAY - (this.period() - 1 - i) * DAY)),
+  );
+
+  protected readonly trend = computed<CyrChartSeries[]>(() => [
+    { name: 'This period', type: 'area', data: this.current() },
+    { name: 'Previous period', data: this.previous(), dash: 'dashed', color: 'var(--color-muted-foreground)' },
+  ]);
+
+  protected readonly kpis = computed(() => {
+    const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+    const revenue = sum(this.current());
+    const before = sum(this.previous());
+    const orders = Math.round(revenue / 68);
+    const ordersBefore = Math.round(before / 66);
+    const pct = (a: number, b: number) => Math.round(((a - b) / b) * 1000) / 10;
+    return {
+      revenue,
+      revenueChange: pct(revenue, before),
+      orders,
+      ordersChange: pct(orders, ordersBefore),
+      average: revenue / orders,
+      averageChange: pct(revenue / orders, before / ordersBefore),
+      conversion: 3.2,
+    };
+  });
+
+  protected readonly channels = computed<CyrPieSlice[]>(() => {
+    const total = this.kpis().revenue;
+    return [
+      { label: 'Online store', value: Math.round(total * 0.52) },
+      { label: 'Marketplace', value: Math.round(total * 0.23) },
+      { label: 'Retail', value: Math.round(total * 0.17) },
+      { label: 'Wholesale', value: Math.round(total * 0.08) },
+    ];
+  });
+
+  protected readonly byWeekday = computed<CyrChartSeries[]>(() => {
+    const totals = [0, 0, 0, 0, 0, 0, 0];
+    this.current().forEach((value, i) => {
+      const day = (this.days()[i].getUTCDay() + 6) % 7;
+      totals[day] += Math.round(value / 68);
+    });
+    return [{ name: 'Orders', type: 'bar', data: totals }];
+  });
+
+  protected readonly productColumns: CyrTableColumn<TopProduct>[] = [
+    { key: 'name', header: 'Product' },
+    { key: 'units', header: 'Units', align: 'right' },
+    { key: 'revenue', header: 'Revenue', align: 'right', value: (row) => money.format(row.revenue) },
+  ];
+
+  protected readonly products = computed<TopProduct[]>(() => {
+    const scale = this.period() / 30;
+    return [
+      ['Linen shirt', 412, 49],
+      ['Canvas sneakers', 318, 79],
+      ['Wool beanie', 290, 25],
+      ['Leather tote', 144, 129],
+      ['Denim jacket', 121, 98],
+    ].map(([name, units, price]) => ({
+      name: name as string,
+      units: Math.round((units as number) * scale),
+      revenue: Math.round((units as number) * scale) * (price as number),
+    }));
+  });
+
+  protected readonly trendSummary = computed(
+    () =>
+      `Revenue for the last ${this.period()} days totals ${this.fmt(this.kpis().revenue)}, ${this.kpis().revenueChange}% against the previous period. Saturdays sell the most.`,
+  );
+
+  protected readonly channelSummary = computed(() =>
+    this.channels()
+      .map((slice) => `${slice.label} ${this.fmt(slice.value)}`)
+      .join(', '),
+  );
+
+  protected fmt(value: number): string {
+    return money.format(value);
+  }
+}
+```
+
+---
+
+# Operations Dashboard
+
+Orders to ship, on-time rate, delivery times, returns by reason, deliveries by region and late orders.
+
+Block of Charts / Dashboard. Selector: `<app-dashboard-operations-block>`. Page: /blocks/dashboard#operations.
+
+## Install
+
+```bash
+npx @cyrvane/ui add dashboard-operations
+```
+
+The CLI copies the block to src/app/blocks/dashboard-operations (or --blocks-path) and the components it uses to the components folder, imported as @ui: badge, bar-chart, chart, gauge-chart, heatmap-chart, line-chart, select, stat-card, table.
+
+## Code
+
+### dashboard-operations.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import {
+  CyrBadgeComponent,
+  CyrBarChartComponent,
+  CyrGaugeChartComponent,
+  CyrHeatmapChartComponent,
+  CyrLineChartComponent,
+  CyrSelectComponent,
+  CyrStatCardComponent,
+  CyrTableCellDirective,
+  CyrTableComponent,
+  type CyrChartSeries,
+  type CyrGaugeThreshold,
+  type CyrTableColumn,
+} from '@ui';
+
+interface LateOrder {
+  id: string;
+  customer: string;
+  carrier: string;
+  promised: string;
+  daysLate: number;
+}
+
+const WAREHOUSES = ['All warehouses', 'North hub', 'South hub', 'Coastal'];
+
+@Component({
+  selector: 'app-dashboard-operations-block',
+  imports: [
+    CyrBadgeComponent,
+    CyrBarChartComponent,
+    CyrGaugeChartComponent,
+    CyrHeatmapChartComponent,
+    CyrLineChartComponent,
+    CyrSelectComponent,
+    CyrStatCardComponent,
+    CyrTableCellDirective,
+    CyrTableComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-semibold">Fulfillment</h2>
+        <p class="text-sm text-muted-foreground">Orders, shipping and returns over the last 14 days.</p>
+      </div>
+      <cyr-select class="w-full sm:w-52" label="Warehouse" [options]="warehouses" [(value)]="warehouse" />
+    </div>
+
+    <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <cyr-stat-card label="Orders to ship" [value]="scaled(184)" [change]="6.1" changeLabel="vs last week" [positiveIsGood]="false" />
+      <cyr-stat-card label="Late orders" [value]="lateOrders().length" [change]="-12.5" changeLabel="vs last week" [positiveIsGood]="false" />
+      <cyr-stat-card label="Pick and pack" value="3.4 h" [change]="-8" changeLabel="median time" [positiveIsGood]="false" />
+      <cyr-stat-card label="Return rate" value="4.8%" [change]="0.6" changeLabel="vs last week" [positiveIsGood]="false" />
+    </div>
+
+    <div class="mt-4 grid gap-4 lg:grid-cols-3">
+      <section class="min-w-0 rounded-lg border border-border p-4">
+        <cyr-gauge-chart
+          heading="Shipped on time"
+          height="14rem"
+          [value]="onTime()"
+          [thresholds]="onTimeZones"
+          [valueFormat]="percent"
+          [description]="'On-time rate is ' + onTime() + '%. The target is 95%.'"
+        />
+      </section>
+      <section class="min-w-0 rounded-lg border border-border p-4 lg:col-span-2">
+        <cyr-line-chart
+          heading="Hours from order to delivery"
+          height="14rem"
+          description="Preparation stays near 3 hours; carrier time rose on days 9 and 10 after a storm."
+          [labels]="days"
+          [series]="leadTime()"
+          [annotations]="[{ type: 'line', value: 48, label: 'Promise 48 h', dash: 'dashed' }]"
+        />
+      </section>
+    </div>
+
+    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+      <section class="min-w-0 rounded-lg border border-border p-4">
+        <cyr-bar-chart
+          heading="Returns by reason"
+          height="16rem"
+          legend="none"
+          description="Wrong size leads returns, followed by damaged items."
+          [labels]="reasons"
+          [series]="returns()"
+        />
+      </section>
+      <section class="min-w-0 rounded-lg border border-border p-4">
+        <cyr-heatmap-chart
+          heading="Deliveries by region and weekday"
+          height="16rem"
+          description="Central and North receive most deliveries, with a peak on Tuesdays."
+          [xLabels]="weekdays"
+          [yLabels]="regions"
+          [data]="deliveries()"
+        />
+      </section>
+    </div>
+
+    <section class="mt-4 min-w-0 rounded-lg border border-border p-4">
+      <h3 class="mb-3 font-medium">Late orders</h3>
+      <cyr-table #late caption="Late orders" minWidth="36rem" [columns]="lateColumns" [rows]="lateOrders()">
+        <ng-template cyrTableCell="daysLate" [cyrTableCellOf]="late" let-row>
+          <cyr-badge
+            [severity]="row.daysLate > 2 ? 'danger' : 'warn'"
+            [value]="row.daysLate + (row.daysLate === 1 ? ' day' : ' days')"
+          />
+        </ng-template>
+      </cyr-table>
+    </section>
+  `,
+})
+export class DashboardOperationsBlock {
+  protected readonly warehouses = WAREHOUSES;
+  protected readonly warehouse = signal(WAREHOUSES[0]);
+  protected readonly days = Array.from({ length: 14 }, (_, i) => `Dec ${i + 2}`);
+  protected readonly weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  protected readonly regions = ['North', 'Central', 'South', 'West'];
+  protected readonly reasons = ['Wrong size', 'Damaged', 'Not as described', 'Late', 'Changed mind'];
+  protected readonly percent = (value: number) => `${value}%`;
+  protected readonly onTimeZones: CyrGaugeThreshold[] = [
+    { to: 85, color: 'var(--color-destructive)', label: 'Below target' },
+    { to: 95, color: 'oklch(0.75 0.15 75)', label: 'Near target' },
+    { to: 100, color: 'oklch(0.65 0.15 150)', label: 'On target' },
+  ];
+
+  /** Share of the total volume for the selected warehouse. */
+  private readonly share = computed(() => [1, 0.45, 0.35, 0.2][WAREHOUSES.indexOf(this.warehouse())]);
+
+  protected readonly onTime = computed(() => [92, 95, 89, 93][WAREHOUSES.indexOf(this.warehouse())]);
+
+  protected readonly leadTime = computed<CyrChartSeries[]>(() => {
+    const prep = this.days.map((_, i) => 3 + ((i * 7) % 5) / 4);
+    const carrier = this.days.map((_, i) => (i === 8 || i === 9 ? 52 : 30 + ((i * 5) % 7)));
+    return [
+      { name: 'Preparation', type: 'area', stack: 'time', data: prep },
+      { name: 'Carrier', type: 'area', stack: 'time', data: carrier },
+    ];
+  });
+
+  protected readonly returns = computed<CyrChartSeries[]>(() => [
+    { name: 'Returns', type: 'bar', data: [48, 31, 22, 14, 11].map((v) => Math.round(v * this.share())) },
+  ]);
+
+  protected readonly deliveries = computed(() =>
+    this.regions.map((_, r) =>
+      this.weekdays.map((_, d) => Math.round(([60, 95, 40, 30][r] + (d === 1 ? 25 : 0) - d * 3) * this.share())),
+    ),
+  );
+
+  protected readonly lateColumns: CyrTableColumn<LateOrder>[] = [
+    { key: 'id', header: 'Order' },
+    { key: 'customer', header: 'Customer' },
+    { key: 'carrier', header: 'Carrier' },
+    { key: 'promised', header: 'Promised' },
+    { key: 'daysLate', header: 'Delay', align: 'right' },
+  ];
+
+  private readonly allLate: LateOrder[] = [
+    { id: '#10482', customer: 'Ana Ortiz', carrier: 'Express', promised: 'Dec 11', daysLate: 4 },
+    { id: '#10497', customer: 'Jonas Berg', carrier: 'Ground', promised: 'Dec 12', daysLate: 3 },
+    { id: '#10503', customer: 'Mei Tanaka', carrier: 'Ground', promised: 'Dec 13', daysLate: 2 },
+    { id: '#10511', customer: 'Priya Shah', carrier: 'Express', promised: 'Dec 14', daysLate: 1 },
+    { id: '#10520', customer: 'Marco Rossi', carrier: 'Freight', promised: 'Dec 14', daysLate: 1 },
+  ];
+
+  protected readonly lateOrders = computed(() => this.allLate.slice(0, Math.max(2, Math.round(5 * this.share()))));
+
+  protected scaled(value: number): number {
+    return Math.round(value * this.share());
+  }
+}
+```
+
+---
+
+# SaaS Dashboard
+
+Recurring revenue, active users and churn, retention by signup cohort and the signup funnel.
+
+Block of Charts / Dashboard. Selector: `<app-dashboard-saas-block>`. Page: /blocks/dashboard#saas.
+
+## Install
+
+```bash
+npx @cyrvane/ui add dashboard-saas
+```
+
+The CLI copies the block to src/app/blocks/dashboard-saas (or --blocks-path) and the components it uses to the components folder, imported as @ui: bar-chart, chart, combo-chart, heatmap-chart, select-button, stat-card.
+
+## Code
+
+### dashboard-saas.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import {
+  CyrBarChartComponent,
+  CyrComboChartComponent,
+  CyrHeatmapChartComponent,
+  CyrSelectButtonComponent,
+  CyrStatCardComponent,
+  type CyrChartSeries,
+  type CyrHeatmapRange,
+} from '@ui';
+
+type Plan = 'all' | 'team' | 'business';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+@Component({
+  selector: 'app-dashboard-saas-block',
+  imports: [CyrBarChartComponent, CyrComboChartComponent, CyrHeatmapChartComponent, CyrSelectButtonComponent, CyrStatCardComponent],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-semibold">Subscriptions</h2>
+        <p class="text-sm text-muted-foreground">Growth, revenue and retention in 2026.</p>
+      </div>
+      <cyr-select-button
+        ariaLabel="Plan"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [options]="plans"
+        [(value)]="plan"
+      />
+    </div>
+
+    <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <cyr-stat-card label="Monthly recurring revenue" changeLabel="vs November" [value]="fmt(mrr().at(-1)!)" [change]="4.2" />
+      <cyr-stat-card label="Active users" changeLabel="vs November" [value]="scaled(18420).toLocaleString('en-US')" [change]="6.8" />
+      <cyr-stat-card label="Churn" changeLabel="vs November" value="2.1%" [change]="-0.3" [positiveIsGood]="false" />
+      <cyr-stat-card label="Trial to paid" changeLabel="vs November" value="18.6%" [change]="1.4" />
+    </div>
+
+    <section class="mt-4 min-w-0 rounded-lg border border-border p-4">
+      <cyr-combo-chart
+        heading="Recurring revenue and customers"
+        height="18rem"
+        [description]="'Recurring revenue grew every month and reached ' + fmt(mrr().at(-1)!) + ' in December.'"
+        [labels]="months"
+        [series]="growth()"
+        [yAxis]="{ format: compact }"
+      />
+    </section>
+
+    <div class="mt-4 grid gap-4 lg:grid-cols-5">
+      <section class="min-w-0 rounded-lg border border-border p-4 lg:col-span-3">
+        <cyr-heatmap-chart
+          heading="Retention by signup month"
+          height="18rem"
+          values="always"
+          description="Each row is a signup cohort; cells show the share still active after each month. About 70% stay after three months."
+          [xLabels]="cohortMonths"
+          [yLabels]="cohorts"
+          [data]="retention()"
+          [ranges]="retentionRanges"
+          [valueFormat]="percent"
+        />
+      </section>
+      <section class="min-w-0 rounded-lg border border-border p-4 lg:col-span-2">
+        <cyr-bar-chart
+          heading="Signup funnel"
+          height="18rem"
+          legend="none"
+          description="Of 10,000 visitors, 2,400 started a trial and 450 became paying customers."
+          [labels]="steps"
+          [series]="funnel()"
+        />
+      </section>
+    </div>
+  `,
+})
+export class DashboardSaasBlock {
+  protected readonly plans = [
+    { label: 'All plans', value: 'all' },
+    { label: 'Team', value: 'team' },
+    { label: 'Business', value: 'business' },
+  ];
+  protected readonly plan = signal<Plan>('all');
+  protected readonly months = MONTHS;
+  protected readonly cohorts = MONTHS.slice(6).map((m) => `${m} 2026`);
+  protected readonly cohortMonths = ['Month 1', 'Month 2', 'Month 3', 'Month 4', 'Month 5', 'Month 6'];
+  protected readonly steps = ['Visited', 'Signed up', 'Trial', 'Activated', 'Paid'];
+  protected readonly compact: Intl.NumberFormatOptions = { notation: 'compact' };
+  protected readonly percent = (value: number) => `${value}%`;
+  protected readonly retentionRanges: CyrHeatmapRange[] = [
+    { to: 60, color: 'oklch(0.85 0.06 250)', label: 'Below 60%' },
+    { to: 75, color: 'oklch(0.7 0.12 250)', label: '60 to 75%' },
+    { to: 100, color: 'oklch(0.52 0.16 250)', label: 'Above 75%' },
+  ];
+
+  private readonly share = computed(() => ({ all: 1, team: 0.62, business: 0.38 })[this.plan()]);
+
+  protected readonly mrr = computed(() => MONTHS.map((_, i) => Math.round((84_000 + i * 5_200 + i * i * 180) * this.share())));
+
+  protected readonly growth = computed<CyrChartSeries[]>(() => [
+    { name: 'Recurring revenue', type: 'bar', data: this.mrr() },
+    { name: 'Customers', type: 'line', axis: 'right', data: this.mrr().map((v) => Math.round(v / 59)) },
+  ]);
+
+  protected readonly retention = computed(() =>
+    this.cohorts.map((_, c) =>
+      this.cohortMonths.map((_, m) => (m < this.cohorts.length - c ? Math.round(100 - m * 9 - c * 1.5 + (this.plan() === 'business' ? 6 : 0)) : null)),
+    ),
+  );
+
+  protected readonly funnel = computed<CyrChartSeries[]>(() => [
+    { name: 'People', type: 'bar', data: [10_000, 4_100, 2_400, 1_150, 450].map((v) => Math.round(v * this.share())) },
+  ]);
+
+  protected scaled(value: number): number {
+    return Math.round(value * this.share());
+  }
+
+  protected fmt(value: number): string {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
+  }
+}
+```
+
+---
+
+# Finance Dashboard
+
+Income and expenses, spending by category, cash balance and overdue invoices.
+
+Block of Charts / Dashboard. Selector: `<app-dashboard-finance-block>`. Page: /blocks/dashboard#finance.
+
+## Install
+
+```bash
+npx @cyrvane/ui add dashboard-finance
+```
+
+The CLI copies the block to src/app/blocks/dashboard-finance (or --blocks-path) and the components it uses to the components folder, imported as @ui: badge, bar-chart, chart, line-chart, pie-chart, select, stat-card, table.
+
+## Code
+
+### dashboard-finance.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import {
+  CyrBadgeComponent,
+  CyrBarChartComponent,
+  CyrLineChartComponent,
+  CyrPieChartComponent,
+  CyrSelectComponent,
+  CyrStatCardComponent,
+  CyrTableCellDirective,
+  CyrTableComponent,
+  type CyrChartSeries,
+  type CyrPieSlice,
+  type CyrTableColumn,
+} from '@ui';
+
+interface Receivable {
+  invoice: string;
+  client: string;
+  due: string;
+  daysOverdue: number;
+  amount: number;
+}
+
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const QUARTERS = ['Q1 2026', 'Q2 2026', 'Q3 2026', 'Q4 2026'];
+
+@Component({
+  selector: 'app-dashboard-finance-block',
+  imports: [
+    CyrBadgeComponent,
+    CyrBarChartComponent,
+    CyrLineChartComponent,
+    CyrPieChartComponent,
+    CyrSelectComponent,
+    CyrStatCardComponent,
+    CyrTableCellDirective,
+    CyrTableComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-semibold">Finance</h2>
+        <p class="text-sm text-muted-foreground">Income, spending and cash for the quarter.</p>
+      </div>
+      <cyr-select class="w-full sm:w-44" label="Quarter" [options]="quarters" [(value)]="quarter" />
+    </div>
+
+    <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <cyr-stat-card label="Income" changeLabel="vs last quarter" [value]="fmt(totals().income)" [change]="5.4" />
+      <cyr-stat-card label="Expenses" changeLabel="vs last quarter" [value]="fmt(totals().expenses)" [change]="2.1" [positiveIsGood]="false" />
+      <cyr-stat-card label="Net profit" changeLabel="vs last quarter" [value]="fmt(totals().income - totals().expenses)" [change]="11.3" />
+      <cyr-stat-card label="Overdue" [value]="fmt(overdueTotal())" [change]="-9.8" changeLabel="vs last quarter" [positiveIsGood]="false" />
+    </div>
+
+    <div class="mt-4 grid gap-4 lg:grid-cols-3">
+      <section class="min-w-0 rounded-lg border border-border p-4 lg:col-span-2">
+        <cyr-bar-chart
+          heading="Income and expenses"
+          height="18rem"
+          [description]="'Income was higher than expenses in every month, ' + fmt(totals().income) + ' against ' + fmt(totals().expenses) + '.'"
+          [labels]="months()"
+          [series]="flows()"
+          [yAxis]="{ format: compact }"
+        />
+      </section>
+      <section class="min-w-0 rounded-lg border border-border p-4">
+        <cyr-pie-chart
+          heading="Spending by category"
+          height="18rem"
+          [innerRadius]="0.6"
+          [valueFormat]="currency"
+          [centerLabel]="fmt(totals().expenses)"
+          [description]="categorySummary()"
+          [data]="categories()"
+        />
+      </section>
+    </div>
+
+    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+      <section class="min-w-0 rounded-lg border border-border p-4">
+        <cyr-line-chart
+          heading="Cash balance"
+          height="16rem"
+          legend="none"
+          [description]="'Cash ends the quarter at ' + fmt(cash().at(-1)!) + ', above the reserve of $120K.'"
+          [labels]="weeks"
+          [series]="[{ name: 'Cash', type: 'area', data: cash() }]"
+          [yAxis]="{ format: compact }"
+          [annotations]="[{ type: 'line', value: 120000, label: 'Reserve', dash: 'dashed' }]"
+        />
+      </section>
+      <section class="min-w-0 rounded-lg border border-border p-4">
+        <h3 class="mb-3 font-medium">Overdue invoices</h3>
+        <cyr-table #invoices caption="Overdue invoices" minWidth="30rem" [columns]="columns" [rows]="overdue">
+          <ng-template cyrTableCell="daysOverdue" [cyrTableCellOf]="invoices" let-row>
+            <cyr-badge [severity]="row.daysOverdue > 60 ? 'danger' : row.daysOverdue > 30 ? 'warn' : 'secondary'" [value]="row.daysOverdue + ' days'" />
+          </ng-template>
+        </cyr-table>
+      </section>
+    </div>
+  `,
+})
+export class DashboardFinanceBlock {
+  protected readonly quarters = QUARTERS;
+  protected readonly quarter = signal(QUARTERS[3]);
+  protected readonly weeks = Array.from({ length: 13 }, (_, i) => `W${i + 1}`);
+  protected readonly compact: Intl.NumberFormatOptions = { style: 'currency', currency: 'USD', notation: 'compact' };
+  protected readonly currency: Intl.NumberFormatOptions = { style: 'currency', currency: 'USD', maximumFractionDigits: 0 };
+
+  private readonly index = computed(() => QUARTERS.indexOf(this.quarter()));
+
+  protected readonly months = computed(
+    () => [['Jan', 'Feb', 'Mar'], ['Apr', 'May', 'Jun'], ['Jul', 'Aug', 'Sep'], ['Oct', 'Nov', 'Dec']][this.index()],
+  );
+
+  private readonly income = computed(() => [0, 1, 2].map((m) => 210_000 + this.index() * 14_000 + m * 6_500));
+  private readonly expenses = computed(() => [0, 1, 2].map((m) => 162_000 + this.index() * 6_000 + ((m * 7) % 3) * 4_000));
+
+  protected readonly flows = computed<CyrChartSeries[]>(() => [
+    { name: 'Income', type: 'bar', data: this.income() },
+    { name: 'Expenses', type: 'bar', data: this.expenses() },
+  ]);
+
+  protected readonly totals = computed(() => ({
+    income: this.income().reduce((a, b) => a + b, 0),
+    expenses: this.expenses().reduce((a, b) => a + b, 0),
+  }));
+
+  protected readonly categories = computed<CyrPieSlice[]>(() => {
+    const total = this.totals().expenses;
+    return [
+      ['Payroll', 0.54],
+      ['Software', 0.12],
+      ['Marketing', 0.14],
+      ['Rent', 0.11],
+      ['Other', 0.09],
+    ].map(([label, part]) => ({ label: label as string, value: Math.round(total * (part as number)) }));
+  });
+
+  protected readonly cash = computed(() =>
+    this.weeks.map((_, w) => 140_000 + this.index() * 9_000 + w * 2_600 - (w % 4 === 3 ? 21_000 : 0)),
+  );
+
+  protected readonly columns: CyrTableColumn<Receivable>[] = [
+    { key: 'invoice', header: 'Invoice' },
+    { key: 'client', header: 'Client' },
+    { key: 'due', header: 'Due' },
+    { key: 'daysOverdue', header: 'Overdue' },
+    { key: 'amount', header: 'Amount', align: 'right', value: (row) => money.format(row.amount) },
+  ];
+
+  protected readonly overdue: Receivable[] = [
+    { invoice: 'INV-2291', client: 'Northwind Studio', due: 'Sep 30', daysOverdue: 76, amount: 18_400 },
+    { invoice: 'INV-2340', client: 'Bluepeak Labs', due: 'Oct 28', daysOverdue: 48, amount: 9_250 },
+    { invoice: 'INV-2377', client: 'Harbor & Co', due: 'Nov 14', daysOverdue: 31, amount: 6_900 },
+    { invoice: 'INV-2402', client: 'Lumen Health', due: 'Nov 29', daysOverdue: 16, amount: 4_120 },
+  ];
+
+  protected readonly overdueTotal = computed(() => this.overdue.reduce((sum, row) => sum + row.amount, 0));
+
+  protected readonly categorySummary = computed(() =>
+    this.categories()
+      .map((slice) => `${slice.label} ${this.fmt(slice.value)}`)
+      .join(', '),
+  );
+
+  protected fmt(value: number): string {
+    return money.format(value);
+  }
+}
+```

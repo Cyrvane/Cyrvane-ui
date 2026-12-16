@@ -65,6 +65,17 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
         ]
       }
     ]
+  },
+  {
+    "id": "charts",
+    "categories": [
+      {
+        "id": "dashboard",
+        "blocks": [
+          "dashboard"
+        ]
+      }
+    ]
   }
 ];
 
@@ -93,6 +104,7 @@ export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
   'kanban': {"slug":"kanban","variants":[{"id":"tasks","block":"kanban-tasks"},{"id":"workflow","block":"kanban-workflow"},{"id":"sales","block":"kanban-sales"},{"id":"support","block":"kanban-support"},{"id":"recruiting","block":"kanban-recruiting"}]},
   'rich-text-editor': {"slug":"rich-text-editor","variants":[{"id":"document","block":"rich-text-document"},{"id":"wiki","block":"rich-text-wiki"},{"id":"contract","block":"rich-text-contract"},{"id":"comments","block":"rich-text-comments"},{"id":"assistant","block":"rich-text-assistant"}]},
   'data-table': {"slug":"data-table","variants":[{"id":"orders","block":"data-table-orders"},{"id":"inventory","block":"data-table-inventory"},{"id":"users","block":"data-table-users"},{"id":"transactions","block":"data-table-transactions"}]},
+  'dashboard': {"slug":"dashboard","variants":[{"id":"sales","block":"dashboard-sales"},{"id":"operations","block":"dashboard-operations"},{"id":"saas","block":"dashboard-saas"},{"id":"finance","block":"dashboard-finance"}]},
 };
 
 export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
@@ -136,6 +148,10 @@ export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
   'data-table-inventory': {"slug":"data-table-inventory","page":"data-table","variant":"inventory","group":"data-grid","category":"data-table","selector":"app-data-table-inventory-block","dependencies":["badge","button","dialog","input-number","input-text","message","select","select-button","stat-card","table","textarea","toast","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["data-table-inventory.block.ts"]},
   'data-table-users': {"slug":"data-table-users","page":"data-table","variant":"users","group":"data-grid","category":"data-table","selector":"app-data-table-users-block","dependencies":["avatar","badge","button","confirm-dialog","dialog","input-tags","input-text","menu","progress-bar","select","select-button","table","textarea","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["data-table-users.block.ts"]},
   'data-table-transactions': {"slug":"data-table-transactions","page":"data-table","variant":"transactions","group":"data-grid","category":"data-table","selector":"app-data-table-transactions-block","dependencies":["badge","button","datepicker","dialog","input-number","input-text","multi-select","select","select-button","stat-card","table","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["data-table-transactions.block.ts"]},
+  'dashboard-sales': {"slug":"dashboard-sales","page":"dashboard","variant":"sales","group":"charts","category":"dashboard","selector":"app-dashboard-sales-block","dependencies":["bar-chart","chart","line-chart","pie-chart","select-button","stat-card","table"],"packages":[],"files":["dashboard-sales.block.ts"]},
+  'dashboard-operations': {"slug":"dashboard-operations","page":"dashboard","variant":"operations","group":"charts","category":"dashboard","selector":"app-dashboard-operations-block","dependencies":["badge","bar-chart","chart","gauge-chart","heatmap-chart","line-chart","select","stat-card","table"],"packages":[],"files":["dashboard-operations.block.ts"]},
+  'dashboard-saas': {"slug":"dashboard-saas","page":"dashboard","variant":"saas","group":"charts","category":"dashboard","selector":"app-dashboard-saas-block","dependencies":["bar-chart","chart","combo-chart","heatmap-chart","select-button","stat-card"],"packages":[],"files":["dashboard-saas.block.ts"]},
+  'dashboard-finance': {"slug":"dashboard-finance","page":"dashboard","variant":"finance","group":"charts","category":"dashboard","selector":"app-dashboard-finance-block","dependencies":["badge","bar-chart","chart","line-chart","pie-chart","select","stat-card","table"],"packages":[],"files":["dashboard-finance.block.ts"]},
 };
 
 /** The component of each block, in a chunk of its own. */
@@ -180,6 +196,10 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
   'data-table-inventory': () => import('@cyrvane/blocks/data-table-inventory/data-table-inventory.block').then((m) => m.DataTableInventoryBlock),
   'data-table-users': () => import('@cyrvane/blocks/data-table-users/data-table-users.block').then((m) => m.DataTableUsersBlock),
   'data-table-transactions': () => import('@cyrvane/blocks/data-table-transactions/data-table-transactions.block').then((m) => m.DataTableTransactionsBlock),
+  'dashboard-sales': () => import('@cyrvane/blocks/dashboard-sales/dashboard-sales.block').then((m) => m.DashboardSalesBlock),
+  'dashboard-operations': () => import('@cyrvane/blocks/dashboard-operations/dashboard-operations.block').then((m) => m.DashboardOperationsBlock),
+  'dashboard-saas': () => import('@cyrvane/blocks/dashboard-saas/dashboard-saas.block').then((m) => m.DashboardSaasBlock),
+  'dashboard-finance': () => import('@cyrvane/blocks/dashboard-finance/dashboard-finance.block').then((m) => m.DashboardFinanceBlock),
 };
 
 /** The text of the files of each block, loaded when its code is shown. */
@@ -224,4 +244,8 @@ export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
   'data-table-inventory': () => import('./sources/data-table-inventory').then((m) => m.SOURCES),
   'data-table-users': () => import('./sources/data-table-users').then((m) => m.SOURCES),
   'data-table-transactions': () => import('./sources/data-table-transactions').then((m) => m.SOURCES),
+  'dashboard-sales': () => import('./sources/dashboard-sales').then((m) => m.SOURCES),
+  'dashboard-operations': () => import('./sources/dashboard-operations').then((m) => m.SOURCES),
+  'dashboard-saas': () => import('./sources/dashboard-saas').then((m) => m.SOURCES),
+  'dashboard-finance': () => import('./sources/dashboard-finance').then((m) => m.SOURCES),
 };

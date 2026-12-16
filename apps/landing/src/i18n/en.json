@@ -9986,6 +9986,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "dashboard": {
+        "name": "Dashboard",
+        "description": "Dashboards built on the chart components: indicators, trends and breakdowns, with sample data."
+      },
       "data-table": {
         "name": "Data Table",
         "description": "Tables of a back office built on the Table component: search, filters, bulk actions and details, with sample data."
@@ -10012,6 +10016,10 @@
       }
     },
     "pages": {
+      "dashboard": {
+        "name": "Dashboard",
+        "description": "Dashboard shows the key figures of a business. Choose the sales of a store, the fulfillment of orders, the growth of a subscription product, or the finances of a company."
+      },
       "data-table": {
         "name": "Data Table",
         "description": "Data Table lists the records of a back office. Choose the orders of a store, an inventory with editable stock, the users of an account, or the payments and refunds of a business."
@@ -10034,6 +10042,26 @@
       }
     },
     "items": {
+      "dashboard-sales": {
+        "name": "Sales Dashboard",
+        "description": "Revenue, orders and conversion for a period, revenue by day and channel, and the best sellers.",
+        "variant": "Sales"
+      },
+      "dashboard-operations": {
+        "name": "Operations Dashboard",
+        "description": "Orders to ship, on-time rate, delivery times, returns by reason, deliveries by region and late orders.",
+        "variant": "Operations"
+      },
+      "dashboard-saas": {
+        "name": "SaaS Dashboard",
+        "description": "Recurring revenue, active users and churn, retention by signup cohort and the signup funnel.",
+        "variant": "SaaS"
+      },
+      "dashboard-finance": {
+        "name": "Finance Dashboard",
+        "description": "Income and expenses, spending by category, cash balance and overdue invoices.",
+        "variant": "Finance"
+      },
       "data-table-orders": {
         "name": "Orders Table",
         "description": "The orders of a store with a state filter, channels and a date range, hidden columns, bulk shipping and cancelling, and the details of each order in a drawer.",

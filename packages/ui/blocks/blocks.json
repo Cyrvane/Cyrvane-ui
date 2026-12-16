@@ -35,7 +35,15 @@
         }
       ]
     },
-    { "id": "charts", "categories": [] },
+    {
+      "id": "charts",
+      "categories": [
+        {
+          "id": "dashboard",
+          "blocks": [{ "page": "dashboard", "variants": [{ "id": "sales", "block": "dashboard-sales" }, { "id": "operations", "block": "dashboard-operations" }, { "id": "saas", "block": "dashboard-saas" }, { "id": "finance", "block": "dashboard-finance" }] }]
+        }
+      ]
+    },
     { "id": "ai", "categories": [] },
     { "id": "solutions", "categories": [] },
     { "id": "ecommerce", "categories": [] },

@@ -9986,6 +9986,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "dashboard": {
+        "name": "Panel",
+        "description": "Paneles construidos con los componentes de gráficos: indicadores, tendencias y desgloses, con datos de ejemplo."
+      },
       "data-table": {
         "name": "Tabla de datos",
         "description": "Tablas de un panel de administración construidas sobre el componente Table: búsqueda, filtros, acciones masivas y detalle, con datos de ejemplo."
@@ -10012,6 +10016,10 @@
       }
     },
     "pages": {
+      "dashboard": {
+        "name": "Panel",
+        "description": "Panel muestra las cifras clave de un negocio. Elija las ventas de una tienda, la preparación de pedidos, el crecimiento de un producto por suscripción o las finanzas de una empresa."
+      },
       "data-table": {
         "name": "Tabla de datos",
         "description": "La Tabla de datos lista los registros de un panel de administración. Elija los pedidos de una tienda, un inventario con stock editable, los usuarios de una cuenta, o los pagos y reembolsos de un negocio."
@@ -10034,6 +10042,26 @@
       }
     },
     "items": {
+      "dashboard-sales": {
+        "name": "Panel de ventas",
+        "description": "Ingresos, pedidos y conversión de un período, ingresos por día y por canal, y los productos más vendidos.",
+        "variant": "Ventas"
+      },
+      "dashboard-operations": {
+        "name": "Panel de operaciones",
+        "description": "Pedidos por enviar, entregas a tiempo, tiempos de entrega, devoluciones por motivo, entregas por región y pedidos atrasados.",
+        "variant": "Operaciones"
+      },
+      "dashboard-saas": {
+        "name": "Panel SaaS",
+        "description": "Ingreso recurrente, usuarios activos y bajas, retención por cohorte de alta y el embudo de registro.",
+        "variant": "SaaS"
+      },
+      "dashboard-finance": {
+        "name": "Panel de finanzas",
+        "description": "Ingresos y gastos, gasto por categoría, saldo de caja y facturas vencidas.",
+        "variant": "Finanzas"
+      },
       "data-table-orders": {
         "name": "Tabla de pedidos",
         "description": "Los pedidos de una tienda con filtro por estado, canales y rango de fechas, columnas ocultables, envío y cancelación masivos, y el detalle de cada pedido en un panel lateral.",

@@ -262,6 +262,10 @@ Screens built with the components, copied into a project with `npx @cyrvane/ui a
 - [Inventory Table](/blocks/data-table#inventory): Products with stock by warehouse, editable price and stock in the cells, low stock alerts and stock adjustments with a reason.
 - [Users Table](/blocks/data-table#users): The members of an account with their role and state, invitations by email, role changes and suspensions behind a confirmation.
 - [Transactions Table](/blocks/data-table#transactions): Payments, refunds and payouts with their state and method, totals of the filter, and refunds behind a confirmation.
+- [Sales Dashboard](/blocks/dashboard#sales): Revenue, orders and conversion for a period, revenue by day and channel, and the best sellers.
+- [Operations Dashboard](/blocks/dashboard#operations): Orders to ship, on-time rate, delivery times, returns by reason, deliveries by region and late orders.
+- [SaaS Dashboard](/blocks/dashboard#saas): Recurring revenue, active users and churn, retention by signup cohort and the signup funnel.
+- [Finance Dashboard](/blocks/dashboard#finance): Income and expenses, spending by category, cash balance and overdue invoices.
 
 ## Optional
 
