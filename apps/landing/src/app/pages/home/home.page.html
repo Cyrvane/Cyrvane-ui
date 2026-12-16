@@ -65,6 +65,65 @@
     </ul>
   </section>
 
+  <section class="blocks" aria-labelledby="home-blocks">
+    <div class="areas__head">
+      <div>
+        <p class="signage">{{ 'home.blocks.label' | transloco }}</p>
+        <h2 id="home-blocks">{{ 'home.blocks.title' | transloco }}</h2>
+      </div>
+      <p class="areas__text">{{ 'home.blocks.text' | transloco: { count: blockPages } }}</p>
+    </div>
+
+    <!-- Two rows that move in opposite directions. Each draws its cards twice and moves by half, so the
+         loop has no seam. The copy works with the pointer like the cards it repeats, but screen readers skip
+         it and the keyboard does not stop on it. -->
+    <div #reel class="reel" [class.reel--paused]="paused()" (focusin)="reveal($event, reel)" (focusout)="settle($event, reel)">
+      @for (row of blockRows; track $index; let odd = $odd) {
+        <div class="reel__row" [class.reel__row--reverse]="odd">
+          @for (copy of [false, true]; track copy) {
+            <ul class="reel__track" [class.reel__track--copy]="copy" [attr.aria-hidden]="copy ? 'true' : null">
+              @for (block of row; track block.page) {
+                <li>
+                  <a class="reel__card" [routerLink]="'/blocks/' + block.page" [attr.tabindex]="copy ? -1 : null">
+                    <span class="reel__picture">
+                      <img class="reel__image reel__image--light" [ngSrc]="preview(block.page, 'light')" width="960" height="600" alt="" />
+                      <img class="reel__image reel__image--dark" [ngSrc]="preview(block.page, 'dark')" width="960" height="600" alt="" />
+                    </span>
+                    <span class="reel__body">
+                      <span class="reel__name">{{ block.nameKey | transloco }}</span>
+                      <span class="signage reel__meta">
+                        {{ block.variants > 1 ? ('home.blocks.variants' | transloco: { count: block.variants }) : (block.categoryKey | transloco) }}
+                      </span>
+                    </span>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="blocks__foot">
+      <a routerLink="/blocks">
+        <cyr-button variant="outline">{{ 'home.blocks.browse' | transloco }}</cyr-button>
+      </a>
+      <cyr-button
+        size="icon"
+        variant="outline"
+        class="blocks__pause"
+        [ariaLabel]="(paused() ? 'home.blocks.play' : 'home.blocks.pause') | transloco"
+        (pressed)="paused.set(!paused())"
+      >
+        @if (paused()) {
+          <svg lucidePlay size="16"></svg>
+        } @else {
+          <svg lucidePause size="16"></svg>
+        }
+      </cyr-button>
+    </div>
+  </section>
+
   <section class="a11y-section" aria-labelledby="home-a11y">
     <app-a11y-showcase />
   </section>

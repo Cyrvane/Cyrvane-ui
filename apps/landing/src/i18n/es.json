@@ -94,6 +94,15 @@
       "ai": "Chat, entrada de prompts, razonamiento y trazas de herramientas para apps de IA.",
       "utility": "Directivas y pipes: foco, atajos, observadores y formato."
     },
+    "blocks": {
+      "label": "Bloques",
+      "title": "Pantallas listas para producción",
+      "text": "{{count}} páginas de pantallas de producto reales, desde el inicio de sesión hasta la administración de una tienda, hechas solo con la librería. Agregue una con la CLI y adáptela a su producto.",
+      "variants": "{{count}} variantes",
+      "browse": "Ver todos los bloques",
+      "pause": "Pausar las vistas previas en movimiento",
+      "play": "Reanudar las vistas previas en movimiento"
+    },
     "catalog": {
       "lede": "Todos los componentes de la librería, agrupados por categoría. Busque por nombre o abra una categoría.",
       "search": "Buscar componentes",

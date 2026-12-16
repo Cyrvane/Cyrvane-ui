@@ -94,6 +94,15 @@
       "ai": "Chat, prompt input, reasoning and tool traces for AI apps.",
       "utility": "Directives and pipes: focus, hotkeys, observers and formatting."
     },
+    "blocks": {
+      "label": "Blocks",
+      "title": "Screens, ready to ship",
+      "text": "{{count}} pages of real product screens, from sign in to a store's admin, built only with the library. Add one with the CLI and make it yours.",
+      "variants": "{{count}} variants",
+      "browse": "Browse all blocks",
+      "pause": "Pause the moving previews",
+      "play": "Play the moving previews"
+    },
     "catalog": {
       "lede": "Every component in the library, grouped by category. Search by name or open a category.",
       "search": "Search components",

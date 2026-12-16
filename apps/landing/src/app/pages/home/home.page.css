@@ -261,6 +261,166 @@ h1 {
   color: var(--site-ink-soft);
 }
 
+/* Blocks: two rows of block pictures moving in opposite directions, in a loop. */
+.blocks {
+  --reel-gap: 1rem;
+  padding: 0 clamp(1.25rem, 4vw, 3rem) 6rem;
+}
+
+.reel {
+  display: grid;
+  gap: var(--reel-gap);
+  /* Bleeds to the edges of the page; the ends fade so the cards come and go. */
+  margin-inline: calc(-1 * clamp(1.25rem, 4vw, 3rem));
+  /* Room above and below for the lift of a card under the pointer, inside what the rows clip. */
+  padding-block: 0.75rem;
+  margin-block: -0.75rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+
+.reel__row {
+  display: flex;
+  width: max-content;
+  animation: reel 72s linear infinite;
+  /* Nudged by the script when a card at an edge gets focus; it composes with the moving transform. */
+  transition: translate 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reel__row--reverse {
+  animation-duration: 84s;
+  animation-direction: reverse;
+}
+
+/* Stops under the pointer, with focus inside and with its button. */
+.reel:hover .reel__row,
+.reel:focus-within .reel__row,
+.reel--paused .reel__row {
+  animation-play-state: paused;
+}
+
+/* Moving by half brings the copy where the cards were. */
+@keyframes reel {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.reel__track {
+  display: flex;
+  gap: var(--reel-gap);
+  margin: 0;
+  padding: 0 var(--reel-gap) 0 0;
+  list-style: none;
+}
+
+.reel__card {
+  display: block;
+  width: clamp(17.5rem, 30vw, 26rem);
+  text-decoration: none;
+  color: var(--site-ink);
+  background: var(--site-card);
+  border: 1px solid var(--site-line);
+  transition:
+    border-color 0.2s,
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reel__card:hover {
+  border-color: color-mix(in oklab, var(--site-ink) 55%, transparent);
+  transform: translateY(-3px);
+}
+
+.reel__card:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.reel__picture {
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-bottom: 1px solid var(--site-line);
+  background: var(--site-frame);
+}
+
+.reel__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+}
+
+/* The picture of the scheme in use. */
+.reel__image--dark,
+:host-context(.dark) .reel__image--light {
+  display: none;
+}
+
+:host-context(.dark) .reel__image--dark {
+  display: block;
+}
+
+.reel__body {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.15rem;
+}
+
+.reel__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-title);
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.reel__meta {
+  flex: none;
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+}
+
+.blocks__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  /* Both at the start: the corner on the right is where the button to scroll up floats. */
+  justify-content: flex-start;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.blocks__foot a {
+  text-decoration: none;
+}
+
+/* Without motion the rows stay still, scroll by hand and show each card once. */
+@media (prefers-reduced-motion: reduce) {
+  .reel__row {
+    animation: none;
+  }
+
+  .reel {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+    padding-inline: clamp(1.25rem, 4vw, 3rem);
+  }
+
+  .reel__track--copy,
+  .blocks__pause {
+    display: none;
+  }
+}
+
 @keyframes rise {
   from {
     opacity: 0;
