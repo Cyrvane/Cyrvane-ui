@@ -27440,3 +27440,3972 @@ export class DashboardFinanceBlock {
   }
 }
 ```
+
+---
+
+# Product List with Filters
+
+A product grid with search, brand, size, color and price filters, sorting, a quick view and add to cart.
+
+Block of eCommerce / Storefront. Selector: `<app-product-list-block>`. Page: /blocks/product-list#filters.
+
+## Install
+
+```bash
+npx @cyrvane/ui add product-list
+```
+
+The CLI copies the block to src/app/blocks/product-list (or --blocks-path) and the components it uses to the components folder, imported as @ui: breadcrumb, button, checkbox, chip, dialog, empty-state, input-text, popover, progress-spinner, select, toast, toggle-switch.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### product-list.block.ts
+
+```ts
+import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { LucideChevronDown, LucideHeart, LucideSlidersHorizontal } from '@lucide/angular';
+import {
+  CyrBreadcrumbComponent,
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrChipComponent,
+  CyrDialogComponent,
+  CyrEmptyStateComponent,
+  CyrInputTextComponent,
+  CyrPopoverComponent,
+  CyrProgressSpinnerComponent,
+  CyrSelectComponent,
+  CyrToastComponent,
+  CyrToastService,
+  CyrToggleSwitchComponent,
+  type CyrBreadcrumbItem,
+} from '@ui';
+
+/* ---------- Catalog ---------- */
+
+interface Colorway {
+  name: string;
+  hex: string;
+  /** Units left per size; a missing size has none. */
+  stock: Record<string, number>;
+  /** Front and back photo. Replace with the URLs of your own images. */
+  images: [string, string];
+}
+
+interface Product {
+  id: string;
+  name: string;
+  brand: string;
+  category: string;
+  price: number;
+  /** Price before the sale. */
+  was?: number;
+  rating: number;
+  reviews: number;
+  sizes: string[];
+  colorways: Colorway[];
+  /** Date a pre-order ships. */
+  preorder?: string;
+  isNew?: boolean;
+  /** Order of the Featured sort; lower first. */
+  rank: number;
+}
+
+const HEX: Record<string, string> = {
+  Black: '#1c1c1c',
+  White: '#f4f3ef',
+  Ecru: '#e8dfcc',
+  Sand: '#cdb894',
+  Olive: '#5e6640',
+  Navy: '#1f3352',
+  Rust: '#a5512e',
+  Grey: '#8a8d91',
+  Blue: '#4a74a8',
+};
+
+/** A plain placeholder; replace it with a product photo. */
+function photo(hex: string, back: boolean): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 375"><rect width="300" height="375" fill="#efede8"/><rect x="${back ? 70 : 80}" y="70" width="${back ? 160 : 140}" height="235" rx="18" fill="${hex}"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const TOPS = ['XS', 'S', 'M', 'L', 'XL'];
+const WAIST = ['28', '30', '32', '34', '36'];
+const SHOES = ['39', '40', '41', '42', '43', '44'];
+
+/** name, brand, category, price, was, rating, reviews, colors, low stock size, isNew, preorder */
+type Row = [string, string, string, number, number | 0, number, number, string[], string | null, boolean, string | null];
+const ROWS: Row[] = [
+  ['Oxford shirt', 'Northline', 'Shirts', 69, 0, 4.6, 412, ['White', 'Blue', 'Ecru'], 'M', false, null],
+  ['Linen camp shirt', 'Northline', 'Shirts', 59, 79, 4.4, 188, ['Ecru', 'Olive', 'Navy'], null, false, null],
+  ['Heavyweight tee', 'Basics Co', 'T-shirts', 29, 0, 4.7, 1290, ['White', 'Black', 'Grey', 'Olive'], null, false, null],
+  ['Pocket tee 3-pack', 'Basics Co', 'T-shirts', 54, 0, 4.5, 640, ['White', 'Black'], 'L', false, null],
+  ['Merino crewneck', 'Atelier Ro', 'Knitwear', 119, 0, 4.8, 233, ['Navy', 'Grey', 'Rust'], null, true, null],
+  ['Cable-knit cardigan', 'Atelier Ro', 'Knitwear', 149, 189, 4.3, 97, ['Ecru', 'Olive'], 'S', false, null],
+  ['Chore jacket', 'Fieldwork', 'Outerwear', 159, 0, 4.6, 301, ['Navy', 'Sand', 'Black'], null, false, null],
+  ['Down parka', 'Fieldwork', 'Outerwear', 289, 0, 4.9, 154, ['Black', 'Olive'], null, true, 'Jan 12'],
+  ['Waxed field coat', 'Fieldwork', 'Outerwear', 249, 299, 4.5, 76, ['Olive', 'Navy'], 'L', false, null],
+  ['Slim chinos', 'Basics Co', 'Trousers', 59, 0, 4.2, 870, ['Sand', 'Navy', 'Black', 'Olive'], null, false, null],
+  ['Relaxed denim', 'Northline', 'Trousers', 89, 0, 4.4, 512, ['Blue', 'Black'], '32', false, null],
+  ['Pleated wool trousers', 'Atelier Ro', 'Trousers', 139, 0, 4.1, 58, ['Grey', 'Navy'], null, true, null],
+  ['Canvas low-tops', 'Fieldwork', 'Shoes', 79, 99, 4.5, 962, ['White', 'Black', 'Navy'], '42', false, null],
+  ['Suede desert boots', 'Atelier Ro', 'Shoes', 169, 0, 4.7, 211, ['Sand', 'Rust'], null, false, null],
+  ['Leather derbies', 'Atelier Ro', 'Shoes', 199, 0, 4.6, 88, ['Black', 'Rust'], null, false, null],
+  ['Overshirt in corduroy', 'Northline', 'Shirts', 89, 0, 4.3, 140, ['Rust', 'Olive', 'Sand'], null, true, null],
+  ['Rugby polo', 'Northline', 'T-shirts', 79, 99, 4.2, 66, ['Navy', 'Olive'], null, false, null],
+  ['Lambswool beanie', 'Basics Co', 'Knitwear', 25, 0, 4.4, 377, ['Rust', 'Olive', 'Grey', 'Black'], null, false, null],
+  ['Fleece half-zip', 'Fieldwork', 'Knitwear', 99, 0, 4.5, 205, ['Ecru', 'Black'], 'XL', false, null],
+  ['Rain shell', 'Fieldwork', 'Outerwear', 179, 0, 4.0, 43, ['Olive', 'Black', 'Blue'], null, false, null],
+  ['Drawstring shorts', 'Basics Co', 'Trousers', 45, 59, 4.1, 299, ['Sand', 'Navy'], null, false, null],
+  ['Running trainers', 'Fieldwork', 'Shoes', 129, 0, 4.6, 504, ['Grey', 'Black', 'White'], null, true, null],
+  ['Flannel shirt', 'Northline', 'Shirts', 75, 0, 4.5, 318, ['Rust', 'Navy'], null, false, null],
+  ['Ribbed tank', 'Basics Co', 'T-shirts', 19, 0, 3.9, 152, ['White', 'Black'], null, false, null],
+  ['Quilted liner jacket', 'Fieldwork', 'Outerwear', 139, 0, 4.4, 61, ['Olive'], null, false, null],
+  ['Mohair sweater', 'Atelier Ro', 'Knitwear', 179, 0, 4.7, 39, ['Ecru', 'Rust'], null, true, 'Jan 20'],
+];
+
+const CATALOG: Product[] = ROWS.map(([name, brand, category, price, was, rating, reviews, colors, low, isNew, preorder], i) => {
+  const sizes = category === 'Shoes' ? SHOES : category === 'Trousers' ? WAIST : TOPS;
+  // Every fourth colorway sells out, and one size of the low-stock products is nearly gone.
+  const colorways = colors.map((color, c): Colorway => {
+    const soldOut = (i + c) % 9 === 8;
+    const stock: Record<string, number> = {};
+    sizes.forEach((size, s) => {
+      stock[size] = soldOut ? 0 : size === low ? 2 : (i * 7 + c * 3 + s * 5) % 6 === 0 ? 0 : 4 + ((i + s) % 9);
+    });
+    return { name: color, hex: HEX[color], stock, images: [photo(HEX[color], false), photo(HEX[color], true)] };
+  });
+  return { id: `p${i + 1}`, name, brand, category, price, was: was || undefined, rating, reviews, sizes, colorways, isNew, preorder: preorder ?? undefined, rank: (i * 11) % ROWS.length };
+});
+
+const PRICE_BANDS = [
+  { id: 'u50', label: 'Under $50', test: (p: number) => p < 50 },
+  { id: '50-100', label: '$50 to $100', test: (p: number) => p >= 50 && p < 100 },
+  { id: '100-200', label: '$100 to $200', test: (p: number) => p >= 100 && p < 200 },
+  { id: 'o200', label: '$200 and over', test: (p: number) => p >= 200 },
+];
+
+type Facet = 'category' | 'size' | 'color' | 'brand' | 'price';
+const PAGE = 12;
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+const units = (c: Colorway) => Object.values(c.stock).reduce((a, b) => a + b, 0);
+
+@Component({
+  selector: 'app-product-list-block',
+  imports: [
+    LucideChevronDown,
+    LucideHeart,
+    LucideSlidersHorizontal,
+    CyrBreadcrumbComponent,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrChipComponent,
+    CyrDialogComponent,
+    CyrEmptyStateComponent,
+    CyrInputTextComponent,
+    CyrPopoverComponent,
+    CyrProgressSpinnerComponent,
+    CyrSelectComponent,
+    CyrToastComponent,
+    CyrToggleSwitchComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <cyr-breadcrumb ariaLabel="Breadcrumb" [items]="crumbs" />
+
+    <div class="mt-3 flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <h2 class="text-2xl font-semibold tracking-tight">Men's clothing</h2>
+        <p class="text-sm text-muted-foreground">{{ results().length }} products</p>
+      </div>
+      <cyr-select class="w-full sm:w-56" label="Sort by" optionLabel="label" optionValue="value" [options]="sorts" [(value)]="sort" />
+    </div>
+
+    <!-- Facets: each opens a panel with its values and how many products each one leaves. -->
+    <div class="mt-4 flex flex-wrap items-center gap-2 border-y border-border py-3" role="group" aria-label="Filters">
+      <svg lucideSlidersHorizontal size="16" class="text-muted-foreground" aria-hidden="true"></svg>
+      @for (facet of facets; track facet.id) {
+        <cyr-button
+          size="sm"
+          [variant]="selected()[facet.id].length ? 'secondary' : 'outline'"
+          ariaHaspopup="dialog"
+          (click)="panel.toggle($event); openFacet.set(facet.id)"
+        >
+          {{ facet.label }}
+          @if (selected()[facet.id].length) {
+            <span class="rounded-full bg-foreground px-1.5 text-xs text-background">{{ selected()[facet.id].length }}</span>
+          }
+          <svg lucideChevronDown size="14" aria-hidden="true"></svg>
+        </cyr-button>
+      }
+      <span class="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true"></span>
+      <cyr-toggle-switch label="On sale" [(value)]="onSale" />
+      <cyr-toggle-switch label="In stock" [(value)]="inStock" />
+    </div>
+
+    <cyr-popover #panel [ariaLabel]="facetLabel() + ' filter'">
+      <div class="flex w-64 flex-col gap-1 p-1">
+        @if (openFacet() === 'color') {
+          <div class="grid grid-cols-3 gap-2">
+            @for (option of options().color; track option.value) {
+              <div class="flex flex-col items-center gap-1">
+                <cyr-button
+                  size="icon"
+                  variant="ghost"
+                  class="!size-9"
+                  [ariaLabel]="option.value + ', ' + option.count + ' products'"
+                  [ariaPressed]="isOn('color', option.value)"
+                  [disabled]="option.count === 0 && !isOn('color', option.value)"
+                  (click)="toggle('color', option.value)"
+                >
+                  <span
+                  class="size-6 rounded-full border border-border"
+                  [class.ring-2]="isOn('color', option.value)"
+                  [class.ring-foreground]="isOn('color', option.value)"
+                  [class.ring-offset-2]="isOn('color', option.value)"
+                  [style.background]="hex[option.value]"
+                  aria-hidden="true"
+                ></span>
+                </cyr-button>
+                <span class="text-xs text-muted-foreground" aria-hidden="true">{{ option.value }} ({{ option.count }})</span>
+              </div>
+            }
+          </div>
+        } @else {
+          @for (option of options()[openFacet()]; track option.value) {
+            <cyr-checkbox
+              [label]="option.label + ' (' + option.count + ')'"
+              [disabled]="option.count === 0 && !isOn(openFacet(), option.value)"
+              [value]="isOn(openFacet(), option.value)"
+              (valueChange)="toggle(openFacet(), option.value)"
+            />
+          }
+        }
+        @if (selected()[openFacet()].length) {
+          <cyr-button class="mt-2 self-start" size="sm" variant="link" label="Clear" (click)="clearFacet(openFacet())" />
+        }
+      </div>
+    </cyr-popover>
+
+    @if (chips().length) {
+      <div class="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Active filters">
+        @for (chip of chips(); track chip.facet + chip.value) {
+          <cyr-chip [label]="chip.label" removable [removeAriaLabel]="'Remove filter ' + chip.label" (removed)="toggle(chip.facet, chip.value)" />
+        }
+        <cyr-button size="sm" variant="link" label="Clear all" (click)="clearAll()" />
+      </div>
+    }
+
+    @if (results().length) {
+      <ul class="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 xl:grid-cols-4">
+        @for (product of shown(); track product.id) {
+          @let color = colorOf(product);
+          @let left = units(color);
+          <li class="group flex flex-col">
+            <div class="relative overflow-hidden rounded-md bg-muted">
+              <img class="aspect-[4/5] w-full object-cover transition-opacity duration-300 group-hover:opacity-0" [src]="color.images[0]" [alt]="product.name + ' in ' + color.name" />
+              <img class="absolute inset-0 aspect-[4/5] w-full object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100" [src]="color.images[1]" alt="" />
+              <div class="absolute left-2 top-2 flex flex-col items-start gap-1">
+                @if (left === 0) {
+                  <span class="rounded bg-background px-2 py-0.5 text-xs font-medium">Sold out</span>
+                } @else if (product.preorder) {
+                  <span class="rounded bg-foreground px-2 py-0.5 text-xs font-medium text-background">Pre-order</span>
+                } @else if (product.was) {
+                  <span class="rounded bg-red-700 px-2 py-0.5 text-xs font-medium text-white">-{{ off(product) }}%</span>
+                } @else if (product.isNew) {
+                  <span class="rounded bg-background px-2 py-0.5 text-xs font-medium">New</span>
+                }
+              </div>
+              <cyr-button
+                class="absolute right-2 top-2"
+                size="sm"
+                variant="ghost"
+                [ariaPressed]="wished().has(product.id)"
+                [ariaLabel]="'Save ' + product.name"
+                (click)="wish(product)"
+              >
+                <svg lucideHeart size="16" aria-hidden="true" [class.fill-current]="wished().has(product.id)"></svg>
+              </cyr-button>
+              <!-- Quick add: the sizes of the shown color, over the photo on hover or focus. -->
+              @if (left > 0) {
+                <div
+                  class="absolute inset-x-2 bottom-2 hidden translate-y-2 flex-wrap justify-center gap-1 rounded-md bg-background/95 p-2 opacity-0 shadow transition group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 md:flex"
+                  role="group"
+                  [attr.aria-label]="'Quick add ' + product.name"
+                >
+                  @for (size of product.sizes; track size) {
+                    <cyr-button
+                      size="sm"
+                      variant="outline"
+                      [label]="size"
+                      [ariaLabel]="'Add size ' + size + ' to bag'"
+                      [disabled]="!color.stock[size]"
+                      (click)="add(product, size)"
+                    />
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="mt-2 flex gap-0.5" role="group" [attr.aria-label]="'Colors of ' + product.name">
+              @for (way of product.colorways; track way.name) {
+                <cyr-button
+                  size="icon"
+                  variant="ghost"
+                  class="!size-7"
+                  [ariaLabel]="way.name"
+                  [ariaPressed]="way === color"
+                  (click)="pick(product, way.name)"
+                >
+                  <span
+                    class="size-5 rounded-full border border-border"
+                    [class.ring-1]="way === color"
+                    [class.ring-foreground]="way === color"
+                    [class.ring-offset-1]="way === color"
+                    [style.background]="way.hex"
+                    aria-hidden="true"
+                  ></span>
+                </cyr-button>
+              }
+            </div>
+            <p class="mt-2 text-xs uppercase tracking-wide text-muted-foreground">{{ product.brand }}</p>
+            <h3 class="text-sm font-medium">{{ product.name }}</h3>
+            <p class="mt-1 text-sm">
+              <span class="font-semibold" [class.text-red-700]="product.was" [class.dark:text-red-400]="product.was">{{ fmt(product.price) }}</span>
+              @if (product.was) {
+                <s class="ml-1.5 text-muted-foreground"><span class="sr-only">Before </span>{{ fmt(product.was) }}</s>
+              }
+            </p>
+            <p class="text-xs text-muted-foreground">or 4 payments of {{ fmt(product.price / 4) }}</p>
+            <p class="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+              <span aria-hidden="true">★</span>
+              <span><span class="sr-only">Rated </span>{{ product.rating }}<span class="sr-only"> out of 5</span> ({{ product.reviews }})</span>
+            </p>
+            @if (left > 0 && left <= 6) {
+              <p class="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">Only {{ left }} left in {{ color.name }}</p>
+            } @else if (product.preorder) {
+              <p class="mt-1 text-xs text-muted-foreground">Ships {{ product.preorder }}</p>
+            } @else if (left === 0) {
+              <cyr-button class="mt-1 self-start" size="sm" variant="link" label="Notify me" ariaHaspopup="dialog" [ariaLabel]="'Notify me when ' + product.name + ' is back'" (click)="notify(product, color)" />
+            }
+          </li>
+        }
+      </ul>
+
+      <!-- Infinite scroll: the next products load when this line comes into view. -->
+      <div #sentinel class="mt-10 flex min-h-12 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+        @if (loading()) {
+          <cyr-progress-spinner size="sm" label="Loading more products" />
+        } @else if (shown().length === results().length) {
+          <p>You have seen all {{ results().length }} products.</p>
+        }
+        <p class="sr-only" aria-live="polite">Showing {{ shown().length }} of {{ results().length }} products</p>
+      </div>
+    } @else {
+      <cyr-empty-state class="mt-8" header="No products match these filters" description="Remove a filter or two to see more.">
+        <cyr-button label="Clear all filters" (click)="clearAll()" />
+      </cyr-empty-state>
+    }
+    <cyr-dialog header="Notify me when it is back" width="28rem" [visible]="notifyFor() !== null" (visibleChange)="!$event && notifyFor.set(null)">
+      @if (notifyFor(); as wanted) {
+        @if (notified()) {
+          <div class="flex flex-col gap-3" role="status">
+            <p class="font-medium">You are on the list</p>
+            <p class="text-sm text-muted-foreground">
+              We will email {{ notifyEmail() }} once {{ wanted.product.name }} in {{ wanted.color.name }}, size {{ notifySize() }}, is back. We only send it once.
+            </p>
+            <cyr-button class="self-end" label="Done" (click)="notifyFor.set(null)" />
+          </div>
+        } @else {
+          <form novalidate class="flex flex-col gap-4" (submit)="sendNotify($event)">
+            <div class="flex items-center gap-3">
+              <img class="h-20 w-16 rounded object-cover" [src]="wanted.color.images[0]" alt="" />
+              <div class="text-sm">
+                <p class="font-medium">{{ wanted.product.name }}</p>
+                <p class="text-muted-foreground">{{ wanted.color.name }} · {{ fmt(wanted.product.price) }}</p>
+              </div>
+            </div>
+            <cyr-select label="Size" [options]="wanted.product.sizes" [(value)]="notifySize" />
+            <cyr-input-text
+              label="Email"
+              type="email"
+              autocomplete="email"
+              [invalid]="notifyError() !== ''"
+              [invalidText]="notifyError()"
+              [(value)]="notifyEmail"
+            />
+            <p class="text-xs text-muted-foreground">One email when it is back in stock. No newsletter.</p>
+            <div class="flex justify-end gap-2">
+              <cyr-button type="button" variant="outline" label="Cancel" (click)="notifyFor.set(null)" />
+              <cyr-button type="submit" label="Notify me" />
+            </div>
+          </form>
+        }
+      }
+    </cyr-dialog>
+    <cyr-toast key="product-list" />
+  `,
+})
+export class ProductListBlock {
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly hex = HEX;
+  protected readonly units = units;
+  protected readonly crumbs: CyrBreadcrumbItem[] = [{ label: 'Home', href: '#' }, { label: 'Men', href: '#' }, { label: 'Clothing' }];
+  protected readonly facets: { id: Facet; label: string }[] = [
+    { id: 'category', label: 'Category' },
+    { id: 'size', label: 'Size' },
+    { id: 'color', label: 'Color' },
+    { id: 'brand', label: 'Brand' },
+    { id: 'price', label: 'Price' },
+  ];
+  protected readonly sorts = [
+    { label: 'Featured', value: 'featured' },
+    { label: 'Newest', value: 'new' },
+    { label: 'Best sellers', value: 'popular' },
+    { label: 'Price, low to high', value: 'price-asc' },
+    { label: 'Price, high to low', value: 'price-desc' },
+  ];
+
+  protected readonly sort = signal('featured');
+  protected readonly onSale = signal(false);
+  protected readonly inStock = signal(false);
+  protected readonly limit = signal(PAGE);
+  protected readonly openFacet = signal<Facet>('category');
+  protected readonly selected = signal<Record<Facet, string[]>>({ category: [], size: [], color: [], brand: [], price: [] });
+  /** Colorway shown on each card. */
+  private readonly colors = signal<Record<string, string>>({});
+  protected readonly wished = signal(new Set<string>());
+  protected readonly notifyFor = signal<{ product: Product; color: Colorway } | null>(null);
+  protected readonly notifySize = signal('');
+  protected readonly notifyEmail = signal('');
+  protected readonly notifyError = signal('');
+  protected readonly notified = signal(false);
+  protected readonly loading = signal(false);
+  private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
+
+  constructor() {
+    // Loads the next page when the end of the grid scrolls into view, as stores do.
+    let observer: IntersectionObserver | undefined;
+    effect((onCleanup) => {
+      const element = this.sentinel()?.nativeElement;
+      if (!element || typeof IntersectionObserver === 'undefined') {
+        return;
+      }
+      observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this.loadMore(), { rootMargin: '200px' });
+      observer.observe(element);
+      onCleanup(() => observer?.disconnect());
+    });
+  }
+
+  /** A short wait stands in for the request of the next page. */
+  private loadMore(): void {
+    if (this.loading() || this.shown().length >= this.results().length) {
+      return;
+    }
+    this.loading.set(true);
+    setTimeout(() => {
+      this.limit.update((n) => n + PAGE);
+      this.loading.set(false);
+      // Still in view after the new row: keep loading.
+      const element = this.sentinel()?.nativeElement;
+      if (element && element.getBoundingClientRect().top < innerHeight + 200) {
+        this.loadMore();
+      }
+    }, 600);
+  }
+
+  protected readonly facetLabel = computed(() => this.facets.find((f) => f.id === this.openFacet())?.label ?? '');
+
+  /** Whether a product passes every filter except the one left out, for the counts of that facet. */
+  private matches(product: Product, skip?: Facet): boolean {
+    const s = this.selected();
+    const has = (facet: Facet, test: (value: string) => boolean) => facet === skip || !s[facet].length || s[facet].some(test);
+    return (
+      has('category', (v) => product.category === v) &&
+      has('brand', (v) => product.brand === v) &&
+      has('color', (v) => product.colorways.some((c) => c.name === v)) &&
+      has('size', (v) => product.colorways.some((c) => (c.stock[v] ?? 0) > 0)) &&
+      has('price', (v) => PRICE_BANDS.find((b) => b.id === v)!.test(product.price)) &&
+      (!this.onSale() || product.was !== undefined) &&
+      (!this.inStock() || product.colorways.some((c) => units(c) > 0))
+    );
+  }
+
+  protected readonly options = computed(() => {
+    const count = (facet: Facet, test: (p: Product) => boolean) => CATALOG.filter((p) => this.matches(p, facet) && test(p)).length;
+    const list = (facet: Facet, values: string[]) => values.map((value) => ({ value, label: value, count: 0 }));
+    const sizes = [...TOPS, ...WAIST, ...SHOES];
+    return {
+      category: list('category', [...new Set(CATALOG.map((p) => p.category))].sort()).map((o) => ({ ...o, count: count('category', (p) => p.category === o.value) })),
+      brand: list('brand', [...new Set(CATALOG.map((p) => p.brand))].sort()).map((o) => ({ ...o, count: count('brand', (p) => p.brand === o.value) })),
+      color: list('color', Object.keys(HEX)).map((o) => ({ ...o, count: count('color', (p) => p.colorways.some((c) => c.name === o.value)) })),
+      size: list('size', sizes).map((o) => ({ ...o, count: count('size', (p) => p.colorways.some((c) => (c.stock[o.value] ?? 0) > 0)) })),
+      price: PRICE_BANDS.map((b) => ({ value: b.id, label: b.label, count: count('price', (p) => b.test(p.price)) })),
+    } satisfies Record<Facet, { value: string; label: string; count: number }[]>;
+  });
+
+  protected readonly results = computed(() => {
+    const list = CATALOG.filter((p) => this.matches(p));
+    const by: Record<string, (a: Product, b: Product) => number> = {
+      featured: (a, b) => a.rank - b.rank,
+      new: (a, b) => Number(!!b.isNew || !!b.preorder) - Number(!!a.isNew || !!a.preorder),
+      popular: (a, b) => b.reviews - a.reviews,
+      'price-asc': (a, b) => a.price - b.price,
+      'price-desc': (a, b) => b.price - a.price,
+    };
+    return list.sort(by[this.sort()]);
+  });
+
+  protected readonly shown = computed(() => this.results().slice(0, this.limit()));
+
+  protected readonly chips = computed(() =>
+    this.facets.flatMap((facet) =>
+      this.selected()[facet.id].map((value) => ({
+        facet: facet.id,
+        value,
+        label: facet.id === 'price' ? PRICE_BANDS.find((b) => b.id === value)!.label : facet.id === 'size' ? `Size ${value}` : value,
+      })),
+    ),
+  );
+
+  protected isOn(facet: Facet, value: string): boolean {
+    return this.selected()[facet].includes(value);
+  }
+
+  protected toggle(facet: Facet, value: string): void {
+    this.selected.update((s) => ({ ...s, [facet]: s[facet].includes(value) ? s[facet].filter((v) => v !== value) : [...s[facet], value] }));
+    this.limit.set(PAGE);
+  }
+
+  protected clearFacet(facet: Facet): void {
+    this.selected.update((s) => ({ ...s, [facet]: [] }));
+  }
+
+  protected clearAll(): void {
+    this.selected.set({ category: [], size: [], color: [], brand: [], price: [] });
+    this.onSale.set(false);
+    this.inStock.set(false);
+  }
+
+  /** The colorway a card shows: the one picked on it, else the first color that matches the color filter. */
+  protected colorOf(product: Product): Colorway {
+    const picked = this.colors()[product.id];
+    const filter = this.selected().color;
+    return (
+      product.colorways.find((c) => c.name === picked) ??
+      product.colorways.find((c) => filter.includes(c.name)) ??
+      product.colorways[0]
+    );
+  }
+
+  protected pick(product: Product, color: string): void {
+    this.colors.update((c) => ({ ...c, [product.id]: color }));
+  }
+
+  protected off(product: Product): number {
+    return Math.round((1 - product.price / (product.was ?? product.price)) * 100);
+  }
+
+  protected fmt(value: number): string {
+    return money.format(value);
+  }
+
+  protected wish(product: Product): void {
+    this.wished.update((set) => {
+      const next = new Set(set);
+      next.has(product.id) ? next.delete(product.id) : next.add(product.id);
+      return next;
+    });
+  }
+
+  protected add(product: Product, size: string): void {
+    const color = this.colorOf(product);
+    this.toasts.show({
+      key: 'product-list',
+      title: 'Added to your bag',
+      description: `${product.name}, ${color.name}, size ${size} · ${this.fmt(product.price)}`,
+      severity: 'success',
+      life: 3500,
+    });
+  }
+
+  protected notify(product: Product, color: Colorway): void {
+    this.notifySize.set(product.sizes[0]);
+    this.notifyError.set('');
+    this.notified.set(false);
+    this.notifyFor.set({ product, color });
+  }
+
+  protected sendNotify(event: Event): void {
+    event.preventDefault();
+    if (!/^\S+@\S+\.\S+$/.test(this.notifyEmail().trim())) {
+      this.notifyError.set('Enter a valid email, such as name@example.com.');
+      return;
+    }
+    this.notifyError.set('');
+    this.notified.set(true);
+  }
+}
+```
+
+---
+
+# Product List with Sidebar
+
+The same catalog with its facets in a sidebar, a drawer of filters on phones, and pages that open at the top of the results.
+
+Block of eCommerce / Storefront. Selector: `<app-product-list-sidebar-block>`. Page: /blocks/product-list#sidebar.
+
+## Install
+
+```bash
+npx @cyrvane/ui add product-list-sidebar
+```
+
+The CLI copies the block to src/app/blocks/product-list-sidebar (or --blocks-path) and the components it uses to the components folder, imported as @ui: accordion, breadcrumb, button, checkbox, chip, dialog, drawer, empty-state, input-text, paginator, select, toast, toggle-switch.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### product-list-sidebar.block.ts
+
+```ts
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { LucideHeart, LucideSlidersHorizontal } from '@lucide/angular';
+import {
+  CyrAccordionComponent,
+  CyrAccordionItemComponent,
+  CyrBreadcrumbComponent,
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrChipComponent,
+  CyrDialogComponent,
+  CyrDrawerComponent,
+  CyrDrawerFooterDirective,
+  CyrEmptyStateComponent,
+  CyrInputTextComponent,
+  CyrPaginatorComponent,
+  CyrSelectComponent,
+  CyrToastComponent,
+  CyrToastService,
+  CyrToggleSwitchComponent,
+  type CyrBreadcrumbItem,
+} from '@ui';
+
+/* ---------- Catalog ---------- */
+
+interface Colorway {
+  name: string;
+  hex: string;
+  /** Units left per size; a missing size has none. */
+  stock: Record<string, number>;
+  /** Front and back photo. Replace with the URLs of your own images. */
+  images: [string, string];
+}
+
+interface Product {
+  id: string;
+  name: string;
+  brand: string;
+  category: string;
+  price: number;
+  /** Price before the sale. */
+  was?: number;
+  rating: number;
+  reviews: number;
+  sizes: string[];
+  colorways: Colorway[];
+  /** Date a pre-order ships. */
+  preorder?: string;
+  isNew?: boolean;
+  /** Order of the Featured sort; lower first. */
+  rank: number;
+}
+
+const HEX: Record<string, string> = {
+  Black: '#1c1c1c',
+  White: '#f4f3ef',
+  Ecru: '#e8dfcc',
+  Sand: '#cdb894',
+  Olive: '#5e6640',
+  Navy: '#1f3352',
+  Rust: '#a5512e',
+  Grey: '#8a8d91',
+  Blue: '#4a74a8',
+};
+
+/** A plain placeholder; replace it with a product photo. */
+function photo(hex: string, back: boolean): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 375"><rect width="300" height="375" fill="#efede8"/><rect x="${back ? 70 : 80}" y="70" width="${back ? 160 : 140}" height="235" rx="18" fill="${hex}"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const TOPS = ['XS', 'S', 'M', 'L', 'XL'];
+const WAIST = ['28', '30', '32', '34', '36'];
+const SHOES = ['39', '40', '41', '42', '43', '44'];
+
+/** name, brand, category, price, was, rating, reviews, colors, low stock size, isNew, preorder */
+type Row = [string, string, string, number, number | 0, number, number, string[], string | null, boolean, string | null];
+const ROWS: Row[] = [
+  ['Oxford shirt', 'Northline', 'Shirts', 69, 0, 4.6, 412, ['White', 'Blue', 'Ecru'], 'M', false, null],
+  ['Linen camp shirt', 'Northline', 'Shirts', 59, 79, 4.4, 188, ['Ecru', 'Olive', 'Navy'], null, false, null],
+  ['Heavyweight tee', 'Basics Co', 'T-shirts', 29, 0, 4.7, 1290, ['White', 'Black', 'Grey', 'Olive'], null, false, null],
+  ['Pocket tee 3-pack', 'Basics Co', 'T-shirts', 54, 0, 4.5, 640, ['White', 'Black'], 'L', false, null],
+  ['Merino crewneck', 'Atelier Ro', 'Knitwear', 119, 0, 4.8, 233, ['Navy', 'Grey', 'Rust'], null, true, null],
+  ['Cable-knit cardigan', 'Atelier Ro', 'Knitwear', 149, 189, 4.3, 97, ['Ecru', 'Olive'], 'S', false, null],
+  ['Chore jacket', 'Fieldwork', 'Outerwear', 159, 0, 4.6, 301, ['Navy', 'Sand', 'Black'], null, false, null],
+  ['Down parka', 'Fieldwork', 'Outerwear', 289, 0, 4.9, 154, ['Black', 'Olive'], null, true, 'Jan 12'],
+  ['Waxed field coat', 'Fieldwork', 'Outerwear', 249, 299, 4.5, 76, ['Olive', 'Navy'], 'L', false, null],
+  ['Slim chinos', 'Basics Co', 'Trousers', 59, 0, 4.2, 870, ['Sand', 'Navy', 'Black', 'Olive'], null, false, null],
+  ['Relaxed denim', 'Northline', 'Trousers', 89, 0, 4.4, 512, ['Blue', 'Black'], '32', false, null],
+  ['Pleated wool trousers', 'Atelier Ro', 'Trousers', 139, 0, 4.1, 58, ['Grey', 'Navy'], null, true, null],
+  ['Canvas low-tops', 'Fieldwork', 'Shoes', 79, 99, 4.5, 962, ['White', 'Black', 'Navy'], '42', false, null],
+  ['Suede desert boots', 'Atelier Ro', 'Shoes', 169, 0, 4.7, 211, ['Sand', 'Rust'], null, false, null],
+  ['Leather derbies', 'Atelier Ro', 'Shoes', 199, 0, 4.6, 88, ['Black', 'Rust'], null, false, null],
+  ['Overshirt in corduroy', 'Northline', 'Shirts', 89, 0, 4.3, 140, ['Rust', 'Olive', 'Sand'], null, true, null],
+  ['Rugby polo', 'Northline', 'T-shirts', 79, 99, 4.2, 66, ['Navy', 'Olive'], null, false, null],
+  ['Lambswool beanie', 'Basics Co', 'Knitwear', 25, 0, 4.4, 377, ['Rust', 'Olive', 'Grey', 'Black'], null, false, null],
+  ['Fleece half-zip', 'Fieldwork', 'Knitwear', 99, 0, 4.5, 205, ['Ecru', 'Black'], 'XL', false, null],
+  ['Rain shell', 'Fieldwork', 'Outerwear', 179, 0, 4.0, 43, ['Olive', 'Black', 'Blue'], null, false, null],
+  ['Drawstring shorts', 'Basics Co', 'Trousers', 45, 59, 4.1, 299, ['Sand', 'Navy'], null, false, null],
+  ['Running trainers', 'Fieldwork', 'Shoes', 129, 0, 4.6, 504, ['Grey', 'Black', 'White'], null, true, null],
+  ['Flannel shirt', 'Northline', 'Shirts', 75, 0, 4.5, 318, ['Rust', 'Navy'], null, false, null],
+  ['Ribbed tank', 'Basics Co', 'T-shirts', 19, 0, 3.9, 152, ['White', 'Black'], null, false, null],
+  ['Quilted liner jacket', 'Fieldwork', 'Outerwear', 139, 0, 4.4, 61, ['Olive'], null, false, null],
+  ['Mohair sweater', 'Atelier Ro', 'Knitwear', 179, 0, 4.7, 39, ['Ecru', 'Rust'], null, true, 'Jan 20'],
+];
+
+const CATALOG: Product[] = ROWS.map(([name, brand, category, price, was, rating, reviews, colors, low, isNew, preorder], i) => {
+  const sizes = category === 'Shoes' ? SHOES : category === 'Trousers' ? WAIST : TOPS;
+  // Every fourth colorway sells out, and one size of the low-stock products is nearly gone.
+  const colorways = colors.map((color, c): Colorway => {
+    const soldOut = (i + c) % 9 === 8;
+    const stock: Record<string, number> = {};
+    sizes.forEach((size, s) => {
+      stock[size] = soldOut ? 0 : size === low ? 2 : (i * 7 + c * 3 + s * 5) % 6 === 0 ? 0 : 4 + ((i + s) % 9);
+    });
+    return { name: color, hex: HEX[color], stock, images: [photo(HEX[color], false), photo(HEX[color], true)] };
+  });
+  return { id: `p${i + 1}`, name, brand, category, price, was: was || undefined, rating, reviews, sizes, colorways, isNew, preorder: preorder ?? undefined, rank: (i * 11) % ROWS.length };
+});
+
+const PRICE_BANDS = [
+  { id: 'u50', label: 'Under $50', test: (p: number) => p < 50 },
+  { id: '50-100', label: '$50 to $100', test: (p: number) => p >= 50 && p < 100 },
+  { id: '100-200', label: '$100 to $200', test: (p: number) => p >= 100 && p < 200 },
+  { id: 'o200', label: '$200 and over', test: (p: number) => p >= 200 },
+];
+
+type Facet = 'category' | 'size' | 'color' | 'brand' | 'price';
+const PAGE = 12;
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+const units = (c: Colorway) => Object.values(c.stock).reduce((a, b) => a + b, 0);
+
+@Component({
+  selector: 'app-product-list-sidebar-block',
+  imports: [
+    NgTemplateOutlet,
+    LucideHeart,
+    LucideSlidersHorizontal,
+    CyrAccordionComponent,
+    CyrAccordionItemComponent,
+    CyrBreadcrumbComponent,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrChipComponent,
+    CyrDialogComponent,
+    CyrDrawerComponent,
+    CyrDrawerFooterDirective,
+    CyrEmptyStateComponent,
+    CyrInputTextComponent,
+    CyrPaginatorComponent,
+    CyrSelectComponent,
+    CyrToastComponent,
+    CyrToggleSwitchComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <cyr-breadcrumb ariaLabel="Breadcrumb" [items]="crumbs" />
+
+    <div class="mt-3 flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <h2 class="text-2xl font-semibold tracking-tight">Men's clothing</h2>
+        <p class="text-sm text-muted-foreground">{{ results().length }} products</p>
+      </div>
+      <div class="flex w-full items-end gap-2 sm:w-auto">
+        <cyr-button class="lg:hidden" variant="outline" ariaHaspopup="dialog" (click)="drawer.set(true)">
+          <svg lucideSlidersHorizontal size="16" aria-hidden="true"></svg>
+          Filters
+          @if (chips().length) {
+            <span class="rounded-full bg-foreground px-1.5 text-xs text-background">{{ chips().length }}</span>
+          }
+        </cyr-button>
+        <cyr-select class="flex-1 sm:w-56" label="Sort by" optionLabel="label" optionValue="value" [options]="sorts" [(value)]="sort" />
+      </div>
+    </div>
+
+    <div class="mt-6 flex gap-8">
+      <aside class="hidden w-60 shrink-0 lg:block" aria-label="Filters">
+        <ng-container [ngTemplateOutlet]="filters" />
+      </aside>
+      <div #resultsTop class="min-w-0 flex-1 scroll-mt-4">
+    @if (chips().length) {
+      <div class="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Active filters">
+        @for (chip of chips(); track chip.facet + chip.value) {
+          <cyr-chip [label]="chip.label" removable [removeAriaLabel]="'Remove filter ' + chip.label" (removed)="toggle(chip.facet, chip.value)" />
+        }
+        <cyr-button size="sm" variant="link" label="Clear all" (click)="clearAll()" />
+      </div>
+    }
+
+    @if (results().length) {
+      <ul class="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3">
+        @for (product of shown(); track product.id) {
+          @let color = colorOf(product);
+          @let left = units(color);
+          <li class="group flex flex-col">
+            <div class="relative overflow-hidden rounded-md bg-muted">
+              <img class="aspect-[4/5] w-full object-cover transition-opacity duration-300 group-hover:opacity-0" [src]="color.images[0]" [alt]="product.name + ' in ' + color.name" />
+              <img class="absolute inset-0 aspect-[4/5] w-full object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100" [src]="color.images[1]" alt="" />
+              <div class="absolute left-2 top-2 flex flex-col items-start gap-1">
+                @if (left === 0) {
+                  <span class="rounded bg-background px-2 py-0.5 text-xs font-medium">Sold out</span>
+                } @else if (product.preorder) {
+                  <span class="rounded bg-foreground px-2 py-0.5 text-xs font-medium text-background">Pre-order</span>
+                } @else if (product.was) {
+                  <span class="rounded bg-red-700 px-2 py-0.5 text-xs font-medium text-white">-{{ off(product) }}%</span>
+                } @else if (product.isNew) {
+                  <span class="rounded bg-background px-2 py-0.5 text-xs font-medium">New</span>
+                }
+              </div>
+              <cyr-button
+                class="absolute right-2 top-2"
+                size="sm"
+                variant="ghost"
+                [ariaPressed]="wished().has(product.id)"
+                [ariaLabel]="'Save ' + product.name"
+                (click)="wish(product)"
+              >
+                <svg lucideHeart size="16" aria-hidden="true" [class.fill-current]="wished().has(product.id)"></svg>
+              </cyr-button>
+              <!-- Quick add: the sizes of the shown color, over the photo on hover or focus. -->
+              @if (left > 0) {
+                <div
+                  class="absolute inset-x-2 bottom-2 hidden translate-y-2 flex-wrap justify-center gap-1 rounded-md bg-background/95 p-2 opacity-0 shadow transition group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 md:flex"
+                  role="group"
+                  [attr.aria-label]="'Quick add ' + product.name"
+                >
+                  @for (size of product.sizes; track size) {
+                    <cyr-button
+                      size="sm"
+                      variant="outline"
+                      [label]="size"
+                      [ariaLabel]="'Add size ' + size + ' to bag'"
+                      [disabled]="!color.stock[size]"
+                      (click)="add(product, size)"
+                    />
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="mt-2 flex gap-0.5" role="group" [attr.aria-label]="'Colors of ' + product.name">
+              @for (way of product.colorways; track way.name) {
+                <cyr-button
+                  size="icon"
+                  variant="ghost"
+                  class="!size-7"
+                  [ariaLabel]="way.name"
+                  [ariaPressed]="way === color"
+                  (click)="pick(product, way.name)"
+                >
+                  <span
+                    class="size-5 rounded-full border border-border"
+                    [class.ring-1]="way === color"
+                    [class.ring-foreground]="way === color"
+                    [class.ring-offset-1]="way === color"
+                    [style.background]="way.hex"
+                    aria-hidden="true"
+                  ></span>
+                </cyr-button>
+              }
+            </div>
+            <p class="mt-2 text-xs uppercase tracking-wide text-muted-foreground">{{ product.brand }}</p>
+            <h3 class="text-sm font-medium">{{ product.name }}</h3>
+            <p class="mt-1 text-sm">
+              <span class="font-semibold" [class.text-red-700]="product.was" [class.dark:text-red-400]="product.was">{{ fmt(product.price) }}</span>
+              @if (product.was) {
+                <s class="ml-1.5 text-muted-foreground"><span class="sr-only">Before </span>{{ fmt(product.was) }}</s>
+              }
+            </p>
+            <p class="text-xs text-muted-foreground">or 4 payments of {{ fmt(product.price / 4) }}</p>
+            <p class="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+              <span aria-hidden="true">★</span>
+              <span><span class="sr-only">Rated </span>{{ product.rating }}<span class="sr-only"> out of 5</span> ({{ product.reviews }})</span>
+            </p>
+            @if (left > 0 && left <= 6) {
+              <p class="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">Only {{ left }} left in {{ color.name }}</p>
+            } @else if (product.preorder) {
+              <p class="mt-1 text-xs text-muted-foreground">Ships {{ product.preorder }}</p>
+            } @else if (left === 0) {
+              <cyr-button class="mt-1 self-start" size="sm" variant="link" label="Notify me" ariaHaspopup="dialog" [ariaLabel]="'Notify me when ' + product.name + ' is back'" (click)="notify(product, color)" />
+            }
+          </li>
+        }
+      </ul>
+
+      <div class="mt-10 flex flex-col items-center gap-2">
+        <p class="text-sm text-muted-foreground">{{ rangeText() }}</p>
+        <cyr-paginator [total]="results().length" [pageSize]="page" [page]="pageIndex()" (pageChange)="goTo($event)" />
+      </div>
+    } @else {
+      <cyr-empty-state header="No products match these filters" description="Remove a filter or two to see more.">
+        <cyr-button label="Clear all filters" (click)="clearAll()" />
+      </cyr-empty-state>
+    }
+      </div>
+    </div>
+
+    <ng-template #filters>
+      <cyr-accordion variant="bordered" [multiple]="true" [value]="['category', 'size', 'color', 'price']">
+        @for (facet of facets; track facet.id) {
+          <cyr-accordion-item [value]="facet.id" [header]="facet.label + (selected()[facet.id].length ? ' (' + selected()[facet.id].length + ')' : '')">
+            @if (facet.id === 'color') {
+              <div class="grid grid-cols-3 gap-1">
+                @for (option of options().color; track option.value) {
+                  <div class="flex flex-col items-center gap-1">
+                    <cyr-button
+                      size="icon"
+                      variant="ghost"
+                      class="!size-9"
+                      [ariaLabel]="option.value + ', ' + option.count + ' products'"
+                      [ariaPressed]="isOn('color', option.value)"
+                      [disabled]="option.count === 0 && !isOn('color', option.value)"
+                      (click)="toggle('color', option.value)"
+                    >
+                      <span
+                      class="size-6 rounded-full border border-border"
+                      [class.ring-2]="isOn('color', option.value)"
+                      [class.ring-foreground]="isOn('color', option.value)"
+                      [class.ring-offset-2]="isOn('color', option.value)"
+                      [style.background]="hex[option.value]"
+                      aria-hidden="true"
+                    ></span>
+                    </cyr-button>
+                    <span class="text-xs text-muted-foreground" aria-hidden="true">{{ option.value }} ({{ option.count }})</span>
+                  </div>
+                }
+              </div>
+            } @else if (facet.id === 'size') {
+              <div class="grid grid-cols-4 gap-1" role="group" aria-label="Sizes">
+                @for (option of options().size; track option.value) {
+                  <cyr-button
+                    size="sm"
+                    [variant]="isOn('size', option.value) ? 'primary' : 'outline'"
+                    [label]="option.value"
+                    [ariaLabel]="'Size ' + option.value + ', ' + option.count + ' products'"
+                    [ariaPressed]="isOn('size', option.value)"
+                    [disabled]="option.count === 0 && !isOn('size', option.value)"
+                    (click)="toggle('size', option.value)"
+                  />
+                }
+              </div>
+            } @else {
+              <div class="flex flex-col gap-2">
+                @for (option of options()[facet.id]; track option.value) {
+                  <cyr-checkbox
+                    [label]="option.label + ' (' + option.count + ')'"
+                    [disabled]="option.count === 0 && !isOn(facet.id, option.value)"
+                    [value]="isOn(facet.id, option.value)"
+                    (valueChange)="toggle(facet.id, option.value)"
+                  />
+                }
+              </div>
+            }
+          </cyr-accordion-item>
+        }
+      </cyr-accordion>
+      <div class="mt-4 flex flex-col gap-3">
+        <cyr-toggle-switch label="On sale" [(value)]="onSale" />
+        <cyr-toggle-switch label="In stock only" [(value)]="inStock" />
+      </div>
+    </ng-template>
+
+    <cyr-drawer header="Filters" position="start" size="22rem" [(visible)]="drawer">
+      <ng-container [ngTemplateOutlet]="filters" />
+      <ng-template cyrDrawerFooter>
+        <div class="flex w-full gap-2">
+          <cyr-button class="flex-1" variant="outline" label="Clear all" [disabled]="!chips().length" (click)="clearAll()" />
+          <cyr-button class="flex-1" [label]="'Show ' + results().length + ' results'" (click)="drawer.set(false)" />
+        </div>
+      </ng-template>
+    </cyr-drawer>
+    <cyr-dialog header="Notify me when it is back" width="28rem" [visible]="notifyFor() !== null" (visibleChange)="!$event && notifyFor.set(null)">
+      @if (notifyFor(); as wanted) {
+        @if (notified()) {
+          <div class="flex flex-col gap-3" role="status">
+            <p class="font-medium">You are on the list</p>
+            <p class="text-sm text-muted-foreground">
+              We will email {{ notifyEmail() }} once {{ wanted.product.name }} in {{ wanted.color.name }}, size {{ notifySize() }}, is back. We only send it once.
+            </p>
+            <cyr-button class="self-end" label="Done" (click)="notifyFor.set(null)" />
+          </div>
+        } @else {
+          <form novalidate class="flex flex-col gap-4" (submit)="sendNotify($event)">
+            <div class="flex items-center gap-3">
+              <img class="h-20 w-16 rounded object-cover" [src]="wanted.color.images[0]" alt="" />
+              <div class="text-sm">
+                <p class="font-medium">{{ wanted.product.name }}</p>
+                <p class="text-muted-foreground">{{ wanted.color.name }} · {{ fmt(wanted.product.price) }}</p>
+              </div>
+            </div>
+            <cyr-select label="Size" [options]="wanted.product.sizes" [(value)]="notifySize" />
+            <cyr-input-text
+              label="Email"
+              type="email"
+              autocomplete="email"
+              [invalid]="notifyError() !== ''"
+              [invalidText]="notifyError()"
+              [(value)]="notifyEmail"
+            />
+            <p class="text-xs text-muted-foreground">One email when it is back in stock. No newsletter.</p>
+            <div class="flex justify-end gap-2">
+              <cyr-button type="button" variant="outline" label="Cancel" (click)="notifyFor.set(null)" />
+              <cyr-button type="submit" label="Notify me" />
+            </div>
+          </form>
+        }
+      }
+    </cyr-dialog>
+    <cyr-toast key="product-list-sidebar" />
+  `,
+})
+export class ProductListSidebarBlock {
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly hex = HEX;
+  protected readonly page = PAGE;
+  protected readonly units = units;
+  protected readonly crumbs: CyrBreadcrumbItem[] = [{ label: 'Home', href: '#' }, { label: 'Men', href: '#' }, { label: 'Clothing' }];
+  protected readonly facets: { id: Facet; label: string }[] = [
+    { id: 'category', label: 'Category' },
+    { id: 'size', label: 'Size' },
+    { id: 'color', label: 'Color' },
+    { id: 'brand', label: 'Brand' },
+    { id: 'price', label: 'Price' },
+  ];
+  protected readonly sorts = [
+    { label: 'Featured', value: 'featured' },
+    { label: 'Newest', value: 'new' },
+    { label: 'Best sellers', value: 'popular' },
+    { label: 'Price, low to high', value: 'price-asc' },
+    { label: 'Price, high to low', value: 'price-desc' },
+  ];
+
+  protected readonly sort = signal('featured');
+  protected readonly onSale = signal(false);
+  protected readonly inStock = signal(false);
+  protected readonly pageIndex = signal(1);
+  private readonly resultsTop = viewChild.required<ElementRef<HTMLElement>>('resultsTop');
+  protected readonly drawer = signal(false);
+  protected readonly selected = signal<Record<Facet, string[]>>({ category: [], size: [], color: [], brand: [], price: [] });
+  /** Colorway shown on each card. */
+  private readonly colors = signal<Record<string, string>>({});
+  protected readonly wished = signal(new Set<string>());
+  protected readonly notifyFor = signal<{ product: Product; color: Colorway } | null>(null);
+  protected readonly notifySize = signal('');
+  protected readonly notifyEmail = signal('');
+  protected readonly notifyError = signal('');
+  protected readonly notified = signal(false);
+
+  /** Whether a product passes every filter except the one left out, for the counts of that facet. */
+  private matches(product: Product, skip?: Facet): boolean {
+    const s = this.selected();
+    const has = (facet: Facet, test: (value: string) => boolean) => facet === skip || !s[facet].length || s[facet].some(test);
+    return (
+      has('category', (v) => product.category === v) &&
+      has('brand', (v) => product.brand === v) &&
+      has('color', (v) => product.colorways.some((c) => c.name === v)) &&
+      has('size', (v) => product.colorways.some((c) => (c.stock[v] ?? 0) > 0)) &&
+      has('price', (v) => PRICE_BANDS.find((b) => b.id === v)!.test(product.price)) &&
+      (!this.onSale() || product.was !== undefined) &&
+      (!this.inStock() || product.colorways.some((c) => units(c) > 0))
+    );
+  }
+
+  protected readonly options = computed(() => {
+    const count = (facet: Facet, test: (p: Product) => boolean) => CATALOG.filter((p) => this.matches(p, facet) && test(p)).length;
+    const list = (facet: Facet, values: string[]) => values.map((value) => ({ value, label: value, count: 0 }));
+    const sizes = [...TOPS, ...WAIST, ...SHOES];
+    return {
+      category: list('category', [...new Set(CATALOG.map((p) => p.category))].sort()).map((o) => ({ ...o, count: count('category', (p) => p.category === o.value) })),
+      brand: list('brand', [...new Set(CATALOG.map((p) => p.brand))].sort()).map((o) => ({ ...o, count: count('brand', (p) => p.brand === o.value) })),
+      color: list('color', Object.keys(HEX)).map((o) => ({ ...o, count: count('color', (p) => p.colorways.some((c) => c.name === o.value)) })),
+      size: list('size', sizes).map((o) => ({ ...o, count: count('size', (p) => p.colorways.some((c) => (c.stock[o.value] ?? 0) > 0)) })),
+      price: PRICE_BANDS.map((b) => ({ value: b.id, label: b.label, count: count('price', (p) => b.test(p.price)) })),
+    } satisfies Record<Facet, { value: string; label: string; count: number }[]>;
+  });
+
+  protected readonly results = computed(() => {
+    const list = CATALOG.filter((p) => this.matches(p));
+    const by: Record<string, (a: Product, b: Product) => number> = {
+      featured: (a, b) => a.rank - b.rank,
+      new: (a, b) => Number(!!b.isNew || !!b.preorder) - Number(!!a.isNew || !!a.preorder),
+      popular: (a, b) => b.reviews - a.reviews,
+      'price-asc': (a, b) => a.price - b.price,
+      'price-desc': (a, b) => b.price - a.price,
+    };
+    return list.sort(by[this.sort()]);
+  });
+
+  protected readonly shown = computed(() => this.results().slice((this.pageIndex() - 1) * PAGE, this.pageIndex() * PAGE));
+
+  protected readonly rangeText = computed(() => {
+    const start = (this.pageIndex() - 1) * PAGE + 1;
+    return `${start} to ${start + this.shown().length - 1} of ${this.results().length}`;
+  });
+
+  protected readonly chips = computed(() =>
+    this.facets.flatMap((facet) =>
+      this.selected()[facet.id].map((value) => ({
+        facet: facet.id,
+        value,
+        label: facet.id === 'price' ? PRICE_BANDS.find((b) => b.id === value)!.label : facet.id === 'size' ? `Size ${value}` : value,
+      })),
+    ),
+  );
+
+  /** A new page opens at the top of the results at once, like loading a new page. */
+  protected goTo(page: number): void {
+    this.pageIndex.set(page);
+    const top = this.resultsTop().nativeElement;
+    if (top.getBoundingClientRect().top < 0) {
+      top.scrollIntoView({ behavior: 'instant', block: 'start' });
+    }
+  }
+
+  protected isOn(facet: Facet, value: string): boolean {
+    return this.selected()[facet].includes(value);
+  }
+
+  protected toggle(facet: Facet, value: string): void {
+    this.selected.update((s) => ({ ...s, [facet]: s[facet].includes(value) ? s[facet].filter((v) => v !== value) : [...s[facet], value] }));
+    this.pageIndex.set(1);
+  }
+
+  protected clearFacet(facet: Facet): void {
+    this.selected.update((s) => ({ ...s, [facet]: [] }));
+  }
+
+  protected clearAll(): void {
+    this.pageIndex.set(1);
+    this.selected.set({ category: [], size: [], color: [], brand: [], price: [] });
+    this.onSale.set(false);
+    this.inStock.set(false);
+  }
+
+  /** The colorway a card shows: the one picked on it, else the first color that matches the color filter. */
+  protected colorOf(product: Product): Colorway {
+    const picked = this.colors()[product.id];
+    const filter = this.selected().color;
+    return (
+      product.colorways.find((c) => c.name === picked) ??
+      product.colorways.find((c) => filter.includes(c.name)) ??
+      product.colorways[0]
+    );
+  }
+
+  protected pick(product: Product, color: string): void {
+    this.colors.update((c) => ({ ...c, [product.id]: color }));
+  }
+
+  protected off(product: Product): number {
+    return Math.round((1 - product.price / (product.was ?? product.price)) * 100);
+  }
+
+  protected fmt(value: number): string {
+    return money.format(value);
+  }
+
+  protected wish(product: Product): void {
+    this.wished.update((set) => {
+      const next = new Set(set);
+      next.has(product.id) ? next.delete(product.id) : next.add(product.id);
+      return next;
+    });
+  }
+
+  protected add(product: Product, size: string): void {
+    const color = this.colorOf(product);
+    this.toasts.show({
+      key: 'product-list-sidebar',
+      title: 'Added to your bag',
+      description: `${product.name}, ${color.name}, size ${size} · ${this.fmt(product.price)}`,
+      severity: 'success',
+      life: 3500,
+    });
+  }
+
+  protected notify(product: Product, color: Colorway): void {
+    this.notifySize.set(product.sizes[0]);
+    this.notifyError.set('');
+    this.notified.set(false);
+    this.notifyFor.set({ product, color });
+  }
+
+  protected sendNotify(event: Event): void {
+    event.preventDefault();
+    if (!/^\S+@\S+\.\S+$/.test(this.notifyEmail().trim())) {
+      this.notifyError.set('Enter a valid email, such as name@example.com.');
+      return;
+    }
+    this.notifyError.set('');
+    this.notified.set(true);
+  }
+}
+```
+
+---
+
+# Product Detail
+
+Photos, price and stock per color and size, a size guide, back-in-stock alerts, delivery dates and store pickup, a bundle, and reviews with photos, fit and votes.
+
+Block of eCommerce / Storefront. Selector: `<app-product-detail-block>`. Page: /blocks/product-detail.
+
+## Install
+
+```bash
+npx @cyrvane/ui add product-detail
+```
+
+The CLI copies the block to src/app/blocks/product-detail (or --blocks-path) and the components it uses to the components folder, imported as @ui: accordion, badge, breadcrumb, button, checkbox, dialog, gallery, input-text, popover, progress-bar, select, select-button, table, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### product-detail.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { LucideHeart, LucideMapPin, LucideRuler, LucideShieldCheck, LucideStore, LucideThumbsUp, LucideTruck } from '@lucide/angular';
+import {
+  CyrAccordionComponent,
+  CyrAccordionItemComponent,
+  CyrBadgeComponent,
+  CyrBreadcrumbComponent,
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrDialogComponent,
+  CyrGalleryComponent,
+  CyrInputTextComponent,
+  CyrPopoverComponent,
+  CyrProgressBarComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrTableComponent,
+  CyrToastComponent,
+  CyrToastService,
+  type CyrBreadcrumbItem,
+  type CyrGalleryImage,
+  type CyrTableColumn,
+} from '@ui';
+
+interface Colorway {
+  name: string;
+  hex: string;
+  /** Some colors cost more, such as a limited dye. */
+  price: number;
+  was?: number;
+  stock: Record<string, number>;
+}
+
+interface Store {
+  name: string;
+  address: string;
+  stock: Record<string, Record<string, number>>;
+}
+
+interface Review {
+  id: string;
+  author: string;
+  verified: boolean;
+  stars: number;
+  date: string;
+  /** Where the buyer lives, and how long ago they wrote it. */
+  country: string;
+  ago: string;
+  /** Color of the jacket in the buyer's photos. */
+  photoColor?: string;
+  title: string;
+  text: string;
+  bought: string;
+  fit: 'Runs small' | 'True to size' | 'Runs large';
+  photos: number;
+  helpful: number;
+}
+
+interface Addon {
+  id: string;
+  name: string;
+  price: number;
+  hex: string;
+}
+
+const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+const COLORWAYS: Colorway[] = [
+  { name: 'Navy', hex: '#1f3352', price: 159, stock: { XS: 4, S: 9, M: 12, L: 7, XL: 2, XXL: 0 } },
+  { name: 'Sand', hex: '#cdb894', price: 159, stock: { XS: 0, S: 3, M: 0, L: 6, XL: 5, XXL: 1 } },
+  { name: 'Black', hex: '#1c1c1c', price: 119, was: 159, stock: { XS: 2, S: 1, M: 4, L: 0, XL: 0, XXL: 0 } },
+  { name: 'Moss, limited', hex: '#4f5a35', price: 179, stock: { XS: 0, S: 0, M: 0, L: 0, XL: 0, XXL: 0 } },
+];
+
+const STORES: Store[] = [
+  { name: 'Downtown', address: '210 Market St', stock: { Navy: { M: 3, L: 2 }, Sand: { L: 1 }, Black: { M: 1 } } },
+  { name: 'Harbor', address: '45 Pier Ave', stock: { Navy: { S: 1, M: 1 }, Sand: { XL: 2 } } },
+  { name: 'Westside', address: '1800 Oak Blvd', stock: {} },
+];
+
+const SIZE_CHART = [
+  { size: 'XS', chest: '34–36', waist: '28–30', length: '27' },
+  { size: 'S', chest: '36–38', waist: '30–32', length: '28' },
+  { size: 'M', chest: '38–40', waist: '32–34', length: '29' },
+  { size: 'L', chest: '40–42', waist: '34–36', length: '30' },
+  { size: 'XL', chest: '42–45', waist: '36–39', length: '31' },
+  { size: 'XXL', chest: '45–48', waist: '39–42', length: '32' },
+];
+
+const REVIEWS: Review[] = [
+  { id: 'r1', author: 'Daniel K.', verified: true, stars: 5, date: 'Dec 2, 2026', country: 'United States', ago: '2 weeks ago', photoColor: '#1f3352', title: 'Best jacket I own', text: 'Heavy canvas that softens fast. Pockets are deep enough for a paperback. I wear it almost daily.', bought: 'M', fit: 'True to size', photos: 2, helpful: 41 },
+  { id: 'r2', author: 'Sam R.', verified: true, stars: 4, date: 'Nov 27, 2026', country: 'Canada', ago: '3 weeks ago', title: 'Size down if between sizes', text: 'Great build quality. It is roomy in the body, I swapped my L for an M and it fits much better.', bought: 'M', fit: 'Runs large', photos: 0, helpful: 33 },
+  { id: 'r3', author: 'Lucía M.', verified: true, stars: 5, date: 'Nov 15, 2026', country: 'Spain', ago: '1 month ago', photoColor: '#cdb894', title: 'The sand color is perfect', text: 'Warmer tone than the photos. Pairs with everything. Stitching is clean.', bought: 'S', fit: 'True to size', photos: 3, helpful: 18 },
+  { id: 'r4', author: 'Omar T.', verified: false, stars: 3, date: 'Nov 3, 2026', country: 'United States', ago: '1 month ago', title: 'Stiff at first', text: 'Took about two weeks of wear before it stopped feeling like cardboard. Worth it after that.', bought: 'L', fit: 'True to size', photos: 0, helpful: 12 },
+  { id: 'r5', author: 'Hanna L.', verified: true, stars: 5, date: 'Oct 22, 2026', country: 'Germany', ago: '2 months ago', photoColor: '#1c1c1c', title: 'Bought a second color', text: 'Navy for work and black for weekends. Arrived in two days.', bought: 'S', fit: 'True to size', photos: 1, helpful: 9 },
+  { id: 'r6', author: 'Ravi P.', verified: true, stars: 2, date: 'Oct 10, 2026', country: 'United Kingdom', ago: '2 months ago', title: 'Sleeves too long', text: 'Body fits but the sleeves cover half my hands. Returned it for store credit, easy process.', bought: 'M', fit: 'Runs large', photos: 0, helpful: 7 },
+  { id: 'r7', author: 'Mei T.', verified: true, stars: 4, date: 'Sep 30, 2026', country: 'Japan', ago: '3 months ago', title: 'Solid everyday layer', text: 'Not warm enough alone in winter, but great over a sweater.', bought: 'XS', fit: 'True to size', photos: 0, helpful: 4 },
+];
+
+const ADDONS: Addon[] = [
+  { id: 'a1', name: 'Heavyweight tee', price: 29, hex: '#e8dfcc' },
+  { id: 'a2', name: 'Slim chinos', price: 59, hex: '#cdb894' },
+];
+const BUNDLE_OFF = 0.1;
+const FREE_SHIPPING = 100;
+
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+/** A plain placeholder; replace it with a product photo. */
+function photo(hex: string, view: number): string {
+  const shape = [
+    '<rect x="80" y="70" width="140" height="235" rx="18"/>',
+    '<rect x="70" y="70" width="160" height="235" rx="18"/>',
+    '<rect x="60" y="120" width="180" height="140" rx="14"/>',
+    '<circle cx="150" cy="190" r="70"/>',
+  ][view];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 375"><rect width="300" height="375" fill="#efede8"/><g fill="${hex}">${shape}</g></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+/** A date some business days after Dec 15, 2026. */
+function shipDate(days: number): string {
+  const date = new Date(Date.UTC(2026, 11, 15));
+  let left = days;
+  while (left > 0) {
+    date.setUTCDate(date.getUTCDate() + 1);
+    if (date.getUTCDay() % 6 !== 0) {
+      left--;
+    }
+  }
+  return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+const toggled = (set: Set<string>, id: string) => {
+  const next = new Set(set);
+  if (next.has(id)) {
+    next.delete(id);
+  } else {
+    next.add(id);
+  }
+  return next;
+};
+
+@Component({
+  selector: 'app-product-detail-block',
+  imports: [
+    LucideHeart,
+    LucideMapPin,
+    LucideRuler,
+    LucideShieldCheck,
+    LucideStore,
+    LucideThumbsUp,
+    LucideTruck,
+    CyrAccordionComponent,
+    CyrAccordionItemComponent,
+    CyrBadgeComponent,
+    CyrBreadcrumbComponent,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrDialogComponent,
+    CyrGalleryComponent,
+    CyrInputTextComponent,
+    CyrPopoverComponent,
+    CyrProgressBarComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrTableComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <cyr-breadcrumb ariaLabel="Breadcrumb" [items]="crumbs" />
+
+    <div class="mt-4 grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <!-- The photo never gets taller than the screen, so the buy box stays beside it. -->
+      <div class="min-w-0 lg:sticky lg:top-4 lg:self-start">
+        <cyr-gallery
+          class="mx-auto block w-full lg:max-w-[calc((100dvh-6rem)*0.8+5rem)]"
+          ariaLabel="Photos"
+          aspectRatio="4 / 5"
+          thumbnailsPosition="start"
+          [images]="images()"
+          [(active)]="photoIndex"
+        />
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-6">
+        <div>
+          <p class="text-xs uppercase tracking-wide text-muted-foreground">Fieldwork</p>
+          <h2 class="mt-1 text-2xl font-semibold tracking-tight">Chore jacket in organic canvas</h2>
+          <a class="mt-2 inline-flex items-center gap-1 text-sm underline-offset-4 hover:underline" href="#reviews">
+            <span class="text-amber-500" aria-hidden="true">★★★★☆</span>
+            {{ average() }} · {{ reviews.length }} reviews
+          </a>
+        </div>
+
+        <div>
+          <p class="flex flex-wrap items-baseline gap-2">
+            <span class="text-2xl font-semibold" [class.text-red-700]="color().was" [class.dark:text-red-400]="color().was">{{ fmt(color().price) }}</span>
+            @if (color().was; as was) {
+              <s class="text-muted-foreground"><span class="sr-only">Before </span>{{ fmt(was) }}</s>
+              <cyr-badge severity="danger" [value]="'Save ' + fmt(was - color().price)" />
+            }
+          </p>
+          <p class="mt-1 text-sm text-muted-foreground">
+            4 interest-free payments of {{ fmt(color().price / 4) }}.
+            <cyr-button class="align-baseline" buttonClass="!h-auto !px-0 !py-0" size="sm" variant="link" label="See options" ariaHaspopup="dialog" (click)="plans.toggle($event)" />
+          </p>
+          <cyr-popover #plans ariaLabel="Payment options">
+            <table class="w-64 text-sm">
+              <caption class="mb-2 text-left font-medium">Pay over time</caption>
+              <tbody>
+                @for (plan of installments(); track plan.months) {
+                  <tr class="border-t border-border">
+                    <th scope="row" class="py-1.5 text-left font-normal">{{ plan.months }} payments</th>
+                    <td class="py-1.5 text-right">{{ fmt(plan.each) }}</td>
+                    <td class="py-1.5 pl-3 text-right text-muted-foreground">{{ plan.rate }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cyr-popover>
+        </div>
+
+        <!-- Color: the picked one is named, the sold-out ones are crossed out. -->
+        <fieldset>
+          <legend class="text-sm"><span class="font-medium">Color:</span> {{ color().name }}</legend>
+          <div class="mt-2 flex flex-wrap gap-2">
+            @for (way of colorways; track way.name) {
+              @let gone = units(way) === 0;
+              <cyr-button
+                size="icon"
+                variant="ghost"
+                class="relative !size-10"
+                [ariaLabel]="way.name + (gone ? ', sold out' : '')"
+                [ariaPressed]="way === color()"
+                (click)="pickColor(way)"
+              >
+                <span
+                  class="size-8 rounded-full border border-border"
+                  [class.ring-2]="way === color()"
+                  [class.ring-foreground]="way === color()"
+                  [class.ring-offset-2]="way === color()"
+                  [class.opacity-40]="gone"
+                  [style.background]="way.hex"
+                  aria-hidden="true"
+                ></span>
+                @if (gone) {
+                  <span class="absolute h-px w-9 rotate-45 bg-foreground" aria-hidden="true"></span>
+                }
+              </cyr-button>
+            }
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <div class="flex items-center justify-between">
+            <legend class="text-sm font-medium">Size</legend>
+            <cyr-button size="sm" variant="link" ariaHaspopup="dialog" (click)="guide.set(true)">
+              <svg lucideRuler size="14" aria-hidden="true"></svg>
+              Size guide
+            </cyr-button>
+          </div>
+          <p class="text-xs text-muted-foreground">Fits large: most reviewers who were between sizes took the smaller one.</p>
+          <div class="mt-2 grid grid-cols-[repeat(auto-fill,4rem)] gap-2">
+            @for (size of sizes; track size) {
+              @let left = color().stock[size] ?? 0;
+              <cyr-button
+                size="sm"
+                [fluid]="true"
+                [variant]="size === selectedSize() ? 'primary' : 'outline'"
+                [class.line-through]="left === 0"
+                [label]="size"
+                [ariaLabel]="size + (left === 0 ? ', sold out' : left <= 3 ? ', ' + left + ' left' : '')"
+                [ariaPressed]="size === selectedSize()"
+                (click)="selectedSize.set(size)"
+              />
+            }
+          </div>
+          <p class="mt-2 min-h-5 text-sm" aria-live="polite">
+            @if (!selectedSize()) {
+              <span class="text-muted-foreground">Choose a size.</span>
+            } @else if (stock() === 0) {
+              <span>{{ selectedSize() }} is sold out in {{ color().name }}.</span>
+            } @else if (stock() <= 3) {
+              <span class="font-medium text-amber-700 dark:text-amber-400">Only {{ stock() }} left in {{ selectedSize() }}.</span>
+            } @else {
+              <span class="text-green-700 dark:text-green-400">In stock. Ships today if ordered before 2 pm.</span>
+            }
+          </p>
+        </fieldset>
+
+        @if (selectedSize() && stock() === 0) {
+          <form novalidate class="flex flex-col gap-2 rounded-md border border-border p-3" (submit)="notify($event)">
+            <p class="text-sm font-medium">Get an email when it is back</p>
+            <div class="flex items-end gap-2">
+              <cyr-input-text class="flex-1" label="Email" type="email" autocomplete="email" [(value)]="email" />
+              <cyr-button type="submit" label="Notify me" />
+            </div>
+          </form>
+        } @else {
+          <div class="flex gap-2">
+            <cyr-button class="flex-1" size="lg" [fluid]="true" label="Add to bag" (click)="add()" />
+            <cyr-button size="lg" variant="outline" [ariaPressed]="saved()" ariaLabel="Save to wishlist" (click)="saved.set(!saved())">
+              <svg lucideHeart size="18" aria-hidden="true" [class.fill-current]="saved()"></svg>
+            </cyr-button>
+          </div>
+        }
+
+        <!-- Delivery and pickup for the chosen color and size. -->
+        <section class="overflow-hidden rounded-lg border border-border text-sm" aria-labelledby="delivery-title">
+          <div class="flex items-center justify-between gap-2 bg-muted/50 px-4 py-2.5">
+            <h3 id="delivery-title" class="flex items-center gap-2 font-medium">
+              <svg lucideMapPin size="16" aria-hidden="true"></svg>
+              Delivery to {{ zip() || 'your area' }}
+            </h3>
+            <cyr-button size="sm" variant="link" ariaHaspopup="dialog" [label]="zip() ? 'Change' : 'Enter ZIP code'" (click)="zipPanel.toggle($event)" />
+          </div>
+          <cyr-popover #zipPanel ariaLabel="Delivery ZIP code">
+            <form novalidate class="flex w-64 items-end gap-2" (submit)="setZip($event); zipPanel.hide()">
+              <cyr-input-text class="flex-1" label="ZIP code" autocomplete="postal-code" [(value)]="zipDraft" />
+              <cyr-button type="submit" label="Save" />
+            </form>
+          </cyr-popover>
+          <ul class="divide-y divide-border">
+            @for (option of deliveryOptions(); track option.name) {
+              <li class="flex items-center gap-3 px-4 py-3">
+                <span class="grid size-9 shrink-0 place-items-center rounded-full bg-muted" aria-hidden="true">
+                  @if (option.store) {
+                    <svg lucideStore size="18"></svg>
+                  } @else {
+                    <svg lucideTruck size="18"></svg>
+                  }
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="font-medium">{{ option.name }}</p>
+                  <p class="text-muted-foreground">{{ option.when }}</p>
+                  @if (option.store) {
+                    <cyr-button class="-ml-3" size="sm" variant="link" label="Check stores" ariaHaspopup="dialog" (click)="storesOpen.set(true)" />
+                  }
+                </div>
+                @if (option.price === 0) {
+                  <span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">Free</span>
+                } @else {
+                  <span class="text-right font-medium">{{ fmt(option.price) }}</span>
+                }
+              </li>
+            }
+          </ul>
+          <p class="flex items-center gap-2 border-t border-border px-4 py-2.5 text-muted-foreground">
+            <svg lucideShieldCheck size="16" aria-hidden="true"></svg>
+            Free returns within 30 days. Sale items get store credit.
+          </p>
+        </section>
+
+        <cyr-accordion variant="bordered" [multiple]="true">
+          <cyr-accordion-item value="details" header="Details and fit">
+            <ul class="list-disc space-y-1 pl-5 text-sm">
+              <li>Boxy fit with dropped shoulders. The model is 6'1" and wears M.</li>
+              <li>Three patch pockets and an inside pocket for a phone.</li>
+              <li>Corozo buttons and triple-stitched seams.</li>
+            </ul>
+          </cyr-accordion-item>
+          <cyr-accordion-item value="care" header="Materials and care">
+            <p class="text-sm">100% organic cotton canvas, 12 oz. Machine wash cold inside out and hang to dry. It softens and fades with each wash.</p>
+          </cyr-accordion-item>
+          <cyr-accordion-item value="returns" header="Shipping and returns">
+            <p class="text-sm">
+              Ships from our warehouse in 1 business day. Return it within 30 days in its original condition for a refund; sale items get
+              store credit. Limited colors are final sale.
+            </p>
+          </cyr-accordion-item>
+        </cyr-accordion>
+      </div>
+    </div>
+
+    <!-- Complete the look: the extra items cost less when bought with the jacket. -->
+    <section class="mt-12 rounded-lg border border-border p-4 sm:p-6" aria-labelledby="bundle-title">
+      <h3 id="bundle-title" class="text-lg font-semibold">Complete the look</h3>
+      <p class="text-sm text-muted-foreground">Save {{ bundleOff * 100 }}% on the items you add with the jacket.</p>
+      <div class="mt-4 flex flex-col gap-6 lg:flex-row lg:items-center">
+        <ul class="flex flex-1 flex-wrap items-center gap-3">
+          <li class="flex w-48 items-center gap-3">
+            <img class="h-24 w-20 shrink-0 rounded-md object-cover" [src]="images()[0].src" alt="" />
+            <div class="text-sm">
+              <p class="font-medium">This jacket</p>
+              <p>{{ fmt(color().price) }}</p>
+            </div>
+          </li>
+          @for (item of addons; track item.id) {
+            <li class="text-xl text-muted-foreground" aria-hidden="true">+</li>
+            <li class="flex w-60 items-center gap-3">
+              <img class="h-24 w-20 shrink-0 rounded-md object-cover" [src]="addonImage(item)" alt="" />
+              <div class="flex flex-col gap-1 text-sm">
+                <cyr-checkbox [label]="item.name" [value]="bundle().has(item.id)" (valueChange)="bundle.set(toggled(bundle(), item.id))" />
+                <p>
+                  {{ fmt(item.price * (1 - bundleOff)) }}
+                  <s class="ml-1 text-muted-foreground"><span class="sr-only">Before </span>{{ fmt(item.price) }}</s>
+                </p>
+              </div>
+            </li>
+          }
+        </ul>
+        <!-- Fixed size, so checking items does not move the layout. -->
+        <div class="flex w-full shrink-0 flex-col gap-1 rounded-md bg-muted/50 p-4 lg:w-60" aria-live="polite">
+          <p class="text-sm text-muted-foreground">Total for {{ bundle().size + 1 }} {{ bundle().size ? 'items' : 'item' }}</p>
+          <p class="text-2xl font-semibold tabular-nums">{{ fmt(bundleTotal()) }}</p>
+          <p class="h-5 text-sm text-green-800 dark:text-green-300" [class.invisible]="bundleSaving() === 0">You save {{ fmt(bundleSaving()) }}</p>
+          <cyr-button class="mt-2" [fluid]="true" [label]="'Add ' + (bundle().size + 1) + ' to bag'" (click)="addBundle()" />
+        </div>
+      </div>
+    </section>
+
+    <section id="reviews" class="mt-12 scroll-mt-4" aria-labelledby="reviews-title">
+      <h3 id="reviews-title" class="text-lg font-semibold">Reviews</h3>
+      <div class="mt-4 grid gap-8 md:grid-cols-[17rem_minmax(0,1fr)]">
+        <div class="flex flex-col gap-5">
+          <div class="flex items-center gap-4">
+            <p class="text-5xl font-semibold tracking-tight">{{ average() }}</p>
+            <div>
+              <p class="text-lg text-amber-500" aria-hidden="true">{{ starText(roundedAverage()) }}</p>
+              <p class="text-sm text-muted-foreground">
+                <span class="sr-only">Rated {{ average() }} out of 5 from </span>{{ reviews.length }} reviews · {{ recommend() }}% recommend it
+              </p>
+            </div>
+          </div>
+          <!-- Each row filters the list by its stars; the bar shows its share of the reviews. -->
+          <div class="flex flex-col gap-0.5" role="group" aria-label="Filter by stars">
+            @for (row of distribution(); track row.stars) {
+              @let on = stars() === row.stars;
+              <cyr-button
+                size="sm"
+                variant="ghost"
+                class="!h-8 !justify-start !gap-3 !px-2"
+                [class.!bg-muted]="on"
+                [class.opacity-50]="stars() !== 0 && !on"
+                [ariaPressed]="on"
+                (click)="stars.set(on ? 0 : row.stars)"
+              >
+                <span class="w-8 shrink-0 text-left" [class.font-semibold]="on">{{ row.stars }}<span aria-hidden="true"> ★</span><span class="sr-only"> stars,</span></span>
+                <span class="relative block h-2 w-36 shrink-0 overflow-hidden rounded-full bg-border sm:w-40">
+                  <span class="absolute inset-y-0 left-0 rounded-full bg-amber-500" [style.width.%]="row.percent"></span>
+                </span>
+                <span class="w-6 shrink-0 text-right text-muted-foreground">{{ row.count }}<span class="sr-only"> reviews</span></span>
+              </cyr-button>
+            }
+          </div>
+          <div>
+            <p class="text-sm font-medium">How it fits</p>
+            <cyr-progress-bar class="mt-2" [value]="fitLarge()" [showValue]="false" ariaLabel="Reviewers who say it runs large" />
+            <p class="mt-1 text-xs text-muted-foreground">{{ fitLarge() }}% say it runs large, {{ 100 - fitLarge() }}% true to size.</p>
+          </div>
+        </div>
+
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-end gap-3">
+            <cyr-select-button ariaLabel="Show" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="views" [(value)]="view" />
+            <cyr-select class="w-full sm:ml-auto sm:w-48" label="Sort by" optionLabel="label" optionValue="value" [options]="reviewSorts" [(value)]="reviewSort" />
+          </div>
+          @if (stars()) {
+            <p class="mt-3 text-sm" role="status">
+              Showing {{ stars() }}-star reviews.
+              <cyr-button class="align-baseline" buttonClass="!h-auto !px-0 !py-0" size="sm" variant="link" label="Show all" (click)="stars.set(0)" />
+            </p>
+          }
+          <ul class="mt-4 divide-y divide-border">
+            @for (review of shownReviews(); track review.id) {
+              <li class="py-5 first:pt-0">
+                <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <span class="text-amber-500" aria-hidden="true">{{ starText(review.stars) }}</span>
+                  <span class="sr-only">{{ review.stars }} out of 5 stars.</span>
+                  <span class="font-semibold">{{ review.title }}</span>
+                </p>
+                <p class="mt-1 text-xs text-muted-foreground">
+                  {{ review.author }}
+                  @if (review.verified) {
+                    · <span class="text-green-700 dark:text-green-400">Verified buyer</span>
+                  }
+                  · {{ review.country }} · {{ review.ago }}
+                </p>
+                <p class="mt-2 text-sm">{{ review.text }}</p>
+                <p class="mt-2 text-xs text-muted-foreground">Size bought: {{ review.bought }} · Fit: {{ review.fit }}</p>
+                @if (review.photos) {
+                  <div class="mt-2 flex gap-2">
+                    @for (n of slots(review.photos); track n) {
+                      <cyr-button
+                        size="icon"
+                        variant="ghost"
+                        class="!size-16 overflow-hidden !p-0"
+                        ariaHaspopup="dialog"
+                        [ariaLabel]="'Open photo ' + (n + 1) + ' of ' + review.photos + ' by ' + review.author"
+                        (click)="openPhotos(review, n)"
+                      >
+                        <img class="size-16 rounded object-cover" [src]="reviewPhoto(review, n)" alt="" />
+                      </cyr-button>
+                    }
+                  </div>
+                }
+                @let liked = voted().has(review.id);
+                <cyr-button
+                  class="mt-3"
+                  size="sm"
+                  [variant]="liked ? 'primary' : 'outline'"
+                  [ariaPressed]="liked"
+                  (click)="voted.set(toggled(voted(), review.id))"
+                >
+                  <svg lucideThumbsUp size="14" aria-hidden="true" [class.fill-current]="liked"></svg>
+                  {{ liked ? 'You found this helpful' : 'Helpful' }} ({{ review.helpful + (liked ? 1 : 0) }})
+                </cyr-button>
+              </li>
+            } @empty {
+              <li class="py-6 text-sm text-muted-foreground">No reviews match. Try another filter.</li>
+            }
+          </ul>
+          @if (filteredReviews().length > reviewLimit()) {
+            <cyr-button variant="outline" label="Show more reviews" (click)="reviewLimit.set(reviewLimit() + 4)" />
+          }
+        </div>
+      </div>
+    </section>
+
+    <cyr-dialog header="Size guide" width="36rem" [(visible)]="guide">
+      <p class="text-sm text-muted-foreground">Body measurements in inches. Between two sizes? Take the smaller one: this jacket fits large.</p>
+      <cyr-table class="mt-3" caption="Size chart" [columns]="chartColumns" [rows]="chart" />
+    </cyr-dialog>
+
+    <cyr-dialog header="Pick up in store" width="30rem" [(visible)]="storesOpen">
+      <p class="text-sm text-muted-foreground">{{ color().name }}, size {{ selectedSize() || 'not chosen yet' }}</p>
+      <ul class="mt-3 divide-y divide-border">
+        @for (store of stores; track store.name) {
+          @let left = storeStock(store);
+          <li class="flex items-start gap-3 py-3 text-sm">
+            <svg lucideMapPin size="18" class="mt-0.5 shrink-0" aria-hidden="true"></svg>
+            <div class="flex-1">
+              <p class="font-medium">{{ store.name }}</p>
+              <p class="text-muted-foreground">{{ store.address }}</p>
+            </div>
+            @if (!selectedSize()) {
+              <span class="text-muted-foreground">Choose a size</span>
+            } @else if (left > 0) {
+              <span class="text-right text-green-700 dark:text-green-400">{{ left === 1 ? 'Last one' : left + ' in stock' }}<br />Ready in 2 h</span>
+            } @else {
+              <span class="text-muted-foreground">Not in stock</span>
+            }
+          </li>
+        }
+      </ul>
+    </cyr-dialog>
+
+    <!-- Every photo of every review in one viewer; the review beside it follows the photo. -->
+    <cyr-dialog header="Reviews with photos" width="60rem" [visible]="photoOpen() !== null" (visibleChange)="!$event && photoOpen.set(null)">
+      @if (openReview(); as review) {
+        <div class="grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
+          <div class="min-w-0">
+            <cyr-gallery
+              ariaLabel="Review photos"
+              aspectRatio="1 / 1"
+              [images]="allPhotos()"
+              [active]="photoOpen() ?? 0"
+              (activeChange)="photoOpen.set($event)"
+            />
+            <p class="mt-2 text-center text-sm font-medium" aria-live="polite">{{ (photoOpen() ?? 0) + 1 }} / {{ allPhotos().length }}</p>
+          </div>
+          <div class="flex flex-col gap-3 border-border md:border-l md:pl-6">
+            <p class="text-lg text-amber-500" aria-hidden="true">{{ starText(review.stars) }}</p>
+            <p class="sr-only">{{ review.stars }} out of 5 stars</p>
+            <p class="font-semibold">{{ review.title }}</p>
+            <p class="text-sm">{{ review.text }}</p>
+            <p class="text-xs text-muted-foreground">
+              {{ review.author }}
+              @if (review.verified) {
+                · <span class="text-green-700 dark:text-green-400">Verified buyer</span>
+              }
+            </p>
+            <p class="text-xs text-muted-foreground">{{ review.country }} · {{ review.ago }} · Size {{ review.bought }}, {{ review.fit }}</p>
+            @let liked = voted().has(review.id);
+            <cyr-button
+              class="self-start"
+              size="sm"
+              [variant]="liked ? 'primary' : 'outline'"
+              [ariaPressed]="liked"
+              (click)="voted.set(toggled(voted(), review.id))"
+            >
+              <svg lucideThumbsUp size="14" aria-hidden="true" [class.fill-current]="liked"></svg>
+              {{ liked ? 'You found this helpful' : 'Helpful' }} ({{ review.helpful + (liked ? 1 : 0) }})
+            </cyr-button>
+          </div>
+        </div>
+      }
+    </cyr-dialog>
+
+    <cyr-toast key="product-detail" />
+  `,
+})
+export class ProductDetailBlock {
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly crumbs: CyrBreadcrumbItem[] = [
+    { label: 'Home', href: '#' },
+    { label: 'Men', href: '#' },
+    { label: 'Outerwear', href: '#' },
+    { label: 'Chore jacket' },
+  ];
+  protected readonly sizes = SIZES;
+  protected readonly colorways = COLORWAYS;
+  protected readonly stores = STORES;
+  protected readonly reviews = REVIEWS;
+  protected readonly addons = ADDONS;
+  protected readonly bundleOff = BUNDLE_OFF;
+  protected readonly freeShipping = FREE_SHIPPING;
+  protected readonly chart = SIZE_CHART;
+  protected readonly shipDate = shipDate;
+  protected readonly toggled = toggled;
+  protected readonly chartColumns: CyrTableColumn<(typeof SIZE_CHART)[number]>[] = [
+    { key: 'size', header: 'Size' },
+    { key: 'chest', header: 'Chest' },
+    { key: 'waist', header: 'Waist' },
+    { key: 'length', header: 'Back length' },
+  ];
+  protected readonly views = [
+    { label: 'All', value: 'all' },
+    { label: 'With photos', value: 'photos' },
+    { label: 'Verified', value: 'verified' },
+  ];
+  protected readonly reviewSorts = [
+    { label: 'Most helpful', value: 'helpful' },
+    { label: 'Newest', value: 'new' },
+    { label: 'Lowest rated', value: 'low' },
+  ];
+
+  protected readonly color = signal(COLORWAYS[0]);
+  protected readonly selectedSize = signal<string | null>(null);
+  protected readonly photoIndex = signal(0);
+  protected readonly saved = signal(false);
+  protected readonly email = signal('');
+  protected readonly zip = signal('97209');
+  protected readonly zipDraft = signal('97209');
+  protected readonly guide = signal(false);
+  protected readonly storesOpen = signal(false);
+  protected readonly bundle = signal(new Set<string>(['a1']));
+  protected readonly stars = signal(0);
+  protected readonly view = signal('all');
+  protected readonly reviewSort = signal('helpful');
+  protected readonly reviewLimit = signal(4);
+  protected readonly voted = signal(new Set<string>());
+  /** Index of the open photo among all review photos, or null when the viewer is closed. */
+  protected readonly photoOpen = signal<number | null>(null);
+  private readonly photoEntries = REVIEWS.flatMap((review) => Array.from({ length: review.photos }, (_, n) => ({ review, n })));
+  protected readonly allPhotos = computed<CyrGalleryImage[]>(() =>
+    this.photoEntries.map(({ review, n }) => ({ src: this.reviewPhoto(review, n), alt: `Photo ${n + 1} by ${review.author}` })),
+  );
+  protected readonly openReview = computed(() => {
+    const index = this.photoOpen();
+    return index === null ? null : (this.photoEntries[index]?.review ?? null);
+  });
+
+  protected readonly images = computed<CyrGalleryImage[]>(() =>
+    ['front', 'back', 'pocket detail', 'fabric'].map((view, i) => ({
+      src: photo(this.color().hex, i),
+      alt: `Chore jacket in ${this.color().name}, ${view}`,
+    })),
+  );
+
+  protected readonly stock = computed(() => {
+    const size = this.selectedSize();
+    return size ? (this.color().stock[size] ?? 0) : 0;
+  });
+
+  protected readonly installments = computed(() => {
+    const price = this.color().price;
+    return [
+      { months: 4, each: price / 4, rate: '0% APR' },
+      { months: 6, each: (price * 1.05) / 6, rate: '10% APR' },
+      { months: 12, each: (price * 1.12) / 12, rate: '12% APR' },
+    ];
+  });
+
+  protected readonly deliveryOptions = computed(() => [
+    { name: 'Standard', when: `${shipDate(3)} to ${shipDate(5)}`, price: this.color().price >= FREE_SHIPPING ? 0 : 6, store: false },
+    { name: 'Express', when: `${shipDate(1)}, if you order in the next 3 h 20 min`, price: 15, store: false },
+    { name: 'Pick up in store', when: this.pickupSummary(), price: 0, store: true },
+  ]);
+
+  protected readonly pickupSummary = computed(() => {
+    if (!this.selectedSize()) {
+      return 'Choose a size to see store stock.';
+    }
+    const open = STORES.filter((s) => this.storeStock(s) > 0);
+    return open.length ? `Ready in 2 hours at ${open.map((s) => s.name).join(' and ')}.` : 'Not in stock nearby.';
+  });
+
+  private readonly picked = computed(() => ADDONS.filter((a) => this.bundle().has(a.id)));
+  protected readonly bundleTotal = computed(() => this.color().price + this.picked().reduce((sum, a) => sum + a.price * (1 - BUNDLE_OFF), 0));
+  protected readonly bundleSaving = computed(() => this.picked().reduce((sum, a) => sum + a.price * BUNDLE_OFF, 0));
+
+  protected readonly average = computed(() => (REVIEWS.reduce((sum, r) => sum + r.stars, 0) / REVIEWS.length).toFixed(1));
+  protected readonly roundedAverage = computed(() => Math.round(Number(this.average())));
+  protected readonly recommend = computed(() => Math.round((REVIEWS.filter((r) => r.stars >= 4).length / REVIEWS.length) * 100));
+  protected readonly fitLarge = computed(() => Math.round((REVIEWS.filter((r) => r.fit === 'Runs large').length / REVIEWS.length) * 100));
+  protected readonly distribution = computed(() =>
+    [5, 4, 3, 2, 1].map((stars) => {
+      const count = REVIEWS.filter((r) => r.stars === stars).length;
+      return { stars, count, percent: Math.round((count / REVIEWS.length) * 100) };
+    }),
+  );
+
+  protected readonly filteredReviews = computed(() => {
+    let list = REVIEWS.filter((r) => !this.stars() || r.stars === this.stars());
+    if (this.view() === 'photos') {
+      list = list.filter((r) => r.photos > 0);
+    } else if (this.view() === 'verified') {
+      list = list.filter((r) => r.verified);
+    }
+    const sorts: Record<string, (a: Review, b: Review) => number> = {
+      helpful: (a, b) => b.helpful - a.helpful,
+      new: () => 0,
+      low: (a, b) => a.stars - b.stars,
+    };
+    return [...list].sort(sorts[this.reviewSort()]);
+  });
+  protected readonly shownReviews = computed(() => this.filteredReviews().slice(0, this.reviewLimit()));
+
+  protected openPhotos(review: Review, index: number): void {
+    this.photoOpen.set(this.photoEntries.findIndex((entry) => entry.review === review && entry.n === index));
+  }
+
+  protected reviewPhoto(review: Review, n: number): string {
+    return photo(review.photoColor ?? this.color().hex, n % 4);
+  }
+
+  protected units(way: Colorway): number {
+    return Object.values(way.stock).reduce((a, b) => a + b, 0);
+  }
+
+  protected pickColor(way: Colorway): void {
+    this.color.set(way);
+    this.photoIndex.set(0);
+  }
+
+  protected storeStock(store: Store): number {
+    const size = this.selectedSize();
+    return size ? (store.stock[this.color().name]?.[size] ?? 0) : 0;
+  }
+
+  protected addonImage(item: Addon): string {
+    return photo(item.hex, 0);
+  }
+
+  protected starText(stars: number): string {
+    return '★'.repeat(stars) + '☆'.repeat(5 - stars);
+  }
+
+  protected slots(count: number): number[] {
+    return Array.from({ length: count }, (_, i) => i);
+  }
+
+  protected fmt(value: number): string {
+    return money.format(value);
+  }
+
+  protected setZip(event: Event): void {
+    event.preventDefault();
+    this.zip.set(this.zipDraft().trim());
+  }
+
+  protected add(): void {
+    if (!this.selectedSize()) {
+      this.toasts.show({ key: 'product-detail', title: 'Choose a size first', severity: 'warn', life: 3000 });
+      return;
+    }
+    this.toasts.show({
+      key: 'product-detail',
+      title: 'Added to your bag',
+      description: `Chore jacket, ${this.color().name}, ${this.selectedSize()} · ${this.fmt(this.color().price)}`,
+      severity: 'success',
+      life: 3500,
+    });
+  }
+
+  protected addBundle(): void {
+    if (!this.selectedSize() || this.stock() === 0) {
+      this.toasts.show({ key: 'product-detail', title: 'Choose an available size of the jacket first', severity: 'warn', life: 3000 });
+      return;
+    }
+    this.toasts.show({ key: 'product-detail', title: `${this.bundle().size + 1} items added to your bag`, severity: 'success', life: 3500 });
+  }
+
+  protected notify(event: Event): void {
+    event.preventDefault();
+    if (!/^\S+@\S+\.\S+$/.test(this.email())) {
+      this.toasts.show({ key: 'product-detail', title: 'Enter a valid email', severity: 'warn', life: 3000 });
+      return;
+    }
+    this.toasts.show({
+      key: 'product-detail',
+      title: 'You are on the list',
+      description: `We will email ${this.email()} when ${this.color().name} in ${this.selectedSize()} is back.`,
+      severity: 'success',
+      life: 3500,
+    });
+  }
+}
+```
+
+---
+
+# Cart Drawer
+
+A bag that opens from the store header, with progress to free shipping, quantities, sale savings and small extras to add.
+
+Block of eCommerce / Storefront. Selector: `<app-cart-drawer-block>`. Page: /blocks/cart#drawer.
+
+## Install
+
+```bash
+npx @cyrvane/ui add cart-drawer
+```
+
+The CLI copies the block to src/app/blocks/cart-drawer (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, drawer, empty-state, input-number, progress-bar.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### cart-drawer.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { LucideCircleCheck, LucideLock, LucideSearch, LucideShoppingBag, LucideTrash2, LucideTruck, LucideUser } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrDrawerComponent,
+  CyrDrawerFooterDirective,
+  CyrDrawerHeaderDirective,
+  CyrEmptyStateComponent,
+  CyrInputNumberComponent,
+  CyrProgressBarComponent,
+} from '@ui';
+
+interface Product {
+  id: string;
+  name: string;
+  brand: string;
+  price: number;
+  was?: number;
+  hex: string;
+  color: string;
+  size: string;
+}
+
+interface Line extends Product {
+  quantity: number;
+}
+
+const FREE_SHIPPING = 150;
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+/** A plain placeholder; replace it with a product photo. */
+function photo(hex: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150"><rect width="120" height="150" fill="#efede8"/><rect x="32" y="28" width="56" height="94" rx="8" fill="${hex}"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const PRODUCTS: Product[] = [
+  { id: 'p1', name: 'Chore jacket', brand: 'Fieldwork', price: 159, hex: '#1f3352', color: 'Navy', size: 'M' },
+  { id: 'p2', name: 'Merino crewneck', brand: 'Atelier Ro', price: 99, was: 119, hex: '#a5512e', color: 'Rust', size: 'L' },
+  { id: 'p3', name: 'Heavyweight tee', brand: 'Basics Co', price: 29, hex: '#e8dfcc', color: 'Ecru', size: 'M' },
+  { id: 'p4', name: 'Slim chinos', brand: 'Basics Co', price: 59, hex: '#cdb894', color: 'Sand', size: '32' },
+];
+/** Small extras offered inside the bag, under the free-shipping gap. */
+const ADD_ONS: Product[] = [
+  { id: 'x1', name: 'Lambswool beanie', brand: 'Basics Co', price: 25, hex: '#5e6640', color: 'Olive', size: 'One size' },
+  { id: 'x2', name: 'Ribbed socks, 3 pairs', brand: 'Basics Co', price: 18, hex: '#8a8d91', color: 'Grey', size: 'M' },
+];
+
+@Component({
+  selector: 'app-cart-drawer-block',
+  imports: [
+    LucideCircleCheck,
+    LucideLock,
+    LucideSearch,
+    LucideShoppingBag,
+    LucideTrash2,
+    LucideTruck,
+    LucideUser,
+    CyrButtonComponent,
+    CyrDrawerComponent,
+    CyrDrawerFooterDirective,
+    CyrDrawerHeaderDirective,
+    CyrEmptyStateComponent,
+    CyrInputNumberComponent,
+    CyrProgressBarComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <header class="flex items-center justify-between gap-4 border-b border-border pb-4">
+      <span class="text-lg font-semibold tracking-tight">Northline</span>
+      <nav class="hidden gap-6 text-sm md:flex" aria-label="Store">
+        <a href="#" class="hover:underline">New</a>
+        <a href="#" class="hover:underline">Men</a>
+        <a href="#" class="hover:underline">Women</a>
+        <a href="#" class="hover:underline">Sale</a>
+      </nav>
+      <div class="flex items-center gap-1">
+        <cyr-button size="icon" variant="ghost" ariaLabel="Search"><svg lucideSearch size="18" aria-hidden="true"></svg></cyr-button>
+        <cyr-button size="icon" variant="ghost" ariaLabel="Account"><svg lucideUser size="18" aria-hidden="true"></svg></cyr-button>
+        <cyr-button variant="ghost" [ariaLabel]="'Bag, ' + count() + ' items'" ariaHaspopup="dialog" (click)="open.set(true)">
+          <span class="relative">
+            <svg lucideShoppingBag size="18" aria-hidden="true"></svg>
+            @if (count()) {
+              <span class="absolute -right-2 -top-2 grid size-4 place-items-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground" aria-hidden="true">{{ count() }}</span>
+            }
+          </span>
+        </cyr-button>
+      </div>
+    </header>
+
+    <ul class="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
+      @for (product of products; track product.id) {
+        <li class="flex flex-col gap-1">
+          <img class="aspect-[4/5] w-full rounded-md object-cover" [src]="image(product.hex)" [alt]="product.name + ' in ' + product.color" />
+          <p class="mt-1 text-xs uppercase tracking-wide text-muted-foreground">{{ product.brand }}</p>
+          <p class="text-sm font-medium">{{ product.name }}</p>
+          <p class="text-sm">
+            {{ fmt(product.price) }}
+            @if (product.was) {
+              <s class="ml-1 text-muted-foreground"><span class="sr-only">Before </span>{{ fmt(product.was) }}</s>
+            }
+          </p>
+          <cyr-button class="mt-1" size="sm" [fluid]="true" label="Add to bag" [ariaLabel]="'Add to bag: ' + product.name" (click)="add(product)" />
+        </li>
+      }
+    </ul>
+
+    <cyr-drawer position="end" size="28rem" [ariaLabel]="'Bag, ' + count() + ' items'" [(visible)]="open">
+      <ng-template cyrDrawerHeader>
+        <div class="flex flex-col">
+          <span class="text-base font-semibold">Your bag ({{ count() }})</span>
+          @if (justAdded(); as name) {
+            <span class="flex items-center gap-1 text-xs text-green-700 dark:text-green-400" role="status">
+              <svg lucideCircleCheck size="12" aria-hidden="true"></svg>
+              {{ name }} added
+            </span>
+          }
+        </div>
+      </ng-template>
+
+      @if (lines().length) {
+        <div class="rounded-md bg-muted/60 p-3">
+          <p class="flex items-center gap-2 text-sm">
+            <svg lucideTruck size="16" aria-hidden="true"></svg>
+            @if (missing() > 0) {
+              <span>You are <span class="font-semibold">{{ fmt(missing()) }}</span> away from free shipping</span>
+            } @else {
+              <span class="font-medium text-green-700 dark:text-green-400">You unlocked free shipping</span>
+            }
+          </p>
+          <cyr-progress-bar class="mt-2" ariaLabel="Progress to free shipping" [showValue]="false" [value]="progress()" />
+        </div>
+
+        <ul class="mt-2 divide-y divide-border">
+          @for (line of lines(); track line.id) {
+            <li class="flex gap-3 py-4">
+              <img class="h-24 w-[4.5rem] shrink-0 rounded-md object-cover" [src]="image(line.hex)" alt="" />
+              <div class="flex min-w-0 flex-1 flex-col gap-2">
+                <div class="flex justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-medium">{{ line.name }}</p>
+                    <p class="text-xs text-muted-foreground">{{ line.color }} · {{ line.size }}</p>
+                  </div>
+                  <div class="text-right text-sm">
+                    <p class="font-medium tabular-nums">{{ fmt(line.price * line.quantity) }}</p>
+                    @if (line.was) {
+                      <s class="text-xs text-muted-foreground"><span class="sr-only">Before </span>{{ fmt(line.was * line.quantity) }}</s>
+                    }
+                  </div>
+                </div>
+                <div class="mt-auto flex items-center justify-between">
+                  <cyr-input-number
+                    class="w-28"
+                    size="sm"
+                    [ariaLabel]="'Quantity of ' + line.name"
+                    [showButtons]="true"
+                    buttonLayout="horizontal"
+                    [min]="1"
+                    [max]="10"
+                    [value]="line.quantity"
+                    (valueChange)="setQuantity(line.id, $event)"
+                  />
+                  <cyr-button variant="ghost" size="sm" [ariaLabel]="'Remove ' + line.name" (click)="remove(line.id)">
+                    <svg lucideTrash2 size="16" aria-hidden="true"></svg>
+                  </cyr-button>
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+
+        @if (offers().length) {
+          <section class="mt-2 border-t border-border pt-4" aria-labelledby="addons-title">
+            <h3 id="addons-title" class="text-sm font-semibold">Add a little extra</h3>
+            <ul class="mt-3 flex flex-col gap-3">
+              @for (item of offers(); track item.id) {
+                <li class="flex items-center gap-3">
+                  <img class="h-14 w-11 rounded object-cover" [src]="image(item.hex)" alt="" />
+                  <div class="min-w-0 flex-1 text-sm">
+                    <p class="truncate font-medium">{{ item.name }}</p>
+                    <p class="text-muted-foreground">{{ fmt(item.price) }}</p>
+                  </div>
+                  <cyr-button size="sm" variant="outline" label="Add" [ariaLabel]="'Add ' + item.name" (click)="add(item)" />
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      } @else {
+        <cyr-empty-state header="Your bag is empty" description="Add a product and it shows up here.">
+          <cyr-button variant="outline" label="Keep shopping" (click)="open.set(false)" />
+        </cyr-empty-state>
+      }
+
+      <ng-template cyrDrawerFooter>
+        @if (lines().length) {
+          <div class="flex w-full flex-col gap-3">
+            <div class="flex items-baseline justify-between">
+              <span class="font-semibold">Subtotal</span>
+              <span class="text-lg font-semibold tabular-nums">{{ fmt(subtotal()) }}</span>
+            </div>
+            @if (saved() > 0) {
+              <p class="-mt-2 text-sm text-green-700 dark:text-green-400">You save {{ fmt(saved()) }} on sale items</p>
+            }
+            <p class="text-xs text-muted-foreground">Shipping and taxes are calculated at checkout.</p>
+            <cyr-button size="lg" [fluid]="true">
+              <svg lucideLock size="16" aria-hidden="true"></svg>
+              Checkout
+            </cyr-button>
+            <cyr-button variant="link" [fluid]="true" label="View bag" />
+          </div>
+        }
+      </ng-template>
+    </cyr-drawer>
+  `,
+})
+export class CartDrawerBlock {
+  protected readonly products = PRODUCTS;
+
+  protected readonly open = signal(false);
+  protected readonly justAdded = signal<string | null>(null);
+  protected readonly lines = signal<Line[]>([
+    { ...PRODUCTS[1], quantity: 1 },
+    { ...PRODUCTS[2], quantity: 2 },
+  ]);
+
+  protected readonly count = computed(() => this.lines().reduce((sum, l) => sum + l.quantity, 0));
+  protected readonly subtotal = computed(() => this.lines().reduce((sum, l) => sum + l.price * l.quantity, 0));
+  protected readonly saved = computed(() => this.lines().reduce((sum, l) => sum + ((l.was ?? l.price) - l.price) * l.quantity, 0));
+  protected readonly missing = computed(() => Math.max(0, FREE_SHIPPING - this.subtotal()));
+  protected readonly progress = computed(() => Math.min(100, (this.subtotal() / FREE_SHIPPING) * 100));
+  /** Extras not yet in the bag, offered while free shipping is still out of reach. */
+  protected readonly offers = computed(() => (this.missing() > 0 ? ADD_ONS.filter((a) => !this.lines().some((l) => l.id === a.id)) : []));
+
+  protected image(hex: string): string {
+    return photo(hex);
+  }
+
+  protected fmt(value: number): string {
+    return money.format(value);
+  }
+
+  protected add(product: Product): void {
+    this.lines.update((lines) => {
+      const found = lines.find((l) => l.id === product.id);
+      return found ? lines.map((l) => (l === found ? { ...l, quantity: l.quantity + 1 } : l)) : [...lines, { ...product, quantity: 1 }];
+    });
+    this.justAdded.set(product.name);
+    this.open.set(true);
+  }
+
+  protected setQuantity(id: string, quantity: number | null): void {
+    this.lines.update((lines) => lines.map((l) => (l.id === id ? { ...l, quantity: Math.max(1, quantity ?? 1) } : l)));
+  }
+
+  protected remove(id: string): void {
+    this.lines.update((lines) => lines.filter((l) => l.id !== id));
+    this.justAdded.set(null);
+  }
+}
+```
+
+---
+
+# Cart Page
+
+A full bag with sold-out and price-drop notices, size and quantity per line, save for later, gift options, delivery choices, promo codes and the estimated total.
+
+Block of eCommerce / Storefront. Selector: `<app-cart-page-block>`. Page: /blocks/cart#page.
+
+## Install
+
+```bash
+npx @cyrvane/ui add cart-page
+```
+
+The CLI copies the block to src/app/blocks/cart-page (or --blocks-path) and the components it uses to the components folder, imported as @ui: breadcrumb, button, checkbox, divider, empty-state, input-number, input-text, popover, progress-bar, radio-button, select, textarea, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### cart-page.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { LucideGift, LucideLock, LucideMapPin, LucideRotateCcw, LucideTag, LucideTrash2, LucideTriangleAlert, LucideTruck } from '@lucide/angular';
+import {
+  CyrBreadcrumbComponent,
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrDividerComponent,
+  CyrEmptyStateComponent,
+  CyrInputNumberComponent,
+  CyrInputTextComponent,
+  CyrPopoverComponent,
+  CyrProgressBarComponent,
+  CyrRadioButtonComponent,
+  CyrRadioGroupComponent,
+  CyrSelectComponent,
+  CyrTextareaComponent,
+  CyrToastComponent,
+  CyrToastService,
+  type CyrBreadcrumbItem,
+} from '@ui';
+
+interface Line {
+  id: string;
+  name: string;
+  brand: string;
+  color: string;
+  hex: string;
+  size: string;
+  sizes: string[];
+  price: number;
+  /** Price when it was added, to flag a change since then. */
+  addedAt: number;
+  quantity: number;
+  /** Units left of this color and size. */
+  stock: number;
+  finalSale?: boolean;
+}
+
+interface Suggestion {
+  id: string;
+  name: string;
+  brand: string;
+  price: number;
+  hex: string;
+}
+
+const COUPONS: Record<string, { off: number; label: string; min?: number }> = {
+  WELCOME10: { off: 0.1, label: '10% off your first order' },
+  WINTER20: { off: 0.2, label: '20% off orders over $250', min: 250 },
+};
+const FREE_SHIPPING = 150;
+const TAX_RATE = 0.0825;
+const SHIPPING = [
+  { id: 'standard', label: 'Standard', detail: 'Fri, Dec 18 to Tue, Dec 22', price: 8 },
+  { id: 'express', label: 'Express', detail: 'Wed, Dec 16', price: 18 },
+  { id: 'pickup', label: 'Pick up at Downtown store', detail: 'Ready in 2 hours', price: 0 },
+];
+const GIFT_WRAP = 5;
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+/** A plain placeholder; replace it with a product photo. */
+function photo(hex: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150"><rect width="120" height="150" fill="#efede8"/><rect x="32" y="28" width="56" height="94" rx="8" fill="${hex}"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const START: Line[] = [
+  { id: 'l1', name: 'Chore jacket in organic canvas', brand: 'Fieldwork', color: 'Navy', hex: '#1f3352', size: 'M', sizes: ['S', 'M', 'L', 'XL'], price: 159, addedAt: 159, quantity: 1, stock: 12 },
+  { id: 'l2', name: 'Merino crewneck', brand: 'Atelier Ro', color: 'Rust', hex: '#a5512e', size: 'L', sizes: ['M', 'L', 'XL'], price: 99, addedAt: 119, quantity: 1, stock: 2 },
+  { id: 'l3', name: 'Heavyweight tee', brand: 'Basics Co', color: 'Ecru', hex: '#e8dfcc', size: 'M', sizes: ['S', 'M', 'L'], price: 29, addedAt: 29, quantity: 2, stock: 30 },
+];
+const UNAVAILABLE: Line = { id: 'l4', name: 'Mohair sweater', brand: 'Atelier Ro', color: 'Ecru', hex: '#e8dfcc', size: 'S', sizes: ['S'], price: 179, addedAt: 179, quantity: 1, stock: 0, finalSale: true };
+const SAVED: Line[] = [
+  { id: 's1', name: 'Suede desert boots', brand: 'Atelier Ro', color: 'Sand', hex: '#cdb894', size: '42', sizes: ['41', '42', '43'], price: 169, addedAt: 169, quantity: 1, stock: 5 },
+];
+const SUGGESTIONS: Suggestion[] = [
+  { id: 'g1', name: 'Lambswool beanie', brand: 'Basics Co', price: 25, hex: '#5e6640' },
+  { id: 'g2', name: 'Slim chinos', brand: 'Basics Co', price: 59, hex: '#cdb894' },
+  { id: 'g3', name: 'Ribbed socks, 3 pairs', brand: 'Basics Co', price: 18, hex: '#8a8d91' },
+  { id: 'g4', name: 'Canvas tote', brand: 'Fieldwork', price: 35, hex: '#1f3352' },
+];
+
+@Component({
+  selector: 'app-cart-page-block',
+  imports: [
+    LucideGift,
+    LucideLock,
+    LucideMapPin,
+    LucideRotateCcw,
+    LucideTag,
+    LucideTrash2,
+    LucideTriangleAlert,
+    LucideTruck,
+    CyrBreadcrumbComponent,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrDividerComponent,
+    CyrEmptyStateComponent,
+    CyrInputNumberComponent,
+    CyrInputTextComponent,
+    CyrPopoverComponent,
+    CyrProgressBarComponent,
+    CyrRadioButtonComponent,
+    CyrRadioGroupComponent,
+    CyrSelectComponent,
+    CyrTextareaComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <cyr-breadcrumb ariaLabel="Breadcrumb" [items]="crumbs" />
+    <h2 class="mt-3 text-2xl font-semibold tracking-tight">Your bag <span class="text-muted-foreground">({{ count() }})</span></h2>
+
+    @if (lines().length || unavailable().length) {
+      <div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <div class="flex min-w-0 flex-col gap-6">
+          <!-- How far the order is from free shipping. -->
+          <div class="rounded-lg border border-border p-4">
+            <p class="flex items-center gap-2 text-sm">
+              <svg lucideTruck size="16" aria-hidden="true"></svg>
+              @if (missing() > 0) {
+                Add <span class="font-semibold">{{ fmt(missing()) }}</span> more for free standard shipping.
+              } @else {
+                <span class="font-medium text-green-700 dark:text-green-400">Your order ships free.</span>
+              }
+            </p>
+            <cyr-progress-bar class="mt-3" ariaLabel="Progress to free shipping" [showValue]="false" [value]="freeProgress()" />
+          </div>
+
+          @if (unavailable().length) {
+            <section class="rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40" aria-labelledby="unavailable-title">
+              <h3 id="unavailable-title" class="flex items-center gap-2 text-sm font-semibold">
+                <svg lucideTriangleAlert size="16" aria-hidden="true"></svg>
+                No longer available
+              </h3>
+              <ul class="mt-3 flex flex-col gap-3">
+                @for (line of unavailable(); track line.id) {
+                  <li class="flex items-center gap-3 text-sm">
+                    <img class="h-16 w-12 rounded object-cover opacity-60" [src]="image(line.hex)" alt="" />
+                    <div class="min-w-0 flex-1">
+                      <p class="font-medium">{{ line.name }}</p>
+                      <p class="text-muted-foreground">{{ line.color }} · {{ line.size }} sold out while it was in your bag</p>
+                    </div>
+                    <cyr-button size="sm" variant="outline" label="Remove" [ariaLabel]="'Remove ' + line.name" (click)="unavailable.set([])" />
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+
+          <ul class="divide-y divide-border border-y border-border">
+            @for (line of lines(); track line.id) {
+              <li class="flex gap-4 py-5">
+                <img class="h-36 w-28 shrink-0 rounded-md object-cover" [src]="image(line.hex)" [alt]="line.name + ' in ' + line.color" />
+                <div class="flex min-w-0 flex-1 flex-col gap-3">
+                  <div class="flex flex-wrap justify-between gap-x-4 gap-y-1">
+                    <div class="min-w-0">
+                      <p class="text-xs uppercase tracking-wide text-muted-foreground">{{ line.brand }}</p>
+                      <p class="font-medium">{{ line.name }}</p>
+                      <p class="text-sm text-muted-foreground">{{ line.color }}</p>
+                    </div>
+                    <div class="text-right">
+                      <p class="font-semibold tabular-nums">{{ fmt(line.price * line.quantity) }}</p>
+                      @if (line.quantity > 1) {
+                        <p class="text-xs text-muted-foreground">{{ fmt(line.price) }} each</p>
+                      }
+                    </div>
+                  </div>
+
+                  @if (line.price < line.addedAt) {
+                    <p class="flex items-center gap-1.5 text-sm font-medium text-green-700 dark:text-green-400">
+                      <svg lucideTag size="14" aria-hidden="true"></svg>
+                      Price dropped {{ fmt(line.addedAt - line.price) }} since you added it
+                    </p>
+                  }
+
+                  <div class="flex flex-wrap items-end gap-3">
+                    <cyr-select class="w-24" size="sm" label="Size" [options]="line.sizes" [value]="line.size" (valueChange)="update(line.id, { size: $event })" />
+                    <cyr-input-number
+                      class="w-32"
+                      size="sm"
+                      label="Quantity"
+                      [showButtons]="true"
+                      buttonLayout="horizontal"
+                      [min]="1"
+                      [max]="line.stock"
+                      [value]="line.quantity"
+                      (valueChange)="update(line.id, { quantity: $event ?? 1 })"
+                    />
+                  </div>
+                  @if (line.stock <= 3) {
+                    <p class="text-sm font-medium text-amber-700 dark:text-amber-400">Only {{ line.stock }} left. Items in your bag are not reserved.</p>
+                  }
+
+                  <div class="mt-auto flex flex-wrap gap-x-4">
+                    <cyr-button class="-ml-3" size="sm" variant="link" label="Save for later" (click)="saveForLater(line)" />
+                    <cyr-button size="sm" variant="link" [ariaLabel]="'Remove ' + line.name" (click)="remove(line)">
+                      <svg lucideTrash2 size="14" aria-hidden="true"></svg>
+                      Remove
+                    </cyr-button>
+                  </div>
+                </div>
+              </li>
+            } @empty {
+              <li class="py-8 text-center text-sm text-muted-foreground">Nothing left to buy. Move an item from your saved list or keep shopping.</li>
+            }
+          </ul>
+
+          <!-- Gift options. -->
+          <div class="rounded-lg border border-border p-4">
+            <cyr-checkbox [(value)]="gift">
+              <span class="flex items-center gap-2">
+                <svg lucideGift size="16" aria-hidden="true"></svg>
+                This order is a gift · wrap it for {{ fmt(giftWrap) }}
+              </span>
+            </cyr-checkbox>
+            @if (gift()) {
+              <cyr-textarea
+                class="mt-3"
+                label="Gift message"
+                helpText="Printed on a card. Prices are left off the packing slip."
+                [rows]="3"
+                [maxlength]="200"
+                [(value)]="giftMessage"
+              />
+              <p class="mt-1 text-right text-xs text-muted-foreground">{{ giftMessage().length }} / 200</p>
+            }
+          </div>
+
+          @if (saved().length) {
+            <section aria-labelledby="saved-title">
+              <h3 id="saved-title" class="font-semibold">Saved for later ({{ saved().length }})</h3>
+              <ul class="mt-3 grid gap-3 sm:grid-cols-2">
+                @for (line of saved(); track line.id) {
+                  <li class="flex gap-3 rounded-lg border border-border p-3">
+                    <img class="h-24 w-20 shrink-0 rounded object-cover" [src]="image(line.hex)" alt="" />
+                    <div class="flex min-w-0 flex-1 flex-col text-sm">
+                      <p class="font-medium">{{ line.name }}</p>
+                      <p class="text-muted-foreground">{{ line.color }} · {{ line.size }} · {{ fmt(line.price) }}</p>
+                      <cyr-button class="mt-auto self-start" size="sm" variant="outline" label="Move to bag" (click)="moveToBag(line)" />
+                    </div>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        </div>
+
+        <!-- Order summary, kept in view on large screens. -->
+        <aside class="h-fit rounded-lg border border-border lg:sticky lg:top-4" aria-label="Order summary">
+          <div class="flex flex-col gap-4 p-4">
+            <h3 class="font-semibold">Order summary</h3>
+
+            <div class="flex items-center justify-between gap-2 text-sm">
+              <span class="flex items-center gap-1.5">
+                <svg lucideMapPin size="14" aria-hidden="true"></svg>
+                Shipping to <span class="font-medium">{{ zip() }}</span>
+              </span>
+              <cyr-button size="sm" variant="link" label="Change" ariaHaspopup="dialog" (click)="zipPanel.toggle($event)" />
+            </div>
+            <cyr-popover #zipPanel ariaLabel="Shipping ZIP code">
+              <form novalidate class="flex w-64 items-end gap-2" (submit)="setZip($event); zipPanel.hide()">
+                <cyr-input-text class="flex-1" label="ZIP code" autocomplete="postal-code" [(value)]="zipDraft" />
+                <cyr-button type="submit" label="Update" />
+              </form>
+            </cyr-popover>
+
+            <cyr-radio-group label="Delivery" [(value)]="shipping">
+              @for (option of shippingOptions; track option.id) {
+                <cyr-radio-button [option]="option.id">
+                  <span>
+                    <span class="flex flex-wrap items-center gap-2">
+                      <span class="font-medium">{{ option.label }}</span>
+                      @if (shippingPrice(option.id) === 0) {
+                        <span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">Free</span>
+                      } @else {
+                        <span class="text-sm tabular-nums">{{ fmt(shippingPrice(option.id)) }}</span>
+                      }
+                    </span>
+                    <span class="block text-xs text-muted-foreground">{{ option.detail }}</span>
+                  </span>
+                </cyr-radio-button>
+              }
+            </cyr-radio-group>
+
+            @if (coupon(); as applied) {
+              <div class="flex items-center justify-between gap-2 rounded-md bg-green-50 px-3 py-2 text-sm dark:bg-green-950/40" role="status">
+                <span class="flex items-center gap-2 text-green-800 dark:text-green-300">
+                  <svg lucideTag size="14" aria-hidden="true"></svg>
+                  <span><span class="font-semibold">{{ applied }}</span> · {{ coupons[applied].label }}</span>
+                </span>
+                <cyr-button buttonClass="!h-auto !px-0 !py-0" size="sm" variant="link" label="Remove" [ariaLabel]="'Remove coupon ' + applied" (click)="coupon.set('')" />
+              </div>
+            } @else {
+              <form novalidate (submit)="apply($event)">
+                <div class="flex items-end gap-2">
+                  <cyr-input-text class="flex-1" label="Promo code" placeholder="WELCOME10" [invalid]="couponError() !== ''" [(value)]="code" />
+                  <cyr-button type="submit" variant="outline" label="Apply" />
+                </div>
+                @if (couponError()) {
+                  <p class="mt-1.5 text-sm text-destructive" role="alert">{{ couponError() }}</p>
+                }
+              </form>
+            }
+
+            <cyr-divider />
+            <dl class="grid grid-cols-[1fr_auto] gap-y-2 text-sm">
+              <dt>Subtotal</dt>
+              <dd class="text-right tabular-nums">{{ fmt(subtotal()) }}</dd>
+              @if (savings() > 0) {
+                <dt class="text-green-700 dark:text-green-400">Savings</dt>
+                <dd class="text-right tabular-nums text-green-700 dark:text-green-400">-{{ fmt(savings()) }}</dd>
+              }
+              <dt>Delivery</dt>
+              <dd class="text-right tabular-nums">
+                @if (shippingPrice(shipping()) === 0) {
+                  <span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">Free</span>
+                } @else {
+                  {{ fmt(shippingPrice(shipping())) }}
+                }
+              </dd>
+              @if (gift()) {
+                <dt>Gift wrap</dt>
+                <dd class="text-right tabular-nums">{{ fmt(giftWrap) }}</dd>
+              }
+              <dt>Estimated tax</dt>
+              <dd class="text-right tabular-nums">{{ fmt(tax()) }}</dd>
+            </dl>
+            <cyr-divider />
+            <div class="flex items-baseline justify-between">
+              <span class="font-semibold">Total</span>
+              <span class="text-xl font-semibold tabular-nums">{{ fmt(total()) }}</span>
+            </div>
+            <p class="-mt-2 text-xs text-muted-foreground">or 4 interest-free payments of {{ fmt(total() / 4) }}</p>
+
+            <cyr-button size="lg" [fluid]="true" [disabled]="!lines().length" (click)="checkout()">
+              <svg lucideLock size="16" aria-hidden="true"></svg>
+              Checkout
+            </cyr-button>
+          </div>
+          <ul class="flex flex-col gap-2 border-t border-border p-4 text-xs text-muted-foreground">
+            <li class="flex items-center gap-2"><svg lucideRotateCcw size="14" aria-hidden="true"></svg>Free returns within 30 days</li>
+            <li class="flex items-center gap-2"><svg lucideLock size="14" aria-hidden="true"></svg>Secure payment, encrypted end to end</li>
+          </ul>
+        </aside>
+      </div>
+    } @else {
+      <cyr-empty-state class="mt-8" header="Your bag is empty" description="Items you add show up here.">
+        <cyr-button label="Restore the sample bag" (click)="restore()" />
+      </cyr-empty-state>
+    }
+
+    <section class="mt-12" aria-labelledby="suggested-title">
+      <h3 id="suggested-title" class="text-lg font-semibold">Goes well with your bag</h3>
+      <ul class="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+        @for (item of suggestions; track item.id) {
+          <li class="flex flex-col gap-1">
+            <img class="aspect-[4/5] w-full rounded-md object-cover" [src]="image(item.hex)" [alt]="item.name" />
+            <p class="mt-1 text-xs uppercase tracking-wide text-muted-foreground">{{ item.brand }}</p>
+            <p class="text-sm font-medium">{{ item.name }}</p>
+            <p class="text-sm">{{ fmt(item.price) }}</p>
+            <cyr-button class="mt-1" size="sm" variant="outline" [fluid]="true" label="Add to bag" [ariaLabel]="'Add to bag: ' + item.name" (click)="addSuggestion(item)" />
+          </li>
+        }
+      </ul>
+    </section>
+    <cyr-toast key="cart-page" />
+  `,
+})
+export class CartPageBlock {
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly crumbs: CyrBreadcrumbItem[] = [{ label: 'Home', href: '#' }, { label: 'Bag' }];
+  protected readonly coupons = COUPONS;
+  protected readonly shippingOptions = SHIPPING;
+  protected readonly suggestions = SUGGESTIONS;
+  protected readonly giftWrap = GIFT_WRAP;
+
+  protected readonly lines = signal<Line[]>(START);
+  protected readonly unavailable = signal<Line[]>([UNAVAILABLE]);
+  protected readonly saved = signal<Line[]>(SAVED);
+  protected readonly code = signal('');
+  protected readonly coupon = signal('');
+  protected readonly couponError = signal('');
+  protected readonly shipping = signal('standard');
+  protected readonly zip = signal('97209');
+  protected readonly zipDraft = signal('97209');
+  protected readonly gift = signal(false);
+  protected readonly giftMessage = signal('');
+
+  protected readonly count = computed(() => this.lines().reduce((sum, l) => sum + l.quantity, 0));
+  protected readonly subtotal = computed(() => this.lines().reduce((sum, l) => sum + l.price * l.quantity, 0));
+  protected readonly savings = computed(() => {
+    const rule = COUPONS[this.coupon()];
+    return rule ? Math.round(this.subtotal() * rule.off * 100) / 100 : 0;
+  });
+  protected readonly missing = computed(() => Math.max(0, FREE_SHIPPING - (this.subtotal() - this.savings())));
+  protected readonly freeProgress = computed(() => Math.min(100, ((this.subtotal() - this.savings()) / FREE_SHIPPING) * 100));
+  protected readonly tax = computed(() => Math.round((this.subtotal() - this.savings()) * TAX_RATE * 100) / 100);
+  protected readonly total = computed(
+    () => this.subtotal() - this.savings() + this.shippingPrice(this.shipping()) + (this.gift() ? GIFT_WRAP : 0) + this.tax(),
+  );
+
+  protected shippingPrice(id: string): number {
+    const option = SHIPPING.find((o) => o.id === id);
+    if (!option) {
+      return 0;
+    }
+    return option.id === 'standard' && this.missing() === 0 ? 0 : option.price;
+  }
+
+  protected image(hex: string): string {
+    return photo(hex);
+  }
+
+  protected fmt(value: number): string {
+    return money.format(value);
+  }
+
+  protected update(id: string, change: Partial<Line>): void {
+    this.lines.update((lines) => lines.map((l) => (l.id === id ? { ...l, ...change } : l)));
+  }
+
+  protected remove(line: Line): void {
+    this.lines.update((lines) => lines.filter((l) => l.id !== line.id));
+    this.toasts.show({ key: 'cart-page', title: `${line.name} removed`, severity: 'info', life: 3000 });
+  }
+
+  protected saveForLater(line: Line): void {
+    this.lines.update((lines) => lines.filter((l) => l.id !== line.id));
+    this.saved.update((saved) => [...saved, line]);
+  }
+
+  protected moveToBag(line: Line): void {
+    this.saved.update((saved) => saved.filter((l) => l.id !== line.id));
+    this.lines.update((lines) => [...lines, line]);
+  }
+
+  protected setZip(event: Event): void {
+    event.preventDefault();
+    this.zip.set(this.zipDraft().trim() || this.zip());
+  }
+
+  protected apply(event: Event): void {
+    event.preventDefault();
+    const code = this.code().trim().toUpperCase();
+    const rule = COUPONS[code];
+    if (!rule) {
+      this.couponError.set('This code does not exist or has expired.');
+      return;
+    }
+    if (rule.min && this.subtotal() < rule.min) {
+      this.couponError.set(`Add ${this.fmt(rule.min - this.subtotal())} more to use ${code}.`);
+      return;
+    }
+    this.couponError.set('');
+    this.coupon.set(code);
+    this.code.set('');
+  }
+
+  protected addSuggestion(item: Suggestion): void {
+    this.lines.update((lines) => {
+      const found = lines.find((l) => l.id === item.id);
+      return found
+        ? lines.map((l) => (l === found ? { ...l, quantity: l.quantity + 1 } : l))
+        : [...lines, { id: item.id, name: item.name, brand: item.brand, color: 'Default', hex: item.hex, size: 'One size', sizes: ['One size'], price: item.price, addedAt: item.price, quantity: 1, stock: 20 }];
+    });
+    this.toasts.show({ key: 'cart-page', title: `${item.name} added to your bag`, severity: 'success', life: 3000 });
+  }
+
+  protected checkout(): void {
+    this.toasts.show({ key: 'cart-page', title: 'On to checkout', description: `Total ${this.fmt(this.total())}`, severity: 'info', life: 3000 });
+  }
+
+  protected restore(): void {
+    this.lines.set(START);
+    this.unavailable.set([UNAVAILABLE]);
+    this.saved.set(SAVED);
+  }
+}
+```
+
+---
+
+# Checkout
+
+A one-page checkout: contact, delivery or store pickup, and payment in sections that close when done, an editable summary, a declined card and the confirmation.
+
+Block of eCommerce / Storefront. Selector: `<app-checkout-block>`. Page: /blocks/checkout.
+
+## Install
+
+```bash
+npx @cyrvane/ui add checkout
+```
+
+The CLI copies the block to src/app/blocks/checkout (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, checkbox, divider, input-mask, input-number, input-password, input-text, radio-button, select, select-button, text.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### checkout.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { FormField, email, form, required, submit, validate } from '@angular/forms/signals';
+import { LucideCircleAlert, LucideCircleCheck, LucideLock, LucidePackage, LucidePencil, LucideStore, LucideTag, LucideTrash2, LucideTruck } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrDividerComponent,
+  CyrInputMaskDirective,
+  CyrInputNumberComponent,
+  CyrInputPasswordComponent,
+  CyrInputTextComponent,
+  CyrRadioButtonComponent,
+  CyrRadioGroupComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrTextDirective,
+} from '@ui';
+
+type Section = 'contact' | 'delivery' | 'payment';
+
+interface Contact {
+  email: string;
+  news: boolean;
+}
+
+interface Address {
+  first: string;
+  last: string;
+  street: string;
+  unit: string;
+  city: string;
+  state: string;
+  zip: string;
+  phone: string;
+}
+
+interface Card {
+  number: string;
+  expiry: string;
+  cvc: string;
+  holder: string;
+}
+
+interface Line {
+  id: string;
+  name: string;
+  variant: string;
+  price: number;
+  quantity: number;
+  hex: string;
+}
+
+const STATES = ['California', 'New York', 'Oregon', 'Texas', 'Washington'];
+/** ZIP codes the block knows, to fill in the city and state as a lookup would. */
+const ZIPS: Record<string, { city: string; state: string }> = {
+  '97209': { city: 'Portland', state: 'Oregon' },
+  '10001': { city: 'New York', state: 'New York' },
+  '94103': { city: 'San Francisco', state: 'California' },
+};
+const SPEEDS = [
+  { id: 'standard', label: 'Standard', when: 'Fri, Dec 18 to Tue, Dec 22', price: 8 },
+  { id: 'express', label: 'Express', when: 'Wed, Dec 16', price: 18 },
+  { id: 'nextday', label: 'Next morning', when: 'Wed, Dec 16 before 10 am', price: 29 },
+];
+const STORES = [
+  { id: 'downtown', label: 'Downtown', when: '210 Market St · Ready in 2 hours' },
+  { id: 'harbor', label: 'Harbor', when: '45 Pier Ave · Ready tomorrow' },
+];
+const FREE_SHIPPING = 150;
+const TAX_RATE = 0.0825;
+/** A card number ending in 0002 is declined, to show the error path. */
+const DECLINED = '0002';
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A plain placeholder; replace it with a product photo. */
+function photo(hex: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150"><rect width="120" height="150" fill="#efede8"/><rect x="32" y="28" width="56" height="94" rx="8" fill="${hex}"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+@Component({
+  selector: 'app-checkout-block',
+  imports: [
+    FormField,
+    LucideCircleAlert,
+    LucideCircleCheck,
+    LucideLock,
+    LucidePackage,
+    LucidePencil,
+    LucideStore,
+    LucideTag,
+    LucideTrash2,
+    LucideTruck,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrDividerComponent,
+    CyrInputMaskDirective,
+    CyrInputNumberComponent,
+    CyrInputPasswordComponent,
+    CyrInputTextComponent,
+    CyrRadioButtonComponent,
+    CyrRadioGroupComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrTextDirective,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <header class="flex items-center justify-between border-b border-border pb-4">
+      <span class="text-lg font-semibold tracking-tight">Northline</span>
+      <span class="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <svg lucideLock size="14" aria-hidden="true"></svg>
+        Secure checkout
+      </span>
+    </header>
+
+    @if (order(); as number) {
+      <!-- Confirmation -->
+      <div class="mx-auto flex w-full max-w-2xl flex-col gap-6 py-10">
+        <div class="flex flex-col items-center gap-2 text-center" role="status">
+          <svg lucideCircleCheck size="48" class="text-green-600" aria-hidden="true"></svg>
+          <h2 class="text-2xl font-semibold tracking-tight">Thanks, {{ address().first }}. Your order is placed.</h2>
+          <p class="text-muted-foreground">Order <span class="font-medium text-foreground">{{ number }}</span> · receipt sent to {{ contact().email }}</p>
+        </div>
+        <ol class="grid gap-3 rounded-lg border border-border p-4 text-sm sm:grid-cols-3">
+          <li class="flex flex-col gap-1">
+            <span class="font-medium">1. Confirmed</span>
+            <span class="text-muted-foreground">Payment of {{ fmt(total()) }} approved.</span>
+          </li>
+          <li class="flex flex-col gap-1">
+            <span class="font-medium">2. {{ mode() === 'ship' ? 'Ships' : 'Ready' }}</span>
+            <span class="text-muted-foreground">{{ mode() === 'ship' ? 'We email the tracking link today.' : 'We text you when it is ready.' }}</span>
+          </li>
+          <li class="flex flex-col gap-1">
+            <span class="font-medium">3. {{ mode() === 'ship' ? 'Arrives' : 'Pick up' }}</span>
+            <span class="text-muted-foreground">{{ deliveryText() }}</span>
+          </li>
+        </ol>
+        @if (!accountMade()) {
+          <form novalidate class="flex flex-col gap-3 rounded-lg bg-muted/50 p-4" (submit)="makeAccount($event)">
+            <p class="font-medium">Save your details for next time</p>
+            <p class="text-sm text-muted-foreground">Create an account with {{ contact().email }} to track this order and check out faster.</p>
+            <div class="flex flex-wrap items-end gap-2">
+              <cyr-input-password class="min-w-56 flex-1" label="Password" autocomplete="new-password" [(value)]="password" />
+              <cyr-button type="submit" label="Create account" [disabled]="password().length < 8" />
+            </div>
+          </form>
+        } @else {
+          <p class="text-center text-sm text-green-700 dark:text-green-400" role="status">Account created. This order is saved to it.</p>
+        }
+        <cyr-button class="self-center" variant="outline" label="Start a new order" (click)="restart()" />
+      </div>
+    } @else {
+      <div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <div class="flex min-w-0 flex-col gap-4">
+          <!-- 1. Contact -->
+          <section class="rounded-lg border border-border" aria-labelledby="contact-title">
+            <div class="flex items-center justify-between gap-2 p-4">
+              <h3 id="contact-title" class="flex items-center gap-2 font-semibold">
+                <span class="grid size-6 place-items-center rounded-full text-xs" [class]="stepClass('contact')">1</span>
+                Contact
+              </h3>
+              @if (done().has('contact') && open() !== 'contact') {
+                <cyr-button size="sm" variant="link" ariaLabel="Edit contact" (click)="open.set('contact')"><svg lucidePencil size="14" aria-hidden="true"></svg>Edit</cyr-button>
+              }
+            </div>
+            @if (open() === 'contact') {
+              <form novalidate class="flex flex-col gap-4 px-4 pb-4" (submit)="next($event, 'contact')">
+                <p cyrText class="text-sm text-muted-foreground">Checking out as a guest. <a href="#">Sign in</a> for saved addresses.</p>
+                <cyr-input-text label="Email" type="email" autocomplete="email" helpText="For the receipt and shipping updates." [formField]="contactForm.email" />
+                <cyr-checkbox label="Email me about new arrivals and sales" [formField]="contactForm.news" />
+                <cyr-button class="self-start" type="submit" label="Continue to delivery" />
+              </form>
+            } @else if (done().has('contact')) {
+              <p class="px-4 pb-4 text-sm text-muted-foreground">{{ contact().email }}</p>
+            }
+          </section>
+
+          <!-- 2. Delivery -->
+          <section class="rounded-lg border border-border" aria-labelledby="delivery-title">
+            <div class="flex items-center justify-between gap-2 p-4">
+              <h3 id="delivery-title" class="flex items-center gap-2 font-semibold">
+                <span class="grid size-6 place-items-center rounded-full text-xs" [class]="stepClass('delivery')">2</span>
+                Delivery
+              </h3>
+              @if (done().has('delivery') && open() !== 'delivery') {
+                <cyr-button size="sm" variant="link" ariaLabel="Edit delivery" (click)="open.set('delivery')"><svg lucidePencil size="14" aria-hidden="true"></svg>Edit</cyr-button>
+              }
+            </div>
+            @if (open() === 'delivery') {
+              <form novalidate class="flex flex-col gap-4 px-4 pb-4" (submit)="next($event, 'delivery')">
+                <cyr-select-button ariaLabel="How to get it" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="modes" [(value)]="mode" />
+                @if (mode() === 'ship') {
+                  <div class="grid gap-4 sm:grid-cols-2">
+                    <cyr-input-text label="First name" autocomplete="given-name" [formField]="addressForm.first" />
+                    <cyr-input-text label="Last name" autocomplete="family-name" [formField]="addressForm.last" />
+                    <cyr-input-text class="sm:col-span-2" label="Street address" autocomplete="address-line1" [formField]="addressForm.street" />
+                    <cyr-input-text class="sm:col-span-2" label="Apartment, suite (optional)" autocomplete="address-line2" [formField]="addressForm.unit" />
+                    <cyr-input-text label="ZIP code" autocomplete="postal-code" inputmode="numeric" helpText="Fills in the city. Try 97209." [formField]="addressForm.zip" (focusout)="lookupZip()" />
+                    <cyr-input-text label="City" autocomplete="address-level2" [formField]="addressForm.city" />
+                    <cyr-select label="State" placeholder="Choose a state" [options]="states" [formField]="addressForm.state" />
+                    <cyr-input-text label="Phone" type="tel" autocomplete="tel" cyrInputMask="(999) 999-9999" helpText="Only for delivery questions." [formField]="addressForm.phone" />
+                  </div>
+                  <cyr-radio-group label="Shipping speed" [(value)]="speed">
+                    @for (option of speeds; track option.id) {
+                      <cyr-radio-button [option]="option.id">
+                        <span>
+                          <span class="flex flex-wrap items-center gap-2">
+                            <span class="font-medium">{{ option.label }}</span>
+                            @if (speedPrice(option.id) === 0) {
+                              <span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">Free</span>
+                            } @else {
+                              <span class="text-sm tabular-nums">{{ fmt(speedPrice(option.id)) }}</span>
+                            }
+                          </span>
+                          <span class="block text-xs text-muted-foreground">{{ option.when }}</span>
+                        </span>
+                      </cyr-radio-button>
+                    }
+                  </cyr-radio-group>
+                } @else {
+                  <cyr-radio-group label="Store" [(value)]="store">
+                    @for (option of stores; track option.id) {
+                      <cyr-radio-button [option]="option.id">
+                        <span><span class="font-medium">{{ option.label }}</span> · {{ option.when }}</span>
+                      </cyr-radio-button>
+                    }
+                  </cyr-radio-group>
+                  <div class="grid gap-4 sm:grid-cols-2">
+                    <cyr-input-text label="First name" autocomplete="given-name" [formField]="addressForm.first" />
+                    <cyr-input-text label="Last name" autocomplete="family-name" [formField]="addressForm.last" />
+                    <cyr-input-text class="sm:col-span-2" label="Phone" type="tel" autocomplete="tel" cyrInputMask="(999) 999-9999" helpText="We text you when it is ready." [formField]="addressForm.phone" />
+                  </div>
+                }
+                <cyr-button class="self-start" type="submit" label="Continue to payment" />
+              </form>
+            } @else if (done().has('delivery')) {
+              <div class="flex items-start gap-3 px-4 pb-4 text-sm text-muted-foreground">
+                @if (mode() === 'ship') {
+                  <svg lucideTruck size="16" class="mt-0.5" aria-hidden="true"></svg>
+                  <p>{{ address().first }} {{ address().last }}, {{ address().street }}, {{ address().city }}, {{ address().state }} {{ address().zip }}<br />{{ deliveryText() }}</p>
+                } @else {
+                  <svg lucideStore size="16" class="mt-0.5" aria-hidden="true"></svg>
+                  <p>Pick up at {{ deliveryText() }}</p>
+                }
+              </div>
+            }
+          </section>
+
+          <!-- 3. Payment -->
+          <section class="rounded-lg border border-border" aria-labelledby="payment-title">
+            <div class="flex items-center gap-2 p-4">
+              <h3 id="payment-title" class="flex items-center gap-2 font-semibold">
+                <span class="grid size-6 place-items-center rounded-full text-xs" [class]="stepClass('payment')">3</span>
+                Payment
+              </h3>
+            </div>
+            @if (open() === 'payment') {
+              <form novalidate class="flex flex-col gap-4 px-4 pb-4" (submit)="place($event)">
+                @if (declined()) {
+                  <div class="flex gap-3 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" role="alert">
+                    <svg lucideCircleAlert size="18" class="mt-0.5 shrink-0" aria-hidden="true"></svg>
+                    <div>
+                      <p class="font-semibold">Your card was declined</p>
+                      <p>The bank did not approve the charge. Check the details, use another card or pay later. You were not charged.</p>
+                    </div>
+                  </div>
+                }
+                <cyr-radio-group label="Pay with" [(value)]="method">
+                  <cyr-radio-button option="card">Credit or debit card</cyr-radio-button>
+                  <cyr-radio-button option="later">4 interest-free payments of {{ fmt(total() / 4) }}</cyr-radio-button>
+                </cyr-radio-group>
+                @if (method() === 'card') {
+                  <div class="grid gap-4 sm:grid-cols-2">
+                    <cyr-input-text
+                      class="sm:col-span-2"
+                      label="Card number"
+                      autocomplete="cc-number"
+                      inputmode="numeric"
+                      cyrInputMask="9999 9999 9999 9999"
+                      helpText="Sample payment. A number ending in 0002 is declined."
+                      [formField]="cardForm.number"
+                    />
+                    <cyr-input-text label="Expiry" placeholder="MM/YY" autocomplete="cc-exp" cyrInputMask="99/99" [formField]="cardForm.expiry" />
+                    <cyr-input-text label="Security code" autocomplete="cc-csc" inputmode="numeric" cyrInputMask="999" [formField]="cardForm.cvc" />
+                    <cyr-input-text class="sm:col-span-2" label="Name on card" autocomplete="cc-name" [formField]="cardForm.holder" />
+                  </div>
+                  @if (mode() === 'ship') {
+                    <cyr-checkbox label="Billing address is the same as shipping" [(value)]="billingSame" />
+                  }
+                } @else {
+                  <p class="rounded-md bg-muted/60 p-3 text-sm">
+                    Pay {{ fmt(total() / 4) }} today and the rest every two weeks. You approve the plan in the next window. No interest, no fees when paid on time.
+                  </p>
+                }
+                <cyr-button type="submit" size="lg" [loading]="placing()">
+                  <svg lucideLock size="16" aria-hidden="true"></svg>
+                  Place order · {{ fmt(total()) }}
+                </cyr-button>
+                <p class="text-xs text-muted-foreground">By placing the order you accept the terms of sale. Returns are free within 30 days.</p>
+              </form>
+            }
+          </section>
+        </div>
+
+        <!-- Summary, editable without leaving checkout. -->
+        <aside class="h-fit rounded-lg border border-border p-4 lg:sticky lg:top-4" aria-label="Order summary">
+          <h3 class="flex items-center gap-2 font-semibold">
+            <svg lucidePackage size="16" aria-hidden="true"></svg>
+            Order summary ({{ count() }})
+          </h3>
+          <ul class="mt-3 flex flex-col gap-4">
+            @for (line of lines(); track line.id) {
+              <li class="flex gap-3">
+                <img class="h-20 w-16 shrink-0 rounded object-cover" [src]="image(line.hex)" alt="" />
+                <div class="flex min-w-0 flex-1 flex-col gap-1.5 text-sm">
+                  <div class="flex justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="truncate font-medium">{{ line.name }}</p>
+                      <p class="text-xs text-muted-foreground">{{ line.variant }}</p>
+                    </div>
+                    <span class="tabular-nums">{{ fmt(line.price * line.quantity) }}</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <cyr-input-number
+                      class="w-28"
+                      size="sm"
+                      [ariaLabel]="'Quantity of ' + line.name"
+                      [showButtons]="true"
+                      buttonLayout="horizontal"
+                      [min]="1"
+                      [max]="10"
+                      [value]="line.quantity"
+                      (valueChange)="setQuantity(line.id, $event)"
+                    />
+                    <cyr-button size="sm" variant="ghost" [ariaLabel]="'Remove ' + line.name" [disabled]="lines().length === 1" (click)="remove(line.id)">
+                      <svg lucideTrash2 size="14" aria-hidden="true"></svg>
+                    </cyr-button>
+                  </div>
+                </div>
+              </li>
+            }
+          </ul>
+          <cyr-divider class="my-4" />
+          @if (coupon()) {
+            <p class="flex items-center justify-between text-sm" role="status">
+              <span class="flex items-center gap-2 text-green-700 dark:text-green-400"><svg lucideTag size="14" aria-hidden="true"></svg>{{ coupon() }} · 10% off</span>
+              <cyr-button buttonClass="!h-auto !px-0 !py-0" size="sm" variant="link" label="Remove" (click)="coupon.set('')" />
+            </p>
+          } @else {
+            <form novalidate (submit)="applyCode($event)">
+              <div class="flex items-end gap-2">
+                <cyr-input-text class="flex-1" label="Promo code" placeholder="WELCOME10" [invalid]="codeError() !== ''" [(value)]="code" />
+                <cyr-button type="submit" variant="outline" label="Apply" />
+              </div>
+              @if (codeError()) {
+                <p class="mt-1.5 text-sm text-destructive" role="alert">{{ codeError() }}</p>
+              }
+            </form>
+          }
+          <dl class="mt-4 grid grid-cols-[1fr_auto] gap-y-2 text-sm">
+            <dt>Subtotal</dt>
+            <dd class="text-right tabular-nums">{{ fmt(subtotal()) }}</dd>
+            @if (discount() > 0) {
+              <dt class="text-green-700 dark:text-green-400">Discount</dt>
+              <dd class="text-right tabular-nums text-green-700 dark:text-green-400">-{{ fmt(discount()) }}</dd>
+            }
+            <dt>{{ mode() === 'ship' ? 'Shipping' : 'Pick up' }}</dt>
+            <dd class="text-right tabular-nums">
+              @if (shipping() === 0) {
+                <span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">Free</span>
+              } @else {
+                {{ fmt(shipping()) }}
+              }
+            </dd>
+            <dt>Tax</dt>
+            <dd class="text-right tabular-nums">{{ fmt(tax()) }}</dd>
+          </dl>
+          <cyr-divider class="my-4" />
+          <div class="flex items-baseline justify-between">
+            <span class="font-semibold">Total</span>
+            <span class="text-xl font-semibold tabular-nums">{{ fmt(total()) }}</span>
+          </div>
+        </aside>
+      </div>
+    }
+  `,
+})
+export class CheckoutBlock {
+  protected readonly states = STATES;
+  protected readonly speeds = SPEEDS;
+  protected readonly stores = STORES;
+  protected readonly modes = [
+    { label: 'Ship it', value: 'ship' },
+    { label: 'Pick up in store', value: 'pickup' },
+  ];
+
+  protected readonly open = signal<Section>('contact');
+  protected readonly done = signal(new Set<Section>());
+  protected readonly mode = signal<'ship' | 'pickup'>('ship');
+  protected readonly speed = signal('standard');
+  protected readonly store = signal('downtown');
+  protected readonly method = signal<'card' | 'later'>('card');
+  protected readonly billingSame = signal(true);
+  protected readonly placing = signal(false);
+  protected readonly declined = signal(false);
+  protected readonly order = signal<string | null>(null);
+  protected readonly password = signal('');
+  protected readonly accountMade = signal(false);
+  protected readonly code = signal('');
+  protected readonly coupon = signal('');
+  protected readonly codeError = signal('');
+
+  protected readonly lines = signal<Line[]>([
+    { id: 'l1', name: 'Chore jacket in organic canvas', variant: 'Navy · M', price: 159, quantity: 1, hex: '#1f3352' },
+    { id: 'l2', name: 'Merino crewneck', variant: 'Rust · L', price: 99, quantity: 1, hex: '#a5512e' },
+    { id: 'l3', name: 'Heavyweight tee', variant: 'Ecru · M', price: 29, quantity: 2, hex: '#e8dfcc' },
+  ]);
+
+  protected readonly contact = signal<Contact>({ email: '', news: false });
+  protected readonly contactForm = form(this.contact, (path) => {
+    required(path.email, { message: 'Enter your email.' });
+    email(path.email, { message: 'Enter an email such as name@example.com.' });
+  });
+
+  protected readonly address = signal<Address>({ first: '', last: '', street: '', unit: '', city: '', state: '', zip: '', phone: '' });
+  protected readonly addressForm = form(this.address, (path) => {
+    const ship = () => this.mode() === 'ship';
+    required(path.first, { message: 'Enter the first name.' });
+    required(path.last, { message: 'Enter the last name.' });
+    validate(path.street, ({ value }) => (!ship() || value().trim() ? undefined : { kind: 'street', message: 'Enter the street and number.' }));
+    validate(path.zip, ({ value }) => (!ship() || /^\d{5}$/.test(value()) ? undefined : { kind: 'zip', message: 'Enter the 5 digits of the ZIP code.' }));
+    validate(path.city, ({ value }) => (!ship() || value().trim() ? undefined : { kind: 'city', message: 'Enter the city.' }));
+    validate(path.state, ({ value }) => (!ship() || value() ? undefined : { kind: 'state', message: 'Choose the state.' }));
+    validate(path.phone, ({ value }) => (value().replace(/\D/g, '').length === 10 ? undefined : { kind: 'phone', message: 'Enter the 10 digits of the phone.' }));
+  });
+
+  protected readonly card = signal<Card>({ number: '', expiry: '', cvc: '', holder: '' });
+  protected readonly cardForm = form(this.card, (path) => {
+    const paying = () => this.method() === 'card';
+    validate(path.number, ({ value }) => (!paying() || value().replace(/\D/g, '').length === 16 ? undefined : { kind: 'number', message: 'Enter the 16 digits of the card.' }));
+    validate(path.expiry, ({ value }) => {
+      if (!paying()) {
+        return undefined;
+      }
+      const match = /^(0[1-9]|1[0-2])\/(\d\d)$/.exec(value());
+      if (!match) {
+        return { kind: 'expiry', message: 'Enter the month and year, as 08/28.' };
+      }
+      return Number(match[2]) < 26 || (Number(match[2]) === 26 && Number(match[1]) < 12) ? { kind: 'expired', message: 'This card has expired.' } : undefined;
+    });
+    validate(path.cvc, ({ value }) => (!paying() || /^\d{3}$/.test(value()) ? undefined : { kind: 'cvc', message: 'Enter the 3 digits on the back.' }));
+    validate(path.holder, ({ value }) => (!paying() || value().trim() ? undefined : { kind: 'holder', message: 'Enter the name as it is on the card.' }));
+  });
+
+  protected readonly count = computed(() => this.lines().reduce((sum, l) => sum + l.quantity, 0));
+  protected readonly subtotal = computed(() => this.lines().reduce((sum, l) => sum + l.price * l.quantity, 0));
+  protected readonly discount = computed(() => (this.coupon() ? Math.round(this.subtotal() * 10) / 100 : 0));
+  protected readonly shipping = computed(() => (this.mode() === 'pickup' ? 0 : this.speedPrice(this.speed())));
+  protected readonly tax = computed(() => Math.round((this.subtotal() - this.discount()) * TAX_RATE * 100) / 100);
+  protected readonly total = computed(() => this.subtotal() - this.discount() + this.shipping() + this.tax());
+
+  protected readonly deliveryText = computed(() => {
+    if (this.mode() === 'pickup') {
+      const store = STORES.find((s) => s.id === this.store()) ?? STORES[0];
+      return `${store.label}, ${store.when}`;
+    }
+    const speed = SPEEDS.find((s) => s.id === this.speed()) ?? SPEEDS[0];
+    return `${speed.label}: ${speed.when}`;
+  });
+
+  protected speedPrice(id: string): number {
+    const speed = SPEEDS.find((s) => s.id === id);
+    if (!speed) {
+      return 0;
+    }
+    return speed.id === 'standard' && this.subtotal() - this.discount() >= FREE_SHIPPING ? 0 : speed.price;
+  }
+
+  protected stepClass(section: Section): string {
+    if (this.done().has(section) && this.open() !== section) {
+      return 'bg-green-600 text-white';
+    }
+    return this.open() === section ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground';
+  }
+
+  protected image(hex: string): string {
+    return photo(hex);
+  }
+
+  protected fmt(value: number): string {
+    return money.format(value);
+  }
+
+  protected lookupZip(): void {
+    const found = ZIPS[this.address().zip];
+    if (found) {
+      this.address.update((a) => ({ ...a, city: a.city || found.city, state: a.state || found.state }));
+    }
+  }
+
+  /** Closes a section once its fields are valid and opens the next one not done yet. */
+  protected next(event: Event, section: 'contact' | 'delivery'): void {
+    event.preventDefault();
+    const finish = async () => {
+      this.done.update((set) => new Set(set).add(section));
+      const order: Section[] = ['contact', 'delivery', 'payment'];
+      this.open.set(order.find((s) => s !== section && !this.done().has(s)) ?? 'payment');
+      return undefined;
+    };
+    void (section === 'contact' ? submit(this.contactForm, finish) : submit(this.addressForm, finish));
+  }
+
+  protected place(event: Event): void {
+    event.preventDefault();
+    const pay = async () => {
+      this.placing.set(true);
+      this.declined.set(false);
+      await wait(1200);
+      this.placing.set(false);
+      if (this.method() === 'card' && this.card().number.replace(/\D/g, '').endsWith(DECLINED)) {
+        this.declined.set(true);
+        return undefined;
+      }
+      this.order.set(`NL-${48210 + this.count()}`);
+      return undefined;
+    };
+    if (this.method() === 'card') {
+      void submit(this.cardForm, pay);
+    } else {
+      void pay();
+    }
+  }
+
+  protected setQuantity(id: string, quantity: number | null): void {
+    this.lines.update((lines) => lines.map((l) => (l.id === id ? { ...l, quantity: Math.max(1, quantity ?? 1) } : l)));
+  }
+
+  protected remove(id: string): void {
+    this.lines.update((lines) => lines.filter((l) => l.id !== id));
+  }
+
+  protected applyCode(event: Event): void {
+    event.preventDefault();
+    if (this.code().trim().toUpperCase() !== 'WELCOME10') {
+      this.codeError.set('This code does not exist or has expired.');
+      return;
+    }
+    this.codeError.set('');
+    this.coupon.set('WELCOME10');
+    this.code.set('');
+  }
+
+  protected makeAccount(event: Event): void {
+    event.preventDefault();
+    this.accountMade.set(true);
+  }
+
+  protected restart(): void {
+    this.order.set(null);
+    this.declined.set(false);
+    this.done.set(new Set());
+    this.open.set('contact');
+    this.card.set({ number: '', expiry: '', cvc: '', holder: '' });
+  }
+}
+```
+
+---
+
+# Order Status
+
+An order in two packages with a missed delivery to reschedule, tracking history, and returns per item with a reason, a refund choice and their progress.
+
+Block of eCommerce / Storefront. Selector: `<app-order-tracking-block>`. Page: /blocks/order-tracking.
+
+## Install
+
+```bash
+npx @cyrvane/ui add order-tracking
+```
+
+The CLI copies the block to src/app/blocks/order-tracking (or --blocks-path) and the components it uses to the components folder, imported as @ui: accordion, badge, button, checkbox, dialog, radio-button, select, select-button, timeline, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### order-tracking.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { LucideCircleAlert, LucideCopy, LucideDownload, LucideMessageCircle, LucidePackage, LucidePackageCheck, LucideRotateCcw, LucideTruck } from '@lucide/angular';
+import {
+  CyrAccordionComponent,
+  CyrAccordionItemComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrDialogComponent,
+  CyrRadioButtonComponent,
+  CyrRadioGroupComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrTimelineComponent,
+  CyrTimelineContentDirective,
+  CyrToastComponent,
+  CyrToastService,
+  type CyrBadgeSeverity,
+} from '@ui';
+
+interface Item {
+  id: string;
+  name: string;
+  variant: string;
+  price: number;
+  quantity: number;
+  hex: string;
+  finalSale?: boolean;
+}
+
+interface Scan {
+  when: string;
+  status: string;
+  place: string;
+}
+
+interface Shipment {
+  id: string;
+  carrier: string;
+  tracking: string;
+  status: 'Delivered' | 'Delivery attempted' | 'In transit';
+  /** Index of the current stage, from 0 (ordered) to 4 (delivered). */
+  stage: number;
+  eta: string;
+  items: Item[];
+  scans: Scan[];
+}
+
+interface ReturnLine {
+  item: Item;
+  reason: string;
+}
+
+interface ReturnCase {
+  id: string;
+  lines: ReturnLine[];
+  resolution: string;
+  method: string;
+  amount: number;
+  /** Index of the current stage of the return. */
+  stage: number;
+}
+
+const STAGES = ['Ordered', 'Packed', 'Shipped', 'Out for delivery', 'Delivered'];
+const RETURN_STAGES = ['Requested', 'Label ready', 'Received', 'Refunded'];
+const REASONS = ['Too small', 'Too large', 'Not as pictured', 'Arrived damaged', 'Changed my mind'];
+const RESOLUTIONS = [
+  { id: 'refund', label: 'Refund to the original card', detail: '5 to 7 business days after we receive it' },
+  { id: 'credit', label: 'Store credit + 10% bonus', detail: 'Ready to spend as soon as it is scanned' },
+  { id: 'exchange', label: 'Exchange for another size', detail: 'We ship the new size when the return is scanned' },
+];
+const RETURN_BY = 'Jan 14, 2027';
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+/** A plain placeholder; replace it with a product photo. */
+function photo(hex: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150"><rect width="120" height="150" fill="#efede8"/><rect x="32" y="28" width="56" height="94" rx="8" fill="${hex}"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const SHIPMENTS: Shipment[] = [
+  {
+    id: 'Package 1',
+    carrier: 'Ground',
+    tracking: '1Z84X9201155',
+    status: 'Delivered',
+    stage: 4,
+    eta: 'Delivered Mon, Dec 14 at 2:41 pm · Left at front door',
+    items: [
+      { id: 'i1', name: 'Chore jacket in organic canvas', variant: 'Navy · M', price: 159, quantity: 1, hex: '#1f3352' },
+      { id: 'i2', name: 'Heavyweight tee', variant: 'Ecru · M', price: 29, quantity: 2, hex: '#e8dfcc' },
+    ],
+    scans: [
+      { when: 'Dec 14, 2:41 pm', status: 'Delivered', place: 'Portland, OR · Front door' },
+      { when: 'Dec 14, 7:15 am', status: 'Out for delivery', place: 'Portland, OR' },
+      { when: 'Dec 13, 9:02 pm', status: 'Arrived at local facility', place: 'Portland, OR' },
+      { when: 'Dec 12, 4:10 pm', status: 'Shipped', place: 'Reno, NV' },
+      { when: 'Dec 11, 6:30 pm', status: 'Packed', place: 'Reno, NV' },
+    ],
+  },
+  {
+    id: 'Package 2',
+    carrier: 'Express',
+    tracking: '9400 1112 0206 4881',
+    status: 'Delivery attempted',
+    stage: 3,
+    eta: 'Nobody was home to sign. Next try tomorrow, 9 am to 1 pm',
+    items: [
+      { id: 'i3', name: 'Merino crewneck', variant: 'Rust · L', price: 99, quantity: 1, hex: '#a5512e' },
+      { id: 'i4', name: 'Mohair sweater', variant: 'Ecru · S', price: 179, quantity: 1, hex: '#e8dfcc', finalSale: true },
+    ],
+    scans: [
+      { when: 'Dec 15, 11:20 am', status: 'Delivery attempted, signature needed', place: 'Portland, OR' },
+      { when: 'Dec 15, 6:50 am', status: 'Out for delivery', place: 'Portland, OR' },
+      { when: 'Dec 14, 10:12 pm', status: 'Arrived at local facility', place: 'Portland, OR' },
+      { when: 'Dec 13, 1:05 pm', status: 'Shipped', place: 'Reno, NV' },
+    ],
+  },
+];
+
+@Component({
+  selector: 'app-order-tracking-block',
+  imports: [
+    LucideCircleAlert,
+    LucideCopy,
+    LucideDownload,
+    LucideMessageCircle,
+    LucidePackage,
+    LucidePackageCheck,
+    LucideRotateCcw,
+    LucideTruck,
+    CyrAccordionComponent,
+    CyrAccordionItemComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrDialogComponent,
+    CyrRadioButtonComponent,
+    CyrRadioGroupComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrTimelineComponent,
+    CyrTimelineContentDirective,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <p class="text-sm text-muted-foreground">Placed Dec 11, 2026 · {{ itemCount }} items · {{ fmt(orderTotal) }}</p>
+        <h2 class="text-2xl font-semibold tracking-tight">Order NL-48214</h2>
+        <p class="mt-1 text-sm">Arriving in 2 packages. 1 delivered, 1 needs your attention.</p>
+      </div>
+      <div class="flex gap-2">
+        <cyr-button variant="outline" size="sm"><svg lucideDownload size="14" aria-hidden="true"></svg>Invoice</cyr-button>
+        <cyr-button variant="outline" size="sm"><svg lucideMessageCircle size="14" aria-hidden="true"></svg>Get help</cyr-button>
+      </div>
+    </div>
+
+    <!-- A delivery problem, at the top where it is seen first. -->
+    @if (!rescheduled()) {
+      <div class="mt-6 flex flex-wrap items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40" role="alert">
+        <svg lucideCircleAlert size="20" class="mt-0.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true"></svg>
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold">Package 2: we missed you</p>
+          <p class="text-sm">It needs a signature and nobody was home. We try again tomorrow, 9 am to 1 pm, unless you pick another time.</p>
+        </div>
+        <cyr-button size="sm" label="Change delivery" ariaHaspopup="dialog" (click)="rescheduleOpen.set(true)" />
+      </div>
+    } @else {
+      <p class="mt-6 flex items-center gap-2 rounded-lg bg-green-50 p-4 text-sm text-green-800 dark:bg-green-950/40 dark:text-green-300" role="status">
+        <svg lucidePackageCheck size="18" aria-hidden="true"></svg>
+        {{ rescheduled() }}
+      </p>
+    }
+
+    <div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div class="flex min-w-0 flex-col gap-6">
+        @for (shipment of shipments; track shipment.id) {
+          <section class="rounded-lg border border-border" [attr.aria-labelledby]="'ship-' + $index">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
+              <div>
+                <h3 [id]="'ship-' + $index" class="flex items-center gap-2 font-semibold">
+                  <svg lucidePackage size="18" aria-hidden="true"></svg>
+                  {{ shipment.id }}
+                  <cyr-badge size="sm" [severity]="severity(shipment)" [value]="shipment.status" />
+                </h3>
+                <p class="mt-1 text-sm text-muted-foreground">{{ shipment.eta }}</p>
+              </div>
+              <p class="flex items-center gap-1 text-sm text-muted-foreground">
+                {{ shipment.carrier }} · {{ shipment.tracking }}
+                <cyr-button size="sm" variant="ghost" [ariaLabel]="'Copy tracking number of ' + shipment.id" (click)="copy(shipment.tracking)">
+                  <svg lucideCopy size="14" aria-hidden="true"></svg>
+                </cyr-button>
+              </p>
+            </div>
+
+            <!-- Progress through the stages of the delivery. -->
+            <ol class="grid grid-cols-5 gap-1 px-4 pt-4" [attr.aria-label]="'Progress of ' + shipment.id">
+              @for (stage of stages; track stage; let i = $index) {
+                <li class="flex flex-col gap-2" [attr.aria-current]="i === shipment.stage ? 'step' : null">
+                  <span
+                    class="h-1.5 rounded-full"
+                    [class.bg-green-600]="i <= shipment.stage && shipment.status === 'Delivered'"
+                    [class.bg-primary]="i <= shipment.stage && shipment.status !== 'Delivered' && !(i === shipment.stage && shipment.status === 'Delivery attempted')"
+                    [class.bg-amber-500]="i === shipment.stage && shipment.status === 'Delivery attempted'"
+                    [class.bg-muted]="i > shipment.stage"
+                  ></span>
+                  <span class="text-xs" [class.font-semibold]="i === shipment.stage" [class.text-muted-foreground]="i !== shipment.stage">{{ stage }}</span>
+                </li>
+              }
+            </ol>
+
+            <ul class="flex flex-col gap-3 p-4">
+              @for (item of shipment.items; track item.id) {
+                @let returned = inReturn(item.id);
+                <li class="flex items-center gap-3">
+                  <img class="h-20 w-16 shrink-0 rounded object-cover" [src]="image(item.hex)" alt="" />
+                  <div class="min-w-0 flex-1 text-sm">
+                    <p class="font-medium">{{ item.name }}</p>
+                    <p class="text-muted-foreground">{{ item.variant }} · Qty {{ item.quantity }} · {{ fmt(item.price * item.quantity) }}</p>
+                    @if (returned) {
+                      <p class="mt-0.5 text-xs font-medium text-primary">In return {{ returned }}</p>
+                    } @else if (item.finalSale) {
+                      <p class="mt-0.5 text-xs text-muted-foreground">Final sale, cannot be returned</p>
+                    } @else if (shipment.status === 'Delivered') {
+                      <p class="mt-0.5 text-xs text-muted-foreground">Return by {{ returnBy }}</p>
+                    } @else {
+                      <p class="mt-0.5 text-xs text-muted-foreground">Returnable once delivered</p>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+
+            <cyr-accordion class="border-t border-border" variant="separated">
+              <cyr-accordion-item value="history" header="Tracking history">
+                <cyr-timeline [ariaLabel]="'Tracking history of ' + shipment.id" [events]="shipment.scans" [activeIndex]="0">
+                  <ng-template cyrTimelineContent let-scan>
+                    <p class="text-sm font-medium">{{ scan.status }}</p>
+                    <p class="text-xs text-muted-foreground">{{ scan.when }} · {{ scan.place }}</p>
+                  </ng-template>
+                </cyr-timeline>
+              </cyr-accordion-item>
+            </cyr-accordion>
+          </section>
+        }
+      </div>
+
+      <div class="flex flex-col gap-4">
+        <!-- Returns: what can go back, and the state of each return. -->
+        <section class="rounded-lg border border-border p-4" aria-labelledby="returns-title">
+          <h3 id="returns-title" class="flex items-center gap-2 font-semibold">
+            <svg lucideRotateCcw size="16" aria-hidden="true"></svg>
+            Returns
+          </h3>
+          @for (case of returns(); track case.id) {
+            <div class="mt-3 rounded-md bg-muted/50 p-3 text-sm">
+              <p class="flex justify-between gap-2 font-medium">
+                <span>Return {{ case.id }}</span>
+                <span class="tabular-nums">{{ fmt(case.amount) }}</span>
+              </p>
+              <p class="text-muted-foreground">{{ caseItems(case) }} · {{ case.resolution }}</p>
+              <ol class="mt-3 flex flex-col gap-1.5" [attr.aria-label]="'Progress of return ' + case.id">
+                @for (stage of returnStages; track stage; let i = $index) {
+                  <li class="flex items-center gap-2 text-xs" [attr.aria-current]="i === case.stage ? 'step' : null">
+                    <span class="size-2 rounded-full" [class.bg-primary]="i <= case.stage" [class.bg-border]="i > case.stage" aria-hidden="true"></span>
+                    <span [class.font-semibold]="i === case.stage" [class.text-muted-foreground]="i > case.stage">{{ stage }}</span>
+                  </li>
+                }
+              </ol>
+              <cyr-button class="mt-3" size="sm" variant="outline" [fluid]="true">
+                <svg lucideDownload size="14" aria-hidden="true"></svg>
+                {{ case.method === 'pickup' ? 'Pickup on Dec 17' : 'Download label and QR code' }}
+              </cyr-button>
+            </div>
+          }
+          @if (returnable().length) {
+            <p class="mt-3 text-sm text-muted-foreground">{{ returnable().length }} {{ returnable().length === 1 ? 'item' : 'items' }} can go back until {{ returnBy }}. Returns are free.</p>
+            <cyr-button class="mt-3" [fluid]="true" label="Start a return" ariaHaspopup="dialog" (click)="openReturn()" />
+          } @else if (!returns().length) {
+            <p class="mt-3 text-sm text-muted-foreground">Nothing can be returned yet.</p>
+          }
+        </section>
+
+        <section class="rounded-lg border border-border p-4 text-sm" aria-labelledby="address-title">
+          <h3 id="address-title" class="flex items-center gap-2 font-semibold">
+            <svg lucideTruck size="16" aria-hidden="true"></svg>
+            Delivery address
+          </h3>
+          <p class="mt-2 text-muted-foreground">Ana Ortiz<br />1450 Harbor Street, Apt 3B<br />Portland, OR 97209</p>
+        </section>
+
+        <section class="rounded-lg border border-border p-4 text-sm" aria-labelledby="payment-title">
+          <h3 id="payment-title" class="font-semibold">Payment</h3>
+          <dl class="mt-2 grid grid-cols-[1fr_auto] gap-y-1">
+            <dt class="text-muted-foreground">Items</dt>
+            <dd class="text-right tabular-nums">{{ fmt(itemsTotal) }}</dd>
+            <dt class="text-muted-foreground">Shipping</dt>
+            <dd class="text-right"><span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">Free</span></dd>
+            <dt class="text-muted-foreground">Tax</dt>
+            <dd class="text-right tabular-nums">{{ fmt(orderTotal - itemsTotal) }}</dd>
+            <dt class="font-medium">Charged to card ending 4242</dt>
+            <dd class="text-right font-medium tabular-nums">{{ fmt(orderTotal) }}</dd>
+          </dl>
+        </section>
+      </div>
+    </div>
+
+    <!-- Reschedule the missed delivery. -->
+    <cyr-dialog header="Change delivery of package 2" width="30rem" [(visible)]="rescheduleOpen">
+      <form novalidate class="flex flex-col gap-4" (submit)="reschedule($event)">
+        <cyr-select-button label="Day" [allowEmpty]="false" [options]="days" [(value)]="day" />
+        <cyr-radio-group label="Time" [(value)]="slot">
+          <cyr-radio-button option="9 am to 1 pm">9 am to 1 pm</cyr-radio-button>
+          <cyr-radio-button option="1 pm to 5 pm">1 pm to 5 pm</cyr-radio-button>
+          <cyr-radio-button option="5 pm to 9 pm">5 pm to 9 pm · {{ fmt(5) }}</cyr-radio-button>
+        </cyr-radio-group>
+        <cyr-checkbox label="Hold it at the Downtown store instead (pick up with ID)" [(value)]="holdAtStore" />
+        <div class="flex justify-end gap-2">
+          <cyr-button type="button" variant="outline" label="Cancel" (click)="rescheduleOpen.set(false)" />
+          <cyr-button type="submit" label="Confirm" />
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <!-- Start a return: the items that can go back, a reason for each, and how to get the money. -->
+    <cyr-dialog header="Start a return" width="36rem" [(visible)]="returnOpen">
+      <form novalidate class="flex flex-col gap-5" (submit)="sendReturn($event)">
+        <fieldset class="flex flex-col gap-3">
+          <legend class="mb-1 text-sm font-medium">What is going back?</legend>
+          @for (item of returnable(); track item.id) {
+            @let picked = chosen().has(item.id);
+            <div class="rounded-md border border-border p-3" [class.border-primary]="picked">
+              <div class="flex items-center gap-3">
+                <cyr-checkbox [ariaLabel]="'Return ' + item.name" [value]="picked" (valueChange)="toggleItem(item.id)" />
+                <img class="h-14 w-11 rounded object-cover" [src]="image(item.hex)" alt="" />
+                <div class="min-w-0 flex-1 text-sm">
+                  <p class="font-medium">{{ item.name }}</p>
+                  <p class="text-muted-foreground">{{ item.variant }} · {{ fmt(item.price) }}</p>
+                </div>
+              </div>
+              @if (picked) {
+                <cyr-select class="mt-3" label="Reason" placeholder="Choose a reason" [options]="reasons" [value]="reason()[item.id] ?? ''" (valueChange)="setReason(item.id, $event)" />
+              }
+            </div>
+          }
+          @if (returnError()) {
+            <p class="text-sm text-destructive" role="alert">{{ returnError() }}</p>
+          }
+        </fieldset>
+        <cyr-radio-group label="How do you want your money?" [(value)]="resolution">
+          @for (option of resolutions; track option.id) {
+            <cyr-radio-button [option]="option.id">
+              <span>
+                <span class="font-medium">{{ option.label }}</span>
+                <span class="block text-xs text-muted-foreground">{{ option.detail }}</span>
+              </span>
+            </cyr-radio-button>
+          }
+        </cyr-radio-group>
+        <cyr-radio-group label="How do you send it?" [(value)]="method">
+          <cyr-radio-button option="dropoff">Drop it at any carrier location with a QR code · Free</cyr-radio-button>
+          <cyr-radio-button option="pickup">Pickup from your address on Dec 17 · Free</cyr-radio-button>
+        </cyr-radio-group>
+        <div class="flex items-center justify-between gap-3 rounded-md bg-muted/50 p-3 text-sm">
+          <span>{{ resolution() === 'credit' ? 'Store credit' : resolution() === 'exchange' ? 'Exchange value' : 'Refund' }}</span>
+          <span class="font-semibold tabular-nums">{{ fmt(refundPreview()) }}</span>
+        </div>
+        <div class="flex justify-end gap-2">
+          <cyr-button type="button" variant="outline" label="Cancel" (click)="returnOpen.set(false)" />
+          <cyr-button type="submit" label="Create return" />
+        </div>
+      </form>
+    </cyr-dialog>
+    <cyr-toast key="order-tracking" />
+  `,
+})
+export class OrderTrackingBlock {
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly shipments = SHIPMENTS;
+  protected readonly stages = STAGES;
+  protected readonly returnStages = RETURN_STAGES;
+  protected readonly reasons = REASONS;
+  protected readonly resolutions = RESOLUTIONS;
+  protected readonly returnBy = RETURN_BY;
+  protected readonly days = ['Wed 16', 'Thu 17', 'Fri 18', 'Sat 19'];
+  protected readonly itemsTotal = SHIPMENTS.flatMap((s) => s.items).reduce((sum, i) => sum + i.price * i.quantity, 0);
+  protected readonly itemCount = SHIPMENTS.flatMap((s) => s.items).reduce((sum, i) => sum + i.quantity, 0);
+  protected readonly orderTotal = Math.round(this.itemsTotal * 1.0825 * 100) / 100;
+
+  protected readonly rescheduleOpen = signal(false);
+  protected readonly rescheduled = signal('');
+  protected readonly day = signal('Wed 16');
+  protected readonly slot = signal('9 am to 1 pm');
+  protected readonly holdAtStore = signal(false);
+
+  protected readonly returnOpen = signal(false);
+  protected readonly chosen = signal(new Set<string>());
+  protected readonly reason = signal<Record<string, string>>({});
+  protected readonly resolution = signal('refund');
+  protected readonly method = signal('dropoff');
+  protected readonly returnError = signal('');
+  protected readonly returns = signal<ReturnCase[]>([]);
+
+  /** Delivered items that are not final sale and not already in a return. */
+  protected readonly returnable = computed(() =>
+    SHIPMENTS.filter((s) => s.status === 'Delivered')
+      .flatMap((s) => s.items)
+      .filter((i) => !i.finalSale && !this.inReturn(i.id)),
+  );
+
+  protected readonly refundPreview = computed(() => {
+    const amount = this.returnable()
+      .filter((i) => this.chosen().has(i.id))
+      .reduce((sum, i) => sum + i.price, 0);
+    return this.resolution() === 'credit' ? amount * 1.1 : amount;
+  });
+
+  protected severity(shipment: Shipment): CyrBadgeSeverity {
+    return shipment.status === 'Delivered' ? 'success' : shipment.status === 'Delivery attempted' ? 'warn' : 'info';
+  }
+
+  protected inReturn(id: string): string | null {
+    return this.returns().find((c) => c.lines.some((l) => l.item.id === id))?.id ?? null;
+  }
+
+  protected caseItems(item: ReturnCase): string {
+    return item.lines.map((l) => `${l.item.name} (${l.reason.toLowerCase()})`).join(', ');
+  }
+
+  protected image(hex: string): string {
+    return photo(hex);
+  }
+
+  protected fmt(value: number): string {
+    return money.format(value);
+  }
+
+  protected copy(text: string): void {
+    void navigator.clipboard?.writeText(text.replace(/\s/g, ''));
+    this.toasts.show({ key: 'order-tracking', title: 'Tracking number copied', severity: 'success', life: 2500 });
+  }
+
+  protected reschedule(event: Event): void {
+    event.preventDefault();
+    this.rescheduled.set(
+      this.holdAtStore()
+        ? 'Package 2 goes to the Downtown store. Bring an ID to pick it up from Thu, Dec 17.'
+        : `Package 2 is rescheduled for ${this.day()}, ${this.slot()}. Someone needs to sign for it.`,
+    );
+    this.rescheduleOpen.set(false);
+  }
+
+  protected openReturn(): void {
+    this.chosen.set(new Set());
+    this.reason.set({});
+    this.returnError.set('');
+    this.returnOpen.set(true);
+  }
+
+  protected toggleItem(id: string): void {
+    this.chosen.update((set) => {
+      const next = new Set(set);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  protected setReason(id: string, reason: string): void {
+    this.reason.update((all) => ({ ...all, [id]: reason }));
+  }
+
+  protected sendReturn(event: Event): void {
+    event.preventDefault();
+    const items = this.returnable().filter((i) => this.chosen().has(i.id));
+    if (!items.length) {
+      this.returnError.set('Choose at least one item.');
+      return;
+    }
+    if (items.some((i) => !this.reason()[i.id])) {
+      this.returnError.set('Choose a reason for each item.');
+      return;
+    }
+    const resolution = RESOLUTIONS.find((r) => r.id === this.resolution())?.label ?? '';
+    this.returns.update((all) => [
+      ...all,
+      {
+        id: `R-${3120 + all.length}`,
+        lines: items.map((item) => ({ item, reason: this.reason()[item.id] })),
+        resolution,
+        method: this.method(),
+        amount: this.refundPreview(),
+        stage: 1,
+      },
+    ]);
+    this.returnOpen.set(false);
+    this.toasts.show({ key: 'order-tracking', title: 'Return created', description: 'We also emailed you the label.', severity: 'success', life: 3500 });
+  }
+}
+```

@@ -942,6 +942,190 @@
       "files": [
         "dashboard-finance.block.ts"
       ]
+    },
+    "product-list": {
+      "description": "A product grid with search, brand, size, color and price filters, sorting, a quick view and add to cart.",
+      "group": "ecommerce",
+      "category": "storefront",
+      "page": "product-list",
+      "variant": "filters",
+      "selector": "app-product-list-block",
+      "dependencies": [
+        "breadcrumb",
+        "button",
+        "checkbox",
+        "chip",
+        "dialog",
+        "empty-state",
+        "input-text",
+        "popover",
+        "progress-spinner",
+        "select",
+        "toast",
+        "toggle-switch"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "product-list.block.ts"
+      ]
+    },
+    "product-list-sidebar": {
+      "description": "The same catalog with its facets in a sidebar, a drawer of filters on phones, and pages that open at the top of the results.",
+      "group": "ecommerce",
+      "category": "storefront",
+      "page": "product-list",
+      "variant": "sidebar",
+      "selector": "app-product-list-sidebar-block",
+      "dependencies": [
+        "accordion",
+        "breadcrumb",
+        "button",
+        "checkbox",
+        "chip",
+        "dialog",
+        "drawer",
+        "empty-state",
+        "input-text",
+        "paginator",
+        "select",
+        "toast",
+        "toggle-switch"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "product-list-sidebar.block.ts"
+      ]
+    },
+    "product-detail": {
+      "description": "Photos, price and stock per color and size, a size guide, back-in-stock alerts, delivery dates and store pickup, a bundle, and reviews with photos, fit and votes.",
+      "group": "ecommerce",
+      "category": "storefront",
+      "selector": "app-product-detail-block",
+      "dependencies": [
+        "accordion",
+        "badge",
+        "breadcrumb",
+        "button",
+        "checkbox",
+        "dialog",
+        "gallery",
+        "input-text",
+        "popover",
+        "progress-bar",
+        "select",
+        "select-button",
+        "table",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "product-detail.block.ts"
+      ]
+    },
+    "cart-drawer": {
+      "description": "A bag that opens from the store header, with progress to free shipping, quantities, sale savings and small extras to add.",
+      "group": "ecommerce",
+      "category": "storefront",
+      "page": "cart",
+      "variant": "drawer",
+      "selector": "app-cart-drawer-block",
+      "dependencies": [
+        "button",
+        "drawer",
+        "empty-state",
+        "input-number",
+        "progress-bar"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "cart-drawer.block.ts"
+      ]
+    },
+    "cart-page": {
+      "description": "A full bag with sold-out and price-drop notices, size and quantity per line, save for later, gift options, delivery choices, promo codes and the estimated total.",
+      "group": "ecommerce",
+      "category": "storefront",
+      "page": "cart",
+      "variant": "page",
+      "selector": "app-cart-page-block",
+      "dependencies": [
+        "breadcrumb",
+        "button",
+        "checkbox",
+        "divider",
+        "empty-state",
+        "input-number",
+        "input-text",
+        "popover",
+        "progress-bar",
+        "radio-button",
+        "select",
+        "textarea",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "cart-page.block.ts"
+      ]
+    },
+    "checkout": {
+      "description": "A one-page checkout: contact, delivery or store pickup, and payment in sections that close when done, an editable summary, a declined card and the confirmation.",
+      "group": "ecommerce",
+      "category": "storefront",
+      "selector": "app-checkout-block",
+      "dependencies": [
+        "button",
+        "checkbox",
+        "divider",
+        "input-mask",
+        "input-number",
+        "input-password",
+        "input-text",
+        "radio-button",
+        "select",
+        "select-button",
+        "text"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "checkout.block.ts"
+      ]
+    },
+    "order-tracking": {
+      "description": "An order in two packages with a missed delivery to reschedule, tracking history, and returns per item with a reason, a refund choice and their progress.",
+      "group": "ecommerce",
+      "category": "storefront",
+      "selector": "app-order-tracking-block",
+      "dependencies": [
+        "accordion",
+        "badge",
+        "button",
+        "checkbox",
+        "dialog",
+        "radio-button",
+        "select",
+        "select-button",
+        "timeline",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "order-tracking.block.ts"
+      ]
     }
   }
 }

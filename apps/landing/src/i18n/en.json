@@ -9986,6 +9986,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "storefront": {
+        "name": "Storefront",
+        "description": "The steps of an online store, from the product list to the order status, with sample products."
+      },
       "dashboard": {
         "name": "Dashboard",
         "description": "Dashboards built on the chart components: indicators, trends and breakdowns, with sample data."
@@ -10016,6 +10020,14 @@
       }
     },
     "pages": {
+      "product-list": {
+        "name": "Product List",
+        "description": "A product grid with facets that count their results, active filter chips, color swatches on each card, quick add by size, stock and pre-order badges, and infinite scroll."
+      },
+      "cart": {
+        "name": "Cart",
+        "description": "Cart lets the buyer review what they chose. Choose a drawer that opens from the header or a full page with coupon and shipping."
+      },
       "dashboard": {
         "name": "Dashboard",
         "description": "Dashboard shows the key figures of a business. Choose the sales of a store, the fulfillment of orders, the growth of a subscription product, or the finances of a company."
@@ -10042,6 +10054,38 @@
       }
     },
     "items": {
+      "product-list": {
+        "name": "Product List with Filters",
+        "description": "A product grid with search, brand, size, color and price filters, sorting, a quick view and add to cart.",
+        "variant": "Filters above"
+      },
+      "product-list-sidebar": {
+        "name": "Product List with Sidebar",
+        "description": "The same catalog with its facets in a sidebar, a drawer of filters on phones, and pages that open at the top of the results.",
+        "variant": "Sidebar"
+      },
+      "product-detail": {
+        "name": "Product Detail",
+        "description": "Photos, price and stock per color and size, a size guide, back-in-stock alerts, delivery dates and store pickup, a bundle, and reviews with photos, fit and votes."
+      },
+      "cart-drawer": {
+        "name": "Cart Drawer",
+        "description": "A bag that opens from the store header, with progress to free shipping, quantities, sale savings and small extras to add.",
+        "variant": "Drawer"
+      },
+      "cart-page": {
+        "name": "Cart Page",
+        "description": "A full bag with sold-out and price-drop notices, size and quantity per line, save for later, gift options, delivery choices, promo codes and the estimated total.",
+        "variant": "Page"
+      },
+      "checkout": {
+        "name": "Checkout",
+        "description": "A one-page checkout: contact, delivery or store pickup, and payment in sections that close when done, an editable summary, a declined card and the confirmation."
+      },
+      "order-tracking": {
+        "name": "Order Status",
+        "description": "An order in two packages with a missed delivery to reschedule, tracking history, and returns per item with a reason, a refund choice and their progress."
+      },
       "dashboard-sales": {
         "name": "Sales Dashboard",
         "description": "Revenue, orders and conversion for a period, revenue by day and channel, and the best sellers.",

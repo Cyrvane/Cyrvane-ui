@@ -46,7 +46,15 @@
     },
     { "id": "ai", "categories": [] },
     { "id": "solutions", "categories": [] },
-    { "id": "ecommerce", "categories": [] },
+    {
+      "id": "ecommerce",
+      "categories": [
+        {
+          "id": "storefront",
+          "blocks": [{ "page": "product-list", "variants": [{ "id": "filters", "block": "product-list" }, { "id": "sidebar", "block": "product-list-sidebar" }] }, { "page": "product-detail", "variants": [{ "id": "default", "block": "product-detail" }] }, { "page": "cart", "variants": [{ "id": "drawer", "block": "cart-drawer" }, { "id": "page", "block": "cart-page" }] }, { "page": "checkout", "variants": [{ "id": "default", "block": "checkout" }] }, { "page": "order-tracking", "variants": [{ "id": "default", "block": "order-tracking" }] }]
+        }
+      ]
+    },
     { "id": "marketing", "categories": [] }
   ]
 }

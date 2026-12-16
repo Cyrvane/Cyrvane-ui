@@ -9986,6 +9986,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "storefront": {
+        "name": "Tienda",
+        "description": "Los pasos de una tienda en línea, del listado de productos al estado del pedido, con productos de ejemplo."
+      },
       "dashboard": {
         "name": "Panel",
         "description": "Paneles construidos con los componentes de gráficos: indicadores, tendencias y desgloses, con datos de ejemplo."
@@ -10016,6 +10020,14 @@
       }
     },
     "pages": {
+      "product-list": {
+        "name": "Listado de productos",
+        "description": "Una grilla de productos con filtros que cuentan sus resultados, chips de filtros activos, muestras de color en cada tarjeta, agregado rápido por talle, avisos de stock y preventa, y carga continua al desplazarse."
+      },
+      "cart": {
+        "name": "Carrito",
+        "description": "Carrito permite revisar lo elegido. Elija un cajón que se abre desde el encabezado o una página completa con cupón y envío."
+      },
       "dashboard": {
         "name": "Panel",
         "description": "Panel muestra las cifras clave de un negocio. Elija las ventas de una tienda, la preparación de pedidos, el crecimiento de un producto por suscripción o las finanzas de una empresa."
@@ -10042,6 +10054,38 @@
       }
     },
     "items": {
+      "product-list": {
+        "name": "Listado de productos con filtros",
+        "description": "Una grilla de productos con búsqueda, filtros de marca, talle, color y precio, orden, vista rápida y agregar al carrito.",
+        "variant": "Filtros arriba"
+      },
+      "product-list-sidebar": {
+        "name": "Listado de productos con barra lateral",
+        "description": "El mismo catálogo con sus filtros en una barra lateral, un cajón de filtros en teléfonos y páginas que abren al inicio de los resultados.",
+        "variant": "Barra lateral"
+      },
+      "product-detail": {
+        "name": "Detalle de producto",
+        "description": "Fotos, precio y stock por color y talle, guía de talles, aviso de reposición, fechas de entrega y retiro en tienda, un combo y reseñas con fotos, calce y votos."
+      },
+      "cart-drawer": {
+        "name": "Carrito lateral",
+        "description": "Una bolsa que se abre desde el encabezado de la tienda, con avance hacia el envío gratis, cantidades, ahorro en ofertas y pequeños extras para agregar.",
+        "variant": "Cajón"
+      },
+      "cart-page": {
+        "name": "Página de carrito",
+        "description": "Una bolsa completa con avisos de agotado y baja de precio, talle y cantidad por línea, guardar para después, opciones de regalo, formas de entrega, códigos de descuento y el total estimado.",
+        "variant": "Página"
+      },
+      "checkout": {
+        "name": "Finalizar compra",
+        "description": "Un pago en una sola página: contacto, envío o retiro en tienda, y pago en secciones que se cierran al completarse, un resumen editable, una tarjeta rechazada y la confirmación."
+      },
+      "order-tracking": {
+        "name": "Estado del pedido",
+        "description": "Un pedido en dos paquetes con una entrega fallida para reprogramar, el historial de seguimiento y devoluciones por artículo con motivo, forma de reintegro y su avance."
+      },
       "dashboard-sales": {
         "name": "Panel de ventas",
         "description": "Ingresos, pedidos y conversión de un período, ingresos por día y por canal, y los productos más vendidos.",

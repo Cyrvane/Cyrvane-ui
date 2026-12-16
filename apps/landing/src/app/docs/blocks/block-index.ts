@@ -76,6 +76,21 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
         ]
       }
     ]
+  },
+  {
+    "id": "ecommerce",
+    "categories": [
+      {
+        "id": "storefront",
+        "blocks": [
+          "product-list",
+          "product-detail",
+          "cart",
+          "checkout",
+          "order-tracking"
+        ]
+      }
+    ]
   }
 ];
 
@@ -105,6 +120,11 @@ export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
   'rich-text-editor': {"slug":"rich-text-editor","variants":[{"id":"document","block":"rich-text-document"},{"id":"wiki","block":"rich-text-wiki"},{"id":"contract","block":"rich-text-contract"},{"id":"comments","block":"rich-text-comments"},{"id":"assistant","block":"rich-text-assistant"}]},
   'data-table': {"slug":"data-table","variants":[{"id":"orders","block":"data-table-orders"},{"id":"inventory","block":"data-table-inventory"},{"id":"users","block":"data-table-users"},{"id":"transactions","block":"data-table-transactions"}]},
   'dashboard': {"slug":"dashboard","variants":[{"id":"sales","block":"dashboard-sales"},{"id":"operations","block":"dashboard-operations"},{"id":"saas","block":"dashboard-saas"},{"id":"finance","block":"dashboard-finance"}]},
+  'product-list': {"slug":"product-list","variants":[{"id":"filters","block":"product-list"},{"id":"sidebar","block":"product-list-sidebar"}]},
+  'product-detail': {"slug":"product-detail","variants":[{"id":"default","block":"product-detail"}]},
+  'cart': {"slug":"cart","variants":[{"id":"drawer","block":"cart-drawer"},{"id":"page","block":"cart-page"}]},
+  'checkout': {"slug":"checkout","variants":[{"id":"default","block":"checkout"}]},
+  'order-tracking': {"slug":"order-tracking","variants":[{"id":"default","block":"order-tracking"}]},
 };
 
 export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
@@ -152,6 +172,13 @@ export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
   'dashboard-operations': {"slug":"dashboard-operations","page":"dashboard","variant":"operations","group":"charts","category":"dashboard","selector":"app-dashboard-operations-block","dependencies":["badge","bar-chart","chart","gauge-chart","heatmap-chart","line-chart","select","stat-card","table"],"packages":[],"files":["dashboard-operations.block.ts"]},
   'dashboard-saas': {"slug":"dashboard-saas","page":"dashboard","variant":"saas","group":"charts","category":"dashboard","selector":"app-dashboard-saas-block","dependencies":["bar-chart","chart","combo-chart","heatmap-chart","select-button","stat-card"],"packages":[],"files":["dashboard-saas.block.ts"]},
   'dashboard-finance': {"slug":"dashboard-finance","page":"dashboard","variant":"finance","group":"charts","category":"dashboard","selector":"app-dashboard-finance-block","dependencies":["badge","bar-chart","chart","line-chart","pie-chart","select","stat-card","table"],"packages":[],"files":["dashboard-finance.block.ts"]},
+  'product-list': {"slug":"product-list","page":"product-list","variant":"filters","group":"ecommerce","category":"storefront","selector":"app-product-list-block","dependencies":["breadcrumb","button","checkbox","chip","dialog","empty-state","input-text","popover","progress-spinner","select","toast","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["product-list.block.ts"]},
+  'product-list-sidebar': {"slug":"product-list-sidebar","page":"product-list","variant":"sidebar","group":"ecommerce","category":"storefront","selector":"app-product-list-sidebar-block","dependencies":["accordion","breadcrumb","button","checkbox","chip","dialog","drawer","empty-state","input-text","paginator","select","toast","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["product-list-sidebar.block.ts"]},
+  'product-detail': {"slug":"product-detail","page":"product-detail","variant":"default","group":"ecommerce","category":"storefront","selector":"app-product-detail-block","dependencies":["accordion","badge","breadcrumb","button","checkbox","dialog","gallery","input-text","popover","progress-bar","select","select-button","table","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["product-detail.block.ts"]},
+  'cart-drawer': {"slug":"cart-drawer","page":"cart","variant":"drawer","group":"ecommerce","category":"storefront","selector":"app-cart-drawer-block","dependencies":["button","drawer","empty-state","input-number","progress-bar"],"packages":["@lucide/angular@^1.73.0"],"files":["cart-drawer.block.ts"]},
+  'cart-page': {"slug":"cart-page","page":"cart","variant":"page","group":"ecommerce","category":"storefront","selector":"app-cart-page-block","dependencies":["breadcrumb","button","checkbox","divider","empty-state","input-number","input-text","popover","progress-bar","radio-button","select","textarea","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["cart-page.block.ts"]},
+  'checkout': {"slug":"checkout","page":"checkout","variant":"default","group":"ecommerce","category":"storefront","selector":"app-checkout-block","dependencies":["button","checkbox","divider","input-mask","input-number","input-password","input-text","radio-button","select","select-button","text"],"packages":["@lucide/angular@^1.73.0"],"files":["checkout.block.ts"]},
+  'order-tracking': {"slug":"order-tracking","page":"order-tracking","variant":"default","group":"ecommerce","category":"storefront","selector":"app-order-tracking-block","dependencies":["accordion","badge","button","checkbox","dialog","radio-button","select","select-button","timeline","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["order-tracking.block.ts"]},
 };
 
 /** The component of each block, in a chunk of its own. */
@@ -200,6 +227,13 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
   'dashboard-operations': () => import('@cyrvane/blocks/dashboard-operations/dashboard-operations.block').then((m) => m.DashboardOperationsBlock),
   'dashboard-saas': () => import('@cyrvane/blocks/dashboard-saas/dashboard-saas.block').then((m) => m.DashboardSaasBlock),
   'dashboard-finance': () => import('@cyrvane/blocks/dashboard-finance/dashboard-finance.block').then((m) => m.DashboardFinanceBlock),
+  'product-list': () => import('@cyrvane/blocks/product-list/product-list.block').then((m) => m.ProductListBlock),
+  'product-list-sidebar': () => import('@cyrvane/blocks/product-list-sidebar/product-list-sidebar.block').then((m) => m.ProductListSidebarBlock),
+  'product-detail': () => import('@cyrvane/blocks/product-detail/product-detail.block').then((m) => m.ProductDetailBlock),
+  'cart-drawer': () => import('@cyrvane/blocks/cart-drawer/cart-drawer.block').then((m) => m.CartDrawerBlock),
+  'cart-page': () => import('@cyrvane/blocks/cart-page/cart-page.block').then((m) => m.CartPageBlock),
+  'checkout': () => import('@cyrvane/blocks/checkout/checkout.block').then((m) => m.CheckoutBlock),
+  'order-tracking': () => import('@cyrvane/blocks/order-tracking/order-tracking.block').then((m) => m.OrderTrackingBlock),
 };
 
 /** The text of the files of each block, loaded when its code is shown. */
@@ -248,4 +282,11 @@ export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
   'dashboard-operations': () => import('./sources/dashboard-operations').then((m) => m.SOURCES),
   'dashboard-saas': () => import('./sources/dashboard-saas').then((m) => m.SOURCES),
   'dashboard-finance': () => import('./sources/dashboard-finance').then((m) => m.SOURCES),
+  'product-list': () => import('./sources/product-list').then((m) => m.SOURCES),
+  'product-list-sidebar': () => import('./sources/product-list-sidebar').then((m) => m.SOURCES),
+  'product-detail': () => import('./sources/product-detail').then((m) => m.SOURCES),
+  'cart-drawer': () => import('./sources/cart-drawer').then((m) => m.SOURCES),
+  'cart-page': () => import('./sources/cart-page').then((m) => m.SOURCES),
+  'checkout': () => import('./sources/checkout').then((m) => m.SOURCES),
+  'order-tracking': () => import('./sources/order-tracking').then((m) => m.SOURCES),
 };

@@ -266,6 +266,13 @@ Screens built with the components, copied into a project with `npx @cyrvane/ui a
 - [Operations Dashboard](/blocks/dashboard#operations): Orders to ship, on-time rate, delivery times, returns by reason, deliveries by region and late orders.
 - [SaaS Dashboard](/blocks/dashboard#saas): Recurring revenue, active users and churn, retention by signup cohort and the signup funnel.
 - [Finance Dashboard](/blocks/dashboard#finance): Income and expenses, spending by category, cash balance and overdue invoices.
+- [Product List with Filters](/blocks/product-list#filters): A product grid with search, brand, size, color and price filters, sorting, a quick view and add to cart.
+- [Product List with Sidebar](/blocks/product-list#sidebar): The same catalog with its facets in a sidebar, a drawer of filters on phones, and pages that open at the top of the results.
+- [Product Detail](/blocks/product-detail): Photos, price and stock per color and size, a size guide, back-in-stock alerts, delivery dates and store pickup, a bundle, and reviews with photos, fit and votes.
+- [Cart Drawer](/blocks/cart#drawer): A bag that opens from the store header, with progress to free shipping, quantities, sale savings and small extras to add.
+- [Cart Page](/blocks/cart#page): A full bag with sold-out and price-drop notices, size and quantity per line, save for later, gift options, delivery choices, promo codes and the estimated total.
+- [Checkout](/blocks/checkout): A one-page checkout: contact, delivery or store pickup, and payment in sections that close when done, an editable summary, a declined card and the confirmation.
+- [Order Status](/blocks/order-tracking): An order in two packages with a missed delivery to reschedule, tracking history, and returns per item with a reason, a refund choice and their progress.
 
 ## Optional
 
