@@ -70,6 +70,12 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
           "approvals",
           "data-import"
         ]
+      },
+      {
+        "id": "scheduling",
+        "blocks": [
+          "scheduling"
+        ]
       }
     ]
   },
@@ -144,6 +150,7 @@ export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
   'support-inbox': {"slug":"support-inbox","variants":[{"id":"default","block":"support-inbox"}]},
   'approvals': {"slug":"approvals","variants":[{"id":"default","block":"approvals"}]},
   'data-import': {"slug":"data-import","variants":[{"id":"default","block":"data-import"}]},
+  'scheduling': {"slug":"scheduling","variants":[{"id":"schedule","block":"calendar-week"},{"id":"booking","block":"booking"},{"id":"availability","block":"availability"}]},
   'data-table': {"slug":"data-table","variants":[{"id":"orders","block":"data-table-orders"},{"id":"inventory","block":"data-table-inventory"},{"id":"users","block":"data-table-users"},{"id":"transactions","block":"data-table-transactions"}]},
   'dashboard': {"slug":"dashboard","variants":[{"id":"sales","block":"dashboard-sales"},{"id":"operations","block":"dashboard-operations"},{"id":"saas","block":"dashboard-saas"},{"id":"finance","block":"dashboard-finance"}]},
   'product-list': {"slug":"product-list","variants":[{"id":"filters","block":"product-list"},{"id":"sidebar","block":"product-list-sidebar"}]},
@@ -204,6 +211,9 @@ export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
   'support-inbox': {"slug":"support-inbox","page":"support-inbox","variant":"default","group":"application","category":"back-office","selector":"app-support-inbox-block","dependencies":["avatar","badge","button","input-text","menu","select","select-button","textarea","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["support-inbox.block.ts"]},
   'approvals': {"slug":"approvals","page":"approvals","variant":"default","group":"application","category":"back-office","selector":"app-approvals-block","dependencies":["attachment","avatar","badge","button","dialog","select-button","textarea","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["approvals.block.ts"]},
   'data-import': {"slug":"data-import","page":"data-import","variant":"default","group":"application","category":"back-office","selector":"app-data-import-block","dependencies":["button","checkbox","file-upload","input-text","progress-bar","radio-button","select","stepper","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["data-import.block.ts"]},
+  'calendar-week': {"slug":"calendar-week","page":"scheduling","variant":"schedule","group":"application","category":"scheduling","selector":"app-calendar-week-block","dependencies":["badge","button","calendar","checkbox","datepicker","dialog","input-number","input-text","menu","popover","select","textarea","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["calendar-week.block.ts"]},
+  'booking': {"slug":"booking","page":"scheduling","variant":"booking","group":"application","category":"scheduling","selector":"app-booking-block","dependencies":["avatar","button","input-mask","input-text","radio-button","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["booking.block.ts"]},
+  'availability': {"slug":"availability","page":"scheduling","variant":"availability","group":"application","category":"scheduling","selector":"app-availability-block","dependencies":["button","checkbox","datepicker","select","select-button","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["availability.block.ts"]},
   'data-table-orders': {"slug":"data-table-orders","page":"data-table","variant":"orders","group":"data-grid","category":"data-table","selector":"app-data-table-orders-block","dependencies":["badge","button","confirm-dialog","datepicker","drawer","input-text","multi-select","select-button","table","timeline","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["data-table-orders.block.ts"]},
   'data-table-inventory': {"slug":"data-table-inventory","page":"data-table","variant":"inventory","group":"data-grid","category":"data-table","selector":"app-data-table-inventory-block","dependencies":["badge","button","dialog","input-number","input-text","message","select","select-button","stat-card","table","textarea","toast","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["data-table-inventory.block.ts"]},
   'data-table-users': {"slug":"data-table-users","page":"data-table","variant":"users","group":"data-grid","category":"data-table","selector":"app-data-table-users-block","dependencies":["avatar","badge","button","confirm-dialog","dialog","input-tags","input-text","menu","progress-bar","select","select-button","table","textarea","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["data-table-users.block.ts"]},
@@ -273,6 +283,9 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
   'support-inbox': () => import('@cyrvane/blocks/support-inbox/support-inbox.block').then((m) => m.SupportInboxBlock),
   'approvals': () => import('@cyrvane/blocks/approvals/approvals.block').then((m) => m.ApprovalsBlock),
   'data-import': () => import('@cyrvane/blocks/data-import/data-import.block').then((m) => m.DataImportBlock),
+  'calendar-week': () => import('@cyrvane/blocks/calendar-week/calendar-week.block').then((m) => m.CalendarWeekBlock),
+  'booking': () => import('@cyrvane/blocks/booking/booking.block').then((m) => m.BookingBlock),
+  'availability': () => import('@cyrvane/blocks/availability/availability.block').then((m) => m.AvailabilityBlock),
   'data-table-orders': () => import('@cyrvane/blocks/data-table-orders/data-table-orders.block').then((m) => m.DataTableOrdersBlock),
   'data-table-inventory': () => import('@cyrvane/blocks/data-table-inventory/data-table-inventory.block').then((m) => m.DataTableInventoryBlock),
   'data-table-users': () => import('@cyrvane/blocks/data-table-users/data-table-users.block').then((m) => m.DataTableUsersBlock),
@@ -342,6 +355,9 @@ export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
   'support-inbox': () => import('./sources/support-inbox').then((m) => m.SOURCES),
   'approvals': () => import('./sources/approvals').then((m) => m.SOURCES),
   'data-import': () => import('./sources/data-import').then((m) => m.SOURCES),
+  'calendar-week': () => import('./sources/calendar-week').then((m) => m.SOURCES),
+  'booking': () => import('./sources/booking').then((m) => m.SOURCES),
+  'availability': () => import('./sources/availability').then((m) => m.SOURCES),
   'data-table-orders': () => import('./sources/data-table-orders').then((m) => m.SOURCES),
   'data-table-inventory': () => import('./sources/data-table-inventory').then((m) => m.SOURCES),
   'data-table-users': () => import('./sources/data-table-users').then((m) => m.SOURCES),

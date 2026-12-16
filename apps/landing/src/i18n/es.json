@@ -9986,6 +9986,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "scheduling": {
+        "name": "Agenda y turnos",
+        "description": "Turnos para clínicas, peluquerías, alquileres y equipos de campo: la agenda, las reservas y los horarios de atención."
+      },
       "back-office": {
         "name": "Gestión",
         "description": "Herramientas para administrar un negocio: facturas, punto de venta, catálogo de productos, clientes, soporte, aprobaciones e importación de datos."
@@ -10028,6 +10032,10 @@
       }
     },
     "pages": {
+      "scheduling": {
+        "name": "Agenda y turnos",
+        "description": "Los turnos desde tres lados. Elija la agenda del equipo, la reserva de un cliente o los horarios de atención."
+      },
       "data-import": {
         "name": "Importación de datos",
         "description": "Traer registros desde un archivo CSV sin sorpresas."
@@ -10094,6 +10102,21 @@
       }
     },
     "items": {
+      "availability": {
+        "name": "Disponibilidad",
+        "description": "Horarios para cada día de la semana con varias franjas, excepciones y feriados, reglas de reserva y una vista previa de la próxima semana.",
+        "variant": "Disponibilidad"
+      },
+      "booking": {
+        "name": "Reservas",
+        "description": "Un servicio con su duración y precio, un profesional o quien esté libre primero, las próximas dos semanas con los horarios que entran, los datos de contacto y la confirmación.",
+        "variant": "Reservas"
+      },
+      "calendar-week": {
+        "name": "Agenda",
+        "description": "La semana de cada profesional o un día con una columna por persona, turnos que se crean sobre horarios libres, se mueven o se estiran sin superponerse, y llegada o ausencia del paciente.",
+        "variant": "Agenda"
+      },
       "data-import": {
         "name": "Importación de datos",
         "description": "Subir un CSV o usar el de ejemplo, columnas asociadas por nombre y ajustables a mano, campos obligatorios verificados, errores por fila corregidos en el lugar u omitidos, y un resumen de lo importado.",

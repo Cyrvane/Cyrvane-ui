@@ -30504,6 +30504,1453 @@ export class DataImportBlock {
 
 ---
 
+# Schedule
+
+The week of every practitioner or a day with a column each, appointments booked on free time, moved or resized with a double-booking check, and check-in or no-show.
+
+Block of Application / Scheduling. Selector: `<app-calendar-week-block>`. Page: /blocks/scheduling#schedule.
+
+## Install
+
+```bash
+npx @cyrvane/ui add calendar-week
+```
+
+The CLI copies the block to src/app/blocks/calendar-week (or --blocks-path) and the components it uses to the components folder, imported as @ui: badge, button, calendar, checkbox, datepicker, dialog, input-number, input-text, menu, popover, select, textarea, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### calendar-week.block.ts
+
+```ts
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { LucideBell, LucideClock, LucideEllipsisVertical, LucideMail, LucidePencil, LucidePlus, LucideRepeat, LucideStethoscope, LucideTrash2, LucideUser, LucideX } from '@lucide/angular';
+import {
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrCalendarComponent,
+  CyrCheckboxComponent,
+  CyrDatepickerComponent,
+  CyrDialogComponent,
+  CyrInputNumberComponent,
+  CyrInputTextComponent,
+  CyrMenuComponent,
+  CyrPopoverComponent,
+  CyrSelectComponent,
+  CyrTextareaComponent,
+  CyrToastComponent,
+  CyrToastService,
+  type CyrCalendarEvent,
+  type CyrCalendarEventChange,
+  type CyrCalendarSlot,
+  type CyrCalendarView,
+} from '@ui';
+
+type Status = 'Booked' | 'Checked in' | 'No-show';
+type Repeat = 'none' | 'weekly' | 'biweekly' | 'monthly';
+
+interface Reminder {
+  id: number;
+  method: 'Text' | 'Email';
+  amount: number | null;
+  unit: 'minutes' | 'hours' | 'days';
+}
+
+interface Visit {
+  type: string;
+  status: Status;
+  notes: string;
+  reminders: Reminder[];
+  series?: number;
+}
+
+interface Practitioner {
+  id: string;
+  name: string;
+  role: string;
+  color: string;
+}
+
+interface Editor {
+  id: string | number | null;
+  patient: string;
+  type: string;
+  resource: string;
+  day: Date | null;
+  from: number;
+  to: number;
+  repeat: Repeat;
+  notes: string;
+  reminders: Reminder[];
+}
+
+type Appointment = CyrCalendarEvent<Visit>;
+
+const KEY = 'calendar-week';
+const DRAFT = 'draft';
+const LAST_END = 1140;
+
+const PRACTITIONERS: Practitioner[] = [
+  { id: 'lee', name: 'Dr. Lee', role: 'Physiotherapist', color: '#2563eb' },
+  { id: 'patel', name: 'Dr. Patel', role: 'Sports medicine', color: '#059669' },
+  { id: 'rossi', name: 'M. Rossi', role: 'Massage therapist', color: '#d97706' },
+];
+
+const TYPES = [
+  { name: 'First visit', minutes: 60 },
+  { name: 'Follow-up', minutes: 30 },
+  { name: 'Sports massage', minutes: 45 },
+  { name: 'Shockwave therapy', minutes: 30 },
+];
+
+const PATIENTS = ['Ana Torres', 'Ben Okoro', 'Chloé Martin', 'Dev Shah', 'Eva Lind', 'Farid Haddad', 'Grace Kim', 'Hugo Silva', 'Iris Novak', 'Jon Berg'];
+const ORDINALS = ['first', 'second', 'third', 'fourth', 'last'];
+
+const clock = (minute: number) => `${Math.floor(minute / 60) % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${minute < 720 ? 'AM' : 'PM'}`;
+const minuteOf = (date: Date) => date.getHours() * 60 + date.getMinutes();
+const at = (day: Date, minute: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minute);
+const overlaps = (a: { start: Date; end: Date }, b: { start: Date; end: Date }) => a.start < b.end && b.start < a.end;
+const defaultReminders = (): Reminder[] => [{ id: 1, method: 'Text', amount: 1, unit: 'days' }];
+
+/** Builds a week of visits around today, so the calendar always has something to show. */
+const seed = (): Appointment[] => {
+  const today = new Date();
+  const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
+  const plan: [number, string, number, number, number][] = [
+    [0, 'lee', 540, 0, 60], [0, 'patel', 600, 1, 30], [0, 'rossi', 840, 2, 45],
+    [1, 'lee', 510, 3, 30], [1, 'lee', 660, 4, 30], [1, 'patel', 780, 5, 60], [1, 'rossi', 960, 6, 45],
+    [2, 'lee', 570, 7, 30], [2, 'patel', 570, 8, 30], [2, 'rossi', 600, 9, 45], [2, 'lee', 900, 0, 30],
+    [3, 'patel', 480, 1, 60], [3, 'lee', 720, 2, 30], [3, 'rossi', 1020, 3, 45],
+    [4, 'lee', 540, 4, 30], [4, 'patel', 690, 5, 30], [4, 'rossi', 780, 6, 45], [4, 'lee', 990, 7, 60],
+  ];
+  return plan.map(([day, who, minute, patient, minutes], index) => {
+    const date = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + day);
+    return {
+      id: index + 1,
+      title: PATIENTS[patient],
+      start: at(date, minute),
+      end: at(date, minute + minutes),
+      resource: who,
+      color: PRACTITIONERS.find((item) => item.id === who)!.color,
+      data: { type: TYPES.find((item) => item.minutes === minutes)?.name ?? 'Follow-up', status: 'Booked', notes: '', reminders: defaultReminders() },
+    };
+  });
+};
+
+/**
+ * The schedule of a clinic, worked like a desktop calendar: a quick card on free time to book with a
+ * name, a card on each visit with edit, delete, a reminder and more actions, and a full editor for the
+ * day, start and end, practitioner, repetition, reminders and notes. Visits also move and resize on the
+ * grid, always checked against double booking, and the day view shows a column per practitioner.
+ */
+@Component({
+  selector: 'app-calendar-week-block',
+  imports: [
+    LucideBell,
+    LucideClock,
+    LucideEllipsisVertical,
+    LucideMail,
+    LucidePencil,
+    LucidePlus,
+    LucideRepeat,
+    LucideStethoscope,
+    LucideTrash2,
+    LucideUser,
+    LucideX,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrCalendarComponent,
+    CyrCheckboxComponent,
+    CyrDatepickerComponent,
+    CyrDialogComponent,
+    CyrInputNumberComponent,
+    CyrInputTextComponent,
+    CyrMenuComponent,
+    CyrPopoverComponent,
+    CyrSelectComponent,
+    CyrTextareaComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
+      <aside class="grid content-start gap-5">
+        <div>
+          <h2 class="text-xl font-semibold">Schedule</h2>
+          <p class="text-sm text-muted-foreground">Riverside Physio · {{ todayCount() }} visits today</p>
+        </div>
+        <cyr-button [fluid]="true" (pressed)="openEditor(null)"><svg lucidePlus size="16" aria-hidden="true" />New appointment</cyr-button>
+        <fieldset class="grid gap-2">
+          <legend class="mb-1 text-sm font-medium">Practitioners</legend>
+          @for (person of practitioners; track person.id) {
+            <cyr-checkbox [value]="shown().includes(person.id)" (valueChange)="toggle(person.id, $event)">
+              <span class="flex items-center gap-2 text-sm">
+                <span class="size-2.5 rounded-full" [style.background]="person.color" aria-hidden="true"></span>
+                <span>{{ person.name }} <span class="text-muted-foreground">· {{ person.role }}</span></span>
+              </span>
+            </cyr-checkbox>
+          }
+        </fieldset>
+        <p class="text-xs text-muted-foreground">Click or drag on free time to book. Click a visit to see or change it, or drag it.</p>
+      </aside>
+
+      <cyr-calendar
+        class="min-w-0"
+        height="38rem"
+        [editable]="true"
+        [startHour]="7"
+        [endHour]="19"
+        [weekStartsOn]="1"
+        [businessHours]="hours"
+        [events]="visible()"
+        [resources]="view() === 'day' ? resources() : []"
+        [(view)]="view"
+        [(date)]="date"
+        (slotSelect)="quickCreate($event)"
+        (eventClick)="quickView($event)"
+        (eventChange)="move($event)"
+      >
+        <ng-template #event let-visit let-time="time" let-compact="compact">
+          <span class="truncate font-medium" [class.italic]="visit.id === draftId">{{ visit.title }}</span>
+          @if (!compact) {
+            <span class="truncate">{{ time }}{{ visit.data?.type ? ' · ' + visit.data.type : '' }}</span>
+          }
+          @if (visit.data?.status && visit.data.status !== 'Booked') {
+            <span class="truncate text-[0.65rem] font-semibold uppercase tracking-wide" [class.text-green-700]="visit.data.status === 'Checked in'" [class.text-destructive]="visit.data.status === 'No-show'">{{ visit.data.status }}</span>
+          }
+        </ng-template>
+      </cyr-calendar>
+    </div>
+
+    <cyr-popover #createCard ariaLabel="New appointment" (onHide)="dropDraft()">
+      <form class="relative grid w-80 max-w-[calc(100vw-2rem)] gap-3 pt-10" novalidate (submit)="saveQuick($event)">
+        <cyr-input-text ariaLabel="Patient" placeholder="Patient name" [invalid]="quickTried() && !editor().patient.trim()" invalidText="Enter the patient's name." [value]="editor().patient" (valueChange)="patch({ patient: $event })" />
+        <p class="flex items-start gap-2 text-sm"><svg lucideClock size="16" class="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />{{ editorWhen() }}</p>
+        <p class="flex items-center gap-2 text-sm"><svg lucideUser size="16" class="shrink-0 text-muted-foreground" aria-hidden="true" />{{ nameOf(editor().resource) }} · {{ editor().type }}</p>
+        @if (clash(); as other) {
+          <p class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300" role="alert">{{ nameOf(editor().resource) }} already sees {{ other.title }} then.</p>
+        }
+        <div class="flex justify-end gap-2">
+          <cyr-button variant="ghost" (pressed)="moreOptions()">More options</cyr-button>
+          <cyr-button type="submit" [disabled]="!!clash()">Save</cyr-button>
+        </div>
+        <cyr-button class="absolute right-0 top-0" size="icon" variant="ghost" ariaLabel="Close" (pressed)="createCard.hide()"><svg lucideX size="16" /></cyr-button>
+      </form>
+    </cyr-popover>
+
+    <cyr-popover #viewCard [ariaLabel]="selected()?.title ?? 'Appointment'">
+      @if (selected(); as visit) {
+        <div class="grid w-80 max-w-[calc(100vw-2rem)] gap-3">
+          <div class="flex justify-end gap-1">
+            <cyr-button size="icon" variant="ghost" ariaLabel="Edit appointment" (pressed)="editSelected()"><svg lucidePencil size="16" /></cyr-button>
+            <cyr-button size="icon" variant="ghost" ariaLabel="Delete appointment" (pressed)="remove(visit)"><svg lucideTrash2 size="16" /></cyr-button>
+            <cyr-button size="icon" variant="ghost" ariaLabel="Send a reminder now" (pressed)="remindNow(visit)"><svg lucideMail size="16" /></cyr-button>
+            <cyr-button size="icon" variant="ghost" ariaLabel="More actions" ariaHaspopup="menu" (pressed)="moreMenu.toggle($event)"><svg lucideEllipsisVertical size="16" /></cyr-button>
+            <cyr-button size="icon" variant="ghost" ariaLabel="Close" (pressed)="viewCard.hide()"><svg lucideX size="16" /></cyr-button>
+          </div>
+          <div class="flex gap-3">
+            <span class="mt-1.5 size-3 shrink-0 rounded" [style.background]="visit.color" aria-hidden="true"></span>
+            <div class="min-w-0">
+              <p class="text-lg font-medium">{{ visit.title }}</p>
+              <p class="text-sm text-muted-foreground">{{ when(visit) }}</p>
+              @if (visit.data!.series) { <p class="flex items-center gap-1 text-sm text-muted-foreground"><svg lucideRepeat size="12" aria-hidden="true" />Repeats, {{ seriesCount(visit) }} visits</p> }
+            </div>
+          </div>
+          <p class="flex items-center gap-3 text-sm"><svg lucideStethoscope size="16" class="shrink-0 text-muted-foreground" aria-hidden="true" />{{ visit.data!.type }} with {{ nameOf(visit.resource!) }}</p>
+          @for (reminder of visit.data!.reminders; track reminder.id) {
+            <p class="flex items-center gap-3 text-sm"><svg lucideBell size="16" class="shrink-0 text-muted-foreground" aria-hidden="true" />{{ reminderText(reminder) }}</p>
+          }
+          @if (visit.data!.notes) {
+            <p class="rounded-md bg-muted px-3 py-2 text-sm">{{ visit.data!.notes }}</p>
+          }
+          <p class="flex items-center gap-2 text-sm">Status <cyr-badge size="sm" [severity]="visit.data!.status === 'Checked in' ? 'success' : visit.data!.status === 'No-show' ? 'danger' : 'info'" [value]="visit.data!.status" /></p>
+        </div>
+      }
+    </cyr-popover>
+    <cyr-menu #moreMenu popup ariaLabel="More actions" [items]="moreItems()" />
+
+    <cyr-dialog width="44rem" [header]="editor().id === null ? 'New appointment' : 'Edit appointment'" [(visible)]="editing">
+      <form class="grid gap-5" novalidate (submit)="saveEditor($event)">
+        <cyr-input-text label="Patient" [invalid]="editorTried() && !editor().patient.trim()" invalidText="Enter the patient's name." [value]="editor().patient" (valueChange)="patch({ patient: $event })" />
+        <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8.5rem_auto_8.5rem] sm:items-end">
+          <cyr-datepicker label="Day" [value]="editor().day" (valueChange)="patch({ day: $event })" />
+          <cyr-select label="Start" optionLabel="label" optionValue="value" [options]="times" [value]="editor().from" (valueChange)="setFrom($event)" />
+          <span class="hidden pb-2.5 text-sm text-muted-foreground sm:block" aria-hidden="true">to</span>
+          <cyr-select label="End" optionLabel="label" optionValue="value" [options]="endTimes()" [value]="editor().to" (valueChange)="patch({ to: $event })" />
+        </div>
+        <cyr-select class="sm:max-w-sm" label="Repeat" optionLabel="label" optionValue="value" [options]="repeatOptions()" [disabled]="editor().id !== null" [helpText]="editor().id !== null ? 'To repeat, book a new appointment.' : editor().repeat === 'none' ? '' : 'Books the next 6 visits. Dates already taken are skipped.'" [value]="editor().repeat" (valueChange)="patch({ repeat: $event })" />
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <cyr-select label="Visit" optionLabel="label" optionValue="name" [options]="typeOptions" [value]="editor().type" (valueChange)="setType($event)" />
+          <cyr-select label="Practitioner" optionLabel="name" optionValue="id" [options]="practitioners" [value]="editor().resource" (valueChange)="patch({ resource: $event })" />
+        </div>
+
+        <fieldset class="grid gap-2">
+          <legend class="mb-1 text-sm font-medium">Reminders to the patient</legend>
+          @for (reminder of editor().reminders; track reminder.id; let i = $index) {
+            <div class="flex flex-wrap items-center gap-2">
+              <cyr-select class="w-28" size="sm" [ariaLabel]="'Reminder ' + (i + 1) + ', how'" [options]="methods" [value]="reminder.method" (valueChange)="patchReminder(reminder.id, { method: $event })" />
+              <cyr-input-number class="w-20" size="sm" [ariaLabel]="'Reminder ' + (i + 1) + ', amount'" [min]="1" [max]="60" [value]="reminder.amount" (valueChange)="patchReminder(reminder.id, { amount: $event })" />
+              <cyr-select class="w-28" size="sm" [ariaLabel]="'Reminder ' + (i + 1) + ', unit'" [options]="units" [value]="reminder.unit" (valueChange)="patchReminder(reminder.id, { unit: $event })" />
+              <span class="text-sm text-muted-foreground">before</span>
+              <cyr-button size="icon" variant="ghost" [ariaLabel]="'Remove reminder ' + (i + 1)" (pressed)="removeReminder(reminder.id)"><svg lucideX size="16" /></cyr-button>
+            </div>
+          }
+          @if (editor().reminders.length < 3) {
+            <div><cyr-button size="sm" variant="ghost" (pressed)="addReminder()"><svg lucidePlus size="14" aria-hidden="true" />Add reminder</cyr-button></div>
+          }
+        </fieldset>
+
+        <cyr-textarea label="Notes for the practitioner" [rows]="3" [value]="editor().notes" (valueChange)="patch({ notes: $event })" />
+
+        @if (editorError(); as error) {
+          <p class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300" role="alert">{{ error }}</p>
+        }
+        <div class="flex flex-wrap justify-between gap-2">
+          @if (editor().id !== null) {
+            <cyr-button variant="ghost" (pressed)="removeById(editor().id!)"><svg lucideTrash2 size="16" aria-hidden="true" />Delete</cyr-button>
+          } @else {
+            <span></span>
+          }
+          <div class="flex gap-2">
+            <cyr-button variant="ghost" (pressed)="editing.set(false)">Cancel</cyr-button>
+            <cyr-button type="submit" [disabled]="!!editorError()">Save</cyr-button>
+          </div>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-toast [key]="key" />
+  `,
+})
+export class CalendarWeekBlock {
+  private readonly toasts = inject(CyrToastService);
+  private readonly createCard = viewChild.required<CyrPopoverComponent>('createCard');
+  private readonly viewCard = viewChild.required<CyrPopoverComponent>('viewCard');
+
+  protected readonly key = KEY;
+  protected readonly draftId = DRAFT;
+  protected readonly practitioners = PRACTITIONERS;
+  protected readonly methods = ['Text', 'Email'];
+  protected readonly units = ['minutes', 'hours', 'days'];
+  protected readonly typeOptions = TYPES.map((type) => ({ name: type.name, label: `${type.name} · ${type.minutes} min` }));
+  protected readonly times = Array.from({ length: 47 }, (_, i) => 420 + i * 15).map((value) => ({ value, label: clock(value) }));
+  protected readonly hours = { days: [1, 2, 3, 4, 5], start: 8, end: 18 };
+
+  protected readonly events = signal<Appointment[]>(seed());
+  protected readonly view = signal<CyrCalendarView>(typeof window !== 'undefined' && window.innerWidth < 768 ? 'day' : 'week');
+  protected readonly date = signal(new Date());
+  protected readonly shown = signal(PRACTITIONERS.map((person) => person.id));
+  protected readonly selectedId = signal<string | number | null>(null);
+  protected readonly editing = signal(false);
+  protected readonly editorTried = signal(false);
+  protected readonly quickTried = signal(false);
+  protected readonly editor = signal<Editor>(this.blank());
+  private sequence = 1000;
+
+  protected readonly visible = computed(() => this.events().filter((event) => this.shown().includes(event.resource!)));
+  protected readonly resources = computed(() => PRACTITIONERS.filter((person) => this.shown().includes(person.id)));
+  protected readonly selected = computed(() => this.events().find((event) => event.id === this.selectedId()) ?? null);
+  protected readonly todayCount = computed(() => this.events().filter((event) => event.id !== DRAFT && event.start.toDateString() === new Date().toDateString()).length);
+  protected readonly endTimes = computed(() => [...this.times, { value: LAST_END, label: clock(LAST_END) }].filter((time) => time.value > this.editor().from));
+
+  protected readonly editorRange = computed(() => {
+    const { day, from, to } = this.editor();
+    const base = day ?? new Date();
+    return { start: at(base, from), end: at(base, to) };
+  });
+
+  protected readonly editorWhen = computed(() => {
+    const { start, end } = this.editorRange();
+    return `${start.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} · ${clock(minuteOf(start))} – ${clock(minuteOf(end))}`;
+  });
+
+  protected readonly clash = computed(() => {
+    const range = this.editorRange();
+    const { id, resource } = this.editor();
+    return this.events().find((event) => event.id !== DRAFT && event.id !== id && event.resource === resource && overlaps(event, range)) ?? null;
+  });
+
+  protected readonly editorError = computed(() => {
+    const { from, to } = this.editor();
+    if (to <= from) return 'The end must be after the start.';
+    const other = this.clash();
+    return other ? `${this.nameOf(this.editor().resource)} already sees ${other.title} at that time.` : '';
+  });
+
+  protected readonly repeatOptions = computed(() => {
+    const day = this.editor().day ?? new Date();
+    const weekday = day.toLocaleDateString('en-US', { weekday: 'long' });
+    const nth = ORDINALS[Math.min(4, Math.floor((day.getDate() - 1) / 7))];
+    return [
+      { value: 'none', label: 'Does not repeat' },
+      { value: 'weekly', label: `Weekly on ${weekday}` },
+      { value: 'biweekly', label: `Every 2 weeks on ${weekday}` },
+      { value: 'monthly', label: `Monthly on the ${nth} ${weekday}` },
+    ];
+  });
+
+  protected readonly moreItems = computed(() => {
+    const visit = this.selected();
+    if (!visit) return [];
+    return [
+      { label: 'Duplicate next week', icon: 'copy', command: () => this.duplicate(visit) },
+      { label: 'Print', icon: 'file', command: () => this.notify('Sent to the printer', `${visit.title}, ${this.when(visit)}`) },
+      { separator: true },
+      { label: 'Mark as checked in', icon: 'circle-check', disabled: visit.data!.status === 'Checked in', command: () => this.setStatus(visit, 'Checked in') },
+      { label: 'Mark as no-show', icon: 'times', disabled: visit.data!.status === 'No-show', command: () => this.setStatus(visit, 'No-show') },
+      { label: 'Back to booked', icon: 'undo', visible: visit.data!.status !== 'Booked', command: () => this.setStatus(visit, 'Booked') },
+    ];
+  });
+
+  protected nameOf(id: string): string {
+    return PRACTITIONERS.find((person) => person.id === id)?.name ?? '';
+  }
+
+  protected when(event: { start: Date; end: Date }): string {
+    const day = event.start.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    return `${day} · ${clock(minuteOf(event.start))} – ${clock(minuteOf(event.end))}`;
+  }
+
+  protected reminderText(reminder: Reminder): string {
+    const amount = reminder.amount ?? 1;
+    const unit = amount === 1 ? reminder.unit.slice(0, -1) : reminder.unit;
+    return `${reminder.method} ${amount} ${unit} before`;
+  }
+
+  protected seriesCount(visit: Appointment): number {
+    return this.events().filter((event) => event.data?.series === visit.data?.series).length;
+  }
+
+  protected toggle(id: string, on: boolean): void {
+    this.shown.update((list) => (on ? [...list, id] : list.filter((item) => item !== id)));
+  }
+
+  protected patch(change: Partial<Editor>): void {
+    this.editor.update((value) => ({ ...value, ...change }));
+    if (this.editor().id === null && !this.editing()) this.syncDraft();
+  }
+
+  protected setFrom(from: number): void {
+    const length = this.editor().to - this.editor().from;
+    this.patch({ from, to: Math.min(LAST_END, from + Math.max(15, length)) });
+  }
+
+  protected setType(type: string): void {
+    const minutes = TYPES.find((item) => item.name === type)?.minutes ?? 30;
+    this.patch({ type, to: Math.min(LAST_END, this.editor().from + minutes) });
+  }
+
+  protected patchReminder(id: number, change: Partial<Reminder>): void {
+    this.editor.update((value) => ({ ...value, reminders: value.reminders.map((item) => (item.id === id ? { ...item, ...change } : item)) }));
+  }
+
+  protected addReminder(): void {
+    this.editor.update((value) => ({ ...value, reminders: [...value.reminders, { id: ++this.sequence, method: 'Email', amount: 2, unit: 'hours' }] }));
+  }
+
+  protected removeReminder(id: number): void {
+    this.editor.update((value) => ({ ...value, reminders: value.reminders.filter((item) => item.id !== id) }));
+  }
+
+  // Quick card on free time
+
+  protected quickCreate(slot: CyrCalendarSlot): void {
+    if (slot.allDay) {
+      this.openEditor(null, { day: slot.start });
+      return;
+    }
+    const minutes = Math.round((slot.end.getTime() - slot.start.getTime()) / 60_000);
+    const type = TYPES.find((item) => item.minutes === minutes)?.name ?? (minutes >= 60 ? 'First visit' : 'Follow-up');
+    this.quickTried.set(false);
+    this.editor.set({ ...this.blank(), day: slot.start, from: minuteOf(slot.start), to: minuteOf(slot.end), resource: slot.resource ?? this.shown()[0] ?? 'lee', type });
+    this.syncDraft();
+    setTimeout(() => this.createCard().show(undefined, document.querySelector<HTMLElement>(`[data-event="${DRAFT}"]`)));
+  }
+
+  protected saveQuick(event: Event): void {
+    event.preventDefault();
+    this.quickTried.set(true);
+    if (!this.editor().patient.trim() || this.clash()) return;
+    this.commit();
+    this.createCard().hide();
+  }
+
+  protected moreOptions(): void {
+    this.editorTried.set(false);
+    this.editing.set(true);
+    this.createCard().hide();
+  }
+
+  protected dropDraft(): void {
+    this.events.update((list) => list.filter((event) => event.id !== DRAFT));
+  }
+
+  private syncDraft(): void {
+    const { start, end } = this.editorRange();
+    const person = PRACTITIONERS.find((item) => item.id === this.editor().resource)!;
+    const draft: Appointment = { id: DRAFT, title: this.editor().patient.trim() || '(New appointment)', start, end, resource: person.id, color: person.color, editable: false };
+    this.events.update((list) => [...list.filter((event) => event.id !== DRAFT), draft]);
+  }
+
+  // Card on a visit
+
+  protected quickView(event: CyrCalendarEvent): void {
+    if (event.id === DRAFT) return;
+    this.selectedId.set(event.id);
+    setTimeout(() => this.viewCard().show(undefined, document.querySelector<HTMLElement>(`[data-event="${event.id}"]`) ?? document.activeElement));
+  }
+
+  protected editSelected(): void {
+    const visit = this.selected();
+    this.viewCard().hide();
+    if (visit) this.openEditor(visit);
+  }
+
+  protected remindNow(visit: Appointment): void {
+    this.viewCard().hide();
+    this.notify('Reminder sent', `${visit.title} got a text about ${this.when(visit)}.`);
+  }
+
+  protected remove(visit: Appointment): void {
+    this.viewCard().hide();
+    this.removeById(visit.id);
+  }
+
+  protected removeById(id: string | number): void {
+    const visit = this.events().find((event) => event.id === id);
+    this.events.update((list) => list.filter((event) => event.id !== id));
+    this.editing.set(false);
+    if (visit) this.notify('Appointment deleted', `${visit.title} gets a text with a link to book again.`, 'info');
+  }
+
+  private duplicate(visit: Appointment): void {
+    this.viewCard().hide();
+    const start = new Date(visit.start.getTime() + 7 * 86_400_000);
+    this.openEditor(null, { patient: visit.title, type: visit.data!.type, resource: visit.resource!, day: start, from: minuteOf(visit.start), to: minuteOf(visit.end), notes: visit.data!.notes });
+  }
+
+  private setStatus(visit: Appointment, status: Status): void {
+    this.events.update((list) => list.map((event) => (event.id === visit.id ? { ...event, data: { ...event.data!, status } } : event)));
+  }
+
+  // Full editor
+
+  protected openEditor(visit: Appointment | null, preset: Partial<Editor> = {}): void {
+    this.editorTried.set(false);
+    this.dropDraft();
+    if (visit) {
+      this.editor.set({
+        id: visit.id,
+        patient: visit.title,
+        type: visit.data!.type,
+        resource: visit.resource!,
+        day: visit.start,
+        from: minuteOf(visit.start),
+        to: minuteOf(visit.end),
+        repeat: 'none',
+        notes: visit.data!.notes,
+        reminders: visit.data!.reminders.map((item) => ({ ...item })),
+      });
+    } else {
+      this.editor.set({ ...this.blank(), resource: this.shown()[0] ?? 'lee', ...preset });
+    }
+    this.editing.set(true);
+  }
+
+  protected saveEditor(event: Event): void {
+    event.preventDefault();
+    this.editorTried.set(true);
+    if (!this.editor().patient.trim() || this.editorError()) return;
+    this.commit();
+    this.editing.set(false);
+  }
+
+  private commit(): void {
+    const value = this.editor();
+    const person = PRACTITIONERS.find((item) => item.id === value.resource)!;
+    const range = this.editorRange();
+    const patient = value.patient.trim();
+    const data = (status: Status, series?: number): Visit => ({ type: value.type, status, notes: value.notes, reminders: value.reminders, series });
+    this.dropDraft();
+
+    if (value.id !== null) {
+      this.events.update((list) =>
+        list.map((item) => (item.id === value.id ? { ...item, title: patient, ...range, resource: person.id, color: person.color, data: data(item.data!.status, item.data!.series) } : item)),
+      );
+      this.notify('Appointment updated', `${patient}, ${this.when(range)}. The patient is told by text.`);
+      return;
+    }
+
+    const starts = [range.start];
+    if (value.repeat !== 'none') {
+      for (let i = 1; i < 6; i++) {
+        const next = new Date(range.start);
+        if (value.repeat === 'monthly') next.setMonth(next.getMonth() + i);
+        else next.setDate(next.getDate() + i * (value.repeat === 'weekly' ? 7 : 14));
+        starts.push(next);
+      }
+    }
+    const length = range.end.getTime() - range.start.getTime();
+    const series = value.repeat === 'none' ? undefined : ++this.sequence;
+    let skipped = 0;
+    const created: Appointment[] = [];
+    for (const start of starts) {
+      const slot = { start, end: new Date(start.getTime() + length) };
+      if (this.events().some((item) => item.resource === person.id && overlaps(item, slot))) {
+        skipped++;
+        continue;
+      }
+      created.push({ id: ++this.sequence, title: patient, ...slot, resource: person.id, color: person.color, data: data('Booked', series) });
+    }
+    this.events.update((list) => [...list, ...created]);
+    this.notify(
+      created.length > 1 ? `${created.length} appointments booked` : 'Appointment booked',
+      `${patient} with ${person.name}${skipped ? `. ${skipped} dates were taken and skipped.` : '. A confirmation text was sent.'}`,
+    );
+  }
+
+  protected move(change: CyrCalendarEventChange): void {
+    const resource = change.resource ?? change.event.resource;
+    const other = this.events().find((event) => event.id !== change.event.id && event.id !== DRAFT && event.resource === resource && overlaps(event, change));
+    if (other) {
+      this.notify('That time is taken', `${this.nameOf(resource!)} already sees ${other.title} then.`, 'danger');
+      return;
+    }
+    const color = PRACTITIONERS.find((item) => item.id === resource)?.color;
+    this.events.update((list) => list.map((event) => (event.id === change.event.id ? { ...event, start: change.start, end: change.end, resource, color } : event)));
+    this.notify('Appointment moved', `${change.event.title}, ${this.when(change)}. The patient is told by text.`);
+  }
+
+  private blank(): Editor {
+    return { id: null, patient: '', type: 'Follow-up', resource: 'lee', day: new Date(), from: 540, to: 570, repeat: 'none', notes: '', reminders: defaultReminders() };
+  }
+
+  private notify(title: string, description: string, severity: 'success' | 'info' | 'danger' = 'success'): void {
+    this.toasts.show({ key: KEY, title, description, severity, life: 4000 });
+  }
+}
+```
+
+---
+
+# Booking
+
+A service with its length and price, a professional or whoever is free first, the next two weeks with the times that fit, contact details and a confirmation.
+
+Block of Application / Scheduling. Selector: `<app-booking-block>`. Page: /blocks/scheduling#booking.
+
+## Install
+
+```bash
+npx @cyrvane/ui add booking
+```
+
+The CLI copies the block to src/app/blocks/booking (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, input-mask, input-text, radio-button, textarea.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### booking.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { FormField, email, form, required, submit, validate } from '@angular/forms/signals';
+import { LucideCalendarPlus, LucideCircleCheck, LucideClock, LucideMapPin, LucidePencil, LucideStar } from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrButtonComponent,
+  CyrInputMaskDirective,
+  CyrInputTextComponent,
+  CyrRadioButtonComponent,
+  CyrRadioGroupComponent,
+  CyrTextareaComponent,
+} from '@ui';
+
+interface Service {
+  id: string;
+  name: string;
+  minutes: number;
+  price: number;
+  note: string;
+}
+
+interface Pro {
+  id: string;
+  name: string;
+  role: string;
+  rating: number;
+  /** Working hours per weekday (0 is Sunday), in minutes of the day. Missing days are off. */
+  hours: Partial<Record<number, [number, number]>>;
+  /** Services they do not offer. */
+  skips: readonly string[];
+}
+
+type Step = 'service' | 'pro' | 'time' | 'details';
+
+const SERVICES: Service[] = [
+  { id: 'cut', name: 'Haircut', minutes: 45, price: 55, note: 'Wash, cut and style' },
+  { id: 'color', name: 'Color, roots', minutes: 90, price: 120, note: 'Single process, includes a toner' },
+  { id: 'balayage', name: 'Balayage', minutes: 180, price: 260, note: 'Hand-painted highlights, a consultation first' },
+  { id: 'beard', name: 'Beard trim', minutes: 20, price: 25, note: 'Shape and hot towel' },
+];
+
+const PROS: Pro[] = [
+  { id: 'mila', name: 'Mila Costa', role: 'Senior stylist', rating: 4.9, hours: { 2: [600, 1140], 3: [600, 1140], 4: [600, 1140], 5: [540, 1080], 6: [540, 960] }, skips: ['beard'] },
+  { id: 'jay', name: 'Jay Brooks', role: 'Barber', rating: 4.8, hours: { 1: [540, 1020], 2: [540, 1020], 3: [540, 1020], 5: [540, 1020], 6: [480, 900] }, skips: ['balayage', 'color'] },
+  { id: 'noor', name: 'Noor Haddad', role: 'Color specialist', rating: 5, hours: { 3: [660, 1200], 4: [660, 1200], 5: [660, 1200], 6: [540, 1020] }, skips: ['beard'] },
+];
+
+const POLICY = 'Free to cancel or change up to 24 hours before. Later, or not showing up, costs 50% of the service.';
+
+/** Busy time of each professional on a day, made up but stable for the same day. */
+const busy = (pro: Pro, day: Date): [number, number][] => {
+  const seed = day.getDate() * 7 + pro.id.length * 13 + day.getMonth();
+  const blocks: [number, number][] = [];
+  for (let i = 0; i < 4; i++) {
+    const start = 540 + ((seed * (i + 3)) % 18) * 30;
+    blocks.push([start, start + (i % 2 ? 60 : 45)]);
+  }
+  return blocks;
+};
+
+const clock = (minute: number) => `${Math.floor(minute / 60) % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${minute < 720 ? 'AM' : 'PM'}`;
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
+/**
+ * Booking an appointment as a customer: a service with its length and price, a professional or whoever
+ * is free first, the next two weeks with closed days marked, times grouped by part of the day that fit the
+ * length of the service, contact details, and a confirmation to add to a calendar, with a summary always
+ * in view and the cancellation policy before confirming.
+ */
+@Component({
+  selector: 'app-booking-block',
+  imports: [
+    FormField,
+    LucideCalendarPlus,
+    LucideCircleCheck,
+    LucideClock,
+    LucideMapPin,
+    LucidePencil,
+    LucideStar,
+    CyrAvatarComponent,
+    CyrButtonComponent,
+    CyrInputMaskDirective,
+    CyrInputTextComponent,
+    CyrRadioButtonComponent,
+    CyrRadioGroupComponent,
+    CyrTextareaComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <header class="mx-auto mb-4 w-full max-w-5xl">
+      <h2 class="text-2xl font-semibold tracking-tight">Book at Studio Norte</h2>
+      <p class="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><svg lucideMapPin size="14" aria-hidden="true" />214 Alder Street, Portland</p>
+    </header>
+    @if (confirmed()) {
+      <section class="mx-auto grid w-full max-w-lg justify-items-center gap-4 py-10 text-center" aria-live="polite">
+        <svg lucideCircleCheck size="48" class="text-green-600 dark:text-green-400" aria-hidden="true" />
+        <h3 class="text-2xl font-semibold">You are booked</h3>
+        <p class="text-muted-foreground">{{ service()!.name }} with {{ chosenPro()!.name }}<br />{{ longDay(day()!) }} at {{ clock(time()!) }}</p>
+        <p class="text-sm text-muted-foreground">We sent the details to {{ contact().email }} and will text a reminder the day before.</p>
+        <div class="flex flex-wrap justify-center gap-2">
+          <cyr-button variant="outline"><svg lucideCalendarPlus size="16" aria-hidden="true" />Add to calendar</cyr-button>
+          <cyr-button variant="ghost" (pressed)="reschedule()">Change the time</cyr-button>
+        </div>
+      </section>
+    } @else {
+      <div class="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div class="grid min-w-0 content-start gap-4">
+
+          <section class="rounded-xl border border-border" aria-labelledby="step-service">
+            <div class="flex items-center justify-between gap-2 p-4">
+              <h3 id="step-service" class="font-semibold">1. Service</h3>
+              @if (step() !== 'service' && service()) {
+                <cyr-button size="sm" variant="ghost" [ariaLabel]="'Change the service, ' + service()!.name" (pressed)="step.set('service')"><svg lucidePencil size="14" aria-hidden="true" />Change</cyr-button>
+              }
+            </div>
+            @if (step() === 'service') {
+              <div class="px-4 pb-4">
+                <cyr-radio-group ariaLabel="Service" [value]="serviceId()" (valueChange)="chooseService($event)">
+                  @for (item of services; track item.id) {
+                    <div class="flex items-start justify-between gap-4">
+                      <cyr-radio-button [option]="item.id" [ariaLabel]="item.name + ', ' + duration(item.minutes) + ', $' + item.price">
+                        <span><span class="font-medium">{{ item.name }}</span><span class="block text-sm text-muted-foreground">{{ item.note }} · {{ duration(item.minutes) }}</span></span>
+                      </cyr-radio-button>
+                      <span class="pt-0.5 font-medium tabular-nums" aria-hidden="true">\${{ item.price }}</span>
+                    </div>
+                  }
+                </cyr-radio-group>
+              </div>
+            } @else if (service(); as chosen) {
+              <p class="px-4 pb-4 text-sm text-muted-foreground">{{ chosen.name }} · {{ duration(chosen.minutes) }} · \${{ chosen.price }}</p>
+            }
+          </section>
+
+          <section class="rounded-xl border border-border" [class.opacity-60]="!service()" aria-labelledby="step-pro">
+            <div class="flex items-center justify-between gap-2 p-4">
+              <h3 id="step-pro" class="font-semibold">2. Professional</h3>
+              @if (step() !== 'pro' && pro() && stepIndex() > 1) {
+                <cyr-button size="sm" variant="ghost" ariaLabel="Change the professional" (pressed)="step.set('pro')"><svg lucidePencil size="14" aria-hidden="true" />Change</cyr-button>
+              }
+            </div>
+            @if (step() === 'pro') {
+              <div class="px-4 pb-4">
+                <cyr-radio-group ariaLabel="Professional" [value]="pro()" (valueChange)="choosePro($event)">
+                  <cyr-radio-button option="any">
+                    <span><span class="font-medium">Whoever is free first</span><span class="block text-sm text-muted-foreground">Shows the most times</span></span>
+                  </cyr-radio-button>
+                  @for (person of pros(); track person.id) {
+                    <cyr-radio-button [option]="person.id">
+                      <span class="flex items-center gap-3">
+                        <cyr-avatar size="sm" [initials]="initials(person.name)" />
+                        <span><span class="font-medium">{{ person.name }}</span><span class="block text-sm text-muted-foreground">{{ person.role }} · <svg lucideStar size="12" class="inline fill-current text-amber-500" aria-hidden="true" /> {{ person.rating }}</span></span>
+                      </span>
+                    </cyr-radio-button>
+                  }
+                </cyr-radio-group>
+              </div>
+            } @else if (stepIndex() > 1) {
+              <p class="px-4 pb-4 text-sm text-muted-foreground">{{ pro() === 'any' ? 'Whoever is free first' : proName(pro()) }}</p>
+            }
+          </section>
+
+          <section class="rounded-xl border border-border" [class.opacity-60]="stepIndex() < 2" aria-labelledby="step-time">
+            <div class="flex items-center justify-between gap-2 p-4">
+              <h3 id="step-time" class="font-semibold">3. Day and time</h3>
+              @if (step() === 'details') {
+                <cyr-button size="sm" variant="ghost" ariaLabel="Change the day and time" (pressed)="step.set('time')"><svg lucidePencil size="14" aria-hidden="true" />Change</cyr-button>
+              }
+            </div>
+            @if (step() === 'time') {
+              <div class="grid gap-4 px-4 pb-4">
+                <div class="grid grid-cols-7 gap-1.5" role="group" aria-label="Day">
+                  @for (option of days(); track option.date.getTime()) {
+                    <cyr-button
+                      [variant]="!!day() && sameDay(option.date, day()!) ? 'primary' : 'outline'"
+                      [fluid]="true" buttonClass="!h-auto !flex-col !gap-0 !px-0 !py-2"
+                      [disabled]="!option.count"
+                      [ariaPressed]="!!day() && sameDay(option.date, day()!)"
+                      [ariaLabel]="longDay(option.date) + (option.count ? ', ' + option.count + ' times' : ', closed')"
+                      (pressed)="chooseDay(option.date)"
+                    >
+                      <span class="text-xs opacity-80">{{ option.weekday }}</span>
+                      <span class="text-lg font-semibold">{{ option.date.getDate() }}</span>
+                      <span class="text-[0.65rem] opacity-80">{{ option.count ? option.count + ' left' : 'Closed' }}</span>
+                    </cyr-button>
+                  }
+                </div>
+                <div class="grid min-h-56 content-start gap-4">
+                @if (day()) {
+                  @for (group of slotGroups(); track group.name) {
+                    <div>
+                      <h4 class="mb-2 text-sm font-medium">{{ group.name }}</h4>
+                      <div class="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2" role="group" [attr.aria-label]="group.name">
+                        @for (minute of group.slots; track minute) {
+                          <cyr-button [variant]="time() === minute ? 'primary' : 'outline'" [fluid]="true" [ariaPressed]="time() === minute" (pressed)="chooseTime(minute)">{{ clock(minute) }}</cyr-button>
+                        }
+                      </div>
+                    </div>
+                  } @empty {
+                    <p class="text-sm text-muted-foreground">No times left that day. Try the next one.</p>
+                  }
+                } @else {
+                  <p class="text-sm text-muted-foreground">Choose a day to see the times.</p>
+                }
+                </div>
+              </div>
+            } @else if (step() === 'details' && day() && time() !== null) {
+              <p class="px-4 pb-4 text-sm text-muted-foreground">{{ longDay(day()!) }} at {{ clock(time()!) }}</p>
+            }
+          </section>
+
+          <section class="rounded-xl border border-border" [class.opacity-60]="step() !== 'details'" aria-labelledby="step-details">
+            <h3 id="step-details" class="p-4 font-semibold">4. Your details</h3>
+            @if (step() === 'details') {
+              <form class="grid gap-4 px-4 pb-4 sm:grid-cols-2" novalidate (submit)="confirm($event)">
+                <cyr-input-text label="Name" autocomplete="name" [formField]="contactForm.name" />
+                <cyr-input-text label="Mobile" type="tel" autocomplete="tel" cyrInputMask="(999) 999-9999" helpText="For the reminder text." [formField]="contactForm.phone" />
+                <cyr-input-text class="sm:col-span-2" label="Email" type="email" autocomplete="email" [formField]="contactForm.email" />
+                <cyr-textarea class="sm:col-span-2" label="Anything we should know? (optional)" [rows]="2" [formField]="contactForm.notes" />
+                <p class="text-sm text-muted-foreground sm:col-span-2">{{ policy }}</p>
+                <div class="sm:col-span-2"><cyr-button type="submit" size="lg" [loading]="saving()">Confirm booking</cyr-button></div>
+              </form>
+            }
+          </section>
+        </div>
+
+        <aside class="h-fit rounded-xl border border-border p-5 lg:sticky lg:top-6" aria-label="Summary">
+          <h3 class="font-semibold">Summary</h3>
+          @if (service(); as chosen) {
+            <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+              <dt class="text-muted-foreground">Service</dt><dd class="text-right">{{ chosen.name }}</dd>
+              <dt class="text-muted-foreground">With</dt><dd class="text-right">{{ chosenPro()?.name ?? (pro() === 'any' ? 'First free' : '—') }}</dd>
+              <dt class="text-muted-foreground">When</dt><dd class="text-right">{{ day() && time() !== null ? shortDay(day()!) + ', ' + clock(time()!) : '—' }}</dd>
+              <dt class="flex items-center gap-1 text-muted-foreground"><svg lucideClock size="12" aria-hidden="true" />Length</dt><dd class="text-right">{{ duration(chosen.minutes) }}</dd>
+              <dt class="border-t border-border pt-2 font-semibold">Total</dt><dd class="border-t border-border pt-2 text-right font-semibold">\${{ chosen.price }}</dd>
+            </dl>
+            <p class="mt-3 text-xs text-muted-foreground">Pay at the salon. {{ policy }}</p>
+          } @else {
+            <p class="mt-2 text-sm text-muted-foreground">Choose a service to start.</p>
+          }
+        </aside>
+      </div>
+    }
+  `,
+})
+export class BookingBlock {
+  protected readonly services = SERVICES;
+  protected readonly policy = POLICY;
+  protected readonly clock = clock;
+  protected readonly sameDay = sameDay;
+
+  protected readonly step = signal<Step>('service');
+  protected readonly serviceId = signal('');
+  protected readonly pro = signal('');
+  protected readonly day = signal<Date | null>(null);
+  protected readonly time = signal<number | null>(null);
+  protected readonly assigned = signal('');
+  protected readonly saving = signal(false);
+  protected readonly confirmed = signal(false);
+  protected readonly contact = signal({ name: '', phone: '', email: '', notes: '' });
+  protected readonly contactForm = form(this.contact, (path) => {
+    required(path.name, { message: 'Enter your name.' });
+    required(path.phone, { message: 'Enter your mobile.' });
+    validate(path.phone, ({ value }) => (value().replace(/\D/g, '').length === 10 ? undefined : { kind: 'phone', message: 'Enter the 10 digits of your mobile.' }));
+    required(path.email, { message: 'Enter your email.' });
+    email(path.email, { message: 'Enter a valid email.' });
+  });
+
+  protected readonly service = computed(() => SERVICES.find((item) => item.id === this.serviceId()) ?? null);
+  protected readonly pros = computed(() => PROS.filter((person) => !person.skips.includes(this.serviceId())));
+  protected readonly stepIndex = computed(() => ['service', 'pro', 'time', 'details'].indexOf(this.step()));
+  protected readonly chosenPro = computed(() => PROS.find((person) => person.id === (this.pro() === 'any' ? this.assigned() : this.pro())) ?? null);
+
+  protected readonly days = computed(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Array.from({ length: 14 }, (_, i) => {
+      const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+      return { date, weekday: date.toLocaleDateString('en-US', { weekday: 'short' }), count: this.slotsOn(date).length };
+    });
+  });
+
+  protected readonly slotGroups = computed(() => {
+    const day = this.day();
+    if (!day) return [];
+    const slots = this.slotsOn(day).map((slot) => slot.minute);
+    const groups = [
+      { name: 'Morning', slots: slots.filter((minute) => minute < 720) },
+      { name: 'Afternoon', slots: slots.filter((minute) => minute >= 720 && minute < 1020) },
+      { name: 'Evening', slots: slots.filter((minute) => minute >= 1020) },
+    ];
+    return groups.filter((group) => group.slots.length);
+  });
+
+  protected chooseService(id: string): void {
+    this.serviceId.set(id);
+    if (this.pro() && this.pro() !== 'any' && !this.pros().some((person) => person.id === this.pro())) {
+      this.pro.set('');
+    }
+    this.day.set(null);
+    this.time.set(null);
+    this.step.set('pro');
+  }
+
+  protected choosePro(id: string): void {
+    this.pro.set(id);
+    this.time.set(null);
+    const first = this.days().find((option) => option.count);
+    this.day.set(first?.date ?? null);
+    this.step.set('time');
+  }
+
+  protected chooseDay(date: Date): void {
+    this.day.set(date);
+    this.time.set(null);
+  }
+
+  protected chooseTime(minute: number): void {
+    this.time.set(minute);
+    this.assigned.set(this.slotsOn(this.day()!).find((slot) => slot.minute === minute)?.pro ?? '');
+    this.step.set('details');
+  }
+
+  protected confirm(event: Event): void {
+    event.preventDefault();
+    void submit(this.contactForm, async () => {
+      this.saving.set(true);
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      this.saving.set(false);
+      this.confirmed.set(true);
+      return undefined;
+    });
+  }
+
+  protected reschedule(): void {
+    this.confirmed.set(false);
+    this.step.set('time');
+  }
+
+  protected proName(id: string): string {
+    return PROS.find((person) => person.id === id)?.name ?? '';
+  }
+
+  protected initials(name: string): string {
+    return name.split(' ').map((part) => part[0]).join('');
+  }
+
+  protected duration(minutes: number): string {
+    const hours = Math.floor(minutes / 60);
+    return [hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');
+  }
+
+  protected longDay(date: Date): string {
+    return date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  }
+
+  protected shortDay(date: Date): string {
+    return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+
+  /** Start times that fit the service, every 15 minutes, with the first professional free at each. */
+  private slotsOn(day: Date): { minute: number; pro: string }[] {
+    const service = this.service();
+    if (!service || !this.pro()) return [];
+    const candidates = this.pro() === 'any' ? this.pros() : this.pros().filter((person) => person.id === this.pro());
+    const now = new Date();
+    const earliest = sameDay(day, now) ? now.getHours() * 60 + now.getMinutes() + 60 : 0;
+    const result = new Map<number, string>();
+    for (const person of candidates) {
+      const hours = person.hours[day.getDay()];
+      if (!hours) continue;
+      const taken = busy(person, day);
+      for (let minute = hours[0]; minute + service.minutes <= hours[1]; minute += 15) {
+        if (minute < earliest || result.has(minute)) continue;
+        if (taken.some(([from, to]) => minute < to && from < minute + service.minutes)) continue;
+        result.set(minute, person.id);
+      }
+    }
+    return [...result.entries()].sort((a, b) => a[0] - b[0]).map(([minute, pro]) => ({ minute, pro }));
+  }
+}
+```
+
+---
+
+# Availability
+
+Hours for each weekday with several ranges, exceptions and public holidays, booking rules and a preview of the coming week.
+
+Block of Application / Scheduling. Selector: `<app-availability-block>`. Page: /blocks/scheduling#availability.
+
+## Install
+
+```bash
+npx @cyrvane/ui add availability
+```
+
+The CLI copies the block to src/app/blocks/availability (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, checkbox, datepicker, select, select-button, toggle-switch.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### availability.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { LucideCircleCheck, LucideCopy, LucidePlus, LucideTrash2 } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrDatepickerComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrToggleSwitchComponent,
+} from '@ui';
+
+interface Range {
+  from: number;
+  to: number;
+}
+
+interface Exception {
+  id: number;
+  date: Date;
+  closed: boolean;
+  range: Range;
+  note: string;
+}
+
+interface Holiday {
+  id: string;
+  name: string;
+  date: Date;
+}
+
+interface Schedule {
+  week: Range[][];
+  exceptions: Exception[];
+  holidays: boolean;
+  skipHolidays: string[];
+  notice: string;
+  advance: string;
+  buffer: string;
+}
+
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const TIMES = Array.from({ length: 48 }, (_, i) => i * 30);
+const clock = (minute: number) => `${Math.floor(minute / 60) % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${minute < 720 || minute === 1440 ? 'AM' : 'PM'}`;
+
+const year = new Date().getFullYear() + (new Date().getMonth() === 11 && new Date().getDate() > 25 ? 1 : 0);
+const HOLIDAYS: Holiday[] = [
+  { id: 'christmas', name: 'Christmas Day', date: new Date(year, 11, 25) },
+  { id: 'new-year', name: 'New Year’s Day', date: new Date(year + 1, 0, 1) },
+  { id: 'mlk', name: 'Martin Luther King Jr. Day', date: new Date(year + 1, 0, 19) },
+  { id: 'presidents', name: 'Presidents’ Day', date: new Date(year + 1, 1, 16) },
+  { id: 'memorial', name: 'Memorial Day', date: new Date(year + 1, 4, 25) },
+];
+
+const INITIAL: Schedule = {
+  week: [
+    [{ from: 540, to: 780 }, { from: 840, to: 1080 }],
+    [{ from: 540, to: 780 }, { from: 840, to: 1080 }],
+    [{ from: 540, to: 780 }, { from: 840, to: 1080 }],
+    [{ from: 540, to: 780 }, { from: 840, to: 1200 }],
+    [{ from: 540, to: 1020 }],
+    [{ from: 600, to: 840 }],
+    [],
+  ],
+  exceptions: [
+    { id: 1, date: new Date(year, 11, 24), closed: false, range: { from: 540, to: 780 }, note: 'Christmas Eve, mornings only' },
+    { id: 2, date: new Date(year, 11, 31), closed: true, range: { from: 540, to: 1020 }, note: 'Team day' },
+  ],
+  holidays: true,
+  skipHolidays: [],
+  notice: '4 hours',
+  advance: '60 days',
+  buffer: '10 minutes',
+};
+
+const clone = (value: Schedule): Schedule => ({
+  ...value,
+  week: value.week.map((day) => day.map((range) => ({ ...range }))),
+  exceptions: value.exceptions.map((item) => ({ ...item, range: { ...item.range } })),
+  skipHolidays: [...value.skipHolidays],
+});
+
+const same = (a: Schedule, b: Schedule) =>
+  JSON.stringify({ ...a, exceptions: a.exceptions.map((item) => ({ ...item, date: item.date.getTime() })) }) ===
+  JSON.stringify({ ...b, exceptions: b.exceptions.map((item) => ({ ...item, date: item.date.getTime() })) });
+
+/**
+ * When someone can be booked: hours for each day of the week with several ranges, copied to the other
+ * days, with overlapping or reversed ranges marked; days with other hours or closed; public holidays
+ * closed with the ones to work; booking rules for notice, how far ahead and a break between visits; a
+ * summary of the coming week; and the same bar for unsaved changes as the settings pages.
+ */
+@Component({
+  selector: 'app-availability-block',
+  imports: [
+    LucideCircleCheck,
+    LucideCopy,
+    LucidePlus,
+    LucideTrash2,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrDatepickerComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrToggleSwitchComponent,
+  ],
+  host: { class: 'block bg-background p-4 pb-24 text-foreground sm:p-6 sm:pb-24' },
+  template: `
+    <div class="mx-auto w-full max-w-5xl">
+      <header>
+        <h2 class="text-2xl font-semibold tracking-tight">Availability</h2>
+        <p class="mt-1 text-sm text-muted-foreground">When clients can book you. Times are in Pacific Time.</p>
+      </header>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="hours-title">
+        <div>
+          <h3 id="hours-title" class="font-semibold">Weekly hours</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Add a second range for a lunch break.</p>
+          <p class="mt-3 text-sm text-muted-foreground"><span class="font-medium text-foreground">{{ weeklyHours() }}</span>&nbsp;hours a week</p>
+        </div>
+        <ul class="divide-y divide-border rounded-lg border border-border">
+          @for (name of days; track name; let d = $index) {
+            @let ranges = schedule().week[d];
+            <li class="grid grid-cols-[minmax(0,1fr)] gap-3 p-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
+              <cyr-toggle-switch [label]="name" [value]="ranges.length > 0" (valueChange)="setOpen(d, $event)" />
+              <div class="grid gap-2">
+                @for (range of ranges; track $index; let r = $index) {
+                  @let error = rangeError(d, r);
+                  <div class="flex flex-wrap items-center gap-2">
+                    <cyr-select class="w-32" size="sm" [ariaLabel]="name + ', range ' + (r + 1) + ', start'" optionLabel="label" optionValue="value" [options]="times" [invalid]="!!error" [value]="range.from" (valueChange)="setRange(d, r, { from: $event })" />
+                    <span class="text-sm text-muted-foreground" aria-hidden="true">–</span>
+                    <cyr-select class="w-32" size="sm" [ariaLabel]="name + ', range ' + (r + 1) + ', end'" optionLabel="label" optionValue="value" [options]="endTimes" [invalid]="!!error" [value]="range.to" (valueChange)="setRange(d, r, { to: $event })" />
+                    <cyr-button size="icon" variant="ghost" [ariaLabel]="'Remove range ' + (r + 1) + ' of ' + name" (pressed)="removeRange(d, r)"><svg lucideTrash2 size="16" /></cyr-button>
+                    @if (r === ranges.length - 1) {
+                      <cyr-button size="icon" variant="ghost" [ariaLabel]="'Add a range to ' + name" (pressed)="addRange(d)"><svg lucidePlus size="16" /></cyr-button>
+                      <cyr-button size="icon" variant="ghost" [ariaLabel]="'Copy the hours of ' + name + ' to every open day'" (pressed)="copyToAll(d)"><svg lucideCopy size="16" /></cyr-button>
+                    }
+                    @if (error) {
+                      <p class="w-full text-sm text-destructive" role="alert">{{ error }}</p>
+                    }
+                  </div>
+                } @empty {
+                  <p class="py-1 text-sm text-muted-foreground">Closed</p>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="exceptions-title">
+        <div>
+          <h3 id="exceptions-title" class="font-semibold">Exceptions</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Days with other hours, or closed. They replace the weekly hours.</p>
+        </div>
+        <div class="grid gap-3">
+          <ul class="divide-y divide-border rounded-lg border border-border">
+            @for (item of sortedExceptions(); track item.id) {
+              <li class="flex flex-wrap items-center gap-3 p-4">
+                <div class="min-w-0 flex-1 basis-56">
+                  <p class="font-medium">{{ longDate(item.date) }}</p>
+                  <p class="text-sm text-muted-foreground">{{ item.closed ? 'Closed' : clock(item.range.from) + ' – ' + clock(item.range.to) }}{{ item.note ? ' · ' + item.note : '' }}</p>
+                </div>
+                <cyr-select-button size="sm" [ariaLabel]="'Hours on ' + longDate(item.date)" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="exceptionKinds" [value]="item.closed" (valueChange)="patchException(item.id, { closed: $event })" />
+                @if (!item.closed) {
+                  <div class="flex items-center gap-2">
+                    <cyr-select class="w-32" size="sm" [ariaLabel]="'Start, ' + longDate(item.date)" optionLabel="label" optionValue="value" [options]="times" [value]="item.range.from" (valueChange)="patchException(item.id, { range: { from: $event, to: item.range.to } })" />
+                    <cyr-select class="w-32" size="sm" [ariaLabel]="'End, ' + longDate(item.date)" optionLabel="label" optionValue="value" [options]="endTimes" [value]="item.range.to" (valueChange)="patchException(item.id, { range: { from: item.range.from, to: $event } })" />
+                  </div>
+                }
+                <cyr-button size="icon" variant="ghost" [ariaLabel]="'Remove the exception on ' + longDate(item.date)" (pressed)="removeException(item.id)"><svg lucideTrash2 size="16" /></cyr-button>
+              </li>
+            } @empty {
+              <li class="p-4 text-sm text-muted-foreground">No exceptions.</li>
+            }
+          </ul>
+          <div class="flex flex-wrap items-end gap-2">
+            <cyr-datepicker class="w-48" label="Add a day" [min]="today" [(value)]="newDate" />
+            <cyr-button variant="outline" [disabled]="!newDate()" (pressed)="addException()">Add exception</cyr-button>
+          </div>
+          @if (dateError()) {
+            <p class="text-sm text-destructive" role="alert">{{ dateError() }}</p>
+          }
+        </div>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="holidays-title">
+        <div>
+          <h3 id="holidays-title" class="font-semibold">Public holidays</h3>
+          <p class="mt-1 text-sm text-muted-foreground">United States. Untick the ones you work.</p>
+        </div>
+        <div class="grid gap-3 rounded-lg border border-border p-4">
+          <cyr-toggle-switch label="Closed on public holidays" [value]="schedule().holidays" (valueChange)="patch({ holidays: $event })" />
+          @if (schedule().holidays) {
+            <ul class="grid gap-2">
+              @for (holiday of holidays; track holiday.id) {
+                <li class="flex items-center justify-between gap-3">
+                  <cyr-checkbox [label]="holiday.name" [value]="!schedule().skipHolidays.includes(holiday.id)" (valueChange)="toggleHoliday(holiday.id, $event)" />
+                  <span class="text-sm text-muted-foreground">{{ shortDate(holiday.date) }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-border py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="rules-title">
+        <div>
+          <h3 id="rules-title" class="font-semibold">Booking rules</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Apply to every service.</p>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-3">
+          <cyr-select label="Minimum notice" helpText="No same-hour surprises." [options]="notices" [value]="schedule().notice" (valueChange)="patch({ notice: $event })" />
+          <cyr-select label="Book up to" helpText="How far ahead." [options]="advances" [value]="schedule().advance" (valueChange)="patch({ advance: $event })" />
+          <cyr-select label="Break between visits" helpText="Time to clean up." [options]="buffers" [value]="schedule().buffer" (valueChange)="patch({ buffer: $event })" />
+        </div>
+      </section>
+
+      <section class="grid grid-cols-[minmax(0,1fr)] gap-6 py-8 lg:grid-cols-[16rem_minmax(0,1fr)]" aria-labelledby="preview-title">
+        <div>
+          <h3 id="preview-title" class="font-semibold">Next 7 days</h3>
+          <p class="mt-1 text-sm text-muted-foreground">What clients see, with your exceptions and holidays.</p>
+        </div>
+        <ul class="grid gap-1.5 rounded-lg border border-border p-4 text-sm">
+          @for (row of nextWeek(); track row.date.getTime()) {
+            <li class="flex flex-wrap justify-between gap-x-4">
+              <span class="font-medium">{{ shortDate(row.date) }}</span>
+              <span [class.text-muted-foreground]="row.closed">{{ row.text }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+
+    @if (dirty() || saved()) {
+      <div class="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 backdrop-blur" role="region" aria-label="Unsaved changes">
+        <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          @if (saved() && !dirty()) {
+            <p class="flex items-center gap-2 text-sm" role="status"><svg lucideCircleCheck size="16" class="text-green-600 dark:text-green-400" aria-hidden="true" />Changes saved</p>
+          } @else {
+            <p class="text-sm" role="status">{{ hasErrors() ? 'Fix the hours marked in red to save' : 'You have unsaved changes' }}</p>
+            <div class="flex gap-2">
+              <cyr-button variant="ghost" [disabled]="saving()" (pressed)="discard()">Discard</cyr-button>
+              <cyr-button [loading]="saving()" [disabled]="hasErrors()" (pressed)="save()">Save changes</cyr-button>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  `,
+})
+export class AvailabilityBlock {
+  protected readonly days = DAYS;
+  protected readonly holidays = HOLIDAYS;
+  protected readonly clock = clock;
+  protected readonly times = TIMES.map((value) => ({ value, label: clock(value) }));
+  protected readonly endTimes = [...TIMES.slice(1), 1440].map((value) => ({ value, label: value === 1440 ? 'Midnight' : clock(value) }));
+  protected readonly exceptionKinds = [
+    { label: 'Other hours', value: false },
+    { label: 'Closed', value: true },
+  ];
+  protected readonly notices = ['None', '1 hour', '4 hours', '1 day', '2 days'];
+  protected readonly advances = ['14 days', '30 days', '60 days', '90 days', '6 months'];
+  protected readonly buffers = ['None', '5 minutes', '10 minutes', '15 minutes', '30 minutes'];
+  protected readonly today = new Date();
+
+  private readonly savedSchedule = signal(clone(INITIAL));
+  protected readonly schedule = signal(clone(INITIAL));
+  protected readonly newDate = signal<Date | null>(null);
+  protected readonly dateError = signal('');
+  protected readonly saving = signal(false);
+  protected readonly saved = signal(false);
+  private sequence = 10;
+
+  protected readonly dirty = computed(() => !same(this.schedule(), this.savedSchedule()));
+  protected readonly hasErrors = computed(() => this.schedule().week.some((ranges, d) => ranges.some((_, r) => this.rangeError(d, r))));
+  protected readonly sortedExceptions = computed(() => [...this.schedule().exceptions].sort((a, b) => a.date.getTime() - b.date.getTime()));
+  protected readonly weeklyHours = computed(() => {
+    const minutes = this.schedule().week.flat().reduce((sum, range) => sum + Math.max(0, range.to - range.from), 0);
+    return Math.round((minutes / 60) * 10) / 10;
+  });
+
+  protected readonly nextWeek = computed(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const exception = this.schedule().exceptions.find((item) => item.date.toDateString() === date.toDateString());
+      const holiday = this.schedule().holidays && HOLIDAYS.find((item) => item.date.toDateString() === date.toDateString() && !this.schedule().skipHolidays.includes(item.id));
+      if (exception) {
+        return { date, closed: exception.closed, text: exception.closed ? `Closed · ${exception.note || 'exception'}` : `${clock(exception.range.from)} – ${clock(exception.range.to)} · exception` };
+      }
+      if (holiday) {
+        return { date, closed: true, text: `Closed · ${holiday.name}` };
+      }
+      const ranges = this.schedule().week[(date.getDay() + 6) % 7];
+      return { date, closed: !ranges.length, text: ranges.length ? ranges.map((range) => `${clock(range.from)} – ${clock(range.to)}`).join(', ') : 'Closed' };
+    });
+  });
+
+  protected rangeError(day: number, index: number): string {
+    const ranges = this.schedule().week[day];
+    const range = ranges[index];
+    if (range.to <= range.from) return 'The end must be after the start.';
+    const clash = ranges.findIndex((other, i) => i !== index && range.from < other.to && other.from < range.to);
+    return clash >= 0 && clash < index ? `Overlaps range ${clash + 1}.` : '';
+  }
+
+  protected setOpen(day: number, open: boolean): void {
+    this.updateWeek(day, () => (open ? [{ from: 540, to: 1020 }] : []));
+  }
+
+  protected setRange(day: number, index: number, change: Partial<Range>): void {
+    this.updateWeek(day, (ranges) => ranges.map((range, i) => (i === index ? { ...range, ...change } : range)));
+  }
+
+  protected addRange(day: number): void {
+    this.updateWeek(day, (ranges) => {
+      const last = ranges[ranges.length - 1];
+      const from = Math.min(1380, (last?.to ?? 480) + 60);
+      return [...ranges, { from, to: Math.min(1440, from + 120) }];
+    });
+  }
+
+  protected removeRange(day: number, index: number): void {
+    this.updateWeek(day, (ranges) => ranges.filter((_, i) => i !== index));
+  }
+
+  protected copyToAll(day: number): void {
+    const source = this.schedule().week[day];
+    this.schedule.update((value) => ({ ...value, week: value.week.map((ranges, d) => (d === day || !ranges.length ? ranges : source.map((range) => ({ ...range })))) }));
+  }
+
+  protected addException(): void {
+    const date = this.newDate();
+    if (!date) return;
+    if (this.schedule().exceptions.some((item) => item.date.toDateString() === date.toDateString())) {
+      this.dateError.set(`${this.longDate(date)} already has an exception.`);
+      return;
+    }
+    this.dateError.set('');
+    this.schedule.update((value) => ({ ...value, exceptions: [...value.exceptions, { id: ++this.sequence, date, closed: true, range: { from: 540, to: 1020 }, note: '' }] }));
+    this.newDate.set(null);
+  }
+
+  protected patchException(id: number, change: Partial<Exception>): void {
+    this.schedule.update((value) => ({ ...value, exceptions: value.exceptions.map((item) => (item.id === id ? { ...item, ...change } : item)) }));
+  }
+
+  protected removeException(id: number): void {
+    this.schedule.update((value) => ({ ...value, exceptions: value.exceptions.filter((item) => item.id !== id) }));
+  }
+
+  protected toggleHoliday(id: string, closed: boolean): void {
+    this.schedule.update((value) => ({ ...value, skipHolidays: closed ? value.skipHolidays.filter((item) => item !== id) : [...value.skipHolidays, id] }));
+  }
+
+  protected patch(change: Partial<Schedule>): void {
+    this.schedule.update((value) => ({ ...value, ...change }));
+  }
+
+  protected discard(): void {
+    this.schedule.set(clone(this.savedSchedule()));
+  }
+
+  protected async save(): Promise<void> {
+    this.saving.set(true);
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    this.savedSchedule.set(clone(this.schedule()));
+    this.saving.set(false);
+    this.saved.set(true);
+    setTimeout(() => this.saved.set(false), 2500);
+  }
+
+  protected longDate(date: Date): string {
+    return date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  }
+
+  protected shortDate(date: Date): string {
+    return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+
+  private updateWeek(day: number, change: (ranges: Range[]) => Range[]): void {
+    this.schedule.update((value) => ({ ...value, week: value.week.map((ranges, d) => (d === day ? change(ranges) : ranges)) }));
+  }
+}
+```
+
+---
+
 # Orders Table
 
 The orders of a store with a state filter, channels and a date range, hidden columns, bulk shipping and cancelling, and the details of each order in a drawer.

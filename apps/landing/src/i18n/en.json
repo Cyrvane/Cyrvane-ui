@@ -9986,6 +9986,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "scheduling": {
+        "name": "Scheduling",
+        "description": "Appointments for clinics, salons, rentals and field teams: the schedule, booking and working hours."
+      },
       "back-office": {
         "name": "Back Office",
         "description": "Tools to run a business: invoices, a point of sale, the product catalog, customers, support, approvals and data imports."
@@ -10028,6 +10032,10 @@
       }
     },
     "pages": {
+      "scheduling": {
+        "name": "Scheduling",
+        "description": "Appointments from three sides. Choose the staff schedule, the booking flow of a customer or the working hours."
+      },
       "data-import": {
         "name": "Data Import",
         "description": "Bring records in from a CSV file without surprises."
@@ -10094,6 +10102,21 @@
       }
     },
     "items": {
+      "availability": {
+        "name": "Availability",
+        "description": "Hours for each weekday with several ranges, exceptions and public holidays, booking rules and a preview of the coming week.",
+        "variant": "Availability"
+      },
+      "booking": {
+        "name": "Booking",
+        "description": "A service with its length and price, a professional or whoever is free first, the next two weeks with the times that fit, contact details and a confirmation.",
+        "variant": "Booking"
+      },
+      "calendar-week": {
+        "name": "Schedule",
+        "description": "The week of every practitioner or a day with a column each, appointments booked on free time, moved or resized with a double-booking check, and check-in or no-show.",
+        "variant": "Schedule"
+      },
       "data-import": {
         "name": "Data Import",
         "description": "Upload a CSV or use the sample, columns matched by name and changed by hand, required fields checked, errors per row fixed in place or skipped, and a summary of what was imported.",

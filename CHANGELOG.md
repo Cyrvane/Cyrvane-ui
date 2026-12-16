@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Scheduling blocks: the week of a clinic with a column per practitioner in the day view, quick booking on free time and a full editor with repetition and reminders; a booking flow for customers with the times that fit the service; and working hours with several ranges per day, exceptions and public holidays.
 - Calendar component (`cyr-calendar`): events by day, week, seven days, month or year, or as an agenda, with a column per person or room in the day view, business hours, a line at the current time and weekends that can be hidden. Free time is chosen by clicking, dragging or with Enter (`slotSelect`), and editable events move and resize with the pointer or with Alt and the arrows (`eventChange`), leaving the events to the page.
 - Back office blocks: invoices with ageing, a history per invoice and an editor with a printable preview and an email to send it; a point of sale with drink options, loyalty stamps and split payments; a product editor with variants and stock per warehouse; a CRM contact; a support inbox; approvals by levels with the budget; and a CSV import that matches columns and fixes errors per row.
 - Settings blocks: profile with a photo to crop, security with sessions and passkeys, notifications by channel, billing with plans and invoices, team with invitations and roles, and API keys with webhooks.

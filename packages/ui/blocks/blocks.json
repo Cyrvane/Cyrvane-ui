@@ -31,6 +31,10 @@
         {
           "id": "back-office",
           "blocks": [{ "page": "invoices", "variants": [{ "id": "list", "block": "invoice-list" }, { "id": "editor", "block": "invoice-editor" }] }, { "page": "pos", "variants": [{ "id": "default", "block": "pos" }] }, { "page": "product-editor", "variants": [{ "id": "default", "block": "product-editor" }] }, { "page": "crm", "variants": [{ "id": "default", "block": "crm-contact" }] }, { "page": "support-inbox", "variants": [{ "id": "default", "block": "support-inbox" }] }, { "page": "approvals", "variants": [{ "id": "default", "block": "approvals" }] }, { "page": "data-import", "variants": [{ "id": "default", "block": "data-import" }] }]
+        },
+        {
+          "id": "scheduling",
+          "blocks": [{ "page": "scheduling", "variants": [{ "id": "schedule", "block": "calendar-week" }, { "id": "booking", "block": "booking" }, { "id": "availability", "block": "availability" }] }]
         }
       ]
     },

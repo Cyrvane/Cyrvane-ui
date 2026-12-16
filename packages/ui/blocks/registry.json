@@ -1103,6 +1103,79 @@
         "data-import.block.ts"
       ]
     },
+    "calendar-week": {
+      "description": "The week of every practitioner or a day with a column each, appointments booked on free time, moved or resized with a double-booking check, and check-in or no-show.",
+      "group": "application",
+      "category": "scheduling",
+      "page": "scheduling",
+      "variant": "schedule",
+      "selector": "app-calendar-week-block",
+      "dependencies": [
+        "badge",
+        "button",
+        "calendar",
+        "checkbox",
+        "datepicker",
+        "dialog",
+        "input-number",
+        "input-text",
+        "menu",
+        "popover",
+        "select",
+        "textarea",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "calendar-week.block.ts"
+      ]
+    },
+    "booking": {
+      "description": "A service with its length and price, a professional or whoever is free first, the next two weeks with the times that fit, contact details and a confirmation.",
+      "group": "application",
+      "category": "scheduling",
+      "page": "scheduling",
+      "variant": "booking",
+      "selector": "app-booking-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "input-mask",
+        "input-text",
+        "radio-button",
+        "textarea"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "booking.block.ts"
+      ]
+    },
+    "availability": {
+      "description": "Hours for each weekday with several ranges, exceptions and public holidays, booking rules and a preview of the coming week.",
+      "group": "application",
+      "category": "scheduling",
+      "page": "scheduling",
+      "variant": "availability",
+      "selector": "app-availability-block",
+      "dependencies": [
+        "button",
+        "checkbox",
+        "datepicker",
+        "select",
+        "select-button",
+        "toggle-switch"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "availability.block.ts"
+      ]
+    },
     "data-table-orders": {
       "description": "The orders of a store with a state filter, channels and a date range, hidden columns, bulk shipping and cancelling, and the details of each order in a drawer.",
       "group": "data-grid",
