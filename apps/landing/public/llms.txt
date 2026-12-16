@@ -297,6 +297,15 @@ Screens built with the components, copied into a project with `npx @cyrvane/ui a
 - [Cart Page](/blocks/cart#page): A full bag with sold-out and price-drop notices, size and quantity per line, save for later, gift options, delivery choices, promo codes and the estimated total.
 - [Checkout](/blocks/checkout): A one-page checkout: contact, delivery or store pickup, and payment in sections that close when done, an editable summary, a declined card and the confirmation.
 - [Order Status](/blocks/order-tracking): An order in two packages with a missed delivery to reschedule, tracking history, and returns per item with a reason, a refund choice and their progress.
+- [Hero Centered](/blocks/hero#centered): What is new, the promise, a free trial and a demo, what the trial asks for, ratings from users and the product itself below.
+- [Hero Split](/blocks/hero#split): The promise with three benefits and a sign-up with the work email beside the product and the results it brings.
+- [Pricing Cards](/blocks/pricing#cards): Monthly or yearly billing with the saving, the team size setting the real total, the recommended plan, plans that do not fit marked and a sales option.
+- [Pricing Table](/blocks/pricing#table): Plans side by side with prices and buttons in view, grouped features with explanations, limits per cell and one plan at a time on small screens.
+- [Testimonials](/blocks/social-proof#testimonials): A featured story with its results in numbers, the overall rating and quotes with name, role and company, filtered by kind of team.
+- [Customer Logos](/blocks/social-proof#logos): Wordmarks of made-up customers in one muted tone, the numbers that back them and a link to the stories.
+- [FAQ](/blocks/faq): Questions by topic or by words in the question and the answer, with the count, answers that ask whether they helped and a way to reach a person.
+- [Footer](/blocks/footer): The brand, a newsletter that validates, the site map in columns, language, the state of the service and the legal links.
+- [Contact](/blocks/contact): Sales, support or partnerships change the fields and the reply time, validation in place, a sent state, and offices and hours with whether the team is open now.
 
 ## Optional
 

@@ -40485,3 +40485,1255 @@ export class OrderTrackingBlock {
   }
 }
 ```
+
+---
+
+# Hero Centered
+
+What is new, the promise, a free trial and a demo, what the trial asks for, ratings from users and the product itself below.
+
+Block of Marketing / Landing Sections. Selector: `<app-hero-centered-block>`. Page: /blocks/hero#centered.
+
+## Install
+
+```bash
+npx @cyrvane/ui add hero-centered
+```
+
+The CLI copies the block to src/app/blocks/hero-centered (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### hero-centered.block.ts
+
+```ts
+import { Component } from '@angular/core';
+import { LucideArrowRight, LucideCirclePlay, LucideStar } from '@lucide/angular';
+import { CyrAvatarComponent, CyrAvatarGroupComponent, CyrButtonComponent } from '@ui';
+
+interface Card {
+  title: string;
+  tag: string;
+  tone: string;
+  who: string;
+}
+
+const COLUMNS: { name: string; cards: Card[] }[] = [
+  { name: 'Planned', cards: [{ title: 'Pricing page copy', tag: 'Web', tone: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300', who: 'PN' }, { title: 'Onboarding emails', tag: 'Growth', tone: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300', who: 'MT' }] },
+  { name: 'In progress', cards: [{ title: 'Billing page polish', tag: 'Product', tone: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300', who: 'JB' }, { title: 'Accessibility audit', tag: 'Quality', tone: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300', who: 'AC' }] },
+  { name: 'Done', cards: [{ title: 'Homepage redesign', tag: 'Web', tone: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300', who: 'PN' }] },
+];
+
+/**
+ * The opening of a product site, centered: an announcement of what is new, the promise in a few words,
+ * a free trial and a demo, what the trial asks for, proof from people who use it, and a picture of the
+ * product itself rather than a stock illustration.
+ */
+@Component({
+  selector: 'app-hero-centered-block',
+  imports: [LucideArrowRight, LucideCirclePlay, LucideStar, CyrAvatarComponent, CyrAvatarGroupComponent, CyrButtonComponent],
+  host: { class: 'block overflow-hidden bg-background px-4 py-16 text-foreground sm:px-6 sm:py-24' },
+  template: `
+    <section class="mx-auto grid w-full max-w-5xl justify-items-center gap-8 text-center" aria-labelledby="hero-title">
+      <a class="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">
+        <span class="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">New</span>
+        Automations now run on a schedule
+        <svg lucideArrowRight size="14" aria-hidden="true" />
+      </a>
+
+      <div class="grid max-w-3xl gap-5">
+        <h2 id="hero-title" class="text-4xl font-semibold tracking-tight text-balance sm:text-6xl">Plan the work, then let it run itself</h2>
+        <p class="text-lg text-muted-foreground text-balance">Acme keeps projects, tasks and the updates around them in one place, and moves work forward with rules your team writes in plain words.</p>
+      </div>
+
+      <div class="grid justify-items-center gap-3">
+        <div class="flex flex-wrap justify-center gap-3">
+          <cyr-button size="lg">Start free trial</cyr-button>
+          <cyr-button size="lg" variant="outline"><svg lucideCirclePlay size="18" aria-hidden="true" />Watch a 2-minute demo</cyr-button>
+        </div>
+        <p class="text-sm text-muted-foreground">Free for 14 days · No card needed · Cancel any time</p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3 text-sm">
+        <cyr-avatar-group>
+          @for (person of people; track person) { <cyr-avatar size="sm" [initials]="person" /> }
+        </cyr-avatar-group>
+        <span class="flex items-center gap-0.5 text-amber-500" aria-hidden="true">
+          @for (star of stars; track $index) { <svg lucideStar size="14" class="fill-current" /> }
+        </span>
+        <span><span class="font-semibold">4.8 of 5</span> <span class="text-muted-foreground">from 1,200 reviews by 4,000+ teams</span></span>
+      </div>
+
+      <figure class="mt-4 w-full max-w-4xl" aria-label="The Acme board with planned, in progress and done work">
+        <div class="overflow-hidden rounded-xl border border-border bg-card text-left shadow-2xl shadow-primary/10">
+          <div class="flex items-center gap-1.5 border-b border-border px-4 py-2.5" aria-hidden="true">
+            <span class="size-2.5 rounded-full bg-red-400"></span><span class="size-2.5 rounded-full bg-amber-400"></span><span class="size-2.5 rounded-full bg-green-400"></span>
+            <span class="ml-3 text-xs text-muted-foreground">Website relaunch · Board</span>
+          </div>
+          <div class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3" aria-hidden="true">
+            @for (column of columns; track column.name) {
+              <div class="grid content-start gap-2 rounded-lg bg-muted/60 p-3">
+                <p class="flex items-center justify-between text-xs font-semibold text-muted-foreground">{{ column.name }}<span>{{ column.cards.length }}</span></p>
+                @for (card of column.cards; track card.title) {
+                  <div class="grid gap-2 rounded-md border border-border bg-background p-3 shadow-sm">
+                    <p class="text-sm font-medium">{{ card.title }}</p>
+                    <div class="flex items-center justify-between">
+                      <span class="rounded px-1.5 py-0.5 text-[0.7rem] font-medium" [class]="card.tone">{{ card.tag }}</span>
+                      <cyr-avatar size="sm" [initials]="card.who" />
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      </figure>
+    </section>
+  `,
+})
+export class HeroCenteredBlock {
+  protected readonly columns = COLUMNS;
+  protected readonly people = ['PN', 'JB', 'MT', 'AC', 'DW'];
+  protected readonly stars = [1, 2, 3, 4, 5];
+}
+```
+
+---
+
+# Hero Split
+
+The promise with three benefits and a sign-up with the work email beside the product and the results it brings.
+
+Block of Marketing / Landing Sections. Selector: `<app-hero-split-block>`. Page: /blocks/hero#split.
+
+## Install
+
+```bash
+npx @cyrvane/ui add hero-split
+```
+
+The CLI copies the block to src/app/blocks/hero-split (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, input-text, progress-bar.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### hero-split.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, email, form, required, submit } from '@angular/forms/signals';
+import { LucideCheck, LucideCircleCheck, LucideTrendingUp, LucideZap } from '@lucide/angular';
+import { CyrButtonComponent, CyrInputTextComponent, CyrProgressBarComponent } from '@ui';
+
+/**
+ * The opening of a product site, split: the promise and three concrete benefits beside a sign-up with
+ * the work email that validates and confirms in place, and on the other side the product with the kind
+ * of result it brings, shown as cards over a dashboard.
+ */
+@Component({
+  selector: 'app-hero-split-block',
+  imports: [FormField, LucideCheck, LucideCircleCheck, LucideTrendingUp, LucideZap, CyrButtonComponent, CyrInputTextComponent, CyrProgressBarComponent],
+  host: { class: 'block overflow-hidden bg-background px-4 py-16 text-foreground sm:px-6 sm:py-20' },
+  template: `
+    <section class="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-12 lg:grid-cols-2" aria-labelledby="split-title">
+      <div class="grid gap-6">
+        <p class="text-sm font-semibold text-primary">For operations teams</p>
+        <h2 id="split-title" class="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">Every project on time, without chasing anyone</h2>
+        <p class="text-lg text-muted-foreground">Acme reminds owners before work slips, rolls up status for you every Friday, and shows where the team is overloaded.</p>
+        <ul class="grid gap-2">
+          @for (point of points; track point) {
+            <li class="flex items-start gap-2"><svg lucideCheck size="18" class="mt-0.5 shrink-0 text-primary" aria-hidden="true" />{{ point }}</li>
+          }
+        </ul>
+
+        <div class="min-h-28" aria-live="polite">
+          @if (done()) {
+            <div class="flex items-start gap-3 rounded-lg border border-border p-4">
+              <svg lucideCircleCheck size="20" class="mt-0.5 shrink-0 text-green-600 dark:text-green-400" aria-hidden="true" />
+              <div>
+                <p class="font-medium">Check {{ model().email }}</p>
+                <p class="text-sm text-muted-foreground">We sent a link to set up your workspace. It works for 24 hours.</p>
+              </div>
+            </div>
+          } @else {
+            <form class="grid gap-2" novalidate (submit)="start($event)">
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <cyr-input-text class="min-w-0 flex-1" label="Work email" type="email" autocomplete="email" placeholder="you@company.com" [showInvalidText]="false" [formField]="signup.email" />
+                <cyr-button type="submit" size="lg" [loading]="sending()">Get started free</cyr-button>
+              </div>
+              @if (error()) {
+                <p class="text-sm text-destructive" role="alert">{{ error() }}</p>
+              } @else {
+                <p class="text-sm text-muted-foreground">14 days free on any plan. By signing up you agree to the terms.</p>
+              }
+            </form>
+          }
+        </div>
+      </div>
+
+      <figure class="relative pb-20 pt-12 sm:px-6" aria-label="A dashboard of project health with alerts">
+        <div class="rounded-xl border border-border bg-card p-5 shadow-xl" aria-hidden="true">
+          <p class="text-sm font-semibold">Projects this quarter</p>
+          <ul class="mt-4 grid gap-4">
+            @for (project of projects; track project.name) {
+              <li class="grid gap-1.5">
+                <p class="flex justify-between text-sm"><span>{{ project.name }}</span><span [class]="project.late ? 'text-destructive' : 'text-muted-foreground'">{{ project.state }}</span></p>
+                <cyr-progress-bar size="sm" [showValue]="false" [value]="project.progress" [severity]="project.late ? 'danger' : 'primary'" />
+              </li>
+            }
+          </ul>
+        </div>
+        <div class="absolute bottom-0 left-0 hidden w-60 rounded-lg border border-border bg-background p-4 shadow-lg sm:block" aria-hidden="true">
+          <p class="flex items-center gap-2 text-sm font-medium"><svg lucideZap size="16" class="text-amber-500" />Reminder sent</p>
+          <p class="mt-1 text-xs text-muted-foreground">Jordan was told the vendor contract is due Thursday.</p>
+        </div>
+        <div class="absolute right-0 top-0 hidden rounded-lg border border-border bg-background px-4 py-3 shadow-lg sm:block" aria-hidden="true">
+          <p class="flex items-center gap-1.5 text-2xl font-semibold"><svg lucideTrendingUp size="20" class="text-green-600" />92%</p>
+          <p class="text-xs text-muted-foreground">on time, up from 71%</p>
+        </div>
+        <figcaption class="sr-only">Four projects with their progress, one late; a reminder sent automatically; 92% of work on time.</figcaption>
+      </figure>
+    </section>
+  `,
+})
+export class HeroSplitBlock {
+  protected readonly points = ['Reminders before deadlines, not after', 'A status report written for you each week', 'Workload by person, so nobody burns out'];
+  protected readonly projects = [
+    { name: 'Website relaunch', progress: 82, state: 'On track', late: false },
+    { name: 'Vendor contracts', progress: 45, state: '3 days late', late: true },
+    { name: 'Q1 hiring', progress: 60, state: 'On track', late: false },
+    { name: 'Warehouse move', progress: 30, state: 'On track', late: false },
+  ];
+
+  protected readonly model = signal({ email: '' });
+  protected readonly signup = form(this.model, (path) => {
+    required(path.email, { message: 'Enter your work email.' });
+    email(path.email, { message: 'Enter a valid email, like you@company.com.' });
+  });
+  protected readonly tried = signal(false);
+  protected readonly sending = signal(false);
+  protected readonly done = signal(false);
+
+  protected error(): string {
+    return this.tried() ? (this.signup.email().errors()[0]?.message ?? '') : '';
+  }
+
+  protected start(event: Event): void {
+    event.preventDefault();
+    this.tried.set(true);
+    void submit(this.signup, async () => {
+      this.sending.set(true);
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      this.sending.set(false);
+      this.done.set(true);
+      return undefined;
+    });
+  }
+}
+```
+
+---
+
+# Pricing Cards
+
+Monthly or yearly billing with the saving, the team size setting the real total, the recommended plan, plans that do not fit marked and a sales option.
+
+Block of Marketing / Landing Sections. Selector: `<app-pricing-cards-block>`. Page: /blocks/pricing#cards.
+
+## Install
+
+```bash
+npx @cyrvane/ui add pricing-cards
+```
+
+The CLI copies the block to src/app/blocks/pricing-cards (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, input-number, select-button.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### pricing-cards.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { LucideBuilding2, LucideCheck } from '@lucide/angular';
+import { CyrButtonComponent, CyrInputNumberComponent, CyrSelectButtonComponent } from '@ui';
+
+interface Plan {
+  id: string;
+  name: string;
+  pitch: string;
+  /** Price per person and month, billed monthly. */
+  monthly: number;
+  /** Price per person and month, billed yearly. */
+  yearly: number;
+  maxSeats: number | null;
+  cta: string;
+  intro: string;
+  features: readonly string[];
+  popular?: boolean;
+}
+
+const PLANS: Plan[] = [
+  { id: 'free', name: 'Free', pitch: 'For a small team trying it out.', monthly: 0, yearly: 0, maxSeats: 3, cta: 'Start for free', intro: 'Includes', features: ['Up to 3 people', 'Unlimited tasks', '5 projects', '1 GB of files'] },
+  { id: 'team', name: 'Team', pitch: 'For teams running real projects.', monthly: 12, yearly: 10, maxSeats: 50, cta: 'Start free trial', intro: 'Everything in Free, plus', features: ['Unlimited projects', 'Automations, 5,000 runs', 'Timeline and workload', 'Guests at no cost'], popular: true },
+  { id: 'business', name: 'Business', pitch: 'For companies with many teams.', monthly: 24, yearly: 20, maxSeats: null, cta: 'Start free trial', intro: 'Everything in Team, plus', features: ['Automations, 50,000 runs', 'Single sign-on', 'Audit log and data export', 'Priority support'] },
+];
+
+const money = (value: number) => `$${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+
+/**
+ * Pricing as cards: monthly or yearly billing with the saving, the size of the team setting the real
+ * total of each plan, the recommended plan set apart, plans that do not fit the team marked, what each
+ * plan adds over the one before, and a way to talk to sales for large companies.
+ */
+@Component({
+  selector: 'app-pricing-cards-block',
+  imports: [LucideBuilding2, LucideCheck, CyrButtonComponent, CyrInputNumberComponent, CyrSelectButtonComponent],
+  host: { class: 'block bg-background px-4 py-16 text-foreground sm:px-6 sm:py-20' },
+  template: `
+    <section class="mx-auto grid w-full max-w-6xl gap-10" aria-labelledby="pricing-title">
+      <div class="grid justify-items-center gap-4 text-center">
+        <h2 id="pricing-title" class="text-3xl font-semibold tracking-tight sm:text-4xl">Pricing that grows with your team</h2>
+        <p class="max-w-xl text-muted-foreground">Pay per person. Every paid plan starts with 14 days free, and you can change or cancel any time.</p>
+        <div class="flex flex-wrap items-end justify-center gap-4">
+          <div class="grid justify-items-center gap-1.5">
+            <span id="billing-label" class="text-sm font-medium">Billing</span>
+            <cyr-select-button ariaLabelledBy="billing-label" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="cycles" [(value)]="cycle" />
+          </div>
+          <cyr-input-number class="w-40" label="People on the team" [showButtons]="true" [min]="1" [max]="500" [(value)]="seats" />
+        </div>
+        <p class="min-h-5 text-sm" [class.text-green-700]="cycle() === 'yearly'" [class.dark:text-green-400]="cycle() === 'yearly'">
+          {{ cycle() === 'yearly' ? 'You save ' + money(saving()) + ' a year with yearly billing' : 'Switch to yearly and save about 17%' }}
+        </p>
+      </div>
+
+      <div class="grid gap-6 lg:grid-cols-3">
+        @for (plan of plans; track plan.id) {
+          @let fits = plan.maxSeats === null || people() <= plan.maxSeats;
+          <article class="relative flex flex-col rounded-2xl border p-6" [class]="plan.popular ? 'border-primary shadow-lg ring-1 ring-primary' : 'border-border'" [attr.aria-labelledby]="'plan-' + plan.id">
+            @if (plan.popular) {
+              <span class="absolute -top-3 left-6 rounded-full bg-primary px-3 py-0.5 text-xs font-semibold text-primary-foreground">Most teams choose this</span>
+            }
+            <h3 [id]="'plan-' + plan.id" class="text-lg font-semibold">{{ plan.name }}</h3>
+            <p class="mt-1 text-sm text-muted-foreground">{{ plan.pitch }}</p>
+            <p class="mt-6 flex items-baseline gap-1">
+              <span class="text-4xl font-semibold tabular-nums">{{ money(price(plan)) }}</span>
+              <span class="text-sm text-muted-foreground">{{ plan.monthly ? 'per person / month' : 'forever' }}</span>
+            </p>
+            <p class="mt-1 min-h-10 text-sm text-muted-foreground">
+              @if (!plan.monthly) {
+                No card needed
+              } @else if (fits) {
+                {{ money(price(plan) * people()) }} a month for {{ people() }} {{ people() === 1 ? 'person' : 'people' }}{{ cycle() === 'yearly' ? ', billed ' + money(price(plan) * people() * 12) + ' yearly' : '' }}
+              }
+            </p>
+            @if (fits) {
+              <cyr-button class="mt-4" [variant]="plan.popular ? 'primary' : 'outline'" [fluid]="true">{{ plan.cta }}</cyr-button>
+            } @else {
+              <p class="mt-4 rounded-md bg-muted px-3 py-2 text-center text-sm">Up to {{ plan.maxSeats }} people. Choose a bigger plan.</p>
+            }
+            <p class="mt-6 text-sm font-medium">{{ plan.intro }}</p>
+            <ul class="mt-3 grid gap-2 text-sm">
+              @for (feature of plan.features; track feature) {
+                <li class="flex gap-2"><svg lucideCheck size="16" class="mt-0.5 shrink-0 text-primary" aria-hidden="true" />{{ feature }}</li>
+              }
+            </ul>
+          </article>
+        }
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-muted p-6">
+        <div class="flex items-start gap-4">
+          <span class="grid size-10 shrink-0 place-items-center rounded-full bg-background" aria-hidden="true"><svg lucideBuilding2 size="18" /></span>
+          <div>
+            <p class="font-semibold">Enterprise</p>
+            <p class="text-sm text-muted-foreground">More than 500 people, data in your region, invoicing and a security review. Priced for you.</p>
+          </div>
+        </div>
+        <cyr-button variant="outline">Talk to sales</cyr-button>
+      </div>
+
+      <p class="text-center text-xs text-muted-foreground">Prices in US dollars. Taxes are added at checkout where they apply.</p>
+    </section>
+  `,
+})
+export class PricingCardsBlock {
+  protected readonly plans = PLANS;
+  protected readonly money = money;
+  protected readonly cycles = [
+    { label: 'Monthly', value: 'monthly' },
+    { label: 'Yearly · save 17%', value: 'yearly' },
+  ];
+  protected readonly cycle = signal('yearly');
+  protected readonly seats = signal<number | null>(10);
+
+  protected readonly people = computed(() => Math.max(1, this.seats() ?? 1));
+  protected readonly saving = computed(() => {
+    const team = PLANS.find((plan) => plan.id === 'team')!;
+    return (team.monthly - team.yearly) * this.people() * 12;
+  });
+
+  protected price(plan: Plan): number {
+    return this.cycle() === 'yearly' ? plan.yearly : plan.monthly;
+  }
+}
+```
+
+---
+
+# Pricing Table
+
+Plans side by side with prices and buttons in view, grouped features with explanations, limits per cell and one plan at a time on small screens.
+
+Block of Marketing / Landing Sections. Selector: `<app-pricing-table-block>`. Page: /blocks/pricing#table.
+
+## Install
+
+```bash
+npx @cyrvane/ui add pricing-table
+```
+
+The CLI copies the block to src/app/blocks/pricing-table (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, select-button, tooltip.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### pricing-table.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { LucideCheck, LucideInfo, LucideMinus } from '@lucide/angular';
+import { CyrButtonComponent, CyrSelectButtonComponent, CyrTooltipDirective } from '@ui';
+
+type Value = boolean | string;
+
+interface Feature {
+  name: string;
+  hint?: string;
+  values: [Value, Value, Value];
+}
+
+interface Group {
+  name: string;
+  features: readonly Feature[];
+}
+
+const PLANS = [
+  { id: 'free', name: 'Free', monthly: 0, yearly: 0, cta: 'Start for free' },
+  { id: 'team', name: 'Team', monthly: 12, yearly: 10, cta: 'Start free trial', popular: true },
+  { id: 'business', name: 'Business', monthly: 24, yearly: 20, cta: 'Start free trial' },
+];
+
+const GROUPS: Group[] = [
+  {
+    name: 'Projects',
+    features: [
+      { name: 'People', values: ['Up to 3', 'Up to 50', 'Unlimited'] },
+      { name: 'Projects', values: ['5', 'Unlimited', 'Unlimited'] },
+      { name: 'Board, list and calendar', values: [true, true, true] },
+      { name: 'Timeline and workload', hint: 'See who is overloaded and move work between people.', values: [false, true, true] },
+      { name: 'File storage', values: ['1 GB', '100 GB per team', '1 TB per team'] },
+    ],
+  },
+  {
+    name: 'Automation',
+    features: [
+      { name: 'Automation runs per month', hint: 'Each rule that fires counts as one run.', values: ['100', '5,000', '50,000'] },
+      { name: 'Scheduled automations', values: [false, true, true] },
+      { name: 'Weekly status report', values: [false, true, true] },
+    ],
+  },
+  {
+    name: 'Security and admin',
+    features: [
+      { name: 'Two-factor authentication', values: [true, true, true] },
+      { name: 'Single sign-on', hint: 'Sign in with your company identity provider.', values: [false, false, true] },
+      { name: 'Audit log', values: [false, false, '1 year'] },
+      { name: 'Data export', values: [false, 'Projects', 'Everything'] },
+    ],
+  },
+  {
+    name: 'Support',
+    features: [
+      { name: 'Help center and community', values: [true, true, true] },
+      { name: 'Email support', values: [false, 'Next business day', 'Within 4 hours'] },
+      { name: 'Onboarding call', values: [false, false, true] },
+    ],
+  },
+];
+
+/**
+ * Plans side by side: monthly or yearly prices, the plan names and buttons kept in view while the list
+ * scrolls, features grouped with an explanation where a name is not enough, included, not included or a
+ * limit in each cell, and on small screens one plan at a time to compare without scrolling sideways.
+ */
+@Component({
+  selector: 'app-pricing-table-block',
+  imports: [LucideCheck, LucideInfo, LucideMinus, CyrButtonComponent, CyrSelectButtonComponent, CyrTooltipDirective],
+  host: { class: 'block bg-background px-4 py-16 text-foreground sm:px-6 sm:py-20' },
+  template: `
+    <section class="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-8" aria-labelledby="compare-title">
+      <div class="grid justify-items-center gap-4 text-center">
+        <h2 id="compare-title" class="text-3xl font-semibold tracking-tight sm:text-4xl">Compare plans</h2>
+        <cyr-select-button ariaLabel="Billing" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="cycles" [(value)]="cycle" />
+      </div>
+
+      <div class="md:hidden">
+        <cyr-select-button class="block" ariaLabel="Plan to show" [allowEmpty]="false" optionLabel="name" optionValue="id" [options]="plans" [(value)]="mobilePlan" />
+      </div>
+
+      <table class="w-full table-fixed border-separate border-spacing-0 text-sm">
+        <caption class="sr-only">Features of each plan</caption>
+        <thead>
+          <tr>
+            <td class="w-[40%] md:w-[34%]"></td>
+            @for (plan of plans; track plan.id; let p = $index) {
+              <th scope="col" class="sticky top-0 z-10 border-b border-border bg-background px-3 pb-4 pt-2 text-left align-bottom" [class.hidden]="!shown(p)" [class.md:table-cell]="true">
+                <span class="flex items-center gap-2 text-base font-semibold">{{ plan.name }}
+                  @if (plan.popular) { <span class="rounded-full bg-primary px-2 py-0.5 text-[0.65rem] font-semibold text-primary-foreground">Popular</span> }
+                </span>
+                <span class="mt-1 block font-normal text-muted-foreground"><span class="text-xl font-semibold text-foreground tabular-nums">\${{ price(plan) }}</span> {{ plan.monthly ? '/ person / month' : 'forever' }}</span>
+                <cyr-button class="mt-3 block" size="sm" [variant]="plan.popular ? 'primary' : 'outline'" [fluid]="true" [ariaLabel]="plan.cta + ', ' + plan.name">{{ plan.cta }}</cyr-button>
+              </th>
+            }
+          </tr>
+        </thead>
+        @for (group of groups; track group.name) {
+          <tbody>
+            <tr>
+              <th scope="colgroup" [attr.colspan]="4" class="px-3 pb-2 pt-8 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">{{ group.name }}</th>
+            </tr>
+            @for (feature of group.features; track feature.name) {
+              <tr class="even:bg-muted/40">
+                <th scope="row" class="px-3 py-3 text-left font-normal">
+                  <span class="inline-flex items-center gap-1.5">{{ feature.name }}
+                    @if (feature.hint) {
+                      <button type="button" class="inline-grid place-items-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" [cyrTooltip]="feature.hint" [attr.aria-label]="'About ' + feature.name + ': ' + feature.hint"><svg lucideInfo size="14" aria-hidden="true" /></button>
+                    }
+                  </span>
+                </th>
+                @for (value of feature.values; track $index; let p = $index) {
+                  <td class="px-3 py-3" [class.hidden]="!shown(p)" [class.md:table-cell]="true">
+                    @if (value === true) {
+                      <svg lucideCheck size="18" class="text-primary" aria-hidden="true" /><span class="sr-only">Included</span>
+                    } @else if (value === false) {
+                      <svg lucideMinus size="18" class="text-muted-foreground/60" aria-hidden="true" /><span class="sr-only">Not included</span>
+                    } @else {
+                      {{ value }}
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        }
+      </table>
+    </section>
+  `,
+})
+export class PricingTableBlock {
+  protected readonly plans = PLANS;
+  protected readonly groups = GROUPS;
+  protected readonly cycles = [
+    { label: 'Monthly', value: 'monthly' },
+    { label: 'Yearly · save 17%', value: 'yearly' },
+  ];
+  protected readonly cycle = signal('yearly');
+  protected readonly mobilePlan = signal('team');
+  private readonly mobileIndex = computed(() => PLANS.findIndex((plan) => plan.id === this.mobilePlan()));
+
+  protected price(plan: (typeof PLANS)[number]): number {
+    return this.cycle() === 'yearly' ? plan.yearly : plan.monthly;
+  }
+
+  /** On small screens only the chosen plan has a column; from medium up, every plan. */
+  protected shown(index: number): boolean {
+    return index === this.mobileIndex();
+  }
+}
+```
+
+---
+
+# Testimonials
+
+A featured story with its results in numbers, the overall rating and quotes with name, role and company, filtered by kind of team.
+
+Block of Marketing / Landing Sections. Selector: `<app-testimonials-block>`. Page: /blocks/social-proof#testimonials.
+
+## Install
+
+```bash
+npx @cyrvane/ui add testimonials
+```
+
+The CLI copies the block to src/app/blocks/testimonials (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, select-button.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### testimonials.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { LucideQuote, LucideStar } from '@lucide/angular';
+import { CyrAvatarComponent, CyrSelectButtonComponent } from '@ui';
+
+interface Quote {
+  text: string;
+  name: string;
+  role: string;
+  company: string;
+  team: 'Operations' | 'Product' | 'Agencies';
+}
+
+const QUOTES: Quote[] = [
+  { text: 'The Friday report used to take me two hours. Now it is in my inbox before I sit down, and it is more accurate than what I wrote.', name: 'Dana Whitfield', role: 'Head of Operations', company: 'Harbor Logistics', team: 'Operations' },
+  { text: 'We stopped asking “who has this?” in standups. Everything late shows up in red with a name on it.', name: 'Leo Park', role: 'Engineering Manager', company: 'Orbit Labs', team: 'Product' },
+  { text: 'Clients get a read-only board for their project. Half of our status emails disappeared the first month.', name: 'Marta Ruiz', role: 'Founder', company: 'Bluebird Studio', team: 'Agencies' },
+  { text: 'Moving 400 open tasks from spreadsheets took one afternoon with the import. The column matching guessed almost everything.', name: 'Sana Iqbal', role: 'Program Lead', company: 'Greenleaf Market', team: 'Operations' },
+  { text: 'Workload view is the reason we renewed. We saw one designer carrying three launches and fixed it before anyone burned out.', name: 'Priya Nair', role: 'Design Director', company: 'Northwind Traders', team: 'Product' },
+  { text: 'We bill by project, and time and tasks live in the same place now. Invoicing went from a week to a day.', name: 'Tomás Ortega', role: 'Operations Partner', company: 'Copper & Pine', team: 'Agencies' },
+];
+
+/**
+ * What customers say, with substance: a featured story with the result in numbers, the overall rating
+ * and where it comes from, and quotes with a name, role and company, filtered by the kind of team that
+ * reads them.
+ */
+@Component({
+  selector: 'app-testimonials-block',
+  imports: [LucideQuote, LucideStar, CyrAvatarComponent, CyrSelectButtonComponent],
+  host: { class: 'block bg-background px-4 py-16 text-foreground sm:px-6 sm:py-20' },
+  template: `
+    <section class="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-10" aria-labelledby="quotes-title">
+      <div class="flex flex-wrap items-end justify-between gap-6">
+        <div class="max-w-xl">
+          <h2 id="quotes-title" class="text-3xl font-semibold tracking-tight sm:text-4xl">Teams that stopped chasing updates</h2>
+          <p class="mt-3 flex flex-wrap items-center gap-2 text-muted-foreground">
+            <span class="flex text-amber-500" aria-hidden="true">@for (star of stars; track $index) { <svg lucideStar size="16" class="fill-current" /> }</span>
+            <span><span class="font-semibold text-foreground">4.8 of 5</span> from 1,200 verified reviews</span>
+          </p>
+        </div>
+        <cyr-select-button class="max-w-full overflow-x-auto" ariaLabel="Show quotes from" [allowEmpty]="false" [options]="teams" [(value)]="team" />
+      </div>
+
+      <figure class="grid gap-8 rounded-2xl bg-primary p-8 text-primary-foreground sm:p-10 lg:grid-cols-[minmax(0,1fr)_16rem]">
+        <div>
+          <svg lucideQuote size="32" class="opacity-60" aria-hidden="true" />
+          <blockquote class="mt-4 text-xl font-medium leading-relaxed text-balance sm:text-2xl">
+            We run 60 client projects with a team of 14. Acme is the only reason nothing falls through the cracks, and our on-time delivery went from 71% to 92% in one quarter.
+          </blockquote>
+          <figcaption class="mt-6 flex items-center gap-3">
+            <cyr-avatar initials="RL" />
+            <span><span class="block font-semibold">Rosa Lima</span><span class="block text-sm opacity-80">COO, Summit Creative</span></span>
+          </figcaption>
+        </div>
+        <dl class="grid content-center gap-6 border-t border-primary-foreground/20 pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+          <div><dt class="text-sm opacity-80">Delivered on time</dt><dd class="text-3xl font-semibold">+21 pts</dd></div>
+          <div><dt class="text-sm opacity-80">Status meetings</dt><dd class="text-3xl font-semibold">−4 h/week</dd></div>
+        </dl>
+      </figure>
+
+      <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite">
+        @for (quote of shown(); track quote.name) {
+          <li>
+            <figure class="flex h-full flex-col justify-between gap-6 rounded-xl border border-border p-6">
+              <blockquote class="text-sm leading-relaxed">“{{ quote.text }}”</blockquote>
+              <figcaption class="flex items-center gap-3">
+                <cyr-avatar size="sm" [initials]="initials(quote.name)" />
+                <span class="text-sm"><span class="block font-medium">{{ quote.name }}</span><span class="block text-muted-foreground">{{ quote.role }}, {{ quote.company }}</span></span>
+              </figcaption>
+            </figure>
+          </li>
+        }
+      </ul>
+    </section>
+  `,
+})
+export class TestimonialsBlock {
+  protected readonly stars = [1, 2, 3, 4, 5];
+  protected readonly teams = ['All teams', 'Operations', 'Product', 'Agencies'];
+  protected readonly team = signal('All teams');
+  protected readonly shown = computed(() => (this.team() === 'All teams' ? QUOTES : QUOTES.filter((quote) => quote.team === this.team())));
+
+  protected initials(name: string): string {
+    return name.split(' ').map((part) => part[0]).join('');
+  }
+}
+```
+
+---
+
+# Customer Logos
+
+Wordmarks of made-up customers in one muted tone, the numbers that back them and a link to the stories.
+
+Block of Marketing / Landing Sections. Selector: `<app-logos-block>`. Page: /blocks/social-proof#logos.
+
+## Install
+
+```bash
+npx @cyrvane/ui add logos
+```
+
+The CLI copies the block to src/app/blocks/logos (or --blocks-path) and the components it uses to the components folder, imported as @ui: .
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### logos.block.ts
+
+```ts
+import { Component } from '@angular/core';
+import { LucideArrowRight } from '@lucide/angular';
+
+type Mark = 'circle' | 'triangle' | 'square' | 'wave' | 'ring' | 'diamond';
+
+interface Logo {
+  name: string;
+  mark: Mark;
+  style: string;
+}
+
+/** Made-up companies drawn as simple wordmarks, so the section never shows a real brand. */
+const LOGOS: Logo[] = [
+  { name: 'Northwind', mark: 'triangle', style: 'font-semibold tracking-tight' },
+  { name: 'Bluebird', mark: 'wave', style: 'font-medium italic' },
+  { name: 'Orbit Labs', mark: 'ring', style: 'font-bold uppercase tracking-widest text-sm' },
+  { name: 'Harbor', mark: 'square', style: 'font-semibold' },
+  { name: 'Greenleaf', mark: 'circle', style: 'font-medium tracking-tight' },
+  { name: 'Summit', mark: 'diamond', style: 'font-black uppercase tracking-tight' },
+];
+
+const STATS = [
+  { value: '4,000+', label: 'teams in 32 countries' },
+  { value: '1.2M', label: 'tasks moved forward each week' },
+  { value: '99.98%', label: 'uptime over the last 12 months' },
+];
+
+/**
+ * Proof from customers at a glance: the logos of companies that use the product, shown in one muted
+ * tone so they read as a group, a few numbers that back them, and a link to the customer stories.
+ */
+@Component({
+  selector: 'app-logos-block',
+  imports: [LucideArrowRight],
+  host: { class: 'block bg-background px-4 py-16 text-foreground sm:px-6' },
+  template: `
+    <section class="mx-auto grid w-full max-w-6xl gap-10" aria-labelledby="logos-title">
+      <h2 id="logos-title" class="text-center text-sm font-medium text-muted-foreground">Trusted by operations, product and agency teams at</h2>
+      <ul class="grid grid-cols-2 items-center gap-x-8 gap-y-8 text-muted-foreground sm:grid-cols-3 lg:grid-cols-6" aria-label="Customers">
+        @for (logo of logos; track logo.name) {
+          <li class="flex items-center justify-center gap-2 grayscale transition-colors hover:text-foreground">
+            <svg viewBox="0 0 24 24" class="size-6 shrink-0" fill="currentColor" aria-hidden="true">
+              @switch (logo.mark) {
+                @case ('triangle') { <path d="M12 3 22 20H2Z" /> }
+                @case ('square') { <rect x="3" y="3" width="18" height="18" rx="4" /> }
+                @case ('wave') { <path d="M2 15c3-6 6-6 10 0s7 6 10 0v5H2Z" /> }
+                @case ('ring') { <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" fill-rule="evenodd" /> }
+                @case ('diamond') { <path d="M12 2 22 12 12 22 2 12Z" /> }
+                @default { <circle cx="12" cy="12" r="10" /> }
+              }
+            </svg>
+            <span class="text-lg" [class]="logo.style">{{ logo.name }}</span>
+          </li>
+        }
+      </ul>
+
+      <dl class="grid gap-6 border-t border-border pt-10 text-center sm:grid-cols-3">
+        @for (stat of stats; track stat.label) {
+          <div>
+            <dt class="sr-only">{{ stat.label }}</dt>
+            <dd class="text-3xl font-semibold tracking-tight">{{ stat.value }}</dd>
+            <dd class="mt-1 text-sm text-muted-foreground" aria-hidden="true">{{ stat.label }}</dd>
+          </div>
+        }
+      </dl>
+
+      <a class="inline-flex items-center gap-1.5 justify-self-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">
+        Read the customer stories<svg lucideArrowRight size="14" aria-hidden="true" />
+      </a>
+    </section>
+  `,
+})
+export class LogosBlock {
+  protected readonly logos = LOGOS;
+  protected readonly stats = STATS;
+}
+```
+
+---
+
+# FAQ
+
+Questions by topic or by words in the question and the answer, with the count, answers that ask whether they helped and a way to reach a person.
+
+Block of Marketing / Landing Sections. Selector: `<app-faq-block>`. Page: /blocks/faq.
+
+## Install
+
+```bash
+npx @cyrvane/ui add faq
+```
+
+The CLI copies the block to src/app/blocks/faq (or --blocks-path) and the components it uses to the components folder, imported as @ui: accordion, button, input-text, select-button.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### faq.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { LucideMessageCircle, LucideSearchX, LucideThumbsDown, LucideThumbsUp } from '@lucide/angular';
+import { CyrAccordionComponent, CyrAccordionItemComponent, CyrButtonComponent, CyrInputTextComponent, CyrSelectButtonComponent } from '@ui';
+
+interface Question {
+  id: string;
+  topic: 'Billing' | 'Product' | 'Security';
+  question: string;
+  answer: string;
+}
+
+const QUESTIONS: Question[] = [
+  { id: 'trial', topic: 'Billing', question: 'What happens when the free trial ends?', answer: 'You choose a plan or your workspace moves to Free. Nothing is deleted: projects over the Free limits become read-only until you upgrade.' },
+  { id: 'seats', topic: 'Billing', question: 'Do I pay for guests?', answer: 'No. Guests can see and comment on the projects you share with them at no cost. Only members who can create and edit work take a paid seat.' },
+  { id: 'change', topic: 'Billing', question: 'Can I change plans or cancel at any time?', answer: 'Yes. Upgrades apply right away and are prorated. Downgrades and cancellations take effect at the end of the period you already paid for.' },
+  { id: 'invoice', topic: 'Billing', question: 'Can you send an invoice instead of charging a card?', answer: 'On yearly Business plans and above, yes. Contact sales and we set up invoicing with 30-day terms.' },
+  { id: 'import', topic: 'Product', question: 'Can I bring my tasks from spreadsheets or another tool?', answer: 'Yes. Import a CSV file and match its columns to fields. Most teams move everything in an afternoon.' },
+  { id: 'offline', topic: 'Product', question: 'Does it work without a connection?', answer: 'The mobile apps keep your recent projects on the device and send your changes when the connection returns.' },
+  { id: 'api', topic: 'Product', question: 'Is there an API?', answer: 'Yes, on every paid plan, with webhooks for the events you choose. Keys are managed in Settings, API.' },
+  { id: 'data', topic: 'Security', question: 'Where is my data stored?', answer: 'In data centers in the United States by default. Enterprise plans can keep data in the European Union instead.' },
+  { id: 'sso', topic: 'Security', question: 'Do you support single sign-on?', answer: 'Business and Enterprise plans support single sign-on through any identity provider that speaks SAML or OpenID Connect.' },
+  { id: 'export', topic: 'Security', question: 'Can I get all my data out?', answer: 'Yes. Admins can export every project, task, comment and file at any time, as CSV and JSON, from Settings, Data.' },
+];
+
+/**
+ * Frequent questions that people can actually search: by topic or by words in the question and the
+ * answer, with the count of matches, answers that ask whether they helped, and a way to reach a person
+ * when nothing matches.
+ */
+@Component({
+  selector: 'app-faq-block',
+  imports: [LucideMessageCircle, LucideSearchX, LucideThumbsDown, LucideThumbsUp, CyrAccordionComponent, CyrAccordionItemComponent, CyrButtonComponent, CyrInputTextComponent, CyrSelectButtonComponent],
+  host: { class: 'block bg-background px-4 py-16 text-foreground sm:px-6 sm:py-20' },
+  template: `
+    <section class="mx-auto grid w-full max-w-3xl gap-8" aria-labelledby="faq-title">
+      <div class="text-center">
+        <h2 id="faq-title" class="text-3xl font-semibold tracking-tight sm:text-4xl">Frequently asked questions</h2>
+        <p class="mt-3 text-muted-foreground">Quick answers about plans, the product and your data.</p>
+      </div>
+
+      <div class="grid gap-3">
+        <cyr-input-text icon="search" ariaLabel="Search the questions" placeholder="Search, for example “guests” or “export”" [(value)]="query" />
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <cyr-select-button ariaLabel="Topic" [allowEmpty]="false" [options]="topics" [(value)]="topic" />
+          <p class="text-sm text-muted-foreground" aria-live="polite">{{ shown().length }} {{ shown().length === 1 ? 'question' : 'questions' }}</p>
+        </div>
+      </div>
+
+      <div class="min-h-[24rem]">
+        @if (shown().length) {
+          <cyr-accordion [(value)]="open">
+            @for (item of shown(); track item.id) {
+              <cyr-accordion-item [value]="item.id" [header]="item.question">
+                <p class="text-muted-foreground">{{ item.answer }}</p>
+                <div class="mt-3 flex items-center gap-2 text-sm" aria-live="polite">
+                  @if (votes()[item.id]) {
+                    <span class="text-muted-foreground">{{ votes()[item.id] === 'up' ? 'Thanks for telling us.' : 'Thanks. We will make this answer clearer.' }}</span>
+                  } @else {
+                    <span class="text-muted-foreground">Did this help?</span>
+                    <cyr-button size="icon" variant="ghost" [ariaLabel]="'Yes, it helped: ' + item.question" (pressed)="vote(item.id, 'up')"><svg lucideThumbsUp size="16" /></cyr-button>
+                    <cyr-button size="icon" variant="ghost" [ariaLabel]="'No, it did not help: ' + item.question" (pressed)="vote(item.id, 'down')"><svg lucideThumbsDown size="16" /></cyr-button>
+                  }
+                </div>
+              </cyr-accordion-item>
+            }
+          </cyr-accordion>
+        } @else {
+          <div class="grid justify-items-center gap-3 rounded-xl border border-dashed border-border p-10 text-center">
+            <svg lucideSearchX size="24" class="text-muted-foreground" aria-hidden="true" />
+            <p class="font-medium">No question matches “{{ query() }}”</p>
+            <p class="text-sm text-muted-foreground">Ask us instead. A person answers within a business day.</p>
+          </div>
+        }
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-muted p-6">
+        <div>
+          <p class="font-medium">Still have a question?</p>
+          <p class="text-sm text-muted-foreground">Our team answers Monday to Friday, 8 AM to 6 PM Pacific Time.</p>
+        </div>
+        <cyr-button variant="outline"><svg lucideMessageCircle size="16" aria-hidden="true" />Chat with us</cyr-button>
+      </div>
+    </section>
+  `,
+})
+export class FaqBlock {
+  protected readonly topics = ['All', 'Billing', 'Product', 'Security'];
+  protected readonly topic = signal('All');
+  protected readonly query = signal('');
+  protected readonly open = signal<string | null>('trial');
+  protected readonly votes = signal<Record<string, 'up' | 'down'>>({});
+
+  protected readonly shown = computed(() => {
+    const words = this.query().trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return QUESTIONS.filter(
+      (item) =>
+        (this.topic() === 'All' || item.topic === this.topic()) &&
+        words.every((word) => `${item.question} ${item.answer}`.toLowerCase().includes(word)),
+    );
+  });
+
+  protected vote(id: string, value: 'up' | 'down'): void {
+    this.votes.update((votes) => ({ ...votes, [id]: value }));
+  }
+}
+```
+
+---
+
+# Footer
+
+The brand, a newsletter that validates, the site map in columns, language, the state of the service and the legal links.
+
+Block of Marketing / Landing Sections. Selector: `<app-footer-block>`. Page: /blocks/footer.
+
+## Install
+
+```bash
+npx @cyrvane/ui add footer
+```
+
+The CLI copies the block to src/app/blocks/footer (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, input-text, select.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### footer.block.ts
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormField, email, form, submit, validate } from '@angular/forms/signals';
+import { LucideCircleCheck, LucideMail, LucideRss } from '@lucide/angular';
+import { CyrButtonComponent, CyrInputTextComponent, CyrSelectComponent } from '@ui';
+
+const COLUMNS = [
+  { title: 'Product', links: ['Features', 'Automations', 'Integrations', 'Pricing', 'What is new', 'Mobile apps'] },
+  { title: 'Solutions', links: ['Operations', 'Product teams', 'Agencies', 'Nonprofits', 'Enterprise'] },
+  { title: 'Resources', links: ['Help center', 'Templates', 'Guides', 'API reference', 'Community'] },
+  { title: 'Company', links: ['About', 'Customers', 'Careers', 'Press', 'Contact'] },
+];
+
+const LEGAL = ['Terms', 'Privacy', 'Cookie settings', 'Security', 'Accessibility'];
+
+/**
+ * The bottom of a product site: the brand with one line of what it does, a newsletter that validates
+ * and confirms in place, the site map in columns, the language and region, the live state of the
+ * service, and the legal links with the year.
+ */
+@Component({
+  selector: 'app-footer-block',
+  imports: [FormField, LucideCircleCheck, LucideMail, LucideRss, CyrButtonComponent, CyrInputTextComponent, CyrSelectComponent],
+  host: { class: 'block bg-background px-4 pt-16 text-foreground sm:px-6' },
+  template: `
+    <footer class="mx-auto grid w-full max-w-6xl gap-12" aria-label="Site">
+      <div class="grid gap-12 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <div class="grid content-start gap-6">
+          <a class="flex w-fit items-center gap-2 text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">
+            <span class="grid size-8 place-items-center rounded-md bg-primary text-sm text-primary-foreground" aria-hidden="true">A</span>Acme
+          </a>
+          <p class="text-sm text-muted-foreground">Projects, tasks and the updates around them, in one place that moves work forward on its own.</p>
+
+          <div class="min-h-24" aria-live="polite">
+            @if (subscribed()) {
+              <p class="flex items-start gap-2 text-sm"><svg lucideCircleCheck size="16" class="mt-0.5 shrink-0 text-green-600 dark:text-green-400" aria-hidden="true" />Almost done. Confirm from the email we sent to {{ model().email }}.</p>
+            } @else {
+              <form class="grid gap-2" novalidate (submit)="subscribe($event)">
+                <div class="flex items-end gap-2">
+                  <cyr-input-text class="min-w-0 flex-1" label="Product news, once a month" type="email" autocomplete="email" placeholder="you@company.com" [showInvalidText]="false" [formField]="newsletter.email" />
+                  <cyr-button type="submit" variant="outline">Subscribe</cyr-button>
+                </div>
+                @if (error()) {
+                  <p class="text-sm text-destructive" role="alert">{{ error() }}</p>
+                } @else {
+                  <p class="text-xs text-muted-foreground">No spam. Unsubscribe with one click.</p>
+                }
+              </form>
+            }
+          </div>
+        </div>
+
+        <nav class="grid grid-cols-2 gap-8 sm:grid-cols-4" aria-label="Footer">
+          @for (column of columns; track column.title) {
+            <div>
+              <h2 class="text-sm font-semibold">{{ column.title }}</h2>
+              <ul class="mt-3 grid gap-2 text-sm">
+                @for (link of column.links; track link) {
+                  <li><a class="text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">{{ link }}</a></li>
+                }
+              </ul>
+            </div>
+          }
+        </nav>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-4 border-t border-border py-6 text-sm">
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-muted-foreground">
+          <span>© {{ year }} Acme Inc.</span>
+          @for (link of legal; track link) {
+            <a class="hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">{{ link }}</a>
+          }
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <a class="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">
+            <span class="size-2 rounded-full bg-green-500" aria-hidden="true"></span>All systems normal
+          </a>
+          <a class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" aria-label="Blog feed" (click)="$event.preventDefault()"><svg lucideRss size="16" /></a>
+          <a class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" aria-label="Email us" (click)="$event.preventDefault()"><svg lucideMail size="16" /></a>
+          <cyr-select class="w-44" size="sm" ariaLabel="Language and region" [options]="languages" [(value)]="language" />
+        </div>
+      </div>
+    </footer>
+  `,
+})
+export class FooterBlock {
+  protected readonly columns = COLUMNS;
+  protected readonly legal = LEGAL;
+  protected readonly year = new Date().getFullYear();
+  protected readonly languages = ['English (US)', 'English (UK)', 'Español', 'Português', 'Français', 'Deutsch'];
+  protected readonly language = signal('English (US)');
+
+  protected readonly model = signal({ email: '' });
+  protected readonly newsletter = form(this.model, (path) => {
+    validate(path.email, ({ value }) => (value().trim() ? undefined : { kind: 'empty', message: 'Enter your email.' }));
+    email(path.email, { message: 'Enter a valid email.' });
+  });
+  protected readonly tried = signal(false);
+  protected readonly subscribed = signal(false);
+
+  protected error(): string {
+    return this.tried() ? (this.newsletter.email().errors()[0]?.message ?? '') : '';
+  }
+
+  protected subscribe(event: Event): void {
+    event.preventDefault();
+    this.tried.set(true);
+    void submit(this.newsletter, async () => {
+      this.subscribed.set(true);
+      return undefined;
+    });
+  }
+}
+```
+
+---
+
+# Contact
+
+Sales, support or partnerships change the fields and the reply time, validation in place, a sent state, and offices and hours with whether the team is open now.
+
+Block of Marketing / Landing Sections. Selector: `<app-contact-block>`. Page: /blocks/contact.
+
+## Install
+
+```bash
+npx @cyrvane/ui add contact
+```
+
+The CLI copies the block to src/app/blocks/contact (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, checkbox, input-text, select, select-button, textarea.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### contact.block.ts
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { FormField, email, form, required, submit, validate } from '@angular/forms/signals';
+import { LucideBookOpen, LucideCircleCheck, LucideClock, LucideMail, LucideMapPin } from '@lucide/angular';
+import { CyrButtonComponent, CyrCheckboxComponent, CyrInputTextComponent, CyrSelectButtonComponent, CyrSelectComponent, CyrTextareaComponent } from '@ui';
+
+type Topic = 'sales' | 'support' | 'partners';
+
+interface Message {
+  name: string;
+  email: string;
+  company: string;
+  size: string;
+  account: string;
+  message: string;
+  consent: boolean;
+}
+
+const MAX = 1000;
+
+/**
+ * A contact page that routes the message: sales, support or partnerships change the fields asked and
+ * the promised reply time, support points to the help center first, the form validates in place with
+ * a character count, and the sent state says who answers and when. Offices and hours sit beside it.
+ */
+@Component({
+  selector: 'app-contact-block',
+  imports: [FormField, LucideBookOpen, LucideCircleCheck, LucideClock, LucideMail, LucideMapPin, CyrButtonComponent, CyrCheckboxComponent, CyrInputTextComponent, CyrSelectButtonComponent, CyrSelectComponent, CyrTextareaComponent],
+  host: { class: 'block bg-background px-4 py-16 text-foreground sm:px-6 sm:py-20' },
+  template: `
+    <section class="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-12 lg:grid-cols-[minmax(0,1fr)_20rem]" aria-labelledby="contact-title">
+      <div class="grid content-start gap-8">
+        <div>
+          <h2 id="contact-title" class="text-3xl font-semibold tracking-tight sm:text-4xl">Talk to us</h2>
+          <p class="mt-3 text-muted-foreground">Tell us what you need and the right team answers.</p>
+        </div>
+
+        @if (sent()) {
+          <div class="grid justify-items-start gap-3 rounded-xl border border-border p-8" role="status">
+            <svg lucideCircleCheck size="32" class="text-green-600 dark:text-green-400" aria-hidden="true" />
+            <p class="text-lg font-semibold">Thanks, {{ model().name.split(' ')[0] }}. Your message is with {{ team().name }}.</p>
+            <p class="text-muted-foreground">{{ team().reply }} A copy went to {{ model().email }}.</p>
+            <cyr-button variant="outline" (pressed)="reset()">Send another message</cyr-button>
+          </div>
+        } @else {
+          <form class="grid gap-5" novalidate (submit)="send($event)">
+            <div class="grid gap-2">
+              <span id="topic-label" class="text-sm font-medium">What is it about?</span>
+              <cyr-select-button ariaLabelledBy="topic-label" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="topics" [(value)]="topic" />
+              <p class="text-sm text-muted-foreground">{{ team().reply }}</p>
+            </div>
+
+            @if (topic() === 'support') {
+              <a class="flex items-center gap-3 rounded-lg bg-muted px-4 py-3 text-sm hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()">
+                <svg lucideBookOpen size="18" class="shrink-0" aria-hidden="true" />
+                <span><span class="font-medium">Most questions are answered in the help center.</span> <span class="text-muted-foreground">Search it first, it is faster.</span></span>
+              </a>
+            }
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <cyr-input-text label="Full name" autocomplete="name" [formField]="contactForm.name" />
+              <cyr-input-text label="Work email" type="email" autocomplete="email" [formField]="contactForm.email" />
+              @if (topic() === 'sales') {
+                <cyr-input-text label="Company" autocomplete="organization" [formField]="contactForm.company" />
+                <cyr-select label="Team size" placeholder="Choose a size" [options]="sizes" [formField]="contactForm.size" />
+              } @else if (topic() === 'support') {
+                <cyr-input-text class="sm:col-span-2" label="Workspace address" placeholder="acme.example.com/your-team" helpText="So we can look at your account. We never change anything without asking." [formField]="contactForm.account" />
+              } @else {
+                <cyr-input-text class="sm:col-span-2" label="Company" autocomplete="organization" [formField]="contactForm.company" />
+              }
+            </div>
+
+            <div>
+              <cyr-textarea label="Message" [rows]="5" [placeholder]="team().placeholder" [formField]="contactForm.message" />
+              <p class="mt-1.5 text-right text-xs" [class.text-destructive]="model().message.length > max" [class.text-muted-foreground]="model().message.length <= max">{{ model().message.length }} / {{ max }}</p>
+            </div>
+
+            <cyr-checkbox [formField]="contactForm.consent">
+              <span class="text-sm">Send me product news once a month. <span class="text-muted-foreground">Optional.</span></span>
+            </cyr-checkbox>
+
+            <div class="flex flex-wrap items-center gap-4">
+              <cyr-button type="submit" size="lg" [loading]="sending()">Send message</cyr-button>
+              <p class="text-xs text-muted-foreground">We use your details only to answer you. See the privacy policy.</p>
+            </div>
+          </form>
+        }
+      </div>
+
+      <aside class="grid content-start gap-6 text-sm" aria-label="Other ways to reach us">
+        <div class="grid gap-2 rounded-xl border border-border p-5">
+          <p class="flex items-center gap-2 font-semibold"><svg lucideMail size="16" aria-hidden="true" />Email</p>
+          <p><span class="text-muted-foreground">Sales</span> · sales&#64;acme.example</p>
+          <p><span class="text-muted-foreground">Support</span> · help&#64;acme.example</p>
+          <p><span class="text-muted-foreground">Press</span> · press&#64;acme.example</p>
+        </div>
+        <div class="grid gap-2 rounded-xl border border-border p-5">
+          <p class="flex items-center gap-2 font-semibold"><svg lucideClock size="16" aria-hidden="true" />Hours</p>
+          <p>Monday to Friday, 8 AM to 6 PM Pacific Time</p>
+          <p class="flex items-center gap-2" [class.text-green-700]="openNow()" [class.dark:text-green-400]="openNow()" [class.text-muted-foreground]="!openNow()">
+            <span class="size-2 rounded-full" [class]="openNow() ? 'bg-green-500' : 'bg-muted-foreground'" aria-hidden="true"></span>{{ openNow() ? 'Open now' : 'Closed now, we answer next business day' }}
+          </p>
+        </div>
+        <div class="grid gap-3 rounded-xl border border-border p-5">
+          <p class="flex items-center gap-2 font-semibold"><svg lucideMapPin size="16" aria-hidden="true" />Offices</p>
+          @for (office of offices; track office.city) {
+            <p><span class="block font-medium">{{ office.city }}</span><span class="text-muted-foreground">{{ office.address }}</span></p>
+          }
+        </div>
+      </aside>
+    </section>
+  `,
+})
+export class ContactBlock {
+  protected readonly max = MAX;
+  protected readonly topics = [
+    { value: 'sales', label: 'Sales' },
+    { value: 'support', label: 'Support' },
+    { value: 'partners', label: 'Partnerships' },
+  ];
+  protected readonly sizes = ['1–10', '11–50', '51–200', '201–1,000', 'More than 1,000'];
+  protected readonly offices = [
+    { city: 'Portland', address: '1200 Harbor Way, Suite 400, OR 97209' },
+    { city: 'Lisbon', address: 'Rua do Alecrim 42, 1200-018' },
+  ];
+
+  protected readonly topic = signal<Topic>('sales');
+  protected readonly sending = signal(false);
+  protected readonly sent = signal(false);
+  protected readonly model = signal<Message>({ name: '', email: '', company: '', size: '', account: '', message: '', consent: false });
+  protected readonly contactForm = form(this.model, (path) => {
+    required(path.name, { message: 'Enter your name.' });
+    required(path.email, { message: 'Enter your work email.' });
+    email(path.email, { message: 'Enter a valid email.' });
+    required(path.company, { when: () => this.topic() !== 'support', message: 'Enter your company.' });
+    required(path.size, { when: () => this.topic() === 'sales', message: 'Choose the size of your team.' });
+    required(path.message, { message: 'Write your message.' });
+    validate(path.message, ({ value }) => {
+      if (value().trim().length < 20) return { kind: 'short', message: 'Tell us a bit more, at least 20 characters.' };
+      return value().length > MAX ? { kind: 'long', message: `Keep it under ${MAX} characters.` } : undefined;
+    });
+  });
+
+  protected readonly team = computed(() => {
+    switch (this.topic()) {
+      case 'support':
+        return { name: 'support', reply: 'Support answers within 4 business hours.', placeholder: 'What happened, what you expected, and any error message you saw.' };
+      case 'partners':
+        return { name: 'partnerships', reply: 'Partnerships answers within a week.', placeholder: 'Who you are and what you would like to build together.' };
+      default:
+        return { name: 'sales', reply: 'Sales answers within one business day.', placeholder: 'What your team works on and what you would like to see.' };
+    }
+  });
+
+  protected readonly openNow = computed(() => {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric', hour12: false }).formatToParts(new Date());
+    const day = parts.find((part) => part.type === 'weekday')?.value ?? '';
+    const hour = Number(parts.find((part) => part.type === 'hour')?.value ?? 0);
+    return !['Sat', 'Sun'].includes(day) && hour >= 8 && hour < 18;
+  });
+
+  protected send(event: Event): void {
+    event.preventDefault();
+    void submit(this.contactForm, async () => {
+      this.sending.set(true);
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      this.sending.set(false);
+      this.sent.set(true);
+      return undefined;
+    });
+  }
+
+  protected reset(): void {
+    this.model.set({ name: '', email: '', company: '', size: '', account: '', message: '', consent: false });
+    this.sent.set(false);
+  }
+}
+```

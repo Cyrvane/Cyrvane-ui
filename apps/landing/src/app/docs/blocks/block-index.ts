@@ -124,6 +124,22 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
         ]
       }
     ]
+  },
+  {
+    "id": "marketing",
+    "categories": [
+      {
+        "id": "landing-sections",
+        "blocks": [
+          "hero",
+          "pricing",
+          "social-proof",
+          "faq",
+          "footer",
+          "contact"
+        ]
+      }
+    ]
   }
 ];
 
@@ -171,6 +187,12 @@ export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
   'cart': {"slug":"cart","variants":[{"id":"drawer","block":"cart-drawer"},{"id":"page","block":"cart-page"}]},
   'checkout': {"slug":"checkout","variants":[{"id":"default","block":"checkout"}]},
   'order-tracking': {"slug":"order-tracking","variants":[{"id":"default","block":"order-tracking"}]},
+  'hero': {"slug":"hero","variants":[{"id":"centered","block":"hero-centered"},{"id":"split","block":"hero-split"}]},
+  'pricing': {"slug":"pricing","variants":[{"id":"cards","block":"pricing-cards"},{"id":"table","block":"pricing-table"}]},
+  'social-proof': {"slug":"social-proof","variants":[{"id":"testimonials","block":"testimonials"},{"id":"logos","block":"logos"}]},
+  'faq': {"slug":"faq","variants":[{"id":"default","block":"faq"}]},
+  'footer': {"slug":"footer","variants":[{"id":"default","block":"footer"}]},
+  'contact': {"slug":"contact","variants":[{"id":"default","block":"contact"}]},
 };
 
 export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
@@ -249,6 +271,15 @@ export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
   'cart-page': {"slug":"cart-page","page":"cart","variant":"page","group":"ecommerce","category":"storefront","selector":"app-cart-page-block","dependencies":["breadcrumb","button","checkbox","divider","empty-state","input-number","input-text","popover","progress-bar","radio-button","select","textarea","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["cart-page.block.ts"]},
   'checkout': {"slug":"checkout","page":"checkout","variant":"default","group":"ecommerce","category":"storefront","selector":"app-checkout-block","dependencies":["button","checkbox","divider","input-mask","input-number","input-password","input-text","radio-button","select","select-button","text"],"packages":["@lucide/angular@^1.73.0"],"files":["checkout.block.ts"]},
   'order-tracking': {"slug":"order-tracking","page":"order-tracking","variant":"default","group":"ecommerce","category":"storefront","selector":"app-order-tracking-block","dependencies":["accordion","badge","button","checkbox","dialog","radio-button","select","select-button","timeline","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["order-tracking.block.ts"]},
+  'hero-centered': {"slug":"hero-centered","page":"hero","variant":"centered","group":"marketing","category":"landing-sections","selector":"app-hero-centered-block","dependencies":["avatar","button"],"packages":["@lucide/angular@^1.73.0"],"files":["hero-centered.block.ts"]},
+  'hero-split': {"slug":"hero-split","page":"hero","variant":"split","group":"marketing","category":"landing-sections","selector":"app-hero-split-block","dependencies":["button","input-text","progress-bar"],"packages":["@lucide/angular@^1.73.0"],"files":["hero-split.block.ts"]},
+  'pricing-cards': {"slug":"pricing-cards","page":"pricing","variant":"cards","group":"marketing","category":"landing-sections","selector":"app-pricing-cards-block","dependencies":["button","input-number","select-button"],"packages":["@lucide/angular@^1.73.0"],"files":["pricing-cards.block.ts"]},
+  'pricing-table': {"slug":"pricing-table","page":"pricing","variant":"table","group":"marketing","category":"landing-sections","selector":"app-pricing-table-block","dependencies":["button","select-button","tooltip"],"packages":["@lucide/angular@^1.73.0"],"files":["pricing-table.block.ts"]},
+  'testimonials': {"slug":"testimonials","page":"social-proof","variant":"testimonials","group":"marketing","category":"landing-sections","selector":"app-testimonials-block","dependencies":["avatar","select-button"],"packages":["@lucide/angular@^1.73.0"],"files":["testimonials.block.ts"]},
+  'logos': {"slug":"logos","page":"social-proof","variant":"logos","group":"marketing","category":"landing-sections","selector":"app-logos-block","dependencies":[],"packages":["@lucide/angular@^1.73.0"],"files":["logos.block.ts"]},
+  'faq': {"slug":"faq","page":"faq","variant":"default","group":"marketing","category":"landing-sections","selector":"app-faq-block","dependencies":["accordion","button","input-text","select-button"],"packages":["@lucide/angular@^1.73.0"],"files":["faq.block.ts"]},
+  'footer': {"slug":"footer","page":"footer","variant":"default","group":"marketing","category":"landing-sections","selector":"app-footer-block","dependencies":["button","input-text","select"],"packages":["@lucide/angular@^1.73.0"],"files":["footer.block.ts"]},
+  'contact': {"slug":"contact","page":"contact","variant":"default","group":"marketing","category":"landing-sections","selector":"app-contact-block","dependencies":["button","checkbox","input-text","select","select-button","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["contact.block.ts"]},
 };
 
 /** The component of each block, in a chunk of its own. */
@@ -328,6 +359,15 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
   'cart-page': () => import('@cyrvane/blocks/cart-page/cart-page.block').then((m) => m.CartPageBlock),
   'checkout': () => import('@cyrvane/blocks/checkout/checkout.block').then((m) => m.CheckoutBlock),
   'order-tracking': () => import('@cyrvane/blocks/order-tracking/order-tracking.block').then((m) => m.OrderTrackingBlock),
+  'hero-centered': () => import('@cyrvane/blocks/hero-centered/hero-centered.block').then((m) => m.HeroCenteredBlock),
+  'hero-split': () => import('@cyrvane/blocks/hero-split/hero-split.block').then((m) => m.HeroSplitBlock),
+  'pricing-cards': () => import('@cyrvane/blocks/pricing-cards/pricing-cards.block').then((m) => m.PricingCardsBlock),
+  'pricing-table': () => import('@cyrvane/blocks/pricing-table/pricing-table.block').then((m) => m.PricingTableBlock),
+  'testimonials': () => import('@cyrvane/blocks/testimonials/testimonials.block').then((m) => m.TestimonialsBlock),
+  'logos': () => import('@cyrvane/blocks/logos/logos.block').then((m) => m.LogosBlock),
+  'faq': () => import('@cyrvane/blocks/faq/faq.block').then((m) => m.FaqBlock),
+  'footer': () => import('@cyrvane/blocks/footer/footer.block').then((m) => m.FooterBlock),
+  'contact': () => import('@cyrvane/blocks/contact/contact.block').then((m) => m.ContactBlock),
 };
 
 /** The text of the files of each block, loaded when its code is shown. */
@@ -407,4 +447,13 @@ export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
   'cart-page': () => import('./sources/cart-page').then((m) => m.SOURCES),
   'checkout': () => import('./sources/checkout').then((m) => m.SOURCES),
   'order-tracking': () => import('./sources/order-tracking').then((m) => m.SOURCES),
+  'hero-centered': () => import('./sources/hero-centered').then((m) => m.SOURCES),
+  'hero-split': () => import('./sources/hero-split').then((m) => m.SOURCES),
+  'pricing-cards': () => import('./sources/pricing-cards').then((m) => m.SOURCES),
+  'pricing-table': () => import('./sources/pricing-table').then((m) => m.SOURCES),
+  'testimonials': () => import('./sources/testimonials').then((m) => m.SOURCES),
+  'logos': () => import('./sources/logos').then((m) => m.SOURCES),
+  'faq': () => import('./sources/faq').then((m) => m.SOURCES),
+  'footer': () => import('./sources/footer').then((m) => m.SOURCES),
+  'contact': () => import('./sources/contact').then((m) => m.SOURCES),
 };

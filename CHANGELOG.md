@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Landing section blocks: a centered and a split hero, pricing cards with the team size and a comparison table, testimonials, customer logos, a searchable FAQ, a footer with a newsletter and a contact page that routes each message to the right team.
 - App state blocks: a missing page, a server error that retries and a planned maintenance; empty states inside a real page (first visit, no results, no access and offline); an audit log with filters and the changes of each entry; a notifications page in step with the bell; and an onboarding checklist with a guided tour.
 - Scheduling blocks: the week of a clinic with a column per practitioner in the day view, quick booking on free time and a full editor with repetition and reminders; a booking flow for customers with the times that fit the service; and working hours with several ranges per day, exceptions and public holidays.
 - Calendar component (`cyr-calendar`): events by day, week, seven days, month or year, or as an agenda, with a column per person or room in the day view, business hours, a line at the current time and weekends that can be hidden. Free time is chosen by clicking, dragging or with Enter (`slotSelect`), and editable events move and resize with the pointer or with Alt and the arrows (`eventChange`), leaving the events to the page.

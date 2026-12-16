@@ -1696,6 +1696,169 @@
       "files": [
         "order-tracking.block.ts"
       ]
+    },
+    "hero-centered": {
+      "description": "What is new, the promise, a free trial and a demo, what the trial asks for, ratings from users and the product itself below.",
+      "group": "marketing",
+      "category": "landing-sections",
+      "page": "hero",
+      "variant": "centered",
+      "selector": "app-hero-centered-block",
+      "dependencies": [
+        "avatar",
+        "button"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "hero-centered.block.ts"
+      ]
+    },
+    "hero-split": {
+      "description": "The promise with three benefits and a sign-up with the work email beside the product and the results it brings.",
+      "group": "marketing",
+      "category": "landing-sections",
+      "page": "hero",
+      "variant": "split",
+      "selector": "app-hero-split-block",
+      "dependencies": [
+        "button",
+        "input-text",
+        "progress-bar"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "hero-split.block.ts"
+      ]
+    },
+    "pricing-cards": {
+      "description": "Monthly or yearly billing with the saving, the team size setting the real total, the recommended plan, plans that do not fit marked and a sales option.",
+      "group": "marketing",
+      "category": "landing-sections",
+      "page": "pricing",
+      "variant": "cards",
+      "selector": "app-pricing-cards-block",
+      "dependencies": [
+        "button",
+        "input-number",
+        "select-button"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "pricing-cards.block.ts"
+      ]
+    },
+    "pricing-table": {
+      "description": "Plans side by side with prices and buttons in view, grouped features with explanations, limits per cell and one plan at a time on small screens.",
+      "group": "marketing",
+      "category": "landing-sections",
+      "page": "pricing",
+      "variant": "table",
+      "selector": "app-pricing-table-block",
+      "dependencies": [
+        "button",
+        "select-button",
+        "tooltip"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "pricing-table.block.ts"
+      ]
+    },
+    "testimonials": {
+      "description": "A featured story with its results in numbers, the overall rating and quotes with name, role and company, filtered by kind of team.",
+      "group": "marketing",
+      "category": "landing-sections",
+      "page": "social-proof",
+      "variant": "testimonials",
+      "selector": "app-testimonials-block",
+      "dependencies": [
+        "avatar",
+        "select-button"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "testimonials.block.ts"
+      ]
+    },
+    "logos": {
+      "description": "Wordmarks of made-up customers in one muted tone, the numbers that back them and a link to the stories.",
+      "group": "marketing",
+      "category": "landing-sections",
+      "page": "social-proof",
+      "variant": "logos",
+      "selector": "app-logos-block",
+      "dependencies": [],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "logos.block.ts"
+      ]
+    },
+    "faq": {
+      "description": "Questions by topic or by words in the question and the answer, with the count, answers that ask whether they helped and a way to reach a person.",
+      "group": "marketing",
+      "category": "landing-sections",
+      "selector": "app-faq-block",
+      "dependencies": [
+        "accordion",
+        "button",
+        "input-text",
+        "select-button"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "faq.block.ts"
+      ]
+    },
+    "footer": {
+      "description": "The brand, a newsletter that validates, the site map in columns, language, the state of the service and the legal links.",
+      "group": "marketing",
+      "category": "landing-sections",
+      "selector": "app-footer-block",
+      "dependencies": [
+        "button",
+        "input-text",
+        "select"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "footer.block.ts"
+      ]
+    },
+    "contact": {
+      "description": "Sales, support or partnerships change the fields and the reply time, validation in place, a sent state, and offices and hours with whether the team is open now.",
+      "group": "marketing",
+      "category": "landing-sections",
+      "selector": "app-contact-block",
+      "dependencies": [
+        "button",
+        "checkbox",
+        "input-text",
+        "select",
+        "select-button",
+        "textarea"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "contact.block.ts"
+      ]
     }
   }
 }

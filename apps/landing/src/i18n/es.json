@@ -9986,6 +9986,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "landing-sections": {
+        "name": "Secciones de landing",
+        "description": "Secciones para armar el sitio de un producto: la apertura, precios, prueba de clientes, preguntas, contacto y el pie de página."
+      },
       "states": {
         "name": "Estados de la aplicación",
         "description": "Las pantallas que completan cualquier aplicación: errores, momentos vacíos, actividad y los primeros pasos dentro de ella."
@@ -10036,6 +10040,30 @@
       }
     },
     "pages": {
+      "contact": {
+        "name": "Contacto",
+        "description": "Una página de contacto que envía cada mensaje al equipo correcto."
+      },
+      "footer": {
+        "name": "Pie de página",
+        "description": "La parte inferior del sitio de un producto."
+      },
+      "faq": {
+        "name": "Preguntas frecuentes",
+        "description": "Preguntas frecuentes que se pueden buscar."
+      },
+      "social-proof": {
+        "name": "Prueba social",
+        "description": "Lo que dicen los clientes y quiénes son. Elija testimonios o los logos de clientes."
+      },
+      "pricing": {
+        "name": "Precios",
+        "description": "Los planes y su costo. Elija tarjetas con el tamaño del equipo o una comparación completa de funciones."
+      },
+      "hero": {
+        "name": "Hero",
+        "description": "La apertura del sitio de un producto. Elija un diseño centrado con el producto debajo o uno dividido con un registro."
+      },
       "in-app-onboarding": {
         "name": "Primeros pasos en la aplicación",
         "description": "Los primeros días dentro de una aplicación, con pasos de configuración y un recorrido guiado."
@@ -10122,6 +10150,51 @@
       }
     },
     "items": {
+      "contact": {
+        "name": "Contacto",
+        "description": "Ventas, soporte o alianzas cambian los campos y el tiempo de respuesta, validación en el lugar, un estado de enviado, y oficinas y horarios con si el equipo está atendiendo.",
+        "variant": "Formulario"
+      },
+      "footer": {
+        "name": "Pie de página",
+        "description": "La marca, un boletín que valida, el mapa del sitio en columnas, el idioma, el estado del servicio y los enlaces legales.",
+        "variant": "Columnas"
+      },
+      "faq": {
+        "name": "Preguntas frecuentes",
+        "description": "Preguntas por tema o por palabras de la pregunta y la respuesta, con la cantidad, respuestas que preguntan si ayudaron y una forma de hablar con una persona.",
+        "variant": "Con búsqueda"
+      },
+      "logos": {
+        "name": "Logos de clientes",
+        "description": "Logotipos de clientes ficticios en un mismo tono apagado, los números que los respaldan y un enlace a las historias.",
+        "variant": "Logos"
+      },
+      "testimonials": {
+        "name": "Testimonios",
+        "description": "Una historia destacada con sus resultados en números, la calificación general y citas con nombre, cargo y empresa, filtradas por tipo de equipo.",
+        "variant": "Testimonios"
+      },
+      "pricing-table": {
+        "name": "Tabla de precios",
+        "description": "Planes lado a lado con precios y botones a la vista, funciones agrupadas con explicaciones, límites por celda y un plan por vez en pantallas chicas.",
+        "variant": "Comparación"
+      },
+      "pricing-cards": {
+        "name": "Tarjetas de precios",
+        "description": "Facturación mensual o anual con el ahorro, el tamaño del equipo que fija el total real, el plan recomendado, los planes que no alcanzan marcados y una opción para ventas.",
+        "variant": "Tarjetas"
+      },
+      "hero-split": {
+        "name": "Hero dividido",
+        "description": "La propuesta con tres beneficios y un registro con el correo laboral junto al producto y los resultados que logra.",
+        "variant": "Dividido"
+      },
+      "hero-centered": {
+        "name": "Hero centrado",
+        "description": "Una novedad, la propuesta, prueba gratis y demo, qué pide la prueba, la calificación de los usuarios y el producto debajo.",
+        "variant": "Centrado"
+      },
       "onboarding-checklist": {
         "name": "Lista de primeros pasos",
         "description": "Pasos de configuración con progreso y tiempo restante, el próximo paso abierto con su acción, pasos opcionales que se omiten, un recorrido guiado por la aplicación y un estado final.",

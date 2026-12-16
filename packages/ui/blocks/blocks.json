@@ -71,6 +71,14 @@
         }
       ]
     },
-    { "id": "marketing", "categories": [] }
+    {
+      "id": "marketing",
+      "categories": [
+        {
+          "id": "landing-sections",
+          "blocks": [{ "page": "hero", "variants": [{ "id": "centered", "block": "hero-centered" }, { "id": "split", "block": "hero-split" }] }, { "page": "pricing", "variants": [{ "id": "cards", "block": "pricing-cards" }, { "id": "table", "block": "pricing-table" }] }, { "page": "social-proof", "variants": [{ "id": "testimonials", "block": "testimonials" }, { "id": "logos", "block": "logos" }] }, { "page": "faq", "variants": [{ "id": "default", "block": "faq" }] }, { "page": "footer", "variants": [{ "id": "default", "block": "footer" }] }, { "page": "contact", "variants": [{ "id": "default", "block": "contact" }] }]
+        }
+      ]
+    }
   ]
 }

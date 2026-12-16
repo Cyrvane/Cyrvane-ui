@@ -9986,6 +9986,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "landing-sections": {
+        "name": "Landing Sections",
+        "description": "Sections to build a product site: the opening, pricing, proof from customers, questions, contact and the footer."
+      },
       "states": {
         "name": "App States",
         "description": "The screens that complete any app: errors, empty moments, activity and the first steps inside it."
@@ -10036,6 +10040,30 @@
       }
     },
     "pages": {
+      "contact": {
+        "name": "Contact",
+        "description": "A contact page that sends each message to the right team."
+      },
+      "footer": {
+        "name": "Footer",
+        "description": "The bottom of a product site."
+      },
+      "faq": {
+        "name": "FAQ",
+        "description": "Frequent questions that can be searched."
+      },
+      "social-proof": {
+        "name": "Social Proof",
+        "description": "What customers say and who they are. Choose testimonials or the logos of customers."
+      },
+      "pricing": {
+        "name": "Pricing",
+        "description": "Plans and what they cost. Choose cards with the team size or a full comparison of features."
+      },
+      "hero": {
+        "name": "Hero",
+        "description": "The opening of a product site. Choose a centered layout with the product below or a split one with a sign-up."
+      },
       "in-app-onboarding": {
         "name": "In-app Onboarding",
         "description": "The first days inside an app, with setup steps and a guided tour."
@@ -10122,6 +10150,51 @@
       }
     },
     "items": {
+      "contact": {
+        "name": "Contact",
+        "description": "Sales, support or partnerships change the fields and the reply time, validation in place, a sent state, and offices and hours with whether the team is open now.",
+        "variant": "Form"
+      },
+      "footer": {
+        "name": "Footer",
+        "description": "The brand, a newsletter that validates, the site map in columns, language, the state of the service and the legal links.",
+        "variant": "Columns"
+      },
+      "faq": {
+        "name": "FAQ",
+        "description": "Questions by topic or by words in the question and the answer, with the count, answers that ask whether they helped and a way to reach a person.",
+        "variant": "Searchable"
+      },
+      "logos": {
+        "name": "Customer Logos",
+        "description": "Wordmarks of made-up customers in one muted tone, the numbers that back them and a link to the stories.",
+        "variant": "Logos"
+      },
+      "testimonials": {
+        "name": "Testimonials",
+        "description": "A featured story with its results in numbers, the overall rating and quotes with name, role and company, filtered by kind of team.",
+        "variant": "Testimonials"
+      },
+      "pricing-table": {
+        "name": "Pricing Table",
+        "description": "Plans side by side with prices and buttons in view, grouped features with explanations, limits per cell and one plan at a time on small screens.",
+        "variant": "Comparison"
+      },
+      "pricing-cards": {
+        "name": "Pricing Cards",
+        "description": "Monthly or yearly billing with the saving, the team size setting the real total, the recommended plan, plans that do not fit marked and a sales option.",
+        "variant": "Cards"
+      },
+      "hero-split": {
+        "name": "Hero Split",
+        "description": "The promise with three benefits and a sign-up with the work email beside the product and the results it brings.",
+        "variant": "Split"
+      },
+      "hero-centered": {
+        "name": "Hero Centered",
+        "description": "What is new, the promise, a free trial and a demo, what the trial asks for, ratings from users and the product itself below.",
+        "variant": "Centered"
+      },
       "onboarding-checklist": {
         "name": "Onboarding Checklist",
         "description": "Setup steps with progress and time left, the next step open with its action, optional steps to skip, a guided tour that points at the app and a finish state.",
