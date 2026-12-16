@@ -18652,7 +18652,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
           @for (option of plans; track option.id) {
             @let current = option.id === planId() && draftCycle() === cycle();
             @let blocked = seatsUsed > option.seats;
-            <div class="rounded-lg border p-4 transition-colors" [class.border-primary]="draftPlan() === option.id" [class.ring-1]="draftPlan() === option.id" [class.ring-primary]="draftPlan() === option.id" [class.border-border]="draftPlan() !== option.id" [class.opacity-60]="blocked">
+            <div class="rounded-lg border p-4 transition-colors" [class.border-primary]="draftPlan() === option.id" [class.ring-1]="draftPlan() === option.id" [class.ring-primary]="draftPlan() === option.id" [class.border-border]="draftPlan() !== option.id">
               <cyr-radio-button class="w-full" name="plan" [value]="option.id" [disabled]="blocked" [(modelValue)]="draftPlan">
                 <span class="flex flex-1 items-center justify-between gap-2 font-semibold">{{ option.name }}
                   @if (current) { <cyr-badge size="sm" severity="secondary" value="Current" /> }
@@ -18666,7 +18666,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
                 }
               </ul>
               @if (blocked) {
-                <p class="mt-4 text-xs text-destructive">You have {{ seatsUsed }} members. Remove {{ seatsUsed - option.seats }} to switch.</p>
+                <p class="mt-4 text-xs text-red-700 dark:text-red-400">You have {{ seatsUsed }} members. Remove {{ seatsUsed - option.seats }} to switch.</p>
               }
             </div>
           }
@@ -27299,10 +27299,10 @@ export class InvoiceListBlock {
 
   protected dueClass(invoice: Invoice): string {
     if (invoice.state === 'Overdue') {
-      return 'text-destructive';
+      return 'text-red-700 dark:text-red-400';
     }
     if (open(invoice) && invoice.due <= 3) {
-      return 'text-amber-700 dark:text-amber-400';
+      return 'text-amber-800 dark:text-amber-400';
     }
     return 'text-muted-foreground';
   }
@@ -30335,7 +30335,7 @@ const parse = (text: string): string[][] =>
                 </thead>
                 <tbody>
                   @for (entry of reviewRows(); track entry.index) {
-                    <tr class="border-b border-border last:border-b-0" [class.bg-red-50]="entry.errors" [class.dark:bg-red-950/20]="entry.errors">
+                    <tr class="border-b border-border last:border-b-0" [style.box-shadow]="entry.errors ? 'inset 3px 0 0 var(--color-destructive)' : null">
                       <th scope="row" class="px-3 py-2 text-left font-normal text-muted-foreground">{{ entry.index + 2 }}</th>
                       @for (field of mappedFields(); track field.id) {
                         @let error = errorOf(entry.row, field);
@@ -31379,11 +31379,10 @@ const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
                       [fluid]="true" buttonClass="!h-auto !flex-col !gap-0 !px-0 !py-2"
                       [disabled]="!option.count"
                       [ariaPressed]="!!day() && sameDay(option.date, day()!)"
-                      [ariaLabel]="longDay(option.date) + (option.count ? ', ' + option.count + ' times' : ', closed')"
                       (pressed)="chooseDay(option.date)"
                     >
-                      <span class="text-xs opacity-80">{{ option.weekday }}</span>
-                      <span class="text-lg font-semibold">{{ option.date.getDate() }}</span>
+                      <span class="text-xs opacity-80">{{ option.weekday }}<span class="sr-only">, {{ monthOf(option.date) }}</span></span>
+                      <span class="text-lg font-semibold">{{ option.date.getDate() }}<span class="sr-only">,</span></span>
                       <span class="text-[0.65rem] opacity-80">{{ option.count ? option.count + ' left' : 'Closed' }}</span>
                     </cyr-button>
                   }
@@ -31551,6 +31550,10 @@ export class BookingBlock {
   protected duration(minutes: number): string {
     const hours = Math.floor(minutes / 60);
     return [hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');
+  }
+
+  protected monthOf(date: Date): string {
+    return date.toLocaleDateString('en-US', { month: 'long' });
   }
 
   protected longDay(date: Date): string {
@@ -41357,7 +41360,7 @@ const toggled = (set: Set<string>, id: string) => {
             } @else if (stock() <= 3) {
               <span class="font-medium text-amber-700 dark:text-amber-400">Only {{ stock() }} left in {{ selectedSize() }}.</span>
             } @else {
-              <span class="text-green-700 dark:text-green-400">In stock. Ships today if ordered before 2 pm.</span>
+              <span class="text-green-800 dark:text-green-300">In stock. Ships today if ordered before 2 pm.</span>
             }
           </p>
         </fieldset>
@@ -41546,7 +41549,7 @@ const toggled = (set: Set<string>, id: string) => {
                 <p class="mt-1 text-xs text-muted-foreground">
                   {{ review.author }}
                   @if (review.verified) {
-                    · <span class="text-green-700 dark:text-green-400">Verified buyer</span>
+                    · <span class="text-green-800 dark:text-green-300">Verified buyer</span>
                   }
                   · {{ review.country }} · {{ review.ago }}
                 </p>
@@ -41610,7 +41613,7 @@ const toggled = (set: Set<string>, id: string) => {
             @if (!selectedSize()) {
               <span class="text-muted-foreground">Choose a size</span>
             } @else if (left > 0) {
-              <span class="text-right text-green-700 dark:text-green-400">{{ left === 1 ? 'Last one' : left + ' in stock' }}<br />Ready in 2 h</span>
+              <span class="text-right text-green-800 dark:text-green-300">{{ left === 1 ? 'Last one' : left + ' in stock' }}<br />Ready in 2 h</span>
             } @else {
               <span class="text-muted-foreground">Not in stock</span>
             }
@@ -41641,7 +41644,7 @@ const toggled = (set: Set<string>, id: string) => {
             <p class="text-xs text-muted-foreground">
               {{ review.author }}
               @if (review.verified) {
-                · <span class="text-green-700 dark:text-green-400">Verified buyer</span>
+                · <span class="text-green-800 dark:text-green-300">Verified buyer</span>
               }
             </p>
             <p class="text-xs text-muted-foreground">{{ review.country }} · {{ review.ago }} · Size {{ review.bought }}, {{ review.fit }}</p>
@@ -42009,7 +42012,7 @@ const ADD_ONS: Product[] = [
         <div class="flex flex-col">
           <span class="text-base font-semibold">Your bag ({{ count() }})</span>
           @if (justAdded(); as name) {
-            <span class="flex items-center gap-1 text-xs text-green-700 dark:text-green-400" role="status">
+            <span class="flex items-center gap-1 text-xs text-green-800 dark:text-green-300" role="status">
               <svg lucideCircleCheck size="12" aria-hidden="true"></svg>
               {{ name }} added
             </span>
@@ -42024,7 +42027,7 @@ const ADD_ONS: Product[] = [
             @if (missing() > 0) {
               <span>You are <span class="font-semibold">{{ fmt(missing()) }}</span> away from free shipping</span>
             } @else {
-              <span class="font-medium text-green-700 dark:text-green-400">You unlocked free shipping</span>
+              <span class="font-medium text-green-800 dark:text-green-300">You unlocked free shipping</span>
             }
           </p>
           <cyr-progress-bar class="mt-2" ariaLabel="Progress to free shipping" [showValue]="false" [value]="progress()" />
@@ -42099,7 +42102,7 @@ const ADD_ONS: Product[] = [
               <span class="text-lg font-semibold tabular-nums">{{ fmt(subtotal()) }}</span>
             </div>
             @if (saved() > 0) {
-              <p class="-mt-2 text-sm text-green-700 dark:text-green-400">You save {{ fmt(saved()) }} on sale items</p>
+              <p class="-mt-2 text-sm text-green-800 dark:text-green-300">You save {{ fmt(saved()) }} on sale items</p>
             }
             <p class="text-xs text-muted-foreground">Shipping and taxes are calculated at checkout.</p>
             <cyr-button size="lg" [fluid]="true">
@@ -42305,7 +42308,7 @@ const SUGGESTIONS: Suggestion[] = [
               @if (missing() > 0) {
                 Add <span class="font-semibold">{{ fmt(missing()) }}</span> more for free standard shipping.
               } @else {
-                <span class="font-medium text-green-700 dark:text-green-400">Your order ships free.</span>
+                <span class="font-medium text-green-800 dark:text-green-300">Your order ships free.</span>
               }
             </p>
             <cyr-progress-bar class="mt-3" ariaLabel="Progress to free shipping" [showValue]="false" [value]="freeProgress()" />
@@ -42352,7 +42355,7 @@ const SUGGESTIONS: Suggestion[] = [
                   </div>
 
                   @if (line.price < line.addedAt) {
-                    <p class="flex items-center gap-1.5 text-sm font-medium text-green-700 dark:text-green-400">
+                    <p class="flex items-center gap-1.5 text-sm font-medium text-green-800 dark:text-green-300">
                       <svg lucideTag size="14" aria-hidden="true"></svg>
                       Price dropped {{ fmt(line.addedAt - line.price) }} since you added it
                     </p>
@@ -42492,8 +42495,8 @@ const SUGGESTIONS: Suggestion[] = [
               <dt>Subtotal</dt>
               <dd class="text-right tabular-nums">{{ fmt(subtotal()) }}</dd>
               @if (savings() > 0) {
-                <dt class="text-green-700 dark:text-green-400">Savings</dt>
-                <dd class="text-right tabular-nums text-green-700 dark:text-green-400">-{{ fmt(savings()) }}</dd>
+                <dt class="text-green-800 dark:text-green-300">Savings</dt>
+                <dd class="text-right tabular-nums text-green-800 dark:text-green-300">-{{ fmt(savings()) }}</dd>
               }
               <dt>Delivery</dt>
               <dd class="text-right tabular-nums">
@@ -42836,7 +42839,7 @@ function photo(hex: string): string {
             </div>
           </form>
         } @else {
-          <p class="text-center text-sm text-green-700 dark:text-green-400" role="status">Account created. This order is saved to it.</p>
+          <p class="text-center text-sm text-green-800 dark:text-green-300" role="status">Account created. This order is saved to it.</p>
         }
         <cyr-button class="self-center" variant="outline" label="Start a new order" (click)="restart()" />
       </div>
@@ -43034,7 +43037,7 @@ function photo(hex: string): string {
           <cyr-divider class="my-4" />
           @if (coupon()) {
             <p class="flex items-center justify-between text-sm" role="status">
-              <span class="flex items-center gap-2 text-green-700 dark:text-green-400"><svg lucideTag size="14" aria-hidden="true"></svg>{{ coupon() }} · 10% off</span>
+              <span class="flex items-center gap-2 text-green-800 dark:text-green-300"><svg lucideTag size="14" aria-hidden="true"></svg>{{ coupon() }} · 10% off</span>
               <cyr-button buttonClass="!h-auto !px-0 !py-0" size="sm" variant="link" label="Remove" (click)="coupon.set('')" />
             </p>
           } @else {
@@ -43052,8 +43055,8 @@ function photo(hex: string): string {
             <dt>Subtotal</dt>
             <dd class="text-right tabular-nums">{{ fmt(subtotal()) }}</dd>
             @if (discount() > 0) {
-              <dt class="text-green-700 dark:text-green-400">Discount</dt>
-              <dd class="text-right tabular-nums text-green-700 dark:text-green-400">-{{ fmt(discount()) }}</dd>
+              <dt class="text-green-800 dark:text-green-300">Discount</dt>
+              <dd class="text-right tabular-nums text-green-800 dark:text-green-300">-{{ fmt(discount()) }}</dd>
             }
             <dt>{{ mode() === 'ship' ? 'Shipping' : 'Pick up' }}</dt>
             <dd class="text-right tabular-nums">

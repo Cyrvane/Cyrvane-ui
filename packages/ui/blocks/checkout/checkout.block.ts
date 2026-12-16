@@ -147,7 +147,7 @@ function photo(hex: string): string {
             </div>
           </form>
         } @else {
-          <p class="text-center text-sm text-green-700 dark:text-green-400" role="status">Account created. This order is saved to it.</p>
+          <p class="text-center text-sm text-green-800 dark:text-green-300" role="status">Account created. This order is saved to it.</p>
         }
         <cyr-button class="self-center" variant="outline" label="Start a new order" (click)="restart()" />
       </div>
@@ -345,7 +345,7 @@ function photo(hex: string): string {
           <cyr-divider class="my-4" />
           @if (coupon()) {
             <p class="flex items-center justify-between text-sm" role="status">
-              <span class="flex items-center gap-2 text-green-700 dark:text-green-400"><svg lucideTag size="14" aria-hidden="true"></svg>{{ coupon() }} · 10% off</span>
+              <span class="flex items-center gap-2 text-green-800 dark:text-green-300"><svg lucideTag size="14" aria-hidden="true"></svg>{{ coupon() }} · 10% off</span>
               <cyr-button buttonClass="!h-auto !px-0 !py-0" size="sm" variant="link" label="Remove" (click)="coupon.set('')" />
             </p>
           } @else {
@@ -363,8 +363,8 @@ function photo(hex: string): string {
             <dt>Subtotal</dt>
             <dd class="text-right tabular-nums">{{ fmt(subtotal()) }}</dd>
             @if (discount() > 0) {
-              <dt class="text-green-700 dark:text-green-400">Discount</dt>
-              <dd class="text-right tabular-nums text-green-700 dark:text-green-400">-{{ fmt(discount()) }}</dd>
+              <dt class="text-green-800 dark:text-green-300">Discount</dt>
+              <dd class="text-right tabular-nums text-green-800 dark:text-green-300">-{{ fmt(discount()) }}</dd>
             }
             <dt>{{ mode() === 'ship' ? 'Shipping' : 'Pick up' }}</dt>
             <dd class="text-right tabular-nums">

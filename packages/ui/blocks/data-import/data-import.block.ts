@@ -180,7 +180,7 @@ const parse = (text: string): string[][] =>
                 </thead>
                 <tbody>
                   @for (entry of reviewRows(); track entry.index) {
-                    <tr class="border-b border-border last:border-b-0" [class.bg-red-50]="entry.errors" [class.dark:bg-red-950/20]="entry.errors">
+                    <tr class="border-b border-border last:border-b-0" [style.box-shadow]="entry.errors ? 'inset 3px 0 0 var(--color-destructive)' : null">
                       <th scope="row" class="px-3 py-2 text-left font-normal text-muted-foreground">{{ entry.index + 2 }}</th>
                       @for (field of mappedFields(); track field.id) {
                         @let error = errorOf(entry.row, field);

@@ -175,11 +175,10 @@ const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
                       [fluid]="true" buttonClass="!h-auto !flex-col !gap-0 !px-0 !py-2"
                       [disabled]="!option.count"
                       [ariaPressed]="!!day() && sameDay(option.date, day()!)"
-                      [ariaLabel]="longDay(option.date) + (option.count ? ', ' + option.count + ' times' : ', closed')"
                       (pressed)="chooseDay(option.date)"
                     >
-                      <span class="text-xs opacity-80">{{ option.weekday }}</span>
-                      <span class="text-lg font-semibold">{{ option.date.getDate() }}</span>
+                      <span class="text-xs opacity-80">{{ option.weekday }}<span class="sr-only">, {{ monthOf(option.date) }}</span></span>
+                      <span class="text-lg font-semibold">{{ option.date.getDate() }}<span class="sr-only">,</span></span>
                       <span class="text-[0.65rem] opacity-80">{{ option.count ? option.count + ' left' : 'Closed' }}</span>
                     </cyr-button>
                   }
@@ -347,6 +346,10 @@ export class BookingBlock {
   protected duration(minutes: number): string {
     const hours = Math.floor(minutes / 60);
     return [hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');
+  }
+
+  protected monthOf(date: Date): string {
+    return date.toLocaleDateString('en-US', { month: 'long' });
   }
 
   protected longDay(date: Date): string {

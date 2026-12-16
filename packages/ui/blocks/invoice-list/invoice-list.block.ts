@@ -387,10 +387,10 @@ export class InvoiceListBlock {
 
   protected dueClass(invoice: Invoice): string {
     if (invoice.state === 'Overdue') {
-      return 'text-destructive';
+      return 'text-red-700 dark:text-red-400';
     }
     if (open(invoice) && invoice.due <= 3) {
-      return 'text-amber-700 dark:text-amber-400';
+      return 'text-amber-800 dark:text-amber-400';
     }
     return 'text-muted-foreground';
   }

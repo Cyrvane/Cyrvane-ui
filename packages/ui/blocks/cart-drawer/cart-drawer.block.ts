@@ -110,7 +110,7 @@ const ADD_ONS: Product[] = [
         <div class="flex flex-col">
           <span class="text-base font-semibold">Your bag ({{ count() }})</span>
           @if (justAdded(); as name) {
-            <span class="flex items-center gap-1 text-xs text-green-700 dark:text-green-400" role="status">
+            <span class="flex items-center gap-1 text-xs text-green-800 dark:text-green-300" role="status">
               <svg lucideCircleCheck size="12" aria-hidden="true"></svg>
               {{ name }} added
             </span>
@@ -125,7 +125,7 @@ const ADD_ONS: Product[] = [
             @if (missing() > 0) {
               <span>You are <span class="font-semibold">{{ fmt(missing()) }}</span> away from free shipping</span>
             } @else {
-              <span class="font-medium text-green-700 dark:text-green-400">You unlocked free shipping</span>
+              <span class="font-medium text-green-800 dark:text-green-300">You unlocked free shipping</span>
             }
           </p>
           <cyr-progress-bar class="mt-2" ariaLabel="Progress to free shipping" [showValue]="false" [value]="progress()" />
@@ -200,7 +200,7 @@ const ADD_ONS: Product[] = [
               <span class="text-lg font-semibold tabular-nums">{{ fmt(subtotal()) }}</span>
             </div>
             @if (saved() > 0) {
-              <p class="-mt-2 text-sm text-green-700 dark:text-green-400">You save {{ fmt(saved()) }} on sale items</p>
+              <p class="-mt-2 text-sm text-green-800 dark:text-green-300">You save {{ fmt(saved()) }} on sale items</p>
             }
             <p class="text-xs text-muted-foreground">Shipping and taxes are calculated at checkout.</p>
             <cyr-button size="lg" [fluid]="true">

@@ -284,7 +284,7 @@ const toggled = (set: Set<string>, id: string) => {
             } @else if (stock() <= 3) {
               <span class="font-medium text-amber-700 dark:text-amber-400">Only {{ stock() }} left in {{ selectedSize() }}.</span>
             } @else {
-              <span class="text-green-700 dark:text-green-400">In stock. Ships today if ordered before 2 pm.</span>
+              <span class="text-green-800 dark:text-green-300">In stock. Ships today if ordered before 2 pm.</span>
             }
           </p>
         </fieldset>
@@ -473,7 +473,7 @@ const toggled = (set: Set<string>, id: string) => {
                 <p class="mt-1 text-xs text-muted-foreground">
                   {{ review.author }}
                   @if (review.verified) {
-                    · <span class="text-green-700 dark:text-green-400">Verified buyer</span>
+                    · <span class="text-green-800 dark:text-green-300">Verified buyer</span>
                   }
                   · {{ review.country }} · {{ review.ago }}
                 </p>
@@ -537,7 +537,7 @@ const toggled = (set: Set<string>, id: string) => {
             @if (!selectedSize()) {
               <span class="text-muted-foreground">Choose a size</span>
             } @else if (left > 0) {
-              <span class="text-right text-green-700 dark:text-green-400">{{ left === 1 ? 'Last one' : left + ' in stock' }}<br />Ready in 2 h</span>
+              <span class="text-right text-green-800 dark:text-green-300">{{ left === 1 ? 'Last one' : left + ' in stock' }}<br />Ready in 2 h</span>
             } @else {
               <span class="text-muted-foreground">Not in stock</span>
             }
@@ -568,7 +568,7 @@ const toggled = (set: Set<string>, id: string) => {
             <p class="text-xs text-muted-foreground">
               {{ review.author }}
               @if (review.verified) {
-                · <span class="text-green-700 dark:text-green-400">Verified buyer</span>
+                · <span class="text-green-800 dark:text-green-300">Verified buyer</span>
               }
             </p>
             <p class="text-xs text-muted-foreground">{{ review.country }} · {{ review.ago }} · Size {{ review.bought }}, {{ review.fit }}</p>

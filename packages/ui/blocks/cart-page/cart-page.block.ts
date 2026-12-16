@@ -121,7 +121,7 @@ const SUGGESTIONS: Suggestion[] = [
               @if (missing() > 0) {
                 Add <span class="font-semibold">{{ fmt(missing()) }}</span> more for free standard shipping.
               } @else {
-                <span class="font-medium text-green-700 dark:text-green-400">Your order ships free.</span>
+                <span class="font-medium text-green-800 dark:text-green-300">Your order ships free.</span>
               }
             </p>
             <cyr-progress-bar class="mt-3" ariaLabel="Progress to free shipping" [showValue]="false" [value]="freeProgress()" />
@@ -168,7 +168,7 @@ const SUGGESTIONS: Suggestion[] = [
                   </div>
 
                   @if (line.price < line.addedAt) {
-                    <p class="flex items-center gap-1.5 text-sm font-medium text-green-700 dark:text-green-400">
+                    <p class="flex items-center gap-1.5 text-sm font-medium text-green-800 dark:text-green-300">
                       <svg lucideTag size="14" aria-hidden="true"></svg>
                       Price dropped {{ fmt(line.addedAt - line.price) }} since you added it
                     </p>
@@ -308,8 +308,8 @@ const SUGGESTIONS: Suggestion[] = [
               <dt>Subtotal</dt>
               <dd class="text-right tabular-nums">{{ fmt(subtotal()) }}</dd>
               @if (savings() > 0) {
-                <dt class="text-green-700 dark:text-green-400">Savings</dt>
-                <dd class="text-right tabular-nums text-green-700 dark:text-green-400">-{{ fmt(savings()) }}</dd>
+                <dt class="text-green-800 dark:text-green-300">Savings</dt>
+                <dd class="text-right tabular-nums text-green-800 dark:text-green-300">-{{ fmt(savings()) }}</dd>
               }
               <dt>Delivery</dt>
               <dd class="text-right tabular-nums">

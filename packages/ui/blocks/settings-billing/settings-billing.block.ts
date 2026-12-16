@@ -238,7 +238,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
           @for (option of plans; track option.id) {
             @let current = option.id === planId() && draftCycle() === cycle();
             @let blocked = seatsUsed > option.seats;
-            <div class="rounded-lg border p-4 transition-colors" [class.border-primary]="draftPlan() === option.id" [class.ring-1]="draftPlan() === option.id" [class.ring-primary]="draftPlan() === option.id" [class.border-border]="draftPlan() !== option.id" [class.opacity-60]="blocked">
+            <div class="rounded-lg border p-4 transition-colors" [class.border-primary]="draftPlan() === option.id" [class.ring-1]="draftPlan() === option.id" [class.ring-primary]="draftPlan() === option.id" [class.border-border]="draftPlan() !== option.id">
               <cyr-radio-button class="w-full" name="plan" [value]="option.id" [disabled]="blocked" [(modelValue)]="draftPlan">
                 <span class="flex flex-1 items-center justify-between gap-2 font-semibold">{{ option.name }}
                   @if (current) { <cyr-badge size="sm" severity="secondary" value="Current" /> }
@@ -252,7 +252,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
                 }
               </ul>
               @if (blocked) {
-                <p class="mt-4 text-xs text-destructive">You have {{ seatsUsed }} members. Remove {{ seatsUsed - option.seats }} to switch.</p>
+                <p class="mt-4 text-xs text-red-700 dark:text-red-400">You have {{ seatsUsed }} members. Remove {{ seatsUsed - option.seats }} to switch.</p>
               }
             </div>
           }

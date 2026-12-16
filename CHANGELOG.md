@@ -60,6 +60,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Blocks: contrast and labels in states that open later. The cart, product, checkout, invoice list and data import use darker green, amber and red on tinted backgrounds; the plan you cannot switch to in billing is no longer dimmed; the days of the booking flow are named by their visible text.
 - Blocks that create API keys, webhook secrets, recovery codes, invite links and share links use the browser's cryptographic random source instead of `Math.random()`, which can be predicted.
 - `cyr-timeline`: the last event kept the minimum height and the bottom padding that separate it from the next one, leaving empty space under the timeline. The current event's halo was drawn outside the marker and got cut off inside containers that clip their content, such as an accordion; it is now drawn within the marker.
 - `cyr-checkbox`: after a click on an indeterminate checkbox, the native input's `checked` property could disagree with the drawn state and with `aria-checked`.
