@@ -73,6 +73,27 @@ const LANG_KEY = 'cyrvane-lang';
     :host ::ng-deep .view--page > :not(h1) > :only-child {
       margin-block: auto;
     }
+
+    /*
+     * An app-like block (chat, inbox, admin shell) has a fixed height, on itself or on its frame,
+     * so the preview keeps a sensible size. On its own page it takes the whole screen instead and
+     * its content scrolls inside it.
+     */
+    :host ::ng-deep .view--page:has(> :is([class^='h-['], [class*=' h-[']), > * > :is([class^='h-['], [class*=' h-['])) {
+      height: 100dvh;
+    }
+    :host ::ng-deep .view--page > :is([class^='h-['], [class*=' h-[']),
+    :host ::ng-deep .view--page > :not(h1) > :is([class^='h-['], [class*=' h-[']) {
+      flex: 1 1 0;
+      height: auto;
+      min-height: 0;
+      border-width: 0;
+      border-radius: 0;
+    }
+    /* The block's padding only framed that box in the preview. */
+    :host ::ng-deep .view--page > :not(h1):has(> :is([class^='h-['], [class*=' h-['])) {
+      padding: 0;
+    }
   `,
 })
 export class BlockViewPage {
