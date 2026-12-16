@@ -9986,6 +9986,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "back-office": {
+        "name": "Back Office",
+        "description": "Tools to run a business: invoices, a point of sale, the product catalog, customers, support, approvals and data imports."
+      },
       "storefront": {
         "name": "Storefront",
         "description": "The steps of an online store, from the product list to the order status, with sample products."
@@ -10024,6 +10028,34 @@
       }
     },
     "pages": {
+      "data-import": {
+        "name": "Data Import",
+        "description": "Bring records in from a CSV file without surprises."
+      },
+      "approvals": {
+        "name": "Approvals",
+        "description": "Expenses and purchases that need a yes before they are paid."
+      },
+      "support-inbox": {
+        "name": "Support Inbox",
+        "description": "Customer conversations in one place, complementing the support Kanban."
+      },
+      "crm": {
+        "name": "CRM",
+        "description": "A customer record that complements the sales Kanban."
+      },
+      "product-editor": {
+        "name": "Catalog Admin",
+        "description": "Create and edit the products of a store, with their variants and stock."
+      },
+      "pos": {
+        "name": "Point of Sale",
+        "description": "A counter register for a touch screen, from the first product to closing the drawer."
+      },
+      "invoices": {
+        "name": "Invoices",
+        "description": "Invoices from the list to the editor. Choose the list with payments and reminders, or the editor with a printable preview."
+      },
       "product-list": {
         "name": "Product List",
         "description": "A product grid with facets that count their results, active filter chips, color swatches on each card, quick add by size, stock and pre-order badges, and infinite scroll."
@@ -10062,6 +10094,46 @@
       }
     },
     "items": {
+      "data-import": {
+        "name": "Data Import",
+        "description": "Upload a CSV or use the sample, columns matched by name and changed by hand, required fields checked, errors per row fixed in place or skipped, and a summary of what was imported.",
+        "variant": "CSV"
+      },
+      "approvals": {
+        "name": "Approvals",
+        "description": "Requests waiting on you, an approval chain by levels that adds the CFO for large amounts, policy warnings, attachments, comments, and approve, request changes or reject with a reason.",
+        "variant": "Requests"
+      },
+      "support-inbox": {
+        "name": "Support Inbox",
+        "description": "Conversations by mine, unassigned or all with the time left to reply, the thread with replies and internal notes, saved replies, assignment, priority and status, and who the customer is.",
+        "variant": "Inbox"
+      },
+      "crm-contact": {
+        "name": "CRM Contact",
+        "description": "Contact details with local time, company and pipeline, a lifecycle stage, a timeline of emails, calls, meetings and notes with a composer, deals with their probability and tasks with late ones marked.",
+        "variant": "Contact"
+      },
+      "product-editor": {
+        "name": "Product Editor",
+        "description": "Title and web address, photos to reorder with a cover, options that build variants with code, price and stock per warehouse, price lists, a search preview and publishing only when complete.",
+        "variant": "Editor"
+      },
+      "pos": {
+        "name": "Point of Sale",
+        "description": "Products by category or code with stock, a ticket with quantities and discounts, sales on hold, payment split between cash, card and gift card with change, the receipt and closing the register.",
+        "variant": "Register"
+      },
+      "invoice-editor": {
+        "name": "Invoice Editor",
+        "description": "Customer, terms and due date, lines with quantity, price and tax, a discount by percent or amount, and a preview that updates as you type and prints.",
+        "variant": "Editor"
+      },
+      "invoice-list": {
+        "name": "Invoice List",
+        "description": "Outstanding, overdue and collected amounts, filters by state with counts, days left or late, partial payments, a menu per invoice and reminders for the selection.",
+        "variant": "List"
+      },
       "product-list": {
         "name": "Product List with Filters",
         "description": "A product grid with search, brand, size, color and price filters, sorting, a quick view and add to cart.",

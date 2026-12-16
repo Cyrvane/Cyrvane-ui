@@ -26844,6 +26844,3666 @@ function stripTags(html: string): string {
 
 ---
 
+# Invoice List
+
+Outstanding, overdue and collected amounts, filters by state with counts, days left or late, partial payments, a menu per invoice and reminders for the selection.
+
+Block of Application / Back Office. Selector: `<app-invoice-list-block>`. Page: /blocks/invoices#list.
+
+## Install
+
+```bash
+npx @cyrvane/ui add invoice-list
+```
+
+The CLI copies the block to src/app/blocks/invoice-list (or --blocks-path) and the components it uses to the components folder, imported as @ui: badge, button, confirm-dialog, datepicker, dialog, drawer, input-number, input-text, menu, meter-group, select, select-button, table, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### invoice-list.block.ts
+
+```ts
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { FormField, form, min, required, submit, validate } from '@angular/forms/signals';
+import { LucideEllipsis, LucidePlus, LucideSend, LucideX } from '@lucide/angular';
+import {
+  ConfirmationService,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrConfirmDialogComponent,
+  CyrDatepickerComponent,
+  CyrDialogComponent,
+  CyrDrawerComponent,
+  CyrInputNumberComponent,
+  CyrInputTextComponent,
+  CyrMenuComponent,
+  CyrMeterGroupComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrTableCellDirective,
+  CyrTableComponent,
+  CyrToastComponent,
+  CyrToastService,
+  type CyrMeterItem,
+  type CyrTableColumn,
+} from '@ui';
+
+type State = 'Draft' | 'Sent' | 'Partial' | 'Paid' | 'Overdue' | 'Void';
+
+interface Invoice {
+  id: string;
+  customer: string;
+  email: string;
+  issued: string;
+  /** Days from today to the due date; negative when it is past. */
+  due: number;
+  total: number;
+  paid: number;
+  state: State;
+  reminded?: string;
+  /** When the customer first opened the invoice from the email. */
+  viewed?: string;
+}
+
+const KEY = 'invoice-list';
+const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const TODAY = new Date(2026, 11, 15);
+
+const INVOICES: Invoice[] = [
+  { id: 'INV-1048', customer: 'Northwind Traders', email: 'ap@northwind.example', issued: 'Dec 14', due: 30, total: 4820, paid: 0, state: 'Draft' },
+  { id: 'INV-1047', customer: 'Bluebird Studio', email: 'hello@bluebird.example', issued: 'Dec 10', due: 25, total: 1250, paid: 0, state: 'Sent', viewed: 'Dec 11' },
+  { id: 'INV-1046', customer: 'Harbor Logistics', email: 'billing@harbor.example', issued: 'Dec 2', due: 17, total: 9600, paid: 4800, state: 'Partial', viewed: 'Dec 3' },
+  { id: 'INV-1045', customer: 'Greenleaf Market', email: 'accounts@greenleaf.example', issued: 'Nov 28', due: 13, total: 2310.5, paid: 0, state: 'Sent', viewed: 'Nov 29' },
+  { id: 'INV-1044', customer: 'Summit Dental', email: 'office@summit.example', issued: 'Nov 15', due: -0, total: 780, paid: 0, state: 'Sent' },
+  { id: 'INV-1043', customer: 'Orbit Labs', email: 'finance@orbit.example', issued: 'Nov 3', due: -12, total: 6400, paid: 0, state: 'Overdue', reminded: 'Reminded Dec 10', viewed: 'Nov 4' },
+  { id: 'INV-1042', customer: 'Copper Kettle Café', email: 'owner@copperkettle.example', issued: 'Oct 30', due: -16, total: 540, paid: 0, state: 'Overdue' },
+  { id: 'INV-1041', customer: 'Harbor Logistics', email: 'billing@harbor.example', issued: 'Oct 21', due: -25, total: 9600, paid: 9600, state: 'Paid' },
+  { id: 'INV-1040', customer: 'Atlas Fitness', email: 'billing@atlas.example', issued: 'Oct 12', due: -34, total: 1980, paid: 0, state: 'Overdue', reminded: 'Reminded twice' },
+  { id: 'INV-1039', customer: 'Northwind Traders', email: 'ap@northwind.example', issued: 'Oct 5', due: -41, total: 4820, paid: 4820, state: 'Paid' },
+  { id: 'INV-1038', customer: 'Bluebird Studio', email: 'hello@bluebird.example', issued: 'Sep 28', due: -48, total: 1250, paid: 1250, state: 'Paid' },
+  { id: 'INV-1037', customer: 'Pine & Co.', email: 'team@pine.example', issued: 'Sep 20', due: -56, total: 300, paid: 0, state: 'Void' },
+];
+
+const FILTERS = ['All', 'Draft', 'Unpaid', 'Overdue', 'Paid'] as const;
+type Filter = (typeof FILTERS)[number];
+
+const SEVERITY: Record<State, 'secondary' | 'info' | 'warn' | 'success' | 'danger' | 'contrast'> = {
+  Draft: 'secondary',
+  Sent: 'info',
+  Partial: 'warn',
+  Paid: 'success',
+  Overdue: 'danger',
+  Void: 'contrast',
+};
+
+const money = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const open = (invoice: Invoice) => ['Sent', 'Partial', 'Overdue'].includes(invoice.state);
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The invoices of a business: what is outstanding, overdue and collected, filters by state with counts,
+ * search by customer or number, the due date as days left or late, partial payments with the balance, a
+ * menu per invoice to send, remind, record a payment, duplicate or void, and reminders for the selection.
+ */
+@Component({
+  selector: 'app-invoice-list-block',
+  imports: [
+    FormField,
+    LucideEllipsis,
+    LucidePlus,
+    LucideSend,
+    LucideX,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrConfirmDialogComponent,
+    CyrDatepickerComponent,
+    CyrDialogComponent,
+    CyrDrawerComponent,
+    CyrInputNumberComponent,
+    CyrInputTextComponent,
+    CyrMenuComponent,
+    CyrMeterGroupComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrTableCellDirective,
+    CyrTableComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <header class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h2 class="text-2xl font-semibold tracking-tight">Invoices</h2>
+        <p class="mt-1 text-sm text-muted-foreground">{{ invoices().length }} invoices · amounts in US dollars</p>
+      </div>
+      <cyr-button><svg lucidePlus size="16" aria-hidden="true" />New invoice</cyr-button>
+    </header>
+
+    <dl class="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border lg:grid-cols-4">
+      <div class="bg-background p-4">
+        <dt class="text-sm text-muted-foreground">Outstanding</dt>
+        <dd class="mt-1 text-xl font-semibold tabular-nums">{{ money(stats().outstanding) }}</dd>
+        <dd class="text-xs text-muted-foreground">{{ stats().openCount }} invoices</dd>
+      </div>
+      <div class="bg-background p-4">
+        <dt class="text-sm text-muted-foreground">Overdue</dt>
+        <dd class="mt-1 text-xl font-semibold tabular-nums text-destructive">{{ money(stats().overdue) }}</dd>
+        <dd class="text-xs text-muted-foreground">{{ stats().overdueCount }} invoices</dd>
+      </div>
+      <div class="bg-background p-4">
+        <dt class="text-sm text-muted-foreground">Collected in 90 days</dt>
+        <dd class="mt-1 text-xl font-semibold tabular-nums">{{ money(stats().collected) }}</dd>
+        <dd class="text-xs text-green-700 dark:text-green-400">+18% on the period before</dd>
+      </div>
+      <div class="bg-background p-4">
+        <dt class="text-sm text-muted-foreground">Average time to pay</dt>
+        <dd class="mt-1 text-xl font-semibold tabular-nums">23 days</dd>
+        <dd class="text-xs text-muted-foreground">Terms are net 30</dd>
+      </div>
+    </dl>
+
+    <section class="mt-4 grid gap-2 rounded-lg border border-border p-4" aria-labelledby="aging-title">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 id="aging-title" class="text-sm font-medium">Unpaid by age</h3>
+        <p class="text-xs text-muted-foreground">How long unpaid invoices have been due</p>
+      </div>
+      <cyr-meter-group labelPosition="none" [max]="stats().outstanding" [values]="aging()" />
+      <ul class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        @for (bucket of aging(); track bucket.label) {
+          <li class="flex items-center gap-2"><span class="size-2.5 rounded-full" [style.background]="bucket.color" aria-hidden="true"></span><span class="text-muted-foreground">{{ bucket.label }}</span><span class="font-medium tabular-nums">{{ money(bucket.value) }}</span></li>
+        }
+      </ul>
+    </section>
+
+    <div class="mt-6 flex flex-wrap items-end gap-3">
+      <cyr-select-button class="max-w-full overflow-x-auto" ariaLabel="Show" [allowEmpty]="false" [options]="filterOptions()" optionLabel="label" optionValue="value" [(value)]="filter" />
+      <cyr-input-text class="min-w-0 flex-1 sm:max-w-xs sm:flex-none" icon="search" placeholder="Customer or number" ariaLabel="Search invoices" [(value)]="query" />
+    </div>
+
+    @if (selection().length) {
+      <div class="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-muted px-4 py-2" role="region" aria-label="Selection">
+        <span class="text-sm font-medium">{{ selection().length }} selected</span>
+        <cyr-button size="sm" variant="outline" [disabled]="!selectionOverdue().length" (pressed)="remind(selectionOverdue())">
+          <svg lucideSend size="14" aria-hidden="true" />Remind {{ selectionOverdue().length }} overdue
+        </cyr-button>
+        <cyr-button size="icon" variant="ghost" ariaLabel="Clear the selection" (pressed)="selection.set([])"><svg lucideX size="14" /></cyr-button>
+      </div>
+    }
+
+    <cyr-table
+      #table
+      class="mt-4"
+      caption="Invoices"
+      selectionMode="multiple"
+      minWidth="56rem"
+      emptyMessage="No invoices match. Try another filter."
+      [columns]="columns"
+      [rows]="visible()"
+      [(selection)]="selection"
+    >
+      <ng-template cyrTableCell="id" [cyrTableCellOf]="table" let-invoice>
+        <span class="font-mono text-sm font-medium">{{ invoice.id }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="customer" [cyrTableCellOf]="table" let-invoice>
+        <cyr-button variant="link" buttonClass="!h-auto !px-0 !py-0 !font-medium !text-foreground" [ariaLabel]="'Open ' + invoice.id + ', ' + invoice.customer" (pressed)="$event.stopPropagation(); openDetail(invoice)">{{ invoice.customer }}</cyr-button>
+        <span class="block text-xs text-muted-foreground">{{ invoice.email }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="due" [cyrTableCellOf]="table" let-invoice>
+        <span class="block">{{ dueDate(invoice) }}</span>
+        <span class="block text-xs" [class]="dueClass(invoice)">{{ dueText(invoice) }}</span>
+      </ng-template>
+      <ng-template cyrTableCell="total" [cyrTableCellOf]="table" let-invoice>
+        <span class="block tabular-nums">{{ money(invoice.total) }}</span>
+        @if (invoice.state === 'Partial') {
+          <span class="block text-xs text-muted-foreground tabular-nums">{{ money(invoice.total - invoice.paid) }} left</span>
+        }
+      </ng-template>
+      <ng-template cyrTableCell="state" [cyrTableCellOf]="table" let-invoice>
+        <cyr-badge size="sm" [value]="invoice.state" [severity]="severity[invoice.state]" />
+      </ng-template>
+      <ng-template cyrTableCell="actions" [cyrTableCellOf]="table" let-invoice>
+        <span class="flex justify-end">
+          <cyr-button size="icon" variant="ghost" ariaHaspopup="menu" [ariaLabel]="'Actions for ' + invoice.id" (pressed)="openMenu($event, invoice)">
+            <svg lucideEllipsis size="16" />
+          </cyr-button>
+        </span>
+      </ng-template>
+    </cyr-table>
+
+    <cyr-menu #rowMenu popup ariaLabel="Invoice actions" [items]="rowItems()" />
+
+    <cyr-drawer position="end" size="28rem" [header]="detail()?.id ?? ''" [(visible)]="detailOpen">
+      @if (detail(); as invoice) {
+        <div class="grid gap-6">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="font-medium">{{ invoice.customer }}</p>
+              <p class="text-sm text-muted-foreground">{{ invoice.email }}</p>
+            </div>
+            <cyr-badge [value]="invoice.state" [severity]="severity[invoice.state]" />
+          </div>
+          <dl class="grid grid-cols-3 gap-3 rounded-lg bg-muted p-4 text-sm">
+            <div><dt class="text-muted-foreground">Amount</dt><dd class="mt-0.5 font-semibold tabular-nums">{{ money(invoice.total) }}</dd></div>
+            <div><dt class="text-muted-foreground">Balance</dt><dd class="mt-0.5 font-semibold tabular-nums">{{ money(invoice.total - invoice.paid) }}</dd></div>
+            <div><dt class="text-muted-foreground">Due</dt><dd class="mt-0.5 font-semibold">{{ dueDate(invoice) }}</dd></div>
+          </dl>
+          <div class="flex flex-wrap gap-2">
+            @if (open(invoice)) {
+              <cyr-button size="sm" (pressed)="openPayment(invoice)">Record a payment</cyr-button>
+              <cyr-button size="sm" variant="outline" (pressed)="remind([invoice])"><svg lucideSend size="14" aria-hidden="true" />Send a reminder</cyr-button>
+            }
+            <cyr-button size="sm" variant="ghost" (pressed)="done('Download started', invoice.id + '.pdf')">Download PDF</cyr-button>
+          </div>
+          <section aria-labelledby="history-title">
+            <h4 id="history-title" class="mb-3 text-sm font-semibold">History</h4>
+            <ol class="grid gap-0">
+              @for (step of history(invoice); track $index; let last = $last) {
+                <li class="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-3">
+                  <div class="flex flex-col items-center">
+                    <span class="mt-1 size-2.5 rounded-full" [class]="step.tone" aria-hidden="true"></span>
+                    @if (!last) { <span class="w-px flex-1 bg-border"></span> }
+                  </div>
+                  <div class="pb-4 text-sm">
+                    <p class="font-medium">{{ step.title }}</p>
+                    <p class="text-muted-foreground">{{ step.detail }}</p>
+                  </div>
+                </li>
+              }
+            </ol>
+          </section>
+        </div>
+      }
+    </cyr-drawer>
+
+    <cyr-dialog width="28rem" [header]="'Record a payment for ' + (paying()?.id ?? '')" [(visible)]="recording">
+      @if (paying(); as invoice) {
+        <form class="grid gap-4" novalidate (submit)="record($event)">
+          <p class="text-sm text-muted-foreground">{{ invoice.customer }} owes {{ money(invoice.total - invoice.paid) }} of {{ money(invoice.total) }}.</p>
+          <cyr-input-number label="Amount" mode="currency" currency="USD" locale="en-US" helpText="Less than the balance records a partial payment." [formField]="paymentForm.amount" />
+          <cyr-datepicker label="Received on" [formField]="paymentForm.date" />
+          <cyr-select label="Method" [options]="methods" [formField]="paymentForm.method" />
+          <div class="flex justify-end gap-2">
+            <cyr-button variant="ghost" (pressed)="recording.set(false)">Cancel</cyr-button>
+            <cyr-button type="submit">Record payment</cyr-button>
+          </div>
+        </form>
+      }
+    </cyr-dialog>
+
+    <cyr-confirm-dialog [key]="key" />
+    <cyr-toast [key]="key" />
+  `,
+})
+export class InvoiceListBlock {
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly toasts = inject(CyrToastService);
+  private readonly rowMenu = viewChild.required<CyrMenuComponent>('rowMenu');
+
+  protected readonly key = KEY;
+  protected readonly money = money;
+  protected readonly severity = SEVERITY;
+  protected readonly methods = ['Bank transfer', 'Card', 'Check', 'Cash'];
+  protected readonly columns: CyrTableColumn<Invoice>[] = [
+    { key: 'id', header: 'Number', sortable: true, width: '8rem' },
+    { key: 'customer', header: 'Customer', sortable: true },
+    { key: 'issued', header: 'Issued', width: '7rem' },
+    { key: 'due', header: 'Due', sortable: true, width: '9rem' },
+    { key: 'total', header: 'Amount', sortable: true, align: 'right', width: '9rem' },
+    { key: 'state', header: 'Status', width: '7rem' },
+    { key: 'actions', header: 'Actions', align: 'right', width: '5rem' },
+  ];
+
+  protected readonly invoices = signal<readonly Invoice[]>(INVOICES);
+  protected readonly open = open;
+  protected readonly detailOpen = signal(false);
+  private readonly detailId = signal('');
+  protected readonly detail = computed(() => this.invoices().find((invoice) => invoice.id === this.detailId()) ?? null);
+
+  protected readonly aging = computed<CyrMeterItem[]>(() => {
+    const buckets = [
+      { label: 'Not due yet', test: (due: number) => due >= 0, color: '#16a34a' },
+      { label: '1–30 days late', test: (due: number) => due < 0 && due >= -30, color: '#f59e0b' },
+      { label: '31–60 days late', test: (due: number) => due < -30 && due >= -60, color: '#ea580c' },
+      { label: 'Over 60 days', test: (due: number) => due < -60, color: '#dc2626' },
+    ];
+    const unpaid = this.invoices().filter(open);
+    return buckets.map((bucket) => ({ label: bucket.label, color: bucket.color, value: Math.round(unpaid.filter((invoice) => bucket.test(invoice.due)).reduce((sum, invoice) => sum + invoice.total - invoice.paid, 0)) }));
+  });
+  protected readonly filter = signal<Filter>('All');
+  protected readonly query = signal('');
+  protected readonly selection = signal<readonly Invoice[]>([]);
+  protected readonly menuInvoice = signal<Invoice | null>(null);
+  protected readonly paying = signal<Invoice | null>(null);
+  protected readonly recording = signal(false);
+  protected readonly payment = signal({ amount: 0 as number | null, date: TODAY as Date | null, method: 'Bank transfer' });
+  protected readonly paymentForm = form(this.payment, (path) => {
+    required(path.amount, { message: 'Enter the amount received.' });
+    min(path.amount, 0.01, { message: 'Enter an amount above zero.' });
+    validate(path.amount, ({ value }) => {
+      const invoice = this.paying();
+      return invoice && (value() ?? 0) > invoice.total - invoice.paid + 0.001 ? { kind: 'over', message: 'More than the balance. Record the rest as a credit.' } : undefined;
+    });
+    required(path.date, { message: 'Choose the date.' });
+  });
+
+  protected readonly filterOptions = computed(() =>
+    FILTERS.map((value) => ({ value, label: `${value} ${this.invoices().filter((invoice) => this.matches(invoice, value)).length}` })),
+  );
+
+  protected readonly visible = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    return this.invoices().filter(
+      (invoice) => this.matches(invoice, this.filter()) && (!query || invoice.customer.toLowerCase().includes(query) || invoice.id.toLowerCase().includes(query)),
+    );
+  });
+
+  protected readonly stats = computed(() => {
+    const list = this.invoices();
+    const unpaid = list.filter(open);
+    const overdue = list.filter((invoice) => invoice.state === 'Overdue');
+    return {
+      outstanding: unpaid.reduce((sum, invoice) => sum + invoice.total - invoice.paid, 0),
+      openCount: unpaid.length,
+      overdue: overdue.reduce((sum, invoice) => sum + invoice.total - invoice.paid, 0),
+      overdueCount: overdue.length,
+      collected: list.reduce((sum, invoice) => sum + invoice.paid, 0),
+    };
+  });
+
+  protected readonly selectionOverdue = computed(() => this.selection().filter((invoice) => invoice.state === 'Overdue'));
+
+  protected readonly rowItems = computed(() => {
+    const invoice = this.menuInvoice();
+    if (!invoice) {
+      return [];
+    }
+    return [
+      { label: 'Send', visible: invoice.state === 'Draft', command: () => this.send(invoice) },
+      { label: 'Send a reminder', icon: 'bell', visible: invoice.state === 'Overdue', command: () => this.remind([invoice]) },
+      { label: 'Record a payment', visible: open(invoice), command: () => this.openPayment(invoice) },
+      { label: 'Download PDF', icon: 'download', visible: invoice.state !== 'Draft', command: () => this.done('Download started', `${invoice.id}.pdf`) },
+      { label: 'Duplicate', icon: 'copy', command: () => this.duplicate(invoice) },
+      { separator: true, visible: invoice.state !== 'Paid' && invoice.state !== 'Void' },
+      { label: invoice.state === 'Draft' ? 'Delete draft' : 'Void', icon: 'trash', visible: invoice.state !== 'Paid' && invoice.state !== 'Void', command: () => this.voidInvoice(invoice) },
+    ];
+  });
+
+  protected dueDate(invoice: Invoice): string {
+    const date = new Date(TODAY);
+    date.setDate(date.getDate() + invoice.due);
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+
+  protected dueText(invoice: Invoice): string {
+    if (invoice.state === 'Paid') {
+      return 'Paid';
+    }
+    if (invoice.state === 'Void' || invoice.state === 'Draft') {
+      return invoice.state === 'Draft' ? 'Not sent' : 'Voided';
+    }
+    if (invoice.due === 0) {
+      return 'Due today';
+    }
+    const late = invoice.due < 0;
+    const text = late ? `${-invoice.due} days late` : `In ${invoice.due} days`;
+    const seen = invoice.state === 'Sent' ? (invoice.viewed ? `Viewed ${invoice.viewed}` : 'Not opened yet') : invoice.reminded;
+    return seen ? `${text} · ${seen}` : text;
+  }
+
+  protected dueClass(invoice: Invoice): string {
+    if (invoice.state === 'Overdue') {
+      return 'text-destructive';
+    }
+    if (open(invoice) && invoice.due <= 3) {
+      return 'text-amber-700 dark:text-amber-400';
+    }
+    return 'text-muted-foreground';
+  }
+
+  protected openDetail(invoice: Invoice): void {
+    this.detailId.set(invoice.id);
+    this.detailOpen.set(true);
+  }
+
+  /** What happened to the invoice, oldest first, built from what the list knows. */
+  protected history(invoice: Invoice): { title: string; detail: string; tone: string }[] {
+    const steps = [{ title: 'Created', detail: invoice.issued + ' by Avery Chen', tone: 'bg-muted-foreground' }];
+    if (invoice.state === 'Draft') return [...steps, { title: 'Not sent yet', detail: 'Only your team can see it.', tone: 'bg-border' }];
+    steps.push({ title: 'Sent', detail: invoice.issued + ' to ' + invoice.email, tone: 'bg-blue-600' });
+    if (invoice.viewed) steps.push({ title: 'Viewed by the customer', detail: invoice.viewed + ', from the email link', tone: 'bg-blue-600' });
+    if (invoice.reminded) steps.push({ title: 'Reminder sent', detail: invoice.reminded.replace('Reminded ', ''), tone: 'bg-amber-500' });
+    if (invoice.paid > 0 && invoice.paid < invoice.total) steps.push({ title: 'Partial payment', detail: money(invoice.paid) + ' by bank transfer', tone: 'bg-green-600' });
+    if (invoice.state === 'Paid') steps.push({ title: 'Paid in full', detail: money(invoice.total) + ' by bank transfer', tone: 'bg-green-600' });
+    if (invoice.state === 'Void') steps.push({ title: 'Voided', detail: 'The customer was told.', tone: 'bg-destructive' });
+    if (invoice.state === 'Overdue') steps.push({ title: 'Overdue', detail: -invoice.due + ' days late', tone: 'bg-destructive' });
+    return steps;
+  }
+
+  protected openMenu(event: Event, invoice: Invoice): void {
+    this.menuInvoice.set(invoice);
+    this.rowMenu().toggle(event);
+  }
+
+  protected openPayment(invoice: Invoice): void {
+    this.paying.set(invoice);
+    this.payment.set({ amount: invoice.total - invoice.paid, date: TODAY, method: 'Bank transfer' });
+    this.recording.set(true);
+  }
+
+  protected record(event: Event): void {
+    event.preventDefault();
+    void submit(this.paymentForm, async () => {
+      const invoice = this.paying()!;
+      const paid = invoice.paid + (this.payment().amount ?? 0);
+      const state: State = paid >= invoice.total - 0.001 ? 'Paid' : 'Partial';
+      this.update(invoice.id, { paid, state });
+      this.recording.set(false);
+      this.done(state === 'Paid' ? `${invoice.id} is paid` : 'Partial payment recorded', state === 'Paid' ? 'A receipt went to the customer.' : `${money(invoice.total - paid)} left to collect.`);
+      return undefined;
+    });
+  }
+
+  protected async send(invoice: Invoice): Promise<void> {
+    await wait(400);
+    this.update(invoice.id, { state: 'Sent' });
+    this.done(`${invoice.id} sent`, `Emailed to ${invoice.email}.`);
+  }
+
+  protected remind(list: readonly Invoice[]): void {
+    for (const invoice of list) {
+      this.update(invoice.id, { reminded: 'Reminded today' });
+    }
+    this.selection.set([]);
+    this.done(list.length === 1 ? 'Reminder sent' : `${list.length} reminders sent`, list.map((invoice) => invoice.customer).join(', '));
+  }
+
+  protected duplicate(invoice: Invoice): void {
+    const next = Math.max(...this.invoices().map((item) => Number(item.id.slice(4)))) + 1;
+    this.invoices.update((list) => [{ ...invoice, id: `INV-${next}`, issued: 'Dec 15', due: 30, paid: 0, state: 'Draft', reminded: undefined }, ...list]);
+    this.done('Draft created', `INV-${next} copies the items of ${invoice.id}.`);
+  }
+
+  protected voidInvoice(invoice: Invoice): void {
+    const draft = invoice.state === 'Draft';
+    this.confirmation.confirm({
+      key: KEY,
+      header: draft ? `Delete ${invoice.id}?` : `Void ${invoice.id}?`,
+      message: draft
+        ? 'The draft was never sent, so nothing reaches the customer.'
+        : `${invoice.customer} is told it no longer needs to be paid. The number stays used so the sequence has no gaps.`,
+      acceptLabel: draft ? 'Delete' : 'Void invoice',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: DESTRUCTIVE,
+      accept: () =>
+        draft ? this.invoices.update((list) => list.filter((item) => item.id !== invoice.id)) : this.update(invoice.id, { state: 'Void' }),
+    });
+  }
+
+  private matches(invoice: Invoice, filter: Filter): boolean {
+    switch (filter) {
+      case 'Draft':
+        return invoice.state === 'Draft';
+      case 'Unpaid':
+        return open(invoice);
+      case 'Overdue':
+        return invoice.state === 'Overdue';
+      case 'Paid':
+        return invoice.state === 'Paid';
+      default:
+        return true;
+    }
+  }
+
+  private update(id: string, change: Partial<Invoice>): void {
+    this.invoices.update((list) => list.map((invoice) => (invoice.id === id ? { ...invoice, ...change } : invoice)));
+  }
+
+  protected done(title: string, description: string): void {
+    this.toasts.show({ key: KEY, title, description, severity: 'success', life: 4000 });
+  }
+}
+```
+
+---
+
+# Invoice Editor
+
+Customer, terms and due date, lines with quantity, price and tax, a discount by percent or amount, and a preview that updates as you type and prints.
+
+Block of Application / Back Office. Selector: `<app-invoice-editor-block>`. Page: /blocks/invoices#editor.
+
+## Install
+
+```bash
+npx @cyrvane/ui add invoice-editor
+```
+
+The CLI copies the block to src/app/blocks/invoice-editor (or --blocks-path) and the components it uses to the components folder, imported as @ui: badge, button, checkbox, datepicker, dialog, input-number, input-text, menu, select, select-button, split-button, textarea, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### invoice-editor.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { LucideBookmark, LucidePlus, LucidePrinter, LucideTrash2 } from '@lucide/angular';
+import {
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrDatepickerComponent,
+  CyrDialogComponent,
+  CyrInputNumberComponent,
+  CyrInputTextComponent,
+  CyrMenuComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrSplitButtonComponent,
+  CyrTextareaComponent,
+  CyrToastComponent,
+  CyrToastService,
+} from '@ui';
+
+interface Customer {
+  id: string;
+  name: string;
+  contact: string;
+  /** Average days the customer takes to pay. */
+  paysIn: number;
+  open: number;
+  email: string;
+  address: readonly string[];
+  terms: number;
+}
+
+interface Line {
+  id: number;
+  description: string;
+  quantity: number | null;
+  price: number | null;
+  taxed: boolean;
+}
+
+const KEY = 'invoice-editor';
+const TAX_RATE = 0.0875;
+
+const CUSTOMERS: Customer[] = [
+  { id: 'northwind', name: 'Northwind Traders', contact: 'Lena', paysIn: 24, open: 1, email: 'ap@northwind.example', address: ['1200 Harbor Way, Suite 400', 'Portland, OR 97209'], terms: 30 },
+  { id: 'bluebird', name: 'Bluebird Studio', contact: 'Marta', paysIn: 9, open: 1, email: 'hello@bluebird.example', address: ['88 Canal Street', 'Seattle, WA 98101'], terms: 15 },
+  { id: 'orbit', name: 'Orbit Labs', contact: 'Leo', paysIn: 41, open: 2, email: 'finance@orbit.example', address: ['5 Innovation Drive', 'Austin, TX 78701'], terms: 45 },
+];
+
+/** Items billed often, added with their price and tax in one click. */
+const SAVED = [
+  { description: 'Design sprint, 1 week', quantity: 1, price: 4200, taxed: false },
+  { description: 'Product design, per hour', quantity: 1, price: 95, taxed: false },
+  { description: 'Usability test session', quantity: 1, price: 180, taxed: false },
+  { description: 'Prototype hosting, 12 months', quantity: 1, price: 240, taxed: true },
+];
+
+const TERMS = [
+  { label: 'Due on receipt', value: 0 },
+  { label: 'Net 15', value: 15 },
+  { label: 'Net 30', value: 30 },
+  { label: 'Net 45', value: 45 },
+];
+
+const ISSUED = new Date(2026, 11, 15);
+
+const money = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const date = (value: Date) => value.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+/**
+ * An invoice editor next to the printed result: the customer fills in the address and payment terms, the
+ * due date follows the terms, lines with quantity, price and tax added with Enter from the last one, a
+ * discount by percent or amount, notes, totals that update as you type, and print, save or send.
+ */
+@Component({
+  selector: 'app-invoice-editor-block',
+  imports: [
+    LucideBookmark,
+    LucidePlus,
+    LucidePrinter,
+    LucideTrash2,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrDatepickerComponent,
+    CyrDialogComponent,
+    CyrInputNumberComponent,
+    CyrInputTextComponent,
+    CyrMenuComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrSplitButtonComponent,
+    CyrTextareaComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  styles: `
+    @media print {
+      :host { padding: 0 !important; }
+    }
+  `,
+  template: `
+    <header class="flex flex-wrap items-end justify-between gap-4 print:hidden">
+      <div>
+        <p class="text-sm text-muted-foreground">Invoices</p>
+        <h2 class="flex items-center gap-2 text-2xl font-semibold tracking-tight">{{ number() }}
+          <cyr-badge [severity]="sentTo() ? 'info' : 'secondary'" [value]="sentTo() ? 'Sent' : 'Draft'" />
+        </h2>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <cyr-button variant="ghost" (pressed)="print()"><svg lucidePrinter size="16" aria-hidden="true" />Print</cyr-button>
+        <cyr-button variant="outline" [loading]="saving()" (pressed)="saveDraft()">{{ savedAt() ? 'Saved ' + savedAt() : 'Save draft' }}</cyr-button>
+        <cyr-split-button label="Send invoice" expandAriaLabel="More ways to send" [model]="sendItems" [disabled]="!canSend()" (onClick)="openSend()" />
+      </div>
+    </header>
+
+    <div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
+      <div class="grid content-start gap-8 print:hidden">
+        <section class="grid gap-4 sm:grid-cols-2" aria-labelledby="invoice-to">
+          <h3 id="invoice-to" class="font-semibold sm:col-span-2">Bill to</h3>
+          <cyr-select class="sm:col-span-2" label="Customer" placeholder="Choose a customer" optionLabel="name" optionValue="id" [options]="customers" [value]="customerId()" (valueChange)="chooseCustomer($event)" />
+          @if (customer(); as c) {
+            <div class="flex flex-wrap items-start justify-between gap-3 rounded-lg bg-muted px-4 py-3 text-sm sm:col-span-2">
+              <div>
+                <p>{{ c.email }}</p>
+                @for (row of c.address; track row) { <p class="text-muted-foreground">{{ row }}</p> }
+              </div>
+              <p class="text-muted-foreground">Usually pays in {{ c.paysIn }} days<br />{{ c.open }} open {{ c.open === 1 ? 'invoice' : 'invoices' }}</p>
+            </div>
+          }
+          <cyr-input-text label="Invoice number" [(value)]="number" />
+          <cyr-input-text label="Purchase order" helpText="Optional. Some customers need it to pay." [(value)]="po" />
+          <cyr-datepicker label="Issue date" [(value)]="issued" />
+          <cyr-select label="Payment terms" optionLabel="label" optionValue="value" [options]="terms" [helpText]="'Due ' + date(due())" [(value)]="termDays" />
+        </section>
+
+        <section aria-labelledby="invoice-lines">
+          <div class="mb-3 flex items-center justify-between">
+            <h3 id="invoice-lines" class="font-semibold">Items</h3>
+            <p class="text-xs text-muted-foreground">Enter in the last price adds a line</p>
+          </div>
+          <div class="hidden grid-cols-[minmax(0,1fr)_5.5rem_8rem_4.5rem_6.5rem_2.5rem] gap-2 px-1 pb-2 text-xs font-medium text-muted-foreground md:grid" aria-hidden="true">
+            <span>Description</span><span>Qty</span><span>Price</span><span class="text-center">Tax</span><span class="text-right">Amount</span><span></span>
+          </div>
+          <ul class="grid gap-3 md:gap-2">
+            @for (line of lines(); track line.id; let i = $index; let last = $last) {
+              <li class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 rounded-lg border border-border p-3 md:grid-cols-[minmax(0,1fr)_5.5rem_8rem_4.5rem_6.5rem_2.5rem] md:border-0 md:p-0">
+                <cyr-input-text class="col-span-2 md:col-span-1" [ariaLabel]="'Description of line ' + (i + 1)" placeholder="What you charge for" [value]="line.description" (valueChange)="patch(line.id, { description: $event })" />
+                <cyr-input-number [ariaLabel]="'Quantity of line ' + (i + 1)" [min]="0" [maxFractionDigits]="2" [value]="line.quantity" (valueChange)="patch(line.id, { quantity: $event })" />
+                <cyr-input-number [ariaLabel]="'Price of line ' + (i + 1)" mode="currency" currency="USD" locale="en-US" [min]="0" [value]="line.price" (valueChange)="patch(line.id, { price: $event })" (keydown.enter)="last && addLine()" />
+                <cyr-checkbox class="justify-self-start md:justify-self-center" [ariaLabel]="'Charge tax on line ' + (i + 1)" [value]="line.taxed" (valueChange)="patch(line.id, { taxed: $event })"><span class="text-sm md:sr-only">Tax</span></cyr-checkbox>
+                <span class="text-right text-sm font-medium tabular-nums">{{ money(amount(line)) }}</span>
+                <cyr-button class="col-span-2 justify-self-end md:col-span-1" size="icon" variant="ghost" [disabled]="lines().length === 1" [ariaLabel]="'Remove line ' + (i + 1)" (pressed)="removeLine(line.id)"><svg lucideTrash2 size="16" /></cyr-button>
+              </li>
+            }
+          </ul>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <cyr-button variant="outline" (pressed)="addLine()"><svg lucidePlus size="16" aria-hidden="true" />Add line</cyr-button>
+            <cyr-button variant="ghost" ariaHaspopup="menu" (pressed)="savedMenu.toggle($event)"><svg lucideBookmark size="16" aria-hidden="true" />Add a saved item</cyr-button>
+            <cyr-menu #savedMenu popup ariaLabel="Saved items" [items]="savedItems" />
+          </div>
+        </section>
+
+        <section class="grid gap-4 sm:grid-cols-2" aria-labelledby="invoice-extra">
+          <h3 id="invoice-extra" class="font-semibold sm:col-span-2">Discount, payment and notes</h3>
+          <div class="grid content-start gap-1.5">
+            <span id="discount-label" class="text-sm font-medium">Discount</span>
+            <div class="flex gap-2">
+              <cyr-select-button ariaLabel="Discount type" [allowEmpty]="false" [options]="discountKinds" [(value)]="discountKind" />
+              <cyr-input-number class="min-w-0 flex-1" ariaLabelledBy="discount-label" [min]="0" [max]="discountKind() === '%' ? 100 : null" [mode]="discountKind() === '%' ? 'decimal' : 'currency'" currency="USD" locale="en-US" [suffix]="discountKind() === '%' ? '%' : undefined" [(value)]="discount" />
+            </div>
+          </div>
+          <fieldset class="grid content-start gap-2">
+            <legend class="mb-1.5 text-sm font-medium">How the customer can pay</legend>
+            <cyr-checkbox label="Bank transfer" [(value)]="payByBank" />
+            <cyr-checkbox [(value)]="payByCard"><span class="text-sm">Card online <span class="text-muted-foreground">· 2.9% + 30¢ fee, paid by you</span></span></cyr-checkbox>
+            <cyr-checkbox label="Allow partial payments" [(value)]="partial" />
+          </fieldset>
+          <cyr-textarea class="sm:col-span-2" label="Notes for the customer" [rows]="3" [(value)]="notes" />
+        </section>
+      </div>
+
+      <article class="h-fit rounded-lg border border-border bg-white p-6 text-sm text-neutral-900 shadow-sm sm:p-8 xl:sticky xl:top-6 print:border-0 print:shadow-none" aria-label="Invoice preview">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-lg font-semibold">Acme Design Co.</p>
+            <p class="text-neutral-600">410 Market Street<br />San Francisco, CA 94105</p>
+          </div>
+          <div class="text-right">
+            <p class="text-2xl font-semibold tracking-tight">Invoice</p>
+            <p class="font-mono text-neutral-600">{{ number() }}</p>
+          </div>
+        </div>
+
+        <div class="mt-8 grid grid-cols-2 gap-4">
+          <div>
+            <p class="text-xs font-medium uppercase tracking-wide text-neutral-500">Bill to</p>
+            @if (customer(); as c) {
+              <p class="mt-1 font-medium">{{ c.name }}</p>
+              @for (row of c.address; track row) { <p class="text-neutral-600">{{ row }}</p> }
+            } @else {
+              <p class="mt-1 text-neutral-400">Choose a customer</p>
+            }
+          </div>
+          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-right">
+            <dt class="text-neutral-500">Issued</dt><dd>{{ issued() ? date(issued()!) : '—' }}</dd>
+            <dt class="text-neutral-500">Due</dt><dd class="font-medium">{{ date(due()) }}</dd>
+            @if (po()) { <dt class="text-neutral-500">PO</dt><dd>{{ po() }}</dd> }
+          </dl>
+        </div>
+
+        <table class="mt-8 w-full">
+          <thead>
+            <tr class="border-b border-neutral-300 text-left text-xs uppercase tracking-wide text-neutral-500">
+              <th scope="col" class="pb-2 font-medium">Item</th>
+              <th scope="col" class="pb-2 text-right font-medium">Qty</th>
+              <th scope="col" class="pb-2 text-right font-medium">Price</th>
+              <th scope="col" class="pb-2 text-right font-medium">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of filledLines(); track line.id) {
+              <tr class="border-b border-neutral-200 align-top">
+                <td class="py-2 pr-2">{{ line.description || 'Untitled item' }}@if (line.taxed) { <span class="text-neutral-400"> *</span> }</td>
+                <td class="py-2 text-right tabular-nums">{{ line.quantity ?? 0 }}</td>
+                <td class="py-2 text-right tabular-nums">{{ money(line.price ?? 0) }}</td>
+                <td class="py-2 text-right tabular-nums">{{ money(amount(line)) }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4" class="py-6 text-center text-neutral-400">Add items to see them here</td></tr>
+            }
+          </tbody>
+        </table>
+
+        <dl class="ml-auto mt-4 grid w-64 max-w-full grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 tabular-nums">
+          <dt class="text-neutral-600">Subtotal</dt><dd class="text-right">{{ money(totals().subtotal) }}</dd>
+          @if (totals().discount) {
+            <dt class="text-neutral-600">Discount{{ discountKind() === '%' ? ' (' + discount() + '%)' : '' }}</dt><dd class="text-right">−{{ money(totals().discount) }}</dd>
+          }
+          <dt class="text-neutral-600">Sales tax (8.75%) *</dt><dd class="text-right">{{ money(totals().tax) }}</dd>
+          <dt class="border-t border-neutral-300 pt-2 font-semibold">Total due</dt><dd class="border-t border-neutral-300 pt-2 text-right font-semibold">{{ money(totals().total) }}</dd>
+        </dl>
+
+        @if (notes()) {
+          <p class="mt-8 whitespace-pre-line border-t border-neutral-200 pt-4 text-neutral-600">{{ notes() }}</p>
+        }
+        <div class="mt-6 grid gap-1 text-xs text-neutral-500">
+          @if (payByCard()) { <p>Pay online by card at pay.example.com/{{ number() }}{{ partial() ? ', in full or in part' : '' }}.</p> }
+          @if (payByBank()) { <p>Bank transfer: account 000123456, routing 110000000. Use {{ number() }} as the reference.</p> }
+        </div>
+      </article>
+    </div>
+
+    <cyr-dialog width="40rem" header="Send invoice" [(visible)]="sending">
+      <form class="grid gap-4" novalidate (submit)="send($event)">
+        <cyr-input-text label="To" type="email" [(value)]="mailTo" />
+        <cyr-input-text label="Cc (optional)" type="email" placeholder="finance@northwind.example" [(value)]="mailCc" />
+        <cyr-input-text label="Subject" [(value)]="mailSubject" />
+        <cyr-textarea label="Message" [rows]="5" [(value)]="mailBody" />
+        <div class="flex flex-wrap gap-x-6 gap-y-2">
+          <cyr-checkbox label="Attach the PDF" [(value)]="attachPdf" />
+          <cyr-checkbox label="Send me a copy" [(value)]="copyMe" />
+        </div>
+        <p class="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">The email has a {{ payByCard() ? 'Pay invoice button' : 'link to view the invoice' }}. You are told when {{ customer()?.name }} opens it.</p>
+        <div class="flex justify-end gap-2">
+          <cyr-button variant="ghost" (pressed)="sending.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit" [disabled]="!mailTo().includes('@')">Send invoice</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-toast [key]="key" />
+  `,
+})
+export class InvoiceEditorBlock {
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly key = KEY;
+  protected readonly money = money;
+  protected readonly date = date;
+  protected readonly customers = CUSTOMERS;
+  protected readonly terms = TERMS;
+  protected readonly discountKinds = ['%', '$'];
+
+  protected readonly customerId = signal('northwind');
+  protected readonly number = signal('INV-1049');
+  protected readonly po = signal('');
+  protected readonly issued = signal<Date | null>(ISSUED);
+  protected readonly termDays = signal(30);
+  protected readonly discountKind = signal('%');
+  protected readonly discount = signal<number | null>(10);
+  protected readonly notes = signal('Thank you for the work together this year. Payment within the terms keeps the next sprint on schedule.');
+  protected readonly saving = signal(false);
+  protected readonly payByBank = signal(true);
+  protected readonly payByCard = signal(true);
+  protected readonly partial = signal(false);
+  protected readonly sending = signal(false);
+  protected readonly sentTo = signal('');
+  protected readonly mailTo = signal('');
+  protected readonly mailCc = signal('');
+  protected readonly mailSubject = signal('');
+  protected readonly mailBody = signal('');
+  protected readonly attachPdf = signal(true);
+  protected readonly copyMe = signal(false);
+  protected readonly savedItems = SAVED.map((item) => ({ label: `${item.description} · ${money(item.price)}`, command: () => this.addSaved(item) }));
+  protected readonly savedAt = signal('');
+  private sequence = 3;
+
+  protected readonly lines = signal<readonly Line[]>([
+    { id: 1, description: 'Product design, December sprint', quantity: 64, price: 95, taxed: false },
+    { id: 2, description: 'Usability test sessions', quantity: 6, price: 180, taxed: false },
+    { id: 3, description: 'Prototype hosting, 12 months', quantity: 1, price: 240, taxed: true },
+  ]);
+
+  protected readonly sendItems = [
+    { label: 'Schedule for Jan 1', icon: 'calendar', command: () => this.done('Scheduled', `${this.number()} goes out on Jan 1 at 9:00 AM.`) },
+    { label: 'Download PDF', icon: 'download', command: () => this.done('Download started', `${this.number()}.pdf`) },
+    { label: 'Copy payment link', icon: 'copy', command: () => this.done('Link copied', `pay.example.com/${this.number()}`) },
+  ];
+
+  protected readonly customer = computed(() => CUSTOMERS.find((customer) => customer.id === this.customerId()));
+  protected readonly due = computed(() => {
+    const value = new Date(this.issued() ?? ISSUED);
+    value.setDate(value.getDate() + this.termDays());
+    return value;
+  });
+  protected readonly filledLines = computed(() => this.lines().filter((line) => line.description || line.price));
+
+  protected readonly totals = computed(() => {
+    const lines = this.lines();
+    const subtotal = lines.reduce((sum, line) => sum + this.amount(line), 0);
+    const raw = this.discount() ?? 0;
+    const discount = Math.min(subtotal, this.discountKind() === '%' ? (subtotal * raw) / 100 : raw);
+    const share = subtotal ? 1 - discount / subtotal : 0;
+    const taxable = lines.filter((line) => line.taxed).reduce((sum, line) => sum + this.amount(line), 0) * share;
+    const tax = Math.round(taxable * TAX_RATE * 100) / 100;
+    return { subtotal, discount, tax, total: subtotal - discount + tax };
+  });
+
+  protected readonly canSend = computed(() => !!this.customer() && this.totals().total > 0);
+
+  protected amount(line: Line): number {
+    return (line.quantity ?? 0) * (line.price ?? 0);
+  }
+
+  protected chooseCustomer(id: string): void {
+    this.customerId.set(id);
+    const customer = CUSTOMERS.find((item) => item.id === id);
+    if (customer) {
+      this.termDays.set(customer.terms);
+    }
+  }
+
+  protected patch(id: number, change: Partial<Line>): void {
+    this.lines.update((list) => list.map((line) => (line.id === id ? { ...line, ...change } : line)));
+    this.savedAt.set('');
+  }
+
+  protected addLine(): void {
+    const id = ++this.sequence;
+    this.lines.update((list) => [...list, { id, description: '', quantity: 1, price: null, taxed: false }]);
+    setTimeout(() => (document.querySelector(`input[aria-label="Description of line ${this.lines().length}"]`) as HTMLInputElement | null)?.focus());
+  }
+
+  protected removeLine(id: number): void {
+    this.lines.update((list) => list.filter((line) => line.id !== id));
+  }
+
+  protected async saveDraft(): Promise<void> {
+    this.saving.set(true);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    this.saving.set(false);
+    this.savedAt.set(new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }));
+  }
+
+  protected openSend(): void {
+    const customer = this.customer();
+    this.mailTo.set(customer?.email ?? '');
+    this.mailSubject.set(`Invoice ${this.number()} from Acme Design Co. · ${money(this.totals().total)} due ${date(this.due())}`);
+    this.mailBody.set(`Hi ${customer?.contact ?? 'there'},\n\nHere is invoice ${this.number()} for ${money(this.totals().total)}, due on ${date(this.due())}.\n\nThank you,\nAvery`);
+    this.sending.set(true);
+  }
+
+  protected send(event: Event): void {
+    event.preventDefault();
+    this.sending.set(false);
+    this.sentTo.set(this.mailTo());
+    this.done(`${this.number()} sent`, `Emailed to ${this.mailTo()}${this.attachPdf() ? ' with the PDF' : ''}. You are told when it is opened.`);
+  }
+
+  protected addSaved(item: (typeof SAVED)[number]): void {
+    const id = ++this.sequence;
+    const empty = this.lines().find((line) => !line.description && !line.price);
+    const line = { id, description: item.description, quantity: item.quantity, price: item.price, taxed: item.taxed };
+    this.lines.update((list) => (empty ? list.map((existing) => (existing.id === empty.id ? { ...line, id: existing.id } : existing)) : [...list, line]));
+  }
+
+  protected print(): void {
+    window.print();
+  }
+
+  private done(title: string, description: string): void {
+    this.toasts.show({ key: KEY, title, description, severity: 'success', life: 4000 });
+  }
+}
+```
+
+---
+
+# Point of Sale
+
+Products by category or code with stock, a ticket with quantities and discounts, sales on hold, payment split between cash, card and gift card with change, the receipt and closing the register.
+
+Block of Application / Back Office. Selector: `<app-pos-block>`. Page: /blocks/pos.
+
+## Install
+
+```bash
+npx @cyrvane/ui add pos
+```
+
+The CLI copies the block to src/app/blocks/pos (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, checkbox, dialog, input-number, input-text, select-button, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### pos.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { LucideBanknote, LucideCircleCheck, LucideCreditCard, LucideGift, LucideMinus, LucidePause, LucidePlus, LucidePrinter, LucideScanBarcode, LucideTrash2, LucideX } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrDialogComponent,
+  CyrInputNumberComponent,
+  CyrInputTextComponent,
+  CyrSelectButtonComponent,
+  CyrToastComponent,
+  CyrToastService,
+} from '@ui';
+
+interface Product {
+  code: string;
+  name: string;
+  category: string;
+  price: number;
+  stock: number;
+  hex: string;
+}
+
+interface Line {
+  /** Product and options: the same drink with other options is another line. */
+  key: string;
+  code: string;
+  /** Options chosen, such as "Large" or "Oat milk". */
+  mods: readonly string[];
+  /** Price the options add to each unit. */
+  extra: number;
+  quantity: number;
+  /** Percent off this line. */
+  off: number;
+}
+
+type Method = 'Cash' | 'Card' | 'Gift card';
+
+interface Tender {
+  method: Method;
+  amount: number;
+}
+
+interface Held {
+  id: number;
+  label: string;
+  lines: readonly Line[];
+}
+
+const KEY = 'pos';
+const TAX = 0.0825;
+const OPENING_CASH = 150;
+
+const PRODUCTS: Product[] = [
+  { code: '7501', name: 'Espresso', category: 'Coffee', price: 3, stock: 999, hex: '#6b4226' },
+  { code: '7502', name: 'Flat white', category: 'Coffee', price: 4.5, stock: 999, hex: '#a47148' },
+  { code: '7503', name: 'Cold brew', category: 'Coffee', price: 5, stock: 14, hex: '#3d2b1f' },
+  { code: '7504', name: 'Latte', category: 'Coffee', price: 4.75, stock: 999, hex: '#c8a27a' },
+  { code: '7511', name: 'Matcha latte', category: 'Tea', price: 5.5, stock: 999, hex: '#7fa650' },
+  { code: '7512', name: 'Chai', category: 'Tea', price: 4.75, stock: 999, hex: '#b5651d' },
+  { code: '7521', name: 'Butter croissant', category: 'Bakery', price: 3.75, stock: 6, hex: '#e0a96d' },
+  { code: '7522', name: 'Almond croissant', category: 'Bakery', price: 4.5, stock: 2, hex: '#d9b38c' },
+  { code: '7523', name: 'Banana bread', category: 'Bakery', price: 3.5, stock: 0, hex: '#a0714f' },
+  { code: '7524', name: 'Blueberry muffin', category: 'Bakery', price: 3.25, stock: 9, hex: '#5b6bb0' },
+  { code: '7531', name: 'House beans 12 oz', category: 'Retail', price: 16, stock: 11, hex: '#4a3728' },
+  { code: '7532', name: 'Ceramic mug', category: 'Retail', price: 18, stock: 4, hex: '#2f4858' },
+];
+
+const CATEGORIES = ['All', 'Coffee', 'Tea', 'Bakery', 'Retail'];
+const TONES: Record<string, string> = { Coffee: '#7c4a2d', Tea: '#4d7c0f', Bakery: '#d97706', Retail: '#475569' };
+const SIZES = [
+  { label: 'Small', extra: -0.5 },
+  { label: 'Regular', extra: 0 },
+  { label: 'Large', extra: 0.75 },
+];
+const MILKS = [
+  { label: 'Whole', extra: 0 },
+  { label: 'Skim', extra: 0 },
+  { label: 'Oat', extra: 0.6 },
+  { label: 'Almond', extra: 0.6 },
+];
+/** Drinks made at the bar take options; the rest goes straight to the ticket. */
+const MADE = ['Coffee', 'Tea'];
+const NO_MILK = ['7501', '7503'];
+
+const money = (value: number) => `$${value.toFixed(2)}`;
+const round = (value: number) => Math.round(value * 100) / 100;
+
+/**
+ * A point of sale for a counter with a touch screen: products by category or by scanning a code, large
+ * tiles with stock, a ticket with quantities and a discount per line, sales put on hold and resumed,
+ * payment split between cash, card and gift card with quick cash amounts and the change, the receipt,
+ * and closing the register with the counted cash against the expected.
+ */
+@Component({
+  selector: 'app-pos-block',
+  imports: [
+    LucideBanknote,
+    LucideCircleCheck,
+    LucideCreditCard,
+    LucideGift,
+    LucideMinus,
+    LucidePause,
+    LucidePlus,
+    LucidePrinter,
+    LucideScanBarcode,
+    LucideTrash2,
+    LucideX,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrDialogComponent,
+    CyrInputNumberComponent,
+    CyrInputTextComponent,
+    CyrSelectButtonComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <section class="min-w-0" aria-labelledby="pos-products">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="pos-products" class="text-xl font-semibold">Register 1</h2>
+            <p class="text-sm text-muted-foreground">Cashier: Avery · opened 7:02 AM · {{ sales() }} sales</p>
+          </div>
+          <cyr-button variant="outline" (pressed)="openClose()">Close register</cyr-button>
+        </div>
+
+        <form class="mt-4 flex items-end gap-2" novalidate (submit)="scan($event)">
+          <cyr-input-text class="min-w-0 flex-1" icon="search" ariaLabel="Scan a code or search" placeholder="Scan a code or type a name (try 7521)" [invalid]="!!scanError()" [invalidText]="scanError()" [(value)]="query" />
+          <cyr-button type="submit" variant="outline" ariaLabel="Add the scanned code"><svg lucideScanBarcode size="18" /></cyr-button>
+        </form>
+
+        <cyr-select-button class="mt-3 block max-w-full overflow-x-auto" ariaLabel="Category" [allowEmpty]="false" [options]="categories" [(value)]="category" />
+
+        <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4" aria-label="Products">
+          @for (product of shown(); track product.code) {
+            @let left = product.stock - inTicket(product.code);
+            <li>
+              <cyr-button variant="outline" [fluid]="true" buttonClass="!h-full !min-h-28 !flex-col !items-start !justify-between !gap-0.5 !p-3 !text-left" [disabled]="left <= 0" (pressed)="add(product)">
+                <span class="mb-2 block h-1.5 w-10 rounded-full" [style.background]="tones[product.category]" aria-hidden="true"></span>
+                <span class="block w-full truncate text-base font-medium">{{ product.name }}</span>
+                <span class="block text-xs font-normal text-muted-foreground">{{ made.includes(product.category) ? 'Size and milk' : product.category }}</span>
+                <span class="flex w-full items-center justify-between gap-2 text-sm">
+                  <span class="tabular-nums">{{ money(product.price) }}</span>
+                  @if (left <= 0) {
+                    <span class="text-xs text-destructive">Sold out</span>
+                  } @else if (left <= 5) {
+                    <span class="text-xs text-amber-700 dark:text-amber-400">{{ left }} left</span>
+                  }
+                </span>
+              </cyr-button>
+            </li>
+          } @empty {
+            <li class="col-span-full rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No products match “{{ query() }}”.</li>
+          }
+        </ul>
+      </section>
+
+      <aside class="flex min-w-0 flex-col rounded-xl border border-border lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)]" aria-labelledby="pos-ticket">
+        <div class="flex items-center justify-between gap-2 border-b border-border p-4">
+          <h3 id="pos-ticket" class="font-semibold">Sale #{{ 1001 + sales() }}</h3>
+          <div class="flex gap-1">
+            @if (held().length) {
+              <cyr-button size="sm" variant="ghost" (pressed)="resume()">Resume ({{ held().length }})</cyr-button>
+            }
+            <cyr-button size="sm" variant="ghost" [disabled]="!lines().length" (pressed)="hold()"><svg lucidePause size="14" aria-hidden="true" />Hold</cyr-button>
+          </div>
+        </div>
+
+        <div class="grid gap-3 border-b border-border p-4">
+          <cyr-select-button ariaLabel="Order type" [allowEmpty]="false" [options]="orderTypes" [(value)]="orderType" />
+          @if (customer(); as who) {
+            <div class="flex items-center justify-between gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+              <span><span class="font-medium">{{ who.name }}</span><span class="block text-xs text-muted-foreground">{{ who.stamps }} of 10 stamps · free drink at 10</span></span>
+              <cyr-button size="icon" variant="ghost" ariaLabel="Remove the customer" (pressed)="customer.set(null)"><svg lucideX size="14" /></cyr-button>
+            </div>
+          } @else {
+            <form class="flex items-end gap-2" novalidate (submit)="findCustomer($event)">
+              <cyr-input-text class="min-w-0 flex-1" size="sm" type="tel" ariaLabel="Customer phone" placeholder="Customer phone for stamps" [invalid]="!!customerError()" [invalidText]="customerError()" [(value)]="phone" />
+              <cyr-button type="submit" size="sm" variant="outline">Add</cyr-button>
+            </form>
+          }
+        </div>
+
+        <ul class="min-h-40 flex-1 divide-y divide-border overflow-y-auto" aria-live="polite">
+          @for (line of lines(); track line.key) {
+            @let product = byCode(line.code);
+            <li class="grid gap-2 p-4">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="truncate font-medium">{{ product.name }}</p>
+                  @if (line.mods.length) { <p class="text-sm">{{ line.mods.join(' · ') }}</p> }
+                  <p class="text-sm text-muted-foreground tabular-nums">{{ money(product.price + line.extra) }} each
+                    @if (line.off) { <span class="text-green-700 dark:text-green-400"> · {{ line.off }}% off</span> }
+                  </p>
+                </div>
+                <span class="font-medium tabular-nums">{{ money(lineTotal(line)) }}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1">
+                  <cyr-button size="icon" variant="outline" [ariaLabel]="'One less ' + product.name" (pressed)="step(line.key, -1)"><svg lucideMinus size="16" /></cyr-button>
+                  <span class="w-8 text-center font-medium tabular-nums" [attr.aria-label]="'Quantity ' + line.quantity">{{ line.quantity }}</span>
+                  <cyr-button size="icon" variant="outline" [disabled]="inTicket(line.code) >= product.stock" [ariaLabel]="'One more ' + product.name" (pressed)="step(line.key, 1)"><svg lucidePlus size="16" /></cyr-button>
+                </div>
+                <div class="flex gap-1">
+                  <cyr-button size="sm" variant="ghost" [ariaPressed]="line.off > 0" (pressed)="toggleOff(line.key)">{{ line.off ? 'Remove 10%' : '10% off' }}</cyr-button>
+                  <cyr-button size="icon" variant="ghost" [ariaLabel]="'Remove ' + product.name" (pressed)="removeLine(line.key)"><svg lucideTrash2 size="16" /></cyr-button>
+                </div>
+              </div>
+            </li>
+          } @empty {
+            <li class="grid h-full min-h-40 place-items-center p-6 text-center text-sm text-muted-foreground">Tap a product or scan a code to start a sale.</li>
+          }
+        </ul>
+
+        <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-border p-4 text-sm tabular-nums">
+          <dt class="text-muted-foreground">Subtotal</dt><dd class="text-right">{{ money(totals().subtotal) }}</dd>
+          @if (totals().discount) {
+            <dt class="text-muted-foreground">Discounts</dt><dd class="text-right text-green-700 dark:text-green-400">−{{ money(totals().discount) }}</dd>
+          }
+          <dt class="text-muted-foreground">Tax 8.25%</dt><dd class="text-right">{{ money(totals().tax) }}</dd>
+          <dt class="pt-1 text-base font-semibold">Total</dt><dd class="pt-1 text-right text-base font-semibold">{{ money(totals().total) }}</dd>
+        </dl>
+        <div class="grid grid-cols-[auto_1fr] gap-2 p-4 pt-0">
+          <cyr-button size="lg" variant="ghost" [disabled]="!lines().length" ariaLabel="Clear the sale" (pressed)="lines.set([])"><svg lucideX size="18" /></cyr-button>
+          <cyr-button size="lg" [fluid]="true" [disabled]="!lines().length" (pressed)="openPay()">Charge {{ money(totals().total) }}</cyr-button>
+        </div>
+      </aside>
+    </div>
+
+    <cyr-dialog width="34rem" [header]="receipt() ? 'Sale complete' : 'Charge ' + money(totals().total)" [(visible)]="paying" (onHide)="finish()">
+      @if (receipt(); as done) {
+        <div class="grid justify-items-center gap-4 text-center">
+          <svg lucideCircleCheck size="48" class="text-green-600 dark:text-green-400" aria-hidden="true" />
+          @if (done.change > 0) {
+            <p class="text-sm text-muted-foreground">Change due</p>
+            <p class="text-4xl font-semibold tabular-nums">{{ money(done.change) }}</p>
+          } @else {
+            <p class="text-lg font-medium">Paid {{ money(done.total) }}</p>
+          }
+          <p class="text-sm text-muted-foreground">{{ done.methods }} · {{ done.orderType }} · receipt #{{ done.number }}</p>
+          @if (done.stamps !== null) {
+            <p class="rounded-md bg-green-50 px-3 py-1.5 text-sm text-green-800 dark:bg-green-950/40 dark:text-green-300">{{ done.stamps >= 10 ? 'Card full: the next drink is free' : 'Stamp added: ' + done.stamps + ' of 10' }}</p>
+          }
+          <div class="grid w-full grid-cols-2 gap-2">
+            <cyr-button variant="outline" (pressed)="notify('Receipt printed', 'Receipt #' + done.number)"><svg lucidePrinter size="16" aria-hidden="true" />Print receipt</cyr-button>
+            <cyr-button variant="outline" (pressed)="notify('Receipt sent', 'By email to the customer.')">Email receipt</cyr-button>
+          </div>
+          <cyr-button size="lg" [fluid]="true" class="w-full" (pressed)="paying.set(false)">New sale</cyr-button>
+        </div>
+      } @else {
+        <div class="grid gap-4">
+          <div class="grid grid-cols-3 gap-2" role="group" aria-label="Payment method">
+            @for (option of methods; track option) {
+              <cyr-button size="lg" [variant]="method() === option ? 'primary' : 'outline'" [ariaPressed]="method() === option" buttonClass="!h-16 !flex-col !gap-1" (pressed)="chooseMethod(option)">
+                @switch (option) {
+                  @case ('Cash') { <svg lucideBanknote size="20" aria-hidden="true" /> }
+                  @case ('Card') { <svg lucideCreditCard size="20" aria-hidden="true" /> }
+                  @default { <svg lucideGift size="20" aria-hidden="true" /> }
+                }
+                {{ option }}
+              </cyr-button>
+            }
+          </div>
+
+          <cyr-input-number label="Amount" mode="currency" currency="USD" locale="en-US" [min]="0" [helpText]="method() === 'Cash' ? 'More than the balance gives change.' : 'Up to the balance. Pay the rest another way.'" [(value)]="amount" />
+          @if (method() === 'Cash') {
+            <div class="grid grid-cols-4 gap-2" role="group" aria-label="Quick amounts">
+              @for (quick of quickCash(); track quick) {
+                <cyr-button variant="secondary" (pressed)="amount.set(quick)">{{ quick === remaining() ? 'Exact' : money(quick) }}</cyr-button>
+              }
+            </div>
+          }
+
+          @if (tenders().length) {
+            <ul class="grid gap-1 rounded-lg bg-muted p-3 text-sm">
+              @for (tender of tenders(); track $index) {
+                <li class="flex justify-between"><span>{{ tender.method }}</span><span class="tabular-nums">{{ money(tender.amount) }}</span></li>
+              }
+              <li class="flex justify-between border-t border-border pt-1 font-medium"><span>Left to pay</span><span class="tabular-nums">{{ money(remaining()) }}</span></li>
+            </ul>
+          }
+          @if (payError()) {
+            <p class="text-sm text-destructive" role="alert">{{ payError() }}</p>
+          }
+          <cyr-button size="lg" [fluid]="true" [loading]="processing()" [disabled]="!amount()" (pressed)="takeTender()">
+            {{ method() === 'Card' ? 'Charge card' : 'Take' }} {{ money(amount() ?? 0) }}
+          </cyr-button>
+        </div>
+      }
+    </cyr-dialog>
+
+    <cyr-dialog width="30rem" header="Close register" [(visible)]="closing">
+      <div class="grid gap-4">
+        <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
+          <dt class="text-muted-foreground">Opening cash</dt><dd class="text-right">{{ money(opening) }}</dd>
+          <dt class="text-muted-foreground">Cash sales</dt><dd class="text-right">{{ money(cashTaken()) }}</dd>
+          <dt class="text-muted-foreground">Card and gift card</dt><dd class="text-right">{{ money(otherTaken()) }}</dd>
+          <dt class="font-medium">Expected in drawer</dt><dd class="text-right font-medium">{{ money(expected()) }}</dd>
+        </dl>
+        <cyr-input-number label="Counted cash" mode="currency" currency="USD" locale="en-US" [min]="0" [(value)]="counted" />
+        @if (counted() !== null) {
+          @let diff = round((counted() ?? 0) - expected());
+          <p class="flex items-center justify-between rounded-md px-3 py-2 text-sm" [class]="diff === 0 ? 'bg-green-50 text-green-800 dark:bg-green-950/40 dark:text-green-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'" role="status">
+            <span>{{ diff === 0 ? 'The drawer matches' : diff > 0 ? 'Over' : 'Short' }}</span>
+            @if (diff !== 0) { <span class="font-medium tabular-nums">{{ money(diff < 0 ? -diff : diff) }}</span> }
+          </p>
+        }
+        <div class="flex justify-end gap-2">
+          <cyr-button variant="ghost" (pressed)="closing.set(false)">Cancel</cyr-button>
+          <cyr-button [disabled]="counted() === null" (pressed)="closeRegister()">Close and print report</cyr-button>
+        </div>
+      </div>
+    </cyr-dialog>
+
+    <cyr-dialog width="28rem" [header]="customizing()?.name ?? ''" [(visible)]="customizeOpen">
+      @if (customizing(); as product) {
+        <div class="grid gap-5">
+          <div class="grid gap-2">
+            <span id="pos-size" class="text-sm font-medium">Size</span>
+            <cyr-select-button ariaLabelledBy="pos-size" [allowEmpty]="false" optionLabel="text" optionValue="label" [options]="sizeOptions" [(value)]="size" />
+          </div>
+          @if (!noMilk.includes(product.code)) {
+            <div class="grid gap-2">
+              <span id="pos-milk" class="text-sm font-medium">Milk</span>
+              <cyr-select-button ariaLabelledBy="pos-milk" [allowEmpty]="false" optionLabel="text" optionValue="label" [options]="milkOptions" [(value)]="milk" />
+            </div>
+          }
+          @if (product.category === 'Coffee') {
+            <cyr-checkbox label="Extra shot · +$1.00" [(value)]="extraShot" />
+          }
+          <cyr-input-text label="Note for the bar (optional)" placeholder="Extra hot, half sweet…" [(value)]="barNote" />
+          <cyr-button size="lg" [fluid]="true" (pressed)="addCustomized()">Add · {{ money(product.price + optionsExtra()) }}</cyr-button>
+        </div>
+      }
+    </cyr-dialog>
+
+    <cyr-toast [key]="key" />
+  `,
+})
+export class PosBlock {
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly key = KEY;
+  protected readonly money = money;
+  protected readonly round = round;
+  protected readonly categories = CATEGORIES;
+  protected readonly methods: Method[] = ['Cash', 'Card', 'Gift card'];
+  protected readonly opening = OPENING_CASH;
+
+  protected readonly query = signal('');
+  protected readonly scanError = signal('');
+  protected readonly category = signal('All');
+  protected readonly tones = TONES;
+  protected readonly made = MADE;
+  protected readonly noMilk = NO_MILK;
+  protected readonly orderTypes = ['For here', 'To go'];
+  protected readonly sizeOptions = SIZES.map((item) => ({ label: item.label, text: item.extra ? `${item.label} ${item.extra > 0 ? '+' : '−'}${money(Math.abs(item.extra))}` : item.label }));
+  protected readonly milkOptions = MILKS.map((item) => ({ label: item.label, text: item.extra ? `${item.label} +${money(item.extra)}` : item.label }));
+  protected readonly lines = signal<readonly Line[]>([
+    { key: '7502|Large|Oat', code: '7502', mods: ['Large', 'Oat milk'], extra: 1.35, quantity: 2, off: 0 },
+    { key: '7521', code: '7521', mods: [], extra: 0, quantity: 1, off: 0 },
+  ]);
+  protected readonly orderType = signal('For here');
+  protected readonly phone = signal('');
+  protected readonly customerError = signal('');
+  protected readonly customer = signal<{ name: string; stamps: number } | null>(null);
+  protected readonly customizeOpen = signal(false);
+  protected readonly customizing = signal<Product | null>(null);
+  protected readonly size = signal('Regular');
+  protected readonly milk = signal('Whole');
+  protected readonly extraShot = signal(false);
+  protected readonly barNote = signal('');
+  protected readonly optionsExtra = computed(() => {
+    const product = this.customizing();
+    const size = SIZES.find((item) => item.label === this.size())?.extra ?? 0;
+    const milk = product && !NO_MILK.includes(product.code) ? (MILKS.find((item) => item.label === this.milk())?.extra ?? 0) : 0;
+    return round(size + milk + (this.extraShot() && product?.category === 'Coffee' ? 1 : 0));
+  });
+  protected readonly held = signal<readonly Held[]>([]);
+  protected readonly sales = signal(37);
+  private holdSequence = 0;
+
+  protected readonly paying = signal(false);
+  protected readonly method = signal<Method>('Cash');
+  protected readonly amount = signal<number | null>(null);
+  protected readonly tenders = signal<readonly Tender[]>([]);
+  protected readonly processing = signal(false);
+  protected readonly payError = signal('');
+  protected readonly receipt = signal<{ total: number; change: number; methods: string; number: number; orderType: string; stamps: number | null } | null>(null);
+  protected readonly cashTaken = signal(412.75);
+  protected readonly otherTaken = signal(1268.4);
+
+  protected readonly closing = signal(false);
+  protected readonly counted = signal<number | null>(null);
+
+  protected readonly shown = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    return PRODUCTS.filter(
+      (product) =>
+        (this.category() === 'All' || product.category === this.category()) &&
+        (!query || product.name.toLowerCase().includes(query) || product.code.startsWith(query)),
+    );
+  });
+
+  protected readonly totals = computed(() => {
+    let subtotal = 0;
+    let discount = 0;
+    for (const line of this.lines()) {
+      const gross = (this.byCode(line.code).price + line.extra) * line.quantity;
+      subtotal += gross;
+      discount += round((gross * line.off) / 100);
+    }
+    const tax = round((subtotal - discount) * TAX);
+    return { subtotal, discount, tax, total: round(subtotal - discount + tax) };
+  });
+
+  protected readonly remaining = computed(() => round(this.totals().total - this.tenders().reduce((sum, tender) => sum + tender.amount, 0)));
+  protected readonly quickCash = computed(() => {
+    const left = this.remaining();
+    const ups = [5, 10, 20, 50, 100].map((note) => Math.ceil(left / note) * note).filter((value) => value > left);
+    return [left, ...new Set(ups)].slice(0, 4);
+  });
+  protected readonly expected = computed(() => round(OPENING_CASH + this.cashTaken()));
+
+  protected byCode(code: string): Product {
+    return PRODUCTS.find((product) => product.code === code)!;
+  }
+
+  protected inTicket(code: string): number {
+    return this.lines().filter((line) => line.code === code).reduce((sum, line) => sum + line.quantity, 0);
+  }
+
+  protected lineTotal(line: Line): number {
+    const gross = (this.byCode(line.code).price + line.extra) * line.quantity;
+    return gross - round((gross * line.off) / 100);
+  }
+
+  protected add(product: Product): void {
+    if (this.inTicket(product.code) >= product.stock) {
+      this.scanError.set(`No more ${product.name} in stock.`);
+      return;
+    }
+    this.scanError.set('');
+    if (MADE.includes(product.category)) {
+      this.customizing.set(product);
+      this.size.set('Regular');
+      this.milk.set('Whole');
+      this.extraShot.set(false);
+      this.barNote.set('');
+      this.customizeOpen.set(true);
+      return;
+    }
+    this.push({ key: product.code, code: product.code, mods: [], extra: 0, quantity: 1, off: 0 });
+  }
+
+  protected addCustomized(): void {
+    const product = this.customizing()!;
+    const mods = [
+      this.size() !== 'Regular' ? this.size() : '',
+      !NO_MILK.includes(product.code) && this.milk() !== 'Whole' ? `${this.milk()} milk` : '',
+      this.extraShot() && product.category === 'Coffee' ? 'Extra shot' : '',
+      this.barNote().trim() ? `“${this.barNote().trim()}”` : '',
+    ].filter(Boolean);
+    this.push({ key: [product.code, ...mods].join('|'), code: product.code, mods, extra: this.optionsExtra(), quantity: 1, off: 0 });
+    this.customizeOpen.set(false);
+  }
+
+  protected findCustomer(event: Event): void {
+    event.preventDefault();
+    if (this.phone().replace(/\D/g, '').length < 10) {
+      this.customerError.set('Enter the 10 digits of the phone.');
+      return;
+    }
+    this.customerError.set('');
+    this.customer.set({ name: 'Ana Torres', stamps: 7 });
+    this.phone.set('');
+  }
+
+  private push(line: Line): void {
+    this.lines.update((list) =>
+      list.some((item) => item.key === line.key)
+        ? list.map((item) => (item.key === line.key ? { ...item, quantity: item.quantity + 1 } : item))
+        : [...list, line],
+    );
+  }
+
+  protected scan(event: Event): void {
+    event.preventDefault();
+    const value = this.query().trim().toLowerCase();
+    const product = PRODUCTS.find((item) => item.code === value) ?? (this.shown().length === 1 ? this.shown()[0] : undefined);
+    if (!product) {
+      this.scanError.set(value ? `No product with the code ${value}.` : '');
+      return;
+    }
+    this.add(product);
+    if (!this.scanError()) {
+      this.query.set('');
+    }
+  }
+
+  protected step(key: string, by: number): void {
+    this.lines.update((list) =>
+      list.map((line) => (line.key === key ? { ...line, quantity: line.quantity + by } : line)).filter((line) => line.quantity > 0),
+    );
+  }
+
+  protected toggleOff(key: string): void {
+    this.lines.update((list) => list.map((line) => (line.key === key ? { ...line, off: line.off ? 0 : 10 } : line)));
+  }
+
+  protected removeLine(key: string): void {
+    this.lines.update((list) => list.filter((line) => line.key !== key));
+  }
+
+  protected hold(): void {
+    const id = ++this.holdSequence;
+    const items = this.lines().reduce((sum, line) => sum + line.quantity, 0);
+    this.held.update((list) => [...list, { id, label: `${items} items, ${money(this.totals().total)}`, lines: this.lines() }]);
+    this.lines.set([]);
+    this.notify('Sale on hold', 'Resume it when the customer is ready.');
+  }
+
+  protected resume(): void {
+    const [first, ...rest] = this.held();
+    if (this.lines().length) {
+      const id = ++this.holdSequence;
+      rest.push({ id, label: 'Swapped sale', lines: this.lines() });
+    }
+    this.lines.set(first.lines);
+    this.held.set(rest);
+  }
+
+  protected openPay(): void {
+    this.tenders.set([]);
+    this.receipt.set(null);
+    this.method.set('Cash');
+    this.amount.set(this.totals().total);
+    this.payError.set('');
+    this.paying.set(true);
+  }
+
+  protected chooseMethod(method: Method): void {
+    this.method.set(method);
+    this.amount.set(this.remaining());
+    this.payError.set('');
+  }
+
+  protected async takeTender(): Promise<void> {
+    const left = this.remaining();
+    const value = round(this.amount() ?? 0);
+    if (this.method() !== 'Cash' && value > left) {
+      this.payError.set(`A ${this.method().toLowerCase()} can pay up to the ${money(left)} left.`);
+      return;
+    }
+    this.payError.set('');
+    if (this.method() !== 'Cash') {
+      this.processing.set(true);
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      this.processing.set(false);
+    }
+    this.tenders.update((list) => [...list, { method: this.method(), amount: value }]);
+    const after = this.remaining();
+    if (after <= 0) {
+      const cash = this.tenders().filter((tender) => tender.method === 'Cash').reduce((sum, tender) => sum + tender.amount, 0);
+      const change = round(-after);
+      this.cashTaken.update((total) => round(total + cash - change));
+      this.otherTaken.update((total) => round(total + this.totals().total - (cash - change)));
+      this.sales.update((count) => count + 1);
+      const who = this.customer();
+      const stamps = who ? Math.min(10, who.stamps + this.lines().filter((line) => MADE.includes(this.byCode(line.code).category)).reduce((sum, line) => sum + line.quantity, 0)) : null;
+      this.receipt.set({ total: this.totals().total, change, methods: [...new Set(this.tenders().map((tender) => tender.method))].join(' and '), number: 1000 + this.sales(), orderType: this.orderType(), stamps });
+    } else {
+      this.amount.set(after);
+    }
+  }
+
+  protected finish(): void {
+    if (this.receipt()) {
+      this.lines.set([]);
+      this.receipt.set(null);
+      this.customer.set(null);
+      this.orderType.set('For here');
+    }
+  }
+
+  protected openClose(): void {
+    this.counted.set(null);
+    this.closing.set(true);
+  }
+
+  protected closeRegister(): void {
+    this.closing.set(false);
+    this.notify('Register closed', `Report printed with ${this.sales()} sales.`);
+  }
+
+  protected notify(title: string, description: string): void {
+    this.toasts.show({ key: KEY, title, description, severity: 'success', life: 4000 });
+  }
+}
+```
+
+---
+
+# Product Editor
+
+Title and web address, photos to reorder with a cover, options that build variants with code, price and stock per warehouse, price lists, a search preview and publishing only when complete.
+
+Block of Application / Back Office. Selector: `<app-product-editor-block>`. Page: /blocks/product-editor.
+
+## Install
+
+```bash
+npx @cyrvane/ui add product-editor
+```
+
+The CLI copies the block to src/app/blocks/product-editor (or --blocks-path) and the components it uses to the components folder, imported as @ui: badge, button, checkbox, file-upload, input-number, input-tags, input-text, select, textarea, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### product-editor.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { LucideArrowLeft, LucideArrowRight, LucideCircleAlert, LucideImagePlus, LucideStar, LucideTrash2 } from '@lucide/angular';
+import {
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrFileUploadComponent,
+  CyrInputNumberComponent,
+  CyrInputTagsComponent,
+  CyrInputTextComponent,
+  CyrSelectComponent,
+  CyrTextareaComponent,
+  CyrToastComponent,
+  CyrToastService,
+  type FileSelectEvent,
+} from '@ui';
+
+type Status = 'Draft' | 'Active';
+
+interface Media {
+  id: number;
+  src: string;
+  alt: string;
+}
+
+interface Variant {
+  key: string;
+  sku: string;
+  price: number | null;
+  /** Stock per warehouse, in the order of WAREHOUSES. */
+  stock: number[];
+}
+
+const KEY = 'product-editor';
+const WAREHOUSES = ['Portland', 'Reno'];
+const LISTS = [
+  { id: 'wholesale', name: 'Wholesale', hint: 'Shops that resell. Minimum 6 units.', off: 0.4 },
+  { id: 'members', name: 'Members', hint: 'Signed-in customers with a membership.', off: 0.1 },
+];
+
+const swatch = (hex: string, label: string) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500"><rect width="400" height="500" fill="#f3f1ee"/><rect x="90" y="120" width="220" height="260" rx="24" fill="${hex}"/><text x="200" y="450" font-family="sans-serif" font-size="26" fill="#8a857e" text-anchor="middle">${label}</text></svg>`)}`;
+
+const slug = (value: string) =>
+  value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+const code = (value: string) => value.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase();
+
+/**
+ * A product editor for a catalog: title with the web address it creates, description, photos to add,
+ * reorder and choose the cover of, options that build the variants with their code, price and stock per
+ * warehouse, prices per price list that follow the base price unless changed, a search preview,
+ * organization, and a draft that only publishes when the required fields are complete.
+ */
+@Component({
+  selector: 'app-product-editor-block',
+  imports: [
+    LucideArrowLeft,
+    LucideArrowRight,
+    LucideCircleAlert,
+    LucideImagePlus,
+    LucideStar,
+    LucideTrash2,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrFileUploadComponent,
+    CyrInputNumberComponent,
+    CyrInputTagsComponent,
+    CyrInputTextComponent,
+    CyrSelectComponent,
+    CyrTextareaComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <header class="flex flex-wrap items-end justify-between gap-4">
+      <div class="min-w-0">
+        <p class="text-sm text-muted-foreground">Products / {{ status() === 'Draft' ? 'New product' : 'Edit' }}</p>
+        <h2 class="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
+          <span class="truncate">{{ title() || 'Untitled product' }}</span>
+          <cyr-badge size="sm" [severity]="status() === 'Active' ? 'success' : 'secondary'" [value]="status()" />
+        </h2>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <cyr-button variant="outline" (pressed)="saveDraft()">{{ savedAt() ? 'Saved ' + savedAt() : 'Save draft' }}</cyr-button>
+        <cyr-button (pressed)="publish()">{{ status() === 'Active' ? 'Update' : 'Publish' }}</cyr-button>
+      </div>
+    </header>
+
+    @if (tried() && missing().length) {
+      <div class="mt-4 flex items-start gap-3 rounded-lg border border-destructive/40 bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300" role="alert">
+        <svg lucideCircleAlert size="18" class="mt-0.5 shrink-0" aria-hidden="true" />
+        <div>
+          <p class="font-medium">Complete these to publish</p>
+          <ul class="mt-1 list-disc pl-5">
+            @for (item of missing(); track item) { <li>{{ item }}</li> }
+          </ul>
+        </div>
+      </div>
+    }
+
+    <div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div class="grid min-w-0 content-start gap-6">
+        <section class="grid gap-4 rounded-lg border border-border p-5" aria-labelledby="product-basics">
+          <h3 id="product-basics" class="font-semibold">Basics</h3>
+          <cyr-input-text label="Title" [invalid]="tried() && !title().trim()" invalidText="Give the product a title." [(value)]="title" />
+          <cyr-input-text label="Web address" [helpText]="'shop.example.com/products/' + (handle() || 'title')" [value]="handle()" (valueChange)="editHandle($event)" />
+          <cyr-textarea label="Description" [rows]="5" helpText="What it is, what it is made of and how it fits. Shown on the product page." [(value)]="description" />
+        </section>
+
+        <section class="grid gap-4 rounded-lg border border-border p-5" aria-labelledby="product-media">
+          <div class="flex items-center justify-between gap-2">
+            <h3 id="product-media" class="font-semibold">Photos</h3>
+            <span class="text-sm text-muted-foreground">{{ media().length }} of 8</span>
+          </div>
+          <ul class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            @for (photo of media(); track photo.id; let i = $index; let first = $first; let last = $last) {
+              <li class="group relative overflow-hidden rounded-lg border border-border" [class.sm:col-span-2]="first" [class.sm:row-span-2]="first">
+                <img class="aspect-[4/5] h-full w-full object-cover" [src]="photo.src" [alt]="photo.alt" />
+                @if (first) {
+                  <span class="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-0.5 text-xs font-medium">Cover</span>
+                }
+                <div class="absolute inset-x-0 bottom-0 flex justify-center gap-1 bg-background/90 p-1.5">
+                  <cyr-button size="icon" variant="ghost" [disabled]="first" [ariaLabel]="'Move photo ' + (i + 1) + ' earlier'" (pressed)="move(i, -1)"><svg lucideArrowLeft size="14" /></cyr-button>
+                  @if (!first) {
+                    <cyr-button size="icon" variant="ghost" [ariaLabel]="'Make photo ' + (i + 1) + ' the cover'" (pressed)="cover(i)"><svg lucideStar size="14" /></cyr-button>
+                  }
+                  <cyr-button size="icon" variant="ghost" [disabled]="last" [ariaLabel]="'Move photo ' + (i + 1) + ' later'" (pressed)="move(i, 1)"><svg lucideArrowRight size="14" /></cyr-button>
+                  <cyr-button size="icon" variant="ghost" [ariaLabel]="'Remove photo ' + (i + 1)" (pressed)="removeMedia(photo.id)"><svg lucideTrash2 size="14" /></cyr-button>
+                </div>
+              </li>
+            }
+            @if (media().length < 8) {
+              <li class="grid aspect-[4/5] place-items-center rounded-lg border border-dashed border-border p-3 text-center" [class.border-destructive]="tried() && !media().length">
+                <div class="grid justify-items-center gap-2">
+                  <svg lucideImagePlus size="22" class="text-muted-foreground" aria-hidden="true" />
+                  <cyr-file-upload mode="basic" accept="image/*" chooseLabel="Add photos" [multiple]="true" [showFileLabel]="false" [auto]="true" [customUpload]="true" [maxFileSize]="10000000" (onSelect)="addMedia($event)" />
+                  <span class="text-xs text-muted-foreground">JPG or PNG, 2000 px or more</span>
+                </div>
+              </li>
+            }
+          </ul>
+        </section>
+
+        <section class="grid gap-4 rounded-lg border border-border p-5" aria-labelledby="product-variants">
+          <div>
+            <h3 id="product-variants" class="font-semibold">Options and variants</h3>
+            <p class="mt-1 text-sm text-muted-foreground">Each combination is a variant with its own code, price and stock.</p>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <cyr-input-tags label="Sizes" placeholder="Add a size" [(value)]="sizes" />
+            <cyr-input-tags label="Colors" placeholder="Add a color" [(value)]="colors" />
+          </div>
+          <div class="flex flex-wrap items-end gap-2 rounded-md bg-muted p-3">
+            <cyr-input-number class="w-40" label="Price for all" mode="currency" currency="USD" locale="en-US" [min]="0" [(value)]="bulkPrice" />
+            <cyr-button variant="outline" [disabled]="bulkPrice() === null" (pressed)="applyBulk()">Apply to {{ variants().length }} variants</cyr-button>
+          </div>
+          <div class="min-w-0 overflow-x-auto rounded-lg border border-border">
+            <table class="w-full min-w-[40rem] text-sm">
+              <caption class="sr-only">Variants</caption>
+              <thead>
+                <tr class="border-b border-border bg-muted/50 text-left">
+                  <th scope="col" class="px-3 py-2 font-medium">Variant</th>
+                  <th scope="col" class="px-3 py-2 font-medium">Code</th>
+                  <th scope="col" class="w-36 px-3 py-2 font-medium">Price</th>
+                  @for (warehouse of warehouses; track warehouse) {
+                    <th scope="col" class="w-28 px-3 py-2 font-medium">{{ warehouse }}</th>
+                  }
+                  <th scope="col" class="w-16 px-3 py-2 text-right font-medium">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (variant of variants(); track variant.key) {
+                  @let total = sum(variant.stock);
+                  <tr class="border-b border-border last:border-b-0">
+                    <th scope="row" class="px-3 py-2 text-left font-medium">{{ variant.key }}</th>
+                    <td class="px-3 py-2 font-mono text-xs text-muted-foreground">{{ variant.sku }}</td>
+                    <td class="px-3 py-1.5">
+                      <cyr-input-number size="sm" [ariaLabel]="'Price of ' + variant.key" mode="currency" currency="USD" locale="en-US" [min]="0" [placeholder]="'$' + (basePrice() ?? 0)" [value]="variant.price" (valueChange)="patchVariant(variant.key, { price: $event })" />
+                    </td>
+                    @for (warehouse of warehouses; track warehouse; let w = $index) {
+                      <td class="px-3 py-1.5">
+                        <cyr-input-number size="sm" [ariaLabel]="'Stock of ' + variant.key + ' in ' + warehouse" [min]="0" [value]="variant.stock[w]" (valueChange)="setStock(variant.key, w, $event)" />
+                      </td>
+                    }
+                    <td class="px-3 py-2 text-right tabular-nums" [class.text-destructive]="total === 0">{{ total }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td [attr.colspan]="4 + warehouses.length" class="px-3 py-6 text-center text-muted-foreground">Add a size or a color to create variants.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="grid gap-4 rounded-lg border border-border p-5" aria-labelledby="product-pricing">
+          <h3 id="product-pricing" class="font-semibold">Pricing</h3>
+          <div class="grid gap-4 sm:grid-cols-3">
+            <cyr-input-number label="Price" mode="currency" currency="USD" locale="en-US" [min]="0" [invalid]="tried() && !basePrice()" invalidText="Set a price." [(value)]="basePrice" />
+            <cyr-input-number label="Compare-at price" mode="currency" currency="USD" locale="en-US" [min]="0" helpText="Shown crossed out." [(value)]="compareAt" />
+            <cyr-input-number label="Cost per item" mode="currency" currency="USD" locale="en-US" [min]="0" [helpText]="margin()" [(value)]="cost" />
+          </div>
+          <div>
+            <h4 class="mb-2 text-sm font-medium">Price lists</h4>
+            <ul class="divide-y divide-border rounded-lg border border-border">
+              @for (list of lists; track list.id) {
+                @let custom = listPrices()[list.id];
+                <li class="flex flex-wrap items-center gap-4 p-3">
+                  <div class="min-w-0 flex-1 basis-56">
+                    <p class="font-medium">{{ list.name }}</p>
+                    <p class="text-sm text-muted-foreground">{{ list.hint }} {{ custom === null ? 'Follows the price, ' + (list.off * 100) + '% off.' : 'Fixed price.' }}</p>
+                  </div>
+                  <cyr-input-number class="w-36" size="sm" [ariaLabel]="list.name + ' price'" mode="currency" currency="USD" locale="en-US" [min]="0" [placeholder]="'$' + listDefault(list.off).toFixed(2)" [value]="custom" (valueChange)="setList(list.id, $event)" />
+                </li>
+              }
+            </ul>
+          </div>
+        </section>
+      </div>
+
+      <aside class="grid min-w-0 content-start gap-6">
+        <section class="grid gap-4 rounded-lg border border-border p-5" aria-labelledby="product-org">
+          <h3 id="product-org" class="font-semibold">Organization</h3>
+          <cyr-select label="Category" placeholder="Choose a category" [options]="categories" [invalid]="tried() && !category()" invalidText="Choose a category." [(value)]="category" />
+          <cyr-input-tags label="Tags" helpText="For search and collections." [(value)]="tags" />
+          <fieldset class="grid gap-2">
+            <legend class="mb-1 text-sm font-medium">Sell on</legend>
+            <cyr-checkbox label="Online store" [(value)]="online" />
+            <cyr-checkbox label="Point of sale" [(value)]="pos" />
+          </fieldset>
+        </section>
+
+        <section class="grid gap-2 rounded-lg border border-border p-5" aria-labelledby="product-stock">
+          <h3 id="product-stock" class="font-semibold">Stock</h3>
+          @for (warehouse of warehouses; track warehouse; let w = $index) {
+            <p class="flex justify-between text-sm"><span class="text-muted-foreground">{{ warehouse }}</span><span class="tabular-nums">{{ stockAt(w) }}</span></p>
+          }
+          <p class="flex justify-between border-t border-border pt-2 text-sm font-medium"><span>Available</span><span class="tabular-nums">{{ stockAt(0) + stockAt(1) }}</span></p>
+          @if (soldOut() > 0) {
+            <p class="text-sm text-amber-700 dark:text-amber-400">{{ soldOut() }} {{ soldOut() === 1 ? 'variant has' : 'variants have' }} no stock.</p>
+          }
+        </section>
+
+        <section class="grid gap-2 rounded-lg border border-border p-5" aria-labelledby="product-seo">
+          <h3 id="product-seo" class="font-semibold">Search preview</h3>
+          <p class="truncate text-sm text-muted-foreground">shop.example.com › products › {{ handle() || 'title' }}</p>
+          <p class="text-base font-medium text-blue-700 dark:text-blue-400">{{ (title() || 'Untitled product') + ' · Example Shop' }}</p>
+          <p class="line-clamp-2 text-sm text-muted-foreground">{{ description() || 'Add a description to show a summary here.' }}</p>
+        </section>
+      </aside>
+    </div>
+
+    <cyr-toast [key]="key" />
+  `,
+})
+export class ProductEditorBlock {
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly key = KEY;
+  protected readonly warehouses = WAREHOUSES;
+  protected readonly lists = LISTS;
+  protected readonly categories = ['Outerwear', 'Knitwear', 'Shirts', 'Trousers', 'Accessories'];
+
+  protected readonly status = signal<Status>('Draft');
+  protected readonly title = signal('Wool overshirt');
+  private readonly customHandle = signal('');
+  protected readonly description = signal('A heavy brushed-wool overshirt with two chest pockets and horn buttons. Cut roomy to layer over a sweater.');
+  protected readonly media = signal<readonly Media[]>([
+    { id: 1, src: swatch('#4a4f3a', 'Front'), alt: 'Wool overshirt, front' },
+    { id: 2, src: swatch('#5c614a', 'Back'), alt: 'Wool overshirt, back' },
+    { id: 3, src: swatch('#3b3f2f', 'Detail'), alt: 'Wool overshirt, pocket detail' },
+  ]);
+  protected readonly sizes = signal<string[]>(['S', 'M', 'L', 'XL']);
+  protected readonly colors = signal<string[]>(['Olive', 'Charcoal']);
+  private readonly edits = signal<Record<string, Partial<Variant>>>({
+    'M / Olive': { stock: [8, 3] },
+    'L / Olive': { stock: [5, 0] },
+    'S / Charcoal': { stock: [2, 4] },
+    'M / Charcoal': { stock: [6, 6], price: 148 },
+  });
+  protected readonly bulkPrice = signal<number | null>(null);
+  protected readonly basePrice = signal<number | null>(138);
+  protected readonly compareAt = signal<number | null>(null);
+  protected readonly cost = signal<number | null>(52);
+  protected readonly listPrices = signal<Record<string, number | null>>({ wholesale: null, members: null });
+  protected readonly category = signal('Outerwear');
+  protected readonly tags = signal<string[]>(['wool', 'fall']);
+  protected readonly online = signal(true);
+  protected readonly pos = signal(false);
+  protected readonly tried = signal(false);
+  protected readonly savedAt = signal('');
+  private mediaSequence = 10;
+
+  protected readonly handle = computed(() => this.customHandle() || slug(this.title()));
+
+  protected readonly variants = computed<Variant[]>(() => {
+    const sizes = this.sizes().length ? this.sizes() : [''];
+    const colors = this.colors().length ? this.colors() : [''];
+    if (!this.sizes().length && !this.colors().length) {
+      return [];
+    }
+    const prefix = code(this.title()) || 'PRD';
+    return sizes.flatMap((size) =>
+      colors.map((color) => {
+        const key = [size, color].filter(Boolean).join(' / ');
+        const edit = this.edits()[key] ?? {};
+        return {
+          key,
+          sku: [prefix, code(color), size].filter(Boolean).join('-'),
+          price: edit.price ?? null,
+          stock: edit.stock ?? WAREHOUSES.map(() => 0),
+        };
+      }),
+    );
+  });
+
+  protected readonly soldOut = computed(() => this.variants().filter((variant) => this.sum(variant.stock) === 0).length);
+
+  protected readonly margin = computed(() => {
+    const price = this.basePrice();
+    const cost = this.cost();
+    if (!price || cost === null) {
+      return 'Only you see it.';
+    }
+    const profit = price - cost;
+    return `Margin ${Math.round((profit / price) * 100)}% · profit $${profit.toFixed(2)}`;
+  });
+
+  protected readonly missing = computed(() => {
+    const list: string[] = [];
+    if (!this.title().trim()) list.push('A title');
+    if (!this.media().length) list.push('At least one photo');
+    if (!this.basePrice()) list.push('A price');
+    if (!this.category()) list.push('A category');
+    return list;
+  });
+
+  protected sum(values: readonly number[]): number {
+    return values.reduce((total, value) => total + value, 0);
+  }
+
+  protected stockAt(index: number): number {
+    return this.variants().reduce((total, variant) => total + variant.stock[index], 0);
+  }
+
+  protected listDefault(off: number): number {
+    return (this.basePrice() ?? 0) * (1 - off);
+  }
+
+  protected editHandle(value: string): void {
+    this.customHandle.set(slug(value));
+  }
+
+  protected patchVariant(key: string, change: Partial<Variant>): void {
+    this.edits.update((edits) => ({ ...edits, [key]: { ...edits[key], ...change } }));
+  }
+
+  protected setStock(key: string, warehouse: number, value: number | null): void {
+    const current = this.variants().find((variant) => variant.key === key)?.stock ?? WAREHOUSES.map(() => 0);
+    this.patchVariant(key, { stock: current.map((stock, index) => (index === warehouse ? (value ?? 0) : stock)) });
+  }
+
+  protected applyBulk(): void {
+    for (const variant of this.variants()) {
+      this.patchVariant(variant.key, { price: this.bulkPrice() });
+    }
+    this.notify('Prices updated', `${this.variants().length} variants now cost $${this.bulkPrice()?.toFixed(2)}.`);
+    this.bulkPrice.set(null);
+  }
+
+  protected setList(id: string, value: number | null): void {
+    this.listPrices.update((prices) => ({ ...prices, [id]: value }));
+  }
+
+  protected addMedia(event: FileSelectEvent): void {
+    const room = 8 - this.media().length;
+    const added = event.files.slice(0, room).map((file) => ({ id: ++this.mediaSequence, src: URL.createObjectURL(file), alt: file.name.replace(/\.[^.]+$/, '') }));
+    this.media.update((list) => [...list, ...added]);
+  }
+
+  protected move(index: number, by: number): void {
+    this.media.update((list) => {
+      const next = [...list];
+      [next[index], next[index + by]] = [next[index + by], next[index]];
+      return next;
+    });
+  }
+
+  protected cover(index: number): void {
+    this.media.update((list) => [list[index], ...list.filter((_, i) => i !== index)]);
+  }
+
+  protected removeMedia(id: number): void {
+    this.media.update((list) => list.filter((photo) => photo.id !== id));
+  }
+
+  protected saveDraft(): void {
+    this.savedAt.set(new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }));
+  }
+
+  protected publish(): void {
+    this.tried.set(true);
+    if (this.missing().length) {
+      return;
+    }
+    const first = this.status() === 'Draft';
+    this.status.set('Active');
+    this.saveDraft();
+    const channels = [this.online() && 'the online store', this.pos() && 'the point of sale'].filter(Boolean).join(' and ');
+    this.notify(first ? 'Product published' : 'Product updated', channels ? `It is on sale in ${channels}.` : 'It is active but not on any sales channel.');
+  }
+
+  private notify(title: string, description: string): void {
+    this.toasts.show({ key: KEY, title, description, severity: 'success', life: 4000 });
+  }
+}
+```
+
+---
+
+# CRM Contact
+
+Contact details with local time, company and pipeline, a lifecycle stage, a timeline of emails, calls, meetings and notes with a composer, deals with their probability and tasks with late ones marked.
+
+Block of Application / Back Office. Selector: `<app-crm-contact-block>`. Page: /blocks/crm-contact.
+
+## Install
+
+```bash
+npx @cyrvane/ui add crm-contact
+```
+
+The CLI copies the block to src/app/blocks/crm-contact (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, badge, button, checkbox, copy, input-text, select, select-button, tabs, textarea, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### crm-contact.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { LucideBuilding2, LucideCalendar, LucideClock, LucideMail, LucideMapPin, LucidePhone, LucidePlus, LucideStickyNote, LucideTrendingUp } from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrCopyComponent,
+  CyrInputTextComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrTabComponent,
+  CyrTabsComponent,
+  CyrTextareaComponent,
+  CyrToastComponent,
+  CyrToastService,
+} from '@ui';
+
+type Kind = 'Note' | 'Call' | 'Email' | 'Meeting' | 'Stage';
+
+interface Activity {
+  id: number;
+  kind: Kind;
+  title: string;
+  body?: string;
+  by: string;
+  when: string;
+}
+
+interface Deal {
+  id: number;
+  name: string;
+  stage: string;
+  value: number;
+  close: string;
+  probability: number;
+}
+
+interface Task {
+  id: number;
+  title: string;
+  due: string;
+  late?: boolean;
+  done: boolean;
+}
+
+const KEY = 'crm-contact';
+const STAGES = ['Lead', 'Qualified', 'Opportunity', 'Negotiation', 'Customer'];
+
+const ACTIVITY: Activity[] = [
+  { id: 6, kind: 'Email', title: 'Re: Pricing for 40 seats', body: 'Thanks, the annual option works for us. Can legal review the order form this week?', by: 'Dana Whitfield', when: 'Today, 9:14 AM' },
+  { id: 5, kind: 'Call', title: 'Call, 22 minutes', body: 'Walked through SSO and the audit log. Their security review needs our latest report.', by: 'Avery Chen', when: 'Yesterday, 3:30 PM' },
+  { id: 4, kind: 'Stage', title: 'Stage changed from Qualified to Opportunity', by: 'Avery Chen', when: 'Dec 9' },
+  { id: 3, kind: 'Meeting', title: 'Demo with the operations team', body: '5 attendees. Most interest in automations and the reporting views.', by: 'Avery Chen', when: 'Dec 8' },
+  { id: 2, kind: 'Note', title: 'Budget approved for Q1', body: 'Dana confirmed a budget of about $60k for the first year. Decision by the end of January.', by: 'Avery Chen', when: 'Dec 2' },
+  { id: 1, kind: 'Email', title: 'Intro from the referral', by: 'Jordan Blake', when: 'Nov 20' },
+];
+
+const DEALS: Deal[] = [
+  { id: 1, name: 'Platform, 40 seats annual', stage: 'Negotiation', value: 57600, close: 'Jan 31', probability: 70 },
+  { id: 2, name: 'Onboarding package', stage: 'Proposal', value: 8500, close: 'Feb 15', probability: 40 },
+];
+
+const TASKS: Task[] = [
+  { id: 1, title: 'Send the security report', due: 'Yesterday', late: true, done: false },
+  { id: 2, title: 'Order form to legal', due: 'Dec 18', done: false },
+  { id: 3, title: 'Book a call with their IT lead', due: 'Dec 22', done: false },
+  { id: 4, title: 'Share the demo recording', due: 'Dec 9', done: true },
+];
+
+const money = (value: number) => `$${value.toLocaleString('en-US')}`;
+
+/**
+ * A customer record in a CRM: who they are and how to reach them, with their local time, the company,
+ * the owner and the lifecycle stage, a timeline of emails, calls, meetings and notes filtered by kind,
+ * a composer to log a note or a call, open deals with the weighted value, and tasks with late ones marked.
+ */
+@Component({
+  selector: 'app-crm-contact-block',
+  imports: [
+    LucideBuilding2,
+    LucideCalendar,
+    LucideClock,
+    LucideMail,
+    LucideMapPin,
+    LucidePhone,
+    LucidePlus,
+    LucideStickyNote,
+    LucideTrendingUp,
+    CyrAvatarComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrCopyComponent,
+    CyrInputTextComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrTabComponent,
+    CyrTabsComponent,
+    CyrTextareaComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <header class="flex flex-wrap items-start justify-between gap-4">
+      <div class="flex min-w-0 items-center gap-4">
+        <cyr-avatar size="xl" initials="DW" />
+        <div class="min-w-0">
+          <p class="text-sm text-muted-foreground">Contacts</p>
+          <h2 class="truncate text-2xl font-semibold tracking-tight">Dana Whitfield</h2>
+          <p class="text-sm text-muted-foreground">Head of Operations at Harbor Logistics</p>
+          <p class="mt-2 flex flex-wrap gap-1.5">
+            @for (tag of tags; track tag) { <span class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{{ tag }}</span> }
+          </p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-end gap-2">
+        <cyr-button variant="outline"><svg lucideMail size="16" aria-hidden="true" />Email</cyr-button>
+        <cyr-button variant="outline"><svg lucidePhone size="16" aria-hidden="true" />Call</cyr-button>
+      </div>
+    </header>
+
+    <ol class="mt-6 grid grid-cols-5 overflow-hidden rounded-lg border border-border text-sm" aria-label="Lifecycle stage">
+      @for (item of stages; track item; let i = $index) {
+        @let current = item === stage();
+        @let passed = stageIndex() > i;
+        <li class="border-l border-border first:border-l-0">
+          <cyr-button
+            variant="ghost"
+            [fluid]="true"
+            buttonClass="!h-auto !rounded-none !py-2.5 !font-medium"
+            [class.bg-primary]="current"
+            [class.text-primary-foreground]="current"
+            [class.bg-primary/10]="passed"
+            [ariaPressed]="current"
+            [ariaLabel]="item + (current ? ', current stage' : passed ? ', done' : '')"
+            (pressed)="changeStage(item)"
+          >{{ item }}</cyr-button>
+        </li>
+      }
+    </ol>
+
+    <div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <aside class="grid content-start gap-4">
+        <section class="grid gap-3 rounded-lg border border-border p-4 text-sm" aria-labelledby="crm-about">
+          <h3 id="crm-about" class="font-semibold">About</h3>
+          <div class="flex items-center gap-2">
+            <svg lucideMail size="16" class="shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate">dana&#64;harbor.example</span>
+            <cyr-copy ariaLabel="Copy the email" value="dana@harbor.example" />
+          </div>
+          <div class="flex items-center gap-2">
+            <svg lucidePhone size="16" class="shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span class="min-w-0 flex-1">(503) 555-0142</span>
+            <cyr-copy ariaLabel="Copy the phone" value="(503) 555-0142" />
+          </div>
+          <p class="flex items-center gap-2"><svg lucideMapPin size="16" class="shrink-0 text-muted-foreground" aria-hidden="true" />Portland, Oregon</p>
+          <p class="flex items-center gap-2"><svg lucideClock size="16" class="shrink-0 text-muted-foreground" aria-hidden="true" />{{ localTime() }} local time</p>
+          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 border-t border-border pt-3">
+            <dt class="text-muted-foreground">Owner</dt><dd>Avery Chen</dd>
+            <dt class="text-muted-foreground">Source</dt><dd>Referral</dd>
+            <dt class="text-muted-foreground">Last contact</dt><dd>Today</dd>
+          </dl>
+        </section>
+
+        <section class="grid gap-2 rounded-lg border border-border p-4 text-sm" aria-labelledby="crm-company">
+          <h3 id="crm-company" class="flex items-center gap-2 font-semibold"><svg lucideBuilding2 size="16" aria-hidden="true" />Harbor Logistics</h3>
+          <p class="text-muted-foreground">Freight and warehousing · 420 employees · harbor.example</p>
+          <p>3 other contacts · customer since 2024 on another product</p>
+        </section>
+
+        <section class="grid gap-2 rounded-lg border border-border p-4" aria-labelledby="crm-deals-summary">
+          <h3 id="crm-deals-summary" class="flex items-center gap-2 text-sm font-semibold"><svg lucideTrendingUp size="16" aria-hidden="true" />Pipeline</h3>
+          <p class="text-2xl font-semibold tabular-nums">{{ money(openValue()) }}</p>
+          <p class="text-sm text-muted-foreground">{{ money(weighted()) }} weighted by probability</p>
+        </section>
+      </aside>
+
+      <div class="min-w-0">
+        <cyr-tabs ariaLabel="Contact record" [(selected)]="tab">
+          <cyr-tab header="Activity">
+            <div class="mt-4 flex flex-wrap items-center gap-4 rounded-lg border border-primary/30 bg-primary/5 p-4">
+              <span class="grid size-10 shrink-0 place-items-center rounded-full bg-background" aria-hidden="true"><svg lucideCalendar size="18" /></span>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Next</p>
+                <p class="font-medium">Contract review with Dana and their legal team</p>
+                <p class="text-sm text-muted-foreground">Tomorrow, 10:00 – 10:45 AM · video call · 3 guests</p>
+              </div>
+              <div class="flex gap-2">
+                <cyr-button size="sm" variant="outline">Reschedule</cyr-button>
+                <cyr-button size="sm">Join</cyr-button>
+              </div>
+            </div>
+            <form class="mt-4 grid gap-3 rounded-lg border border-border p-4" novalidate (submit)="log($event)">
+              <cyr-select-button ariaLabel="What to log" [allowEmpty]="false" [options]="logKinds" [(value)]="logKind" />
+              <cyr-textarea [ariaLabel]="logKind() === 'Note' ? 'Note' : 'What was said'" [rows]="3" [placeholder]="logKind() === 'Note' ? 'Write a note. Only your team sees it.' : 'Summary of the call'" [(value)]="logText" />
+              <div class="flex justify-end">
+                <cyr-button type="submit" [disabled]="!logText().trim()">{{ logKind() === 'Note' ? 'Add note' : 'Log call' }}</cyr-button>
+              </div>
+            </form>
+
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-semibold">Timeline</h3>
+              <cyr-select class="w-40" size="sm" ariaLabel="Show" [options]="filters" [(value)]="filter" />
+            </div>
+            <ol class="mt-3 grid gap-0" aria-label="Timeline">
+              @for (item of shown(); track item.id; let last = $last) {
+                <li class="grid grid-cols-[2rem_minmax(0,1fr)] gap-3">
+                  <div class="flex flex-col items-center">
+                    <span class="grid size-8 place-items-center rounded-full bg-muted" aria-hidden="true">
+                      @switch (item.kind) {
+                        @case ('Email') { <svg lucideMail size="14" /> }
+                        @case ('Call') { <svg lucidePhone size="14" /> }
+                        @case ('Meeting') { <svg lucideCalendar size="14" /> }
+                        @case ('Stage') { <svg lucideTrendingUp size="14" /> }
+                        @default { <svg lucideStickyNote size="14" /> }
+                      }
+                    </span>
+                    @if (!last) { <span class="w-px flex-1 bg-border"></span> }
+                  </div>
+                  <div class="pb-5">
+                    <p class="text-sm"><span class="font-medium">{{ item.title }}</span></p>
+                    <p class="text-xs text-muted-foreground">{{ item.kind }} · {{ item.by }} · {{ item.when }}</p>
+                    @if (item.body) {
+                      <p class="mt-2 rounded-md bg-muted px-3 py-2 text-sm" [class.bg-amber-50]="item.kind === 'Note'" [class.dark:bg-amber-950/30]="item.kind === 'Note'">{{ item.body }}</p>
+                    }
+                  </div>
+                </li>
+              } @empty {
+                <li class="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Nothing of this kind yet.</li>
+              }
+            </ol>
+          </cyr-tab>
+
+          <cyr-tab [header]="'Deals (' + deals.length + ')'">
+            <ul class="mt-4 grid gap-3">
+              @for (deal of deals; track deal.id) {
+                <li class="grid gap-2 rounded-lg border border-border p-4">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <p class="font-medium">{{ deal.name }}</p>
+                    <p class="font-semibold tabular-nums">{{ money(deal.value) }}</p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                    <cyr-badge size="sm" severity="info" [value]="deal.stage" />
+                    <span>Closes {{ deal.close }} · {{ deal.probability }}% likely</span>
+                  </div>
+                  <div class="h-1.5 overflow-hidden rounded-full bg-muted" role="img" [attr.aria-label]="deal.probability + '% likely to close'">
+                    <div class="h-full rounded-full bg-primary" [style.width.%]="deal.probability"></div>
+                  </div>
+                </li>
+              }
+            </ul>
+            <cyr-button class="mt-3" variant="outline"><svg lucidePlus size="16" aria-hidden="true" />New deal</cyr-button>
+          </cyr-tab>
+
+          <cyr-tab [header]="'Tasks (' + openTasks() + ')'">
+            <form class="mt-4 flex items-end gap-2" novalidate (submit)="addTask($event)">
+              <cyr-input-text class="min-w-0 flex-1" label="New task" placeholder="What needs to happen next" [(value)]="taskText" />
+              <cyr-select class="w-36" label="Due" [options]="dueOptions" [(value)]="taskDue" />
+              <cyr-button type="submit" [disabled]="!taskText().trim()">Add</cyr-button>
+            </form>
+            <ul class="mt-4 divide-y divide-border rounded-lg border border-border">
+              @for (task of tasks(); track task.id) {
+                <li class="flex items-center justify-between gap-3 p-3">
+                  <cyr-checkbox [value]="task.done" (valueChange)="toggleTask(task.id, $event)">
+                    <span class="text-sm" [class.line-through]="task.done" [class.text-muted-foreground]="task.done">{{ task.title }}</span>
+                  </cyr-checkbox>
+                  <span class="shrink-0 text-xs" [class.text-destructive]="task.late && !task.done" [class.text-muted-foreground]="!task.late || task.done">{{ task.late && !task.done ? 'Late · ' : '' }}{{ task.due }}</span>
+                </li>
+              }
+            </ul>
+          </cyr-tab>
+        </cyr-tabs>
+      </div>
+    </div>
+
+    <cyr-toast [key]="key" />
+  `,
+})
+export class CrmContactBlock {
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly key = KEY;
+  protected readonly money = money;
+  protected readonly stages = STAGES;
+  protected readonly deals = DEALS;
+  protected readonly logKinds = ['Note', 'Call'];
+  protected readonly filters = ['Everything', 'Emails', 'Calls', 'Meetings', 'Notes'];
+  protected readonly dueOptions = ['Today', 'Tomorrow', 'Next week'];
+
+  protected readonly tab = signal(0);
+  protected readonly tags = ['Decision maker', 'Champion', 'West coast'];
+  protected readonly stageIndex = computed(() => STAGES.indexOf(this.stage()));
+  protected readonly stage = signal('Opportunity');
+  protected readonly activity = signal<readonly Activity[]>(ACTIVITY);
+  protected readonly filter = signal('Everything');
+  protected readonly logKind = signal('Note');
+  protected readonly logText = signal('');
+  protected readonly tasks = signal<readonly Task[]>(TASKS);
+  protected readonly taskText = signal('');
+  protected readonly taskDue = signal('Tomorrow');
+  private sequence = 100;
+
+  protected readonly localTime = computed(() =>
+    new Date().toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }),
+  );
+
+  protected readonly shown = computed(() => {
+    const kind = { Emails: 'Email', Calls: 'Call', Meetings: 'Meeting', Notes: 'Note' }[this.filter()];
+    return kind ? this.activity().filter((item) => item.kind === kind) : this.activity();
+  });
+
+  protected readonly openValue = computed(() => DEALS.reduce((sum, deal) => sum + deal.value, 0));
+  protected readonly weighted = computed(() => DEALS.reduce((sum, deal) => sum + (deal.value * deal.probability) / 100, 0));
+  protected readonly openTasks = computed(() => this.tasks().filter((task) => !task.done).length);
+
+  protected changeStage(stage: string): void {
+    const before = this.stage();
+    if (before === stage) return;
+    this.stage.set(stage);
+    this.activity.update((list) => [{ id: ++this.sequence, kind: 'Stage', title: `Stage changed from ${before} to ${stage}`, by: 'You', when: 'Just now' }, ...list]);
+  }
+
+  protected log(event: Event): void {
+    event.preventDefault();
+    const kind = this.logKind() as Kind;
+    this.activity.update((list) => [
+      { id: ++this.sequence, kind, title: kind === 'Call' ? 'Call logged' : 'Note', body: this.logText().trim(), by: 'You', when: 'Just now' },
+      ...list,
+    ]);
+    this.logText.set('');
+    this.filter.set('Everything');
+  }
+
+  protected addTask(event: Event): void {
+    event.preventDefault();
+    this.tasks.update((list) => [{ id: ++this.sequence, title: this.taskText().trim(), due: this.taskDue(), done: false }, ...list]);
+    this.taskText.set('');
+  }
+
+  protected toggleTask(id: number, done: boolean): void {
+    this.tasks.update((list) => list.map((task) => (task.id === id ? { ...task, done } : task)));
+    if (done) {
+      this.toasts.show({ key: KEY, title: 'Task done', description: this.tasks().find((task) => task.id === id)?.title ?? '', severity: 'success', life: 3000 });
+    }
+  }
+}
+```
+
+---
+
+# Support Inbox
+
+Conversations by mine, unassigned or all with the time left to reply, the thread with replies and internal notes, saved replies, assignment, priority and status, and who the customer is.
+
+Block of Application / Back Office. Selector: `<app-support-inbox-block>`. Page: /blocks/support-inbox.
+
+## Install
+
+```bash
+npx @cyrvane/ui add support-inbox
+```
+
+The CLI copies the block to src/app/blocks/support-inbox (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, badge, button, input-text, menu, select, select-button, textarea, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### support-inbox.block.ts
+
+```ts
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { LucideArrowLeft, LucideLock, LucideMail, LucideMessageCircle, LucidePaperclip, LucideZap } from '@lucide/angular';
+import {
+  CyrAvatarComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrInputTextComponent,
+  CyrMenuComponent,
+  CyrSelectButtonComponent,
+  CyrSelectComponent,
+  CyrTextareaComponent,
+  CyrToastComponent,
+  CyrToastService,
+} from '@ui';
+
+type Status = 'Open' | 'Pending' | 'Solved';
+type Priority = 'Low' | 'Normal' | 'High' | 'Urgent';
+
+
+interface Conversation {
+  id: number;
+  customer: string;
+  email: string;
+  subject: string;
+  channel: 'Email' | 'Chat';
+  status: Status;
+  priority: Priority;
+  assignee: string;
+  /** Minutes until the reply is due; negative when late. */
+  sla: number;
+  unread: boolean;
+  plan: string;
+  messages: readonly Message[];
+  tags: readonly string[];
+  /** Another agent with the conversation open right now. */
+  viewer?: string;
+  /** Payments of the customer, shown when the conversation is about billing. */
+  payments?: readonly { date: string; amount: string; state: string; flag?: boolean }[];
+}
+
+interface Message {
+  id: number;
+  from: 'customer' | 'agent' | 'note';
+  author: string;
+  text: string;
+  when: string;
+  file?: string;
+}
+
+const KEY = 'support-inbox';
+const ME = 'Avery Chen';
+const AGENTS = ['Unassigned', 'Avery Chen', 'Jordan Blake', 'Priya Nair'];
+
+const CONVERSATIONS: Conversation[] = [
+  {
+    id: 1, customer: 'Marta Ruiz', email: 'marta@bluebird.example', subject: 'Charged twice for December', channel: 'Email', status: 'Open', priority: 'Urgent', assignee: ME, sla: -25, unread: true, plan: 'Pro · 8 seats',
+    tags: ['billing', 'refund'],
+    viewer: 'Jordan Blake',
+    payments: [
+      { date: 'Dec 1, 9:00 AM', amount: '$120.00', state: 'Paid' },
+      { date: 'Dec 1, 9:01 AM', amount: '$120.00', state: 'Paid', flag: true },
+      { date: 'Nov 1', amount: '$120.00', state: 'Paid' },
+    ],
+    messages: [
+      { id: 1, from: 'customer', author: 'Marta Ruiz', text: 'Hi, our card was charged twice on Dec 1, $120 each. Can you refund one of them? Our finance team is asking.', when: '9:02 AM', file: 'card-statement-dec.pdf' },
+      { id: 3, from: 'customer', author: 'Marta Ruiz', text: 'Also, could the refund go to the same card? We closed the other one.', when: '9:05 AM' },
+      { id: 2, from: 'note', author: 'Jordan Blake', text: 'Billing shows a retry after a timeout. Both went through. Safe to refund the second one.', when: '9:20 AM' },
+    ],
+  },
+  {
+    id: 2, customer: 'Leo Park', email: 'leo@orbit.example', subject: 'SSO setup fails with an error', channel: 'Chat', status: 'Open', priority: 'High', assignee: ME, sla: 45, unread: true, plan: 'Business · 60 seats',
+    tags: ['sso', 'setup'],
+    messages: [
+      { id: 1, from: 'customer', author: 'Leo Park', text: 'Trying to connect our identity provider and I get "invalid audience". What value should go there?', when: '10:11 AM' },
+    ],
+  },
+  {
+    id: 3, customer: 'Sana Iqbal', email: 'sana@greenleaf.example', subject: 'How do I export last year’s reports?', channel: 'Email', status: 'Pending', priority: 'Normal', assignee: 'Priya Nair', sla: 300, unread: false, plan: 'Pro · 3 seats',
+    tags: ['reports'],
+    messages: [
+      { id: 1, from: 'customer', author: 'Sana Iqbal', text: 'We need all 2025 reports as spreadsheets for the auditors.', when: 'Yesterday' },
+      { id: 2, from: 'agent', author: 'Priya Nair', text: 'Go to Reports, choose the year in the period filter and use Export. Does that cover what the auditors need?', when: 'Yesterday' },
+    ],
+  },
+  {
+    id: 4, customer: 'Tom Becker', email: 'tom@atlas.example', subject: 'Feature request: dark mode on mobile', channel: 'Chat', status: 'Open', priority: 'Low', assignee: 'Unassigned', sla: 1200, unread: false, plan: 'Free',
+    tags: ['feature request', 'mobile'],
+    messages: [
+      { id: 1, from: 'customer', author: 'Tom Becker', text: 'Love the app. Any plans for dark mode in the mobile version?', when: 'Mon' },
+    ],
+  },
+  {
+    id: 5, customer: 'Ines Moreau', email: 'ines@pine.example', subject: 'Can’t invite a new teammate', channel: 'Email', status: 'Open', priority: 'Normal', assignee: 'Unassigned', sla: 90, unread: true, plan: 'Pro · 10 seats',
+    tags: ['members'],
+    messages: [
+      { id: 1, from: 'customer', author: 'Ines Moreau', text: 'The invite button is greyed out when I try to add Marc.', when: '8:40 AM' },
+    ],
+  },
+  {
+    id: 6, customer: 'Kenji Sato', email: 'kenji@harbor.example', subject: 'Export to spreadsheet cuts long notes', channel: 'Email', status: 'Open', priority: 'Normal', assignee: ME, sla: 210, unread: false, plan: 'Business · 120 seats',
+    tags: ['bug', 'export'],
+    messages: [
+      { id: 1, from: 'customer', author: 'Kenji Sato', text: 'Notes longer than about 250 characters are cut off when we export tasks. Attaching an example.', when: '7:48 AM', file: 'export-example.xlsx' },
+      { id: 2, from: 'agent', author: 'Avery Chen', text: 'Thanks Kenji, I can reproduce it. I have passed it to the team and will update you here.', when: '8:15 AM' },
+    ],
+  },
+  {
+    id: 7, customer: 'Rosa Lima', email: 'rosa@summit.example', subject: 'Change the billing email', channel: 'Chat', status: 'Solved', priority: 'Low', assignee: ME, sla: 0, unread: false, plan: 'Pro · 5 seats',
+    tags: ['billing'],
+    messages: [
+      { id: 1, from: 'customer', author: 'Rosa Lima', text: 'Can invoices go to accounts@summit.example from now on?', when: 'Yesterday' },
+      { id: 2, from: 'agent', author: 'Avery Chen', text: 'Done. The next invoice goes to accounts@summit.example.', when: 'Yesterday' },
+    ],
+  },
+];
+
+const MACROS = [
+  { label: 'Refund confirmed', text: 'Hi {first_name}, I have refunded the duplicate charge. It shows on your statement in 5 to 10 business days. Sorry for the trouble.' },
+  { label: 'Seats are full', text: 'Hi {first_name}, your plan has no free seats, which is why the invite is disabled. An admin can add seats in Settings, Billing.' },
+  { label: 'Ask for a screenshot', text: 'Hi {first_name}, could you send a screenshot of the error, with the full message? It helps us find the cause faster.' },
+];
+
+const initials = (name: string) => name.split(' ').map((part) => part[0]).join('');
+
+/**
+ * A support inbox: conversations filtered by mine, unassigned or all with the time left to reply, the
+ * thread with replies and internal notes told apart, saved replies, assignment, priority and status, and
+ * who the customer is. On small screens the list and the thread take turns.
+ */
+@Component({
+  selector: 'app-support-inbox-block',
+  imports: [
+    LucideArrowLeft,
+    LucideLock,
+    LucideMail,
+    LucideMessageCircle,
+    LucidePaperclip,
+    LucideZap,
+    CyrAvatarComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrInputTextComponent,
+    CyrMenuComponent,
+    CyrSelectButtonComponent,
+    CyrSelectComponent,
+    CyrTextareaComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="grid h-[calc(100dvh-3rem)] min-h-[36rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-xl border border-border md:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)_17rem]">
+      <section class="flex min-h-0 flex-col border-border md:border-r" [class.hidden]="openId() !== null" [class.md:flex]="true" aria-labelledby="inbox-title">
+        <div class="grid gap-3 border-b border-border p-3">
+          <h2 id="inbox-title" class="font-semibold">Inbox</h2>
+          <cyr-select-button ariaLabel="Show" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="views()" [(value)]="view" />
+          <cyr-input-text icon="search" ariaLabel="Search conversations" placeholder="Search" [(value)]="query" />
+        </div>
+        <ul class="min-h-0 flex-1 overflow-y-auto" aria-label="Conversations">
+          @for (item of list(); track item.id) {
+            <li>
+              <cyr-button variant="ghost" [fluid]="true" buttonClass="!h-auto !justify-start !rounded-none !border-b !border-border !p-3 !text-left" [ariaPressed]="item.id === openId()" [class.bg-muted]="item.id === openId()" (pressed)="open(item.id)">
+                <span class="grid w-full min-w-0 gap-1">
+                  <span class="flex items-center gap-2">
+                    @if (item.unread) { <span class="size-2 shrink-0 rounded-full bg-primary" aria-label="Unread"></span> }
+                    <span class="min-w-0 flex-1 truncate" [class.font-semibold]="item.unread">{{ item.customer }}</span>
+                    <span class="shrink-0 text-xs" [class]="slaClass(item)">{{ slaText(item) }}</span>
+                  </span>
+                  <span class="truncate text-sm font-normal" [class.text-muted-foreground]="!item.unread">{{ item.subject }}</span>
+                  <span class="flex items-center gap-2 text-xs font-normal text-muted-foreground">
+                    @if (item.channel === 'Email') { <svg lucideMail size="12" aria-hidden="true" /> } @else { <svg lucideMessageCircle size="12" aria-hidden="true" /> }
+                    {{ item.channel }} · {{ item.status }}
+                    @if (item.priority === 'Urgent' || item.priority === 'High') {
+                      <cyr-badge size="sm" [severity]="item.priority === 'Urgent' ? 'danger' : 'warn'" [value]="item.priority" />
+                    }
+                  </span>
+                </span>
+              </cyr-button>
+            </li>
+          } @empty {
+            <li class="p-6 text-center text-sm text-muted-foreground">Nothing here. Nice work.</li>
+          }
+        </ul>
+      </section>
+
+      @if (current(); as convo) {
+        <section class="flex min-h-0 flex-col" [class.hidden]="openId() === null" [class.md:flex]="true" [attr.aria-label]="convo.subject">
+          <div class="flex flex-wrap items-center gap-2 border-b border-border p-3">
+            <cyr-button class="md:hidden" size="icon" variant="ghost" ariaLabel="Back to the inbox" (pressed)="openId.set(null)"><svg lucideArrowLeft size="18" /></cyr-button>
+            <div class="min-w-0 flex-1">
+              <h3 class="truncate font-semibold">{{ convo.subject }}</h3>
+              <p class="truncate text-xs text-muted-foreground">#{{ 4200 + convo.id }} · {{ convo.customer }} · {{ convo.channel }}</p>
+              <p class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                @for (tag of convo.tags; track tag) { <span class="rounded bg-muted px-1.5 py-0.5 text-xs">{{ tag }}</span> }
+                @if (convo.viewer) {
+                  <span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300"><span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>{{ convo.viewer }} is viewing</span>
+                }
+              </p>
+            </div>
+            <cyr-select class="w-36" size="sm" ariaLabel="Assignee" [options]="agents" [value]="convo.assignee" (valueChange)="patch({ assignee: $event })" />
+            <cyr-select class="w-28" size="sm" ariaLabel="Priority" [options]="priorities" [value]="convo.priority" (valueChange)="patch({ priority: $event })" />
+          </div>
+
+          <ol #thread class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4" aria-label="Messages">
+            @for (message of convo.messages; track message.id) {
+              @if (message.from === 'note') {
+                <li class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/30">
+                  <p class="mb-1 flex items-center gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-300"><svg lucideLock size="12" aria-hidden="true" />Internal note · {{ message.author }} · {{ message.when }}</p>
+                  <p>{{ message.text }}</p>
+                </li>
+              } @else {
+                <li class="flex gap-3" [class.flex-row-reverse]="message.from === 'agent'">
+                  <cyr-avatar size="sm" [initials]="initials(message.author)" />
+                  <div class="max-w-[80%]">
+                    <p class="mb-1 text-xs text-muted-foreground" [class.text-right]="message.from === 'agent'">{{ message.author }} · {{ message.when }}</p>
+                    <p class="rounded-lg px-3 py-2 text-sm" [class]="message.from === 'agent' ? 'bg-primary text-primary-foreground' : 'bg-muted'">{{ message.text }}</p>
+                    @if (message.file) {
+                      <a class="mt-1.5 inline-flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#" (click)="$event.preventDefault()"><svg lucidePaperclip size="12" aria-hidden="true" />{{ message.file }}</a>
+                    }
+                  </div>
+                </li>
+              }
+            }
+          </ol>
+
+          <form class="grid gap-2 border-t border-border p-3" [class.bg-amber-50]="mode() === 'Internal note'" [class.dark:bg-amber-950/20]="mode() === 'Internal note'" novalidate (submit)="send($event)">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <cyr-select-button size="sm" ariaLabel="Reply or note" [allowEmpty]="false" [options]="modes" [(value)]="mode" />
+              <cyr-button size="sm" variant="ghost" ariaHaspopup="menu" (pressed)="macroMenu.toggle($event)"><svg lucideZap size="14" aria-hidden="true" />Saved replies</cyr-button>
+            </div>
+            <cyr-textarea [ariaLabel]="mode() === 'Reply' ? 'Reply to ' + convo.customer : 'Internal note'" [rows]="3" [placeholder]="mode() === 'Reply' ? 'Reply to ' + convo.customer + ' by ' + convo.channel.toLowerCase() : 'Only your team sees this'" [(value)]="draft" />
+            <div class="flex flex-wrap items-center justify-end gap-2">
+              @if (mode() === 'Reply') {
+                <cyr-select class="w-44" size="sm" ariaLabel="Status after sending" [options]="statuses" [(value)]="after" />
+              }
+              <cyr-button type="submit" [disabled]="!draft().trim()">{{ mode() === 'Reply' ? 'Send' : 'Add note' }}</cyr-button>
+            </div>
+          </form>
+        </section>
+
+        <aside class="hidden min-h-0 overflow-y-auto border-l border-border p-4 text-sm xl:block" aria-label="Customer">
+          <div class="flex items-center gap-3">
+            <cyr-avatar [initials]="initials(convo.customer)" />
+            <div class="min-w-0">
+              <p class="truncate font-medium">{{ convo.customer }}</p>
+              <p class="truncate text-muted-foreground">{{ convo.email }}</p>
+            </div>
+          </div>
+          <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+            <dt class="text-muted-foreground">Plan</dt><dd>{{ convo.plan }}</dd>
+            <dt class="text-muted-foreground">Status</dt><dd>{{ convo.status }}</dd>
+            <dt class="text-muted-foreground">Since</dt><dd>March 2024</dd>
+            <dt class="text-muted-foreground">Tickets</dt><dd>4 before, all solved</dd>
+          </dl>
+          @if (convo.payments) {
+            <h4 class="mt-6 font-medium">Payments</h4>
+            <ul class="mt-2 grid gap-1.5">
+              @for (payment of convo.payments; track $index) {
+                <li class="flex items-center justify-between gap-2 rounded-md px-2 py-1.5" [class.bg-red-50]="payment.flag" [class.dark:bg-red-950/30]="payment.flag">
+                  <span><span class="block">{{ payment.date }}</span>@if (payment.flag) { <span class="text-xs text-red-700 dark:text-red-400">Possible duplicate</span> }</span>
+                  <span class="font-medium tabular-nums">{{ payment.amount }}</span>
+                </li>
+              }
+            </ul>
+            <cyr-button class="mt-2" size="sm" variant="outline" [disabled]="refunded()" (pressed)="refund()">{{ refunded() ? 'Refunded $120.00' : 'Refund $120.00' }}</cyr-button>
+          }
+          <h4 class="mt-6 font-medium">Recent</h4>
+          <ul class="mt-2 grid gap-2 text-muted-foreground">
+            <li>Upgraded to Pro · Oct 2</li>
+            <li>Asked about exports · Aug 14</li>
+            <li>Rated support 5 of 5 · Aug 14</li>
+          </ul>
+        </aside>
+      } @else {
+        <div class="hidden place-items-center text-sm text-muted-foreground md:grid xl:col-span-2">Choose a conversation.</div>
+      }
+    </div>
+
+    <cyr-menu #macroMenu popup ariaLabel="Saved replies" [items]="macroItems" />
+    <cyr-toast [key]="key" />
+  `,
+})
+export class SupportInboxBlock {
+  private readonly toasts = inject(CyrToastService);
+  private readonly injector = inject(Injector);
+  private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
+
+  protected readonly key = KEY;
+  protected readonly initials = initials;
+  protected readonly agents = AGENTS;
+  protected readonly priorities: Priority[] = ['Low', 'Normal', 'High', 'Urgent'];
+  protected readonly modes = ['Reply', 'Internal note'];
+  protected readonly statuses = ['Send and keep open', 'Send as pending', 'Send and solve'];
+
+  protected readonly conversations = signal<readonly Conversation[]>(CONVERSATIONS);
+  protected readonly view = signal('mine');
+  protected readonly query = signal('');
+  protected readonly openId = signal<number | null>(typeof window !== 'undefined' && window.innerWidth < 768 ? null : 1);
+  protected readonly mode = signal('Reply');
+  protected readonly draft = signal('');
+  protected readonly refunded = signal(false);
+  protected readonly after = signal('Send and solve');
+  private sequence = 100;
+
+  protected readonly macroItems = MACROS.map((macro) => ({ label: macro.label, command: () => this.draft.set(macro.text.replace('{first_name}', this.current()?.customer.split(' ')[0] ?? 'there')) }));
+
+  protected readonly views = computed(() => {
+    const active = this.conversations().filter((item) => item.status !== 'Solved');
+    return [
+      { value: 'mine', label: `Mine ${active.filter((item) => item.assignee === ME).length}` },
+      { value: 'unassigned', label: `Unassigned ${active.filter((item) => item.assignee === 'Unassigned').length}` },
+      { value: 'all', label: 'All' },
+    ];
+  });
+
+  protected readonly list = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    return this.conversations()
+      .filter((item) => {
+        if (this.view() === 'mine') return item.assignee === ME && item.status !== 'Solved';
+        if (this.view() === 'unassigned') return item.assignee === 'Unassigned' && item.status !== 'Solved';
+        return true;
+      })
+      .filter((item) => !query || `${item.customer} ${item.subject}`.toLowerCase().includes(query))
+      .sort((a, b) => a.sla - b.sla);
+  });
+
+  protected readonly current = computed(() => this.conversations().find((item) => item.id === this.openId()) ?? null);
+
+  protected slaText(item: Conversation): string {
+    if (item.status === 'Solved') return 'Solved';
+    if (item.status === 'Pending') return 'Waiting';
+    if (item.sla < 0) return `${-item.sla} min late`;
+    return item.sla < 60 ? `${item.sla} min` : `${Math.round(item.sla / 60)} h`;
+  }
+
+  protected slaClass(item: Conversation): string {
+    if (item.status !== 'Open') return 'text-muted-foreground';
+    if (item.sla < 0) return 'font-medium text-red-700 dark:text-red-400';
+    return item.sla < 60 ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground';
+  }
+
+  /** Shows the newest message once the thread has rendered it. */
+  private scrollToEnd(): void {
+    afterNextRender(() => {
+      const thread = this.thread()?.nativeElement;
+      thread?.scrollTo({ top: thread.scrollHeight });
+    }, { injector: this.injector });
+  }
+
+  protected open(id: number): void {
+    this.openId.set(id);
+    this.draft.set('');
+    this.scrollToEnd();
+    this.mode.set('Reply');
+    this.update(id, { unread: false });
+  }
+
+  protected patch(change: Partial<Conversation>): void {
+    const id = this.openId();
+    if (id !== null) {
+      this.update(id, change);
+    }
+  }
+
+  protected send(event: Event): void {
+    event.preventDefault();
+    const convo = this.current();
+    if (!convo) return;
+    const note = this.mode() === 'Internal note';
+    const message: Message = { id: ++this.sequence, from: note ? 'note' : 'agent', author: ME, text: this.draft().trim(), when: 'Just now' };
+    const status: Status = note ? convo.status : this.after() === 'Send and solve' ? 'Solved' : this.after() === 'Send as pending' ? 'Pending' : 'Open';
+    this.update(convo.id, { messages: [...convo.messages, message], status, assignee: convo.assignee === 'Unassigned' ? ME : convo.assignee, sla: note ? convo.sla : 1440 });
+    this.draft.set('');
+    this.scrollToEnd();
+    if (!note) {
+      this.toasts.show({ key: KEY, title: status === 'Solved' ? 'Sent and solved' : 'Reply sent', description: `To ${convo.email}`, severity: 'success', life: 3000 });
+    }
+  }
+
+  protected refund(): void {
+    this.refunded.set(true);
+    this.toasts.show({ key: KEY, title: 'Refund issued', description: '$120.00 back to the card ending 4242. It takes 5 to 10 business days.', severity: 'success', life: 4000 });
+  }
+
+  private update(id: number, change: Partial<Conversation>): void {
+    this.conversations.update((list) => list.map((item) => (item.id === id ? { ...item, ...change } : item)));
+  }
+}
+```
+
+---
+
+# Approvals
+
+Requests waiting on you, an approval chain by levels that adds the CFO for large amounts, policy warnings, attachments, comments, and approve, request changes or reject with a reason.
+
+Block of Application / Back Office. Selector: `<app-approvals-block>`. Page: /blocks/approvals.
+
+## Install
+
+```bash
+npx @cyrvane/ui add approvals
+```
+
+The CLI copies the block to src/app/blocks/approvals (or --blocks-path) and the components it uses to the components folder, imported as @ui: attachment, avatar, badge, button, dialog, select-button, textarea, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### approvals.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { LucideArrowLeft, LucideCheck, LucideCircleAlert, LucideClock, LucideX } from '@lucide/angular';
+import {
+  CyrAttachmentComponent,
+  CyrAttachmentGroupComponent,
+  CyrAvatarComponent,
+  CyrBadgeComponent,
+  CyrButtonComponent,
+  CyrDialogComponent,
+  CyrSelectButtonComponent,
+  CyrTextareaComponent,
+  CyrToastComponent,
+  CyrToastService,
+} from '@ui';
+
+type State = 'Pending' | 'Approved' | 'Rejected' | 'Changes requested';
+type StepState = 'done' | 'current' | 'waiting' | 'rejected' | 'skipped';
+
+interface Step {
+  role: string;
+  who: string;
+  state: StepState;
+  when?: string;
+}
+
+interface Comment {
+  id: number;
+  who: string;
+  text: string;
+  when: string;
+}
+
+interface Request {
+  id: number;
+  kind: 'Expense' | 'Purchase';
+  title: string;
+  requester: string;
+  team: string;
+  amount: number;
+  category: string;
+  submitted: string;
+  budgetLeft: number;
+  /** Budget of the category for the quarter. */
+  budget: number;
+  state: State;
+  steps: readonly Step[];
+  files: readonly { name: string; size: string }[];
+  comments: readonly Comment[];
+  flags: readonly string[];
+}
+
+const KEY = 'approvals';
+const ME = 'Avery Chen';
+
+const REQUESTS: Request[] = [
+  {
+    id: 311, kind: 'Purchase', title: '12 laptops for the new support hires', requester: 'Jordan Blake', team: 'Support', amount: 21480, category: 'Hardware', submitted: 'Today, 8:30 AM', budgetLeft: 18000, budget: 32500, state: 'Pending',
+    steps: [
+      { role: 'Team lead', who: 'Priya Nair', state: 'done', when: 'Today, 9:05 AM' },
+      { role: 'Finance', who: ME, state: 'current' },
+      { role: 'CFO, over $10,000', who: 'Morgan Lee', state: 'waiting' },
+    ],
+    files: [{ name: 'quote-laptops.pdf', size: '214 KB' }, { name: 'hiring-plan-q1.xlsx', size: '48 KB' }],
+    comments: [{ id: 1, who: 'Priya Nair', text: 'Needed before the Jan 6 start date. The quote is valid until Dec 20.', when: 'Today, 9:05 AM' }],
+    flags: ['$3,480 over what is left of the Hardware budget for Q4.'],
+  },
+  {
+    id: 309, kind: 'Expense', title: 'Client dinner in Seattle', requester: 'Tomás Ortega', team: 'Sales', amount: 386.4, category: 'Meals', submitted: 'Yesterday', budgetLeft: 4200, budget: 9000, state: 'Pending',
+    steps: [
+      { role: 'Team lead', who: 'Dana Fox', state: 'done', when: 'Yesterday' },
+      { role: 'Finance', who: ME, state: 'current' },
+    ],
+    files: [{ name: 'receipt-dinner.jpg', size: '1.2 MB' }],
+    comments: [],
+    flags: ['$96.40 a person, above the $75 limit for meals. 4 people attended.'],
+  },
+  {
+    id: 305, kind: 'Expense', title: 'Conference ticket, design summit', requester: 'Mei Tanaka', team: 'Design', amount: 899, category: 'Training', submitted: 'Dec 11', budgetLeft: 6000, budget: 12000, state: 'Pending',
+    steps: [
+      { role: 'Team lead', who: 'Avery Chen', state: 'done', when: 'Dec 11' },
+      { role: 'Finance', who: ME, state: 'current' },
+    ],
+    files: [{ name: 'invoice-summit.pdf', size: '88 KB' }],
+    comments: [],
+    flags: [],
+  },
+  {
+    id: 298, kind: 'Purchase', title: 'Annual license for the survey tool', requester: 'Sam Okafor', team: 'Research', amount: 2400, category: 'Software', submitted: 'Dec 4', budgetLeft: 9000, budget: 20000, state: 'Approved',
+    steps: [
+      { role: 'Team lead', who: 'Priya Nair', state: 'done', when: 'Dec 4' },
+      { role: 'Finance', who: ME, state: 'done', when: 'Dec 5' },
+    ],
+    files: [{ name: 'quote-survey.pdf', size: '120 KB' }],
+    comments: [],
+    flags: [],
+  },
+];
+
+const money = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: value % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+const initials = (name: string) => name.split(' ').map((part) => part[0]).join('');
+
+/**
+ * Approvals of expenses and purchases: requests waiting on you first, the approval chain by levels where
+ * large amounts add the CFO, policy warnings such as an exceeded budget or a meal over the limit, receipts
+ * and quotes attached, comments, and approve, ask for changes or reject with a reason.
+ */
+@Component({
+  selector: 'app-approvals-block',
+  imports: [
+    LucideArrowLeft,
+    LucideCheck,
+    LucideCircleAlert,
+    LucideClock,
+    LucideX,
+    CyrAttachmentComponent,
+    CyrAttachmentGroupComponent,
+    CyrAvatarComponent,
+    CyrBadgeComponent,
+    CyrButtonComponent,
+    CyrDialogComponent,
+    CyrSelectButtonComponent,
+    CyrTextareaComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <section class="min-w-0" [class.hidden]="mobileDetail()" [class.lg:block]="true" aria-labelledby="approvals-title">
+        <h2 id="approvals-title" class="text-2xl font-semibold tracking-tight">Approvals</h2>
+        <p class="mt-1 text-sm text-muted-foreground">{{ waiting().length }} waiting on you · {{ money(waitingTotal()) }}</p>
+        <cyr-select-button class="mt-4 block" ariaLabel="Show" [allowEmpty]="false" [options]="views" [(value)]="view" />
+        <ul class="mt-4 grid gap-2">
+          @for (request of shown(); track request.id) {
+            <li>
+              <cyr-button variant="outline" [fluid]="true" buttonClass="!h-auto !justify-start !p-3 !text-left" [ariaPressed]="request.id === selectedId()" [class.ring-2]="request.id === selectedId()" [class.ring-primary]="request.id === selectedId()" [class.rounded-md]="true" (pressed)="select(request.id)">
+                <span class="grid w-full min-w-0 gap-1">
+                  <span class="flex items-start justify-between gap-2">
+                    <span class="min-w-0 truncate font-medium">{{ request.title }}</span>
+                    <span class="shrink-0 font-semibold tabular-nums">{{ money(request.amount) }}</span>
+                  </span>
+                  <span class="flex flex-wrap items-center gap-2 text-xs font-normal text-muted-foreground">
+                    {{ request.kind }} · {{ request.requester }} · {{ request.submitted }}
+                    @if (request.flags.length && request.state === 'Pending') {
+                      <span class="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400"><svg lucideCircleAlert size="12" aria-hidden="true" />Check policy</span>
+                    }
+                  </span>
+                </span>
+              </cyr-button>
+            </li>
+          } @empty {
+            <li class="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">You are all caught up.</li>
+          }
+        </ul>
+      </section>
+
+      @if (selected(); as request) {
+        <article class="min-w-0 rounded-xl border border-border" [class.hidden]="!mobileDetail()" [class.lg:block]="true" [attr.aria-label]="request.title">
+          <div class="flex flex-wrap items-start gap-3 border-b border-border p-5">
+            <cyr-button class="lg:hidden" size="icon" variant="ghost" ariaLabel="Back to the list" (pressed)="mobileDetail.set(false)"><svg lucideArrowLeft size="18" /></cyr-button>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm text-muted-foreground">{{ request.kind }} #{{ request.id }} · {{ request.category }}</p>
+              <h3 class="text-xl font-semibold">{{ request.title }}</h3>
+              <p class="mt-1 flex items-center gap-2 text-sm text-muted-foreground"><cyr-avatar size="sm" [initials]="initials(request.requester)" />{{ request.requester }}, {{ request.team }} · {{ request.submitted }}</p>
+            </div>
+            <div class="text-right">
+              <p class="text-2xl font-semibold tabular-nums">{{ money(request.amount) }}</p>
+              <cyr-badge size="sm" [severity]="severity(request.state)" [value]="request.state" />
+            </div>
+          </div>
+
+          <div class="grid gap-6 p-5">
+            @if (request.flags.length) {
+              <ul class="grid gap-2">
+                @for (flag of request.flags; track flag) {
+                  <li class="flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"><svg lucideCircleAlert size="16" class="mt-0.5 shrink-0" aria-hidden="true" />{{ flag }}</li>
+                }
+              </ul>
+            }
+
+            <section class="grid gap-2" aria-labelledby="approval-budget">
+              @let used = request.budget - request.budgetLeft;
+              @let over = request.amount > request.budgetLeft;
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 id="approval-budget" class="text-sm font-semibold">{{ request.category }} budget, Q4</h4>
+                <p class="text-sm text-muted-foreground">{{ money(request.budget) }} for {{ request.team }}</p>
+              </div>
+              <div class="flex h-3 overflow-hidden rounded-full bg-muted" role="img" [attr.aria-label]="money(used) + ' used, this request ' + money(request.amount) + ', ' + (over ? money(request.amount - request.budgetLeft) + ' over' : money(request.budgetLeft - request.amount) + ' left after it')">
+                <div class="h-full bg-muted-foreground/60" [style.width.%]="(used / request.budget) * 100"></div>
+                <div class="h-full" [class]="over ? 'bg-destructive' : 'bg-primary'" [style.width.%]="((over ? request.budgetLeft : request.amount) / request.budget) * 100"></div>
+              </div>
+              <ul class="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+                <li class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-muted-foreground/60" aria-hidden="true"></span>Used {{ money(used) }}</li>
+                <li class="flex items-center gap-1.5"><span class="size-2 rounded-full" [class]="over ? 'bg-destructive' : 'bg-primary'" aria-hidden="true"></span>This request {{ money(request.amount) }}</li>
+                <li class="flex items-center gap-1.5" [class.text-destructive]="over">{{ over ? money(request.amount - request.budgetLeft) + ' over budget' : money(request.budgetLeft - request.amount) + ' left after it' }}</li>
+              </ul>
+            </section>
+
+            <section aria-labelledby="approval-chain">
+              <h4 id="approval-chain" class="mb-3 text-sm font-semibold">Approval chain</h4>
+              <ol class="grid gap-0">
+                @for (step of request.steps; track step.role; let last = $last) {
+                  <li class="grid grid-cols-[2rem_minmax(0,1fr)] gap-3">
+                    <div class="flex flex-col items-center">
+                      <span class="grid size-8 place-items-center rounded-full border-2" [class]="stepClass(step.state)" aria-hidden="true">
+                        @switch (step.state) {
+                          @case ('done') { <svg lucideCheck size="14" /> }
+                          @case ('rejected') { <svg lucideX size="14" /> }
+                          @case ('current') { <svg lucideClock size="14" /> }
+                        }
+                      </span>
+                      @if (!last) { <span class="w-0.5 flex-1" [class]="step.state === 'done' ? 'bg-green-600' : 'bg-border'"></span> }
+                    </div>
+                    <div class="pb-4">
+                      <p class="text-sm font-medium">{{ step.role }} · {{ step.who === me ? 'You' : step.who }}</p>
+                      <p class="text-xs text-muted-foreground">{{ stepText(step) }}</p>
+                    </div>
+                  </li>
+                }
+              </ol>
+            </section>
+
+            <section aria-labelledby="approval-files">
+              <h4 id="approval-files" class="mb-3 text-sm font-semibold">Attachments</h4>
+              <cyr-attachment-group ariaLabel="Attachments">
+                @for (file of request.files; track file.name) {
+                  <cyr-attachment [name]="file.name" [description]="file.size" href="#" />
+                }
+              </cyr-attachment-group>
+            </section>
+
+            <section aria-labelledby="approval-comments">
+              <h4 id="approval-comments" class="mb-3 text-sm font-semibold">Comments</h4>
+              <ul class="grid gap-3">
+                @for (comment of request.comments; track comment.id) {
+                  <li class="flex gap-3">
+                    <cyr-avatar size="sm" [initials]="initials(comment.who)" />
+                    <div class="min-w-0">
+                      <p class="text-xs text-muted-foreground"><span class="font-medium text-foreground">{{ comment.who }}</span> · {{ comment.when }}</p>
+                      <p class="text-sm">{{ comment.text }}</p>
+                    </div>
+                  </li>
+                } @empty {
+                  <li class="text-sm text-muted-foreground">No comments yet.</li>
+                }
+              </ul>
+              <form class="mt-3 grid gap-2" novalidate (submit)="comment($event)">
+                <cyr-textarea ariaLabel="Comment" [rows]="2" placeholder="Ask a question or add context" [(value)]="draft" />
+                <div class="flex justify-end"><cyr-button type="submit" variant="outline" size="sm" [disabled]="!draft().trim()">Comment</cyr-button></div>
+              </form>
+            </section>
+          </div>
+
+          @if (myTurn()) {
+            <div class="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-border bg-background p-4">
+              <cyr-button variant="ghost" (pressed)="openDecision('Rejected')">Reject</cyr-button>
+              <cyr-button variant="outline" (pressed)="openDecision('Changes requested')">Request changes</cyr-button>
+              <cyr-button (pressed)="approve()"><svg lucideCheck size="16" aria-hidden="true" />Approve{{ request.amount > 10000 ? ' and send to CFO' : '' }}</cyr-button>
+            </div>
+          }
+        </article>
+      }
+    </div>
+
+    <cyr-dialog width="30rem" [header]="deciding() === 'Rejected' ? 'Reject this request?' : 'Request changes'" [(visible)]="decisionOpen">
+      <form class="grid gap-4" novalidate (submit)="decide($event)">
+        <p class="text-sm text-muted-foreground">{{ deciding() === 'Rejected' ? 'The requester is told why. They can submit a new request.' : 'It goes back to the requester to edit and submit again.' }}</p>
+        <cyr-textarea label="Reason" [rows]="3" [invalid]="reasonError()" invalidText="Write a reason so they know what to do." [(value)]="reason" />
+        <div class="flex justify-end gap-2">
+          <cyr-button variant="ghost" (pressed)="decisionOpen.set(false)">Cancel</cyr-button>
+          <cyr-button type="submit" [variant]="deciding() === 'Rejected' ? 'destructive' : 'primary'">{{ deciding() === 'Rejected' ? 'Reject' : 'Send back' }}</cyr-button>
+        </div>
+      </form>
+    </cyr-dialog>
+
+    <cyr-toast [key]="key" />
+  `,
+})
+export class ApprovalsBlock {
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly key = KEY;
+  protected readonly me = ME;
+  protected readonly money = money;
+  protected readonly initials = initials;
+  protected readonly views = ['Waiting on me', 'All'];
+
+  protected readonly requests = signal<readonly Request[]>(REQUESTS);
+  protected readonly view = signal('Waiting on me');
+  protected readonly selectedId = signal(311);
+  protected readonly mobileDetail = signal(false);
+  protected readonly draft = signal('');
+  protected readonly decisionOpen = signal(false);
+  protected readonly deciding = signal<State>('Rejected');
+  protected readonly reason = signal('');
+  protected readonly reasonError = signal(false);
+  private sequence = 100;
+
+  protected readonly waiting = computed(() => this.requests().filter((request) => this.isMine(request)));
+  protected readonly waitingTotal = computed(() => this.waiting().reduce((sum, request) => sum + request.amount, 0));
+  protected readonly shown = computed(() => (this.view() === 'All' ? this.requests() : this.waiting()));
+  protected readonly selected = computed(() => this.requests().find((request) => request.id === this.selectedId()) ?? null);
+  protected readonly myTurn = computed(() => {
+    const request = this.selected();
+    return !!request && this.isMine(request);
+  });
+
+  protected severity(state: State): 'info' | 'success' | 'danger' | 'warn' {
+    return state === 'Approved' ? 'success' : state === 'Rejected' ? 'danger' : state === 'Changes requested' ? 'warn' : 'info';
+  }
+
+  protected stepClass(state: StepState): string {
+    switch (state) {
+      case 'done':
+        return 'border-green-600 bg-green-600 text-white';
+      case 'rejected':
+        return 'border-destructive bg-destructive text-white';
+      case 'current':
+        return 'border-primary text-primary';
+      default:
+        return 'border-border text-muted-foreground';
+    }
+  }
+
+  protected stepText(step: Step): string {
+    switch (step.state) {
+      case 'done':
+        return `Approved · ${step.when}`;
+      case 'rejected':
+        return `Rejected · ${step.when}`;
+      case 'current':
+        return step.who === ME ? 'Waiting on you' : 'Reviewing now';
+      case 'skipped':
+        return 'Not needed';
+      default:
+        return 'Next, after the step above';
+    }
+  }
+
+  protected select(id: number): void {
+    this.selectedId.set(id);
+    this.mobileDetail.set(true);
+    this.draft.set('');
+  }
+
+  protected approve(): void {
+    const request = this.selected()!;
+    let next = false;
+    const steps = request.steps.map((step) => {
+      if (step.state === 'current') return { ...step, state: 'done' as StepState, when: 'Just now' };
+      if (step.state === 'waiting' && !next) {
+        next = true;
+        return { ...step, state: 'current' as StepState };
+      }
+      return step;
+    });
+    this.update(request.id, { steps, state: next ? 'Pending' : 'Approved' });
+    this.toasts.show({ key: KEY, title: next ? 'Approved, sent to the next level' : 'Approved', description: next ? `${steps.find((step) => step.state === 'current')?.who} reviews it next.` : `${request.requester} is told, and it goes to payment.`, severity: 'success', life: 4000 });
+    this.moveOn();
+  }
+
+  protected openDecision(state: State): void {
+    this.deciding.set(state);
+    this.reason.set('');
+    this.reasonError.set(false);
+    this.decisionOpen.set(true);
+  }
+
+  protected decide(event: Event): void {
+    event.preventDefault();
+    if (!this.reason().trim()) {
+      this.reasonError.set(true);
+      return;
+    }
+    const request = this.selected()!;
+    const rejected = this.deciding() === 'Rejected';
+    const steps = request.steps.map((step) => (step.state === 'current' ? { ...step, state: (rejected ? 'rejected' : 'waiting') as StepState, when: 'Just now' } : step));
+    this.update(request.id, {
+      state: this.deciding(),
+      steps,
+      comments: [...request.comments, { id: ++this.sequence, who: ME, text: this.reason().trim(), when: 'Just now' }],
+    });
+    this.decisionOpen.set(false);
+    this.toasts.show({ key: KEY, title: rejected ? 'Request rejected' : 'Sent back for changes', description: `${request.requester} sees your reason.`, severity: rejected ? 'danger' : 'info', life: 4000 });
+    this.moveOn();
+  }
+
+  protected comment(event: Event): void {
+    event.preventDefault();
+    const request = this.selected()!;
+    this.update(request.id, { comments: [...request.comments, { id: ++this.sequence, who: ME, text: this.draft().trim(), when: 'Just now' }] });
+    this.draft.set('');
+  }
+
+  private moveOn(): void {
+    const next = this.waiting()[0];
+    if (next && this.view() !== 'All') {
+      this.selectedId.set(next.id);
+    }
+  }
+
+  private isMine(request: Request): boolean {
+    return request.state === 'Pending' && request.steps.some((step) => step.state === 'current' && step.who === ME);
+  }
+
+  private update(id: number, change: Partial<Request>): void {
+    this.requests.update((list) => list.map((request) => (request.id === id ? { ...request, ...change } : request)));
+  }
+}
+```
+
+---
+
+# Data Import
+
+Upload a CSV or use the sample, columns matched by name and changed by hand, required fields checked, errors per row fixed in place or skipped, and a summary of what was imported.
+
+Block of Application / Back Office. Selector: `<app-data-import-block>`. Page: /blocks/data-import.
+
+## Install
+
+```bash
+npx @cyrvane/ui add data-import
+```
+
+The CLI copies the block to src/app/blocks/data-import (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, checkbox, file-upload, input-text, progress-bar, radio-button, select, stepper, toast.
+
+Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
+
+## Code
+
+### data-import.block.ts
+
+```ts
+import { Component, computed, inject, signal } from '@angular/core';
+import { LucideCircleAlert, LucideCircleCheck, LucideDownload, LucideFileSpreadsheet } from '@lucide/angular';
+import {
+  CyrButtonComponent,
+  CyrCheckboxComponent,
+  CyrFileUploadComponent,
+  CyrInputTextComponent,
+  CyrProgressBarComponent,
+  CyrRadioButtonComponent,
+  CyrRadioGroupComponent,
+  CyrSelectComponent,
+  CyrStepperComponent,
+  CyrToastComponent,
+  CyrToastService,
+  type CyrStep,
+  type FileSelectEvent,
+} from '@ui';
+
+interface Field {
+  id: string;
+  name: string;
+  required: boolean;
+  /** Header names that match this field without asking. */
+  aliases: readonly string[];
+  check?: (value: string) => string | null;
+}
+
+type Row = Record<string, string>;
+
+const KEY = 'data-import';
+const SKIP = '__skip';
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const COUNTRIES = ['US', 'CA', 'MX', 'GB', 'DE', 'ES', 'FR', 'AR', 'BR', 'JP'];
+
+const FIELDS: Field[] = [
+  { id: 'name', name: 'Full name', required: true, aliases: ['name', 'full name', 'contact'] },
+  { id: 'email', name: 'Email', required: true, aliases: ['email', 'e-mail', 'mail'], check: (value) => (EMAIL.test(value) ? null : 'Not a valid email') },
+  { id: 'company', name: 'Company', required: false, aliases: ['company', 'organization', 'account'] },
+  { id: 'phone', name: 'Phone', required: false, aliases: ['phone', 'telephone', 'mobile'], check: (value) => (!value || value.replace(/\D/g, '').length >= 10 ? null : 'Needs 10 digits or more') },
+  { id: 'country', name: 'Country code', required: false, aliases: ['country'], check: (value) => (!value || COUNTRIES.includes(value.toUpperCase()) ? null : (/^[A-Za-z]{2}$/.test(value) ? 'Not a country we sell in' : 'Use a 2-letter code, like US')) },
+  { id: 'spend', name: 'Lifetime spend', required: false, aliases: ['spend', 'revenue', 'ltv'], check: (value) => (!value || /^\d+(\.\d{1,2})?$/.test(value.replace(/[$,]/g, '')) ? null : 'Not a number') },
+];
+
+const SAMPLE = `Name,E-mail,Organization,Phone,Country,Revenue,Notes
+Ana Torres,ana@northwind.example,Northwind Traders,(503) 555-0100,US,12400,VIP
+Ben Okoro,ben@bluebird,Bluebird Studio,(206) 555-0181,US,3200,
+Chloé Martin,chloe@pine.example,Pine & Co.,+33 1 55 55 01 20,FR,980.50,
+,dev@orbit.example,Orbit Labs,(512) 555-0199,US,45000,Lead from webinar
+Eva Lindqvist,eva@summit.example,Summit Dental,555-0144,SE,1500,
+Farid Haddad,farid@atlas.example,Atlas Fitness,(702) 555-0123,US,"$2,300",
+Grace Kim,grace@harbor.example,Harbor Logistics,(503) 555-0175,US,27800,
+Hugo Silva,hugo@greenleaf.example,Greenleaf Market,(11) 5555-0190,BR,640,`;
+
+/** Splits CSV text into rows, with quoted fields that may hold commas. */
+const parse = (text: string): string[][] =>
+  text
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => {
+      const cells: string[] = [];
+      let cell = '';
+      let quoted = false;
+      for (const char of line) {
+        if (char === '"') quoted = !quoted;
+        else if (char === ',' && !quoted) {
+          cells.push(cell.trim());
+          cell = '';
+        } else cell += char;
+      }
+      cells.push(cell.trim());
+      return cells;
+    });
+
+/**
+ * Importing contacts from a CSV file in steps: upload a file or use the sample, columns matched to fields
+ * by their name and changed by hand, required fields that must be matched, a review with the errors of
+ * each row fixed in place or skipped, the progress of the import and a summary with the rows left out.
+ */
+@Component({
+  selector: 'app-data-import-block',
+  imports: [
+    LucideCircleAlert,
+    LucideCircleCheck,
+    LucideDownload,
+    LucideFileSpreadsheet,
+    CyrButtonComponent,
+    CyrCheckboxComponent,
+    CyrFileUploadComponent,
+    CyrInputTextComponent,
+    CyrProgressBarComponent,
+    CyrRadioButtonComponent,
+    CyrRadioGroupComponent,
+    CyrSelectComponent,
+    CyrStepperComponent,
+    CyrToastComponent,
+  ],
+  host: { class: 'block bg-background p-4 text-foreground sm:p-6' },
+  template: `
+    <div class="mx-auto w-full max-w-5xl">
+      <h2 class="text-2xl font-semibold tracking-tight">Import contacts</h2>
+      <p class="mt-1 text-sm text-muted-foreground">From a CSV file exported from a spreadsheet or another tool.</p>
+
+      <cyr-stepper class="mt-6 block" [steps]="steps()" [activeIndex]="stepIndex()" (activeIndexChange)="goTo($event)" />
+
+      @switch (stepIndex()) {
+        @case (0) {
+          <section class="mt-6 grid gap-4" aria-label="Upload">
+            <div class="grid justify-items-center gap-3 rounded-xl border-2 border-dashed border-border p-10 text-center">
+              <svg lucideFileSpreadsheet size="32" class="text-muted-foreground" aria-hidden="true" />
+              <p class="font-medium">Choose a CSV file</p>
+              <p class="text-sm text-muted-foreground">Up to 10,000 rows and 5 MB. The first row must be the column names.</p>
+              <div class="flex flex-wrap justify-center gap-2">
+                <cyr-file-upload mode="basic" accept=".csv,text/csv" chooseLabel="Choose file" [showFileLabel]="false" [auto]="true" [customUpload]="true" [maxFileSize]="5000000" (onSelect)="load($event)" />
+                <cyr-button variant="outline" (pressed)="useSample()">Use a sample file</cyr-button>
+              </div>
+              @if (loadError()) {
+                <p class="text-sm text-destructive" role="alert">{{ loadError() }}</p>
+              }
+            </div>
+            <p class="flex items-center gap-2 text-sm text-muted-foreground"><svg lucideDownload size="14" aria-hidden="true" />Not sure about the format? The sample has every column we read.</p>
+          </section>
+        }
+        @case (1) {
+          <section class="mt-6 grid gap-4" aria-labelledby="map-title">
+            <div>
+              <h3 id="map-title" class="font-semibold">Match the columns of {{ fileName() }}</h3>
+              <p class="mt-1 text-sm text-muted-foreground">We matched {{ autoMatched() }} of {{ headers().length }} by their name. Columns you skip are not imported.</p>
+            </div>
+            <ul class="divide-y divide-border rounded-lg border border-border">
+              @for (header of headers(); track header; let i = $index) {
+                <li class="grid grid-cols-[minmax(0,1fr)] items-center gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_14rem]">
+                  <div class="min-w-0">
+                    <p class="font-medium">{{ header }}</p>
+                    <p class="truncate text-xs text-muted-foreground">{{ examples(i) }}</p>
+                  </div>
+                  <p class="hidden text-sm text-muted-foreground sm:block" aria-hidden="true">→</p>
+                  <cyr-select [ariaLabel]="'Field for the column ' + header" optionLabel="name" optionValue="id" [options]="fieldOptions" [value]="mapping()[i]" (valueChange)="setMapping(i, $event)" />
+                </li>
+              }
+            </ul>
+            @if (unmatched().length) {
+              <p class="flex items-center gap-2 text-sm text-destructive" role="alert"><svg lucideCircleAlert size="16" aria-hidden="true" />Match a column to {{ unmatched().join(' and ') }}. They are required.</p>
+            }
+            @if (duplicated().length) {
+              <p class="flex items-center gap-2 text-sm text-destructive" role="alert"><svg lucideCircleAlert size="16" aria-hidden="true" />{{ duplicated().join(', ') }} {{ duplicated().length === 1 ? 'is' : 'are' }} matched twice.</p>
+            }
+            <cyr-radio-group label="When an email is already in your contacts" [(value)]="duplicates">
+              <cyr-radio-button option="update"><span><span class="font-medium">Update the contact</span><span class="block text-sm text-muted-foreground">Fill in empty fields and replace the rest with the file.</span></span></cyr-radio-button>
+              <cyr-radio-button option="skip"><span><span class="font-medium">Skip the row</span><span class="block text-sm text-muted-foreground">Keep the contact as it is.</span></span></cyr-radio-button>
+              <cyr-radio-button option="create"><span><span class="font-medium">Create another contact</span><span class="block text-sm text-muted-foreground">You may end up with duplicates to merge later.</span></span></cyr-radio-button>
+            </cyr-radio-group>
+            <div class="flex justify-between gap-2">
+              <cyr-button variant="ghost" (pressed)="stepIndex.set(0)">Back</cyr-button>
+              <cyr-button [disabled]="!!unmatched().length || !!duplicated().length" (pressed)="stepIndex.set(2)">Review {{ rows().length }} rows</cyr-button>
+            </div>
+          </section>
+        }
+        @case (2) {
+          <section class="mt-6 grid gap-4" aria-labelledby="review-title">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h3 id="review-title" class="font-semibold">Review</h3>
+                <p class="mt-1 text-sm" aria-live="polite">
+                  <span class="text-green-700 dark:text-green-400">{{ rows().length - badRows().length }} ready</span> ·
+                  <span [class.text-destructive]="badRows().length">{{ badRows().length }} with errors</span>
+                </p>
+              </div>
+              <cyr-checkbox label="Only rows with errors" [(value)]="onlyErrors" />
+            </div>
+            <div class="min-w-0 overflow-x-auto rounded-lg border border-border">
+              <table class="w-full min-w-[48rem] text-sm">
+                <caption class="sr-only">Rows to import</caption>
+                <thead>
+                  <tr class="border-b border-border bg-muted/50 text-left">
+                    <th scope="col" class="w-12 px-3 py-2 font-medium">Row</th>
+                    @for (field of mappedFields(); track field.id) {
+                      <th scope="col" class="px-3 py-2 font-medium">{{ field.name }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (entry of reviewRows(); track entry.index) {
+                    <tr class="border-b border-border last:border-b-0" [class.bg-red-50]="entry.errors" [class.dark:bg-red-950/20]="entry.errors">
+                      <th scope="row" class="px-3 py-2 text-left font-normal text-muted-foreground">{{ entry.index + 2 }}</th>
+                      @for (field of mappedFields(); track field.id) {
+                        @let error = errorOf(entry.row, field);
+                        <td class="px-3 py-1.5 align-top">
+                          @if (error || edited(entry.index, field.id)) {
+                            <cyr-input-text size="sm" [ariaLabel]="field.name + ' in row ' + (entry.index + 2)" [invalid]="!!error" [invalidText]="error ?? ''" [value]="entry.row[field.id]" (valueChange)="fix(entry.index, field.id, $event)" />
+                          } @else {
+                            <span class="block py-1">{{ entry.row[field.id] || '—' }}</span>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  } @empty {
+                    <tr><td [attr.colspan]="mappedFields().length + 1" class="px-3 py-6 text-center text-muted-foreground">No errors left. Every row is ready.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <cyr-button variant="ghost" (pressed)="stepIndex.set(1)">Back</cyr-button>
+              <div class="flex flex-wrap gap-2">
+                @if (badRows().length) {
+                  <cyr-button variant="outline" (pressed)="startImport(true)">Skip {{ badRows().length }} and import {{ rows().length - badRows().length }}</cyr-button>
+                }
+                <cyr-button [disabled]="!!badRows().length" (pressed)="startImport(false)">Import {{ rows().length }} contacts</cyr-button>
+              </div>
+            </div>
+          </section>
+        }
+        @default {
+          <section class="mt-6 grid justify-items-center gap-4 rounded-xl border border-border p-10 text-center" aria-live="polite">
+            @if (progress() < 100) {
+              <p class="font-medium">Importing {{ importing() }} contacts</p>
+              <cyr-progress-bar class="w-full max-w-md" ariaLabel="Import progress" [value]="progress()" />
+              <p class="text-sm text-muted-foreground">You can leave this page. We email you when it is done.</p>
+            } @else {
+              <svg lucideCircleCheck size="44" class="text-green-600 dark:text-green-400" aria-hidden="true" />
+              <p class="text-lg font-semibold">{{ importing() }} contacts imported</p>
+              <p class="text-sm text-muted-foreground">
+                {{ duplicateText() }}
+                @if (skipped()) { {{ skipped() }} rows with errors were left out. }
+              </p>
+              <div class="flex flex-wrap justify-center gap-2">
+                @if (skipped()) {
+                  <cyr-button variant="outline" (pressed)="notify('Download started', 'skipped-rows.csv')"><svg lucideDownload size="16" aria-hidden="true" />Download skipped rows</cyr-button>
+                }
+                <cyr-button (pressed)="reset()">Import another file</cyr-button>
+              </div>
+            }
+          </section>
+        }
+      }
+    </div>
+
+    <cyr-toast [key]="key" />
+  `,
+})
+export class DataImportBlock {
+  private readonly toasts = inject(CyrToastService);
+
+  protected readonly key = KEY;
+  private readonly stepList: CyrStep[] = [
+    { label: 'Upload', description: 'A CSV file' },
+    { label: 'Match columns', description: 'To contact fields' },
+    { label: 'Review', description: 'Fix or skip errors' },
+    { label: 'Import', description: 'Done' },
+  ];
+  /** Only the steps already done can be opened again, and none once the import started. */
+  protected readonly steps = computed<CyrStep[]>(() => this.stepList.map((step, index) => ({ ...step, disabled: index > this.stepIndex() || (this.stepIndex() === 3 && index < 3) })));
+  protected readonly fieldOptions = [...FIELDS.map((field) => ({ id: field.id, name: field.name + (field.required ? ' (required)' : '') })), { id: SKIP, name: 'Do not import' }];
+
+  protected readonly stepIndex = signal(0);
+  protected readonly fileName = signal('');
+  protected readonly loadError = signal('');
+  protected readonly headers = signal<string[]>([]);
+  private readonly table = signal<string[][]>([]);
+  protected readonly mapping = signal<string[]>([]);
+  protected readonly autoMatched = signal(0);
+  private readonly fixes = signal<Record<string, string>>({});
+  protected readonly onlyErrors = signal(false);
+  protected readonly progress = signal(0);
+  protected readonly importing = signal(0);
+  protected readonly skipped = signal(0);
+  protected readonly updatedCount = signal(0);
+  protected readonly duplicates = signal('update');
+  protected readonly duplicateText = computed(() => {
+    const count = this.updatedCount();
+    if (this.duplicates() === 'skip') return `${count} were already in your contacts and were skipped; the rest are new.`;
+    if (this.duplicates() === 'create') return `${count} share an email with a contact you had; review them in Contacts, Duplicates.`;
+    return `${count} matched an existing email and were updated; the rest are new.`;
+  });
+
+  protected readonly unmatched = computed(() => FIELDS.filter((field) => field.required && !this.mapping().includes(field.id)).map((field) => field.name));
+  protected readonly duplicated = computed(() =>
+    FIELDS.filter((field) => this.mapping().filter((id) => id === field.id).length > 1).map((field) => field.name),
+  );
+  protected readonly mappedFields = computed(() => FIELDS.filter((field) => this.mapping().includes(field.id)));
+
+  protected readonly rows = computed<Row[]>(() =>
+    this.table().map((cells, index) => {
+      const row: Row = {};
+      this.mapping().forEach((id, column) => {
+        if (id !== SKIP) row[id] = this.fixes()[`${index}:${id}`] ?? cells[column] ?? '';
+      });
+      return row;
+    }),
+  );
+
+  protected readonly badRows = computed(() => this.rows().map((row, index) => ({ row, index })).filter(({ row }) => this.mappedFields().some((field) => this.errorOf(row, field))));
+  protected readonly reviewRows = computed(() =>
+    this.rows()
+      .map((row, index) => ({ row, index, errors: this.mappedFields().some((field) => this.errorOf(row, field)) }))
+      .filter((entry) => !this.onlyErrors() || entry.errors || this.mappedFields().some((field) => this.edited(entry.index, field.id))),
+  );
+
+  protected errorOf(row: Row, field: Field): string | null {
+    const value = (row[field.id] ?? '').trim();
+    if (field.required && !value) return 'Required';
+    return value && field.check ? field.check(value) : null;
+  }
+
+  /** A cell the user is fixing keeps its field, so it does not turn into text while typing. */
+  protected edited(index: number, field: string): boolean {
+    return `${index}:${field}` in this.fixes();
+  }
+
+  protected examples(column: number): string {
+    return this.table()
+      .slice(0, 3)
+      .map((cells) => cells[column])
+      .filter(Boolean)
+      .join(', ') || 'Empty in the first rows';
+  }
+
+  protected load(event: FileSelectEvent): void {
+    const file = event.files[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+      this.loadError.set('That is not a CSV file. Export it as CSV from your spreadsheet first.');
+      return;
+    }
+    void file.text().then((text) => this.read(file.name, text));
+  }
+
+  protected useSample(): void {
+    this.read('contacts-sample.csv', SAMPLE);
+  }
+
+  protected setMapping(column: number, id: string): void {
+    this.mapping.update((list) => list.map((value, index) => (index === column ? id : value)));
+  }
+
+  protected fix(index: number, field: string, value: string): void {
+    this.fixes.update((fixes) => ({ ...fixes, [`${index}:${field}`]: value }));
+  }
+
+  protected goTo(index: number): void {
+    if (index < this.stepIndex() && this.stepIndex() < 3) {
+      this.stepIndex.set(index);
+    }
+  }
+
+  protected startImport(skip: boolean): void {
+    const bad = this.badRows().length;
+    this.skipped.set(skip ? bad : 0);
+    this.importing.set(this.rows().length - (skip ? bad : 0));
+    this.updatedCount.set(2);
+    this.progress.set(0);
+    this.stepIndex.set(3);
+    const timer = setInterval(() => {
+      this.progress.update((value) => Math.min(100, value + 20));
+      if (this.progress() >= 100) clearInterval(timer);
+    }, 350);
+  }
+
+  protected reset(): void {
+    this.stepIndex.set(0);
+    this.headers.set([]);
+    this.table.set([]);
+    this.fixes.set({});
+    this.loadError.set('');
+  }
+
+  protected notify(title: string, description: string): void {
+    this.toasts.show({ key: KEY, title, description, severity: 'success', life: 3000 });
+  }
+
+  private read(name: string, text: string): void {
+    const [head, ...body] = parse(text);
+    if (!head || !body.length) {
+      this.loadError.set('The file has no rows under the column names.');
+      return;
+    }
+    this.loadError.set('');
+    this.fileName.set(name);
+    this.headers.set(head);
+    this.table.set(body);
+    this.fixes.set({});
+    const used = new Set<string>();
+    const mapping = head.map((header) => {
+      const match = FIELDS.find((field) => !used.has(field.id) && field.aliases.includes(header.toLowerCase().trim()));
+      if (match) used.add(match.id);
+      return match?.id ?? SKIP;
+    });
+    this.mapping.set(mapping);
+    this.autoMatched.set(used.size);
+    this.stepIndex.set(1);
+  }
+}
+```
+
+---
+
 # Orders Table
 
 The orders of a store with a state filter, channels and a date range, hidden columns, bulk shipping and cancelling, and the details of each order in a drawer.

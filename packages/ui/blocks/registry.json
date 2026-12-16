@@ -906,6 +906,203 @@
         "rich-text-assistant.block.ts"
       ]
     },
+    "invoice-list": {
+      "description": "Outstanding, overdue and collected amounts, filters by state with counts, days left or late, partial payments, a menu per invoice and reminders for the selection.",
+      "group": "application",
+      "category": "back-office",
+      "page": "invoices",
+      "variant": "list",
+      "selector": "app-invoice-list-block",
+      "dependencies": [
+        "badge",
+        "button",
+        "confirm-dialog",
+        "datepicker",
+        "dialog",
+        "drawer",
+        "input-number",
+        "input-text",
+        "menu",
+        "meter-group",
+        "select",
+        "select-button",
+        "table",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "invoice-list.block.ts"
+      ]
+    },
+    "invoice-editor": {
+      "description": "Customer, terms and due date, lines with quantity, price and tax, a discount by percent or amount, and a preview that updates as you type and prints.",
+      "group": "application",
+      "category": "back-office",
+      "page": "invoices",
+      "variant": "editor",
+      "selector": "app-invoice-editor-block",
+      "dependencies": [
+        "badge",
+        "button",
+        "checkbox",
+        "datepicker",
+        "dialog",
+        "input-number",
+        "input-text",
+        "menu",
+        "select",
+        "select-button",
+        "split-button",
+        "textarea",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "invoice-editor.block.ts"
+      ]
+    },
+    "pos": {
+      "description": "Products by category or code with stock, a ticket with quantities and discounts, sales on hold, payment split between cash, card and gift card with change, the receipt and closing the register.",
+      "group": "application",
+      "category": "back-office",
+      "selector": "app-pos-block",
+      "dependencies": [
+        "button",
+        "checkbox",
+        "dialog",
+        "input-number",
+        "input-text",
+        "select-button",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "pos.block.ts"
+      ]
+    },
+    "product-editor": {
+      "description": "Title and web address, photos to reorder with a cover, options that build variants with code, price and stock per warehouse, price lists, a search preview and publishing only when complete.",
+      "group": "application",
+      "category": "back-office",
+      "selector": "app-product-editor-block",
+      "dependencies": [
+        "badge",
+        "button",
+        "checkbox",
+        "file-upload",
+        "input-number",
+        "input-tags",
+        "input-text",
+        "select",
+        "textarea",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "product-editor.block.ts"
+      ]
+    },
+    "crm-contact": {
+      "description": "Contact details with local time, company and pipeline, a lifecycle stage, a timeline of emails, calls, meetings and notes with a composer, deals with their probability and tasks with late ones marked.",
+      "group": "application",
+      "category": "back-office",
+      "selector": "app-crm-contact-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "checkbox",
+        "copy",
+        "input-text",
+        "select",
+        "select-button",
+        "tabs",
+        "textarea",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "crm-contact.block.ts"
+      ]
+    },
+    "support-inbox": {
+      "description": "Conversations by mine, unassigned or all with the time left to reply, the thread with replies and internal notes, saved replies, assignment, priority and status, and who the customer is.",
+      "group": "application",
+      "category": "back-office",
+      "selector": "app-support-inbox-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "input-text",
+        "menu",
+        "select",
+        "select-button",
+        "textarea",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "support-inbox.block.ts"
+      ]
+    },
+    "approvals": {
+      "description": "Requests waiting on you, an approval chain by levels that adds the CFO for large amounts, policy warnings, attachments, comments, and approve, request changes or reject with a reason.",
+      "group": "application",
+      "category": "back-office",
+      "selector": "app-approvals-block",
+      "dependencies": [
+        "attachment",
+        "avatar",
+        "badge",
+        "button",
+        "dialog",
+        "select-button",
+        "textarea",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "approvals.block.ts"
+      ]
+    },
+    "data-import": {
+      "description": "Upload a CSV or use the sample, columns matched by name and changed by hand, required fields checked, errors per row fixed in place or skipped, and a summary of what was imported.",
+      "group": "application",
+      "category": "back-office",
+      "selector": "app-data-import-block",
+      "dependencies": [
+        "button",
+        "checkbox",
+        "file-upload",
+        "input-text",
+        "progress-bar",
+        "radio-button",
+        "select",
+        "stepper",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "data-import.block.ts"
+      ]
+    },
     "data-table-orders": {
       "description": "The orders of a store with a state filter, channels and a date range, hidden columns, bulk shipping and cancelling, and the details of each order in a drawer.",
       "group": "data-grid",

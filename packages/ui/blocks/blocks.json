@@ -27,6 +27,10 @@
         {
           "id": "rich-text-editor",
           "blocks": [{ "page": "rich-text-editor", "variants": [{ "id": "document", "block": "rich-text-document" }, { "id": "wiki", "block": "rich-text-wiki" }, { "id": "contract", "block": "rich-text-contract" }, { "id": "comments", "block": "rich-text-comments" }, { "id": "assistant", "block": "rich-text-assistant" }] }]
+        },
+        {
+          "id": "back-office",
+          "blocks": [{ "page": "invoices", "variants": [{ "id": "list", "block": "invoice-list" }, { "id": "editor", "block": "invoice-editor" }] }, { "page": "pos", "variants": [{ "id": "default", "block": "pos" }] }, { "page": "product-editor", "variants": [{ "id": "default", "block": "product-editor" }] }, { "page": "crm", "variants": [{ "id": "default", "block": "crm-contact" }] }, { "page": "support-inbox", "variants": [{ "id": "default", "block": "support-inbox" }] }, { "page": "approvals", "variants": [{ "id": "default", "block": "approvals" }] }, { "page": "data-import", "variants": [{ "id": "default", "block": "data-import" }] }]
         }
       ]
     },

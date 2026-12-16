@@ -9986,6 +9986,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "back-office": {
+        "name": "Gestión",
+        "description": "Herramientas para administrar un negocio: facturas, punto de venta, catálogo de productos, clientes, soporte, aprobaciones e importación de datos."
+      },
       "storefront": {
         "name": "Tienda",
         "description": "Los pasos de una tienda en línea, del listado de productos al estado del pedido, con productos de ejemplo."
@@ -10024,6 +10028,34 @@
       }
     },
     "pages": {
+      "data-import": {
+        "name": "Importación de datos",
+        "description": "Traer registros desde un archivo CSV sin sorpresas."
+      },
+      "approvals": {
+        "name": "Aprobaciones",
+        "description": "Gastos y compras que necesitan un sí antes de pagarse."
+      },
+      "support-inbox": {
+        "name": "Bandeja de soporte",
+        "description": "Las conversaciones con clientes en un solo lugar, como complemento del Kanban de soporte."
+      },
+      "crm": {
+        "name": "CRM",
+        "description": "Una ficha de cliente que complementa el Kanban de ventas."
+      },
+      "product-editor": {
+        "name": "Administración del catálogo",
+        "description": "Alta y edición de los productos de una tienda, con sus variantes y su stock."
+      },
+      "pos": {
+        "name": "Punto de venta",
+        "description": "Una caja de mostrador para pantalla táctil, desde el primer producto hasta el cierre de caja."
+      },
+      "invoices": {
+        "name": "Facturas",
+        "description": "Facturas desde el listado hasta el editor. Elija el listado con cobros y recordatorios, o el editor con vista previa para imprimir."
+      },
       "product-list": {
         "name": "Listado de productos",
         "description": "Una grilla de productos con filtros que cuentan sus resultados, chips de filtros activos, muestras de color en cada tarjeta, agregado rápido por talle, avisos de stock y preventa, y carga continua al desplazarse."
@@ -10062,6 +10094,46 @@
       }
     },
     "items": {
+      "data-import": {
+        "name": "Importación de datos",
+        "description": "Subir un CSV o usar el de ejemplo, columnas asociadas por nombre y ajustables a mano, campos obligatorios verificados, errores por fila corregidos en el lugar u omitidos, y un resumen de lo importado.",
+        "variant": "CSV"
+      },
+      "approvals": {
+        "name": "Aprobaciones",
+        "description": "Solicitudes que esperan su decisión, una cadena de aprobación por niveles que suma al director financiero en montos grandes, avisos de política, adjuntos, comentarios, y aprobar, pedir cambios o rechazar con un motivo.",
+        "variant": "Solicitudes"
+      },
+      "support-inbox": {
+        "name": "Bandeja de soporte",
+        "description": "Conversaciones propias, sin asignar o todas con el tiempo restante para responder, el hilo con respuestas y notas internas, respuestas guardadas, asignación, prioridad y estado, y los datos del cliente.",
+        "variant": "Bandeja"
+      },
+      "crm-contact": {
+        "name": "Contacto del CRM",
+        "description": "Datos de contacto con hora local, empresa y oportunidades, etapa del ciclo de vida, una línea de tiempo de correos, llamadas, reuniones y notas con un editor, negocios con su probabilidad y tareas con las atrasadas marcadas.",
+        "variant": "Contacto"
+      },
+      "product-editor": {
+        "name": "Editor de productos",
+        "description": "Título y dirección web, fotos para reordenar con portada, opciones que arman variantes con código, precio y stock por depósito, listas de precios, vista previa en buscadores y publicación solo cuando está completo.",
+        "variant": "Editor"
+      },
+      "pos": {
+        "name": "Punto de venta",
+        "description": "Productos por categoría o código con stock, un ticket con cantidades y descuentos, ventas en espera, cobro dividido entre efectivo, tarjeta y tarjeta de regalo con vuelto, el comprobante y el cierre de caja.",
+        "variant": "Caja"
+      },
+      "invoice-editor": {
+        "name": "Editor de facturas",
+        "description": "Cliente, condiciones y vencimiento, líneas con cantidad, precio e impuesto, un descuento por porcentaje o monto, y una vista previa que se actualiza al escribir y se imprime.",
+        "variant": "Editor"
+      },
+      "invoice-list": {
+        "name": "Listado de facturas",
+        "description": "Montos pendientes, vencidos y cobrados, filtros por estado con cantidades, días restantes o de atraso, pagos parciales, un menú por factura y recordatorios para la selección.",
+        "variant": "Listado"
+      },
       "product-list": {
         "name": "Listado de productos con filtros",
         "description": "Una grilla de productos con búsqueda, filtros de marca, talle, color y precio, orden, vista rápida y agregar al carrito.",
