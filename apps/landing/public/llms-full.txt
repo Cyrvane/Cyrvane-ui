@@ -3922,6 +3922,7 @@ import { CyrFileUploadComponent } from '@cyrvane/ui';
 | `cancelIcon` | `string \| undefined` | 'times' | Icon of the cancel button. |
 | `showUploadButton` | `boolean` | true | Shows the upload button (only when url or customUpload is set). |
 | `showCancelButton` | `boolean` | true | Shows the button that clears the queue. |
+| `showFileLabel` | `boolean` | true | In basic mode, shows the name of the chosen file next to the button. Turn it off when a preview already shows the file, such as an avatar. |
 | `chooseButtonProps` | `ButtonProps \| undefined` | undefined | Options for the choose button (severity, variant, size...). |
 | `uploadButtonProps` | `ButtonProps \| undefined` | undefined | Options for the upload button. |
 | `cancelButtonProps` | `ButtonProps \| undefined` | undefined | Options for the cancel button. |

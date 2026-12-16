@@ -2536,6 +2536,7 @@
         "cancelIcon": "Icono del botón de cancelar.",
         "showUploadButton": "Muestra el botón de subir (solo cuando hay url o customUpload).",
         "showCancelButton": "Muestra el botón que vacía la cola.",
+        "showFileLabel": "En el modo básico, muestra el nombre del archivo elegido junto al botón. Desactívelo cuando una vista previa ya muestra el archivo, como un avatar.",
         "chooseButtonProps": "Opciones del botón de elegir (severity, variant, size...).",
         "uploadButtonProps": "Opciones del botón de subir.",
         "cancelButtonProps": "Opciones del botón de cancelar.",

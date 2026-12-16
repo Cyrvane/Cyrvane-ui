@@ -141,6 +141,7 @@ export function formatFileSize(bytes: number): string {
             <ng-container *ngTemplateOutlet="uploadContent" />
           </cyr-button>
         }
+        @if (showFileLabel()) {
         <span class="min-w-0 truncate text-ui text-muted-foreground">
           @if (fileLabelTemplate(); as labelTpl) {
             <ng-container *ngTemplateOutlet="labelTpl; context: fileLabelContext()" />
@@ -148,6 +149,7 @@ export function formatFileSize(bytes: number): string {
             {{ basicFileLabel() }}
           }
         </span>
+        }
       </div>
     } @else {
       <div
@@ -360,6 +362,8 @@ export class CyrFileUploadComponent implements ControlValueAccessor {
   readonly cancelIcon = input<string | undefined>('times');
   readonly showUploadButton = input(true, { transform: booleanAttribute });
   readonly showCancelButton = input(true, { transform: booleanAttribute });
+  /** In basic mode, shows the name of the chosen file next to the button. */
+  readonly showFileLabel = input(true, { transform: booleanAttribute });
   readonly chooseButtonProps = input<ButtonProps | undefined>(undefined);
   readonly uploadButtonProps = input<ButtonProps | undefined>(undefined);
   readonly cancelButtonProps = input<ButtonProps | undefined>(undefined);

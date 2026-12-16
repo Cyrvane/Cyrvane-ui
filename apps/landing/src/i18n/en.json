@@ -2536,6 +2536,7 @@
         "cancelIcon": "Icon of the cancel button.",
         "showUploadButton": "Shows the upload button (only when url or customUpload is set).",
         "showCancelButton": "Shows the button that clears the queue.",
+        "showFileLabel": "In basic mode, shows the name of the chosen file next to the button. Turn it off when a preview already shows the file, such as an avatar.",
         "chooseButtonProps": "Options for the choose button (severity, variant, size...).",
         "uploadButtonProps": "Options for the upload button.",
         "cancelButtonProps": "Options for the cancel button.",

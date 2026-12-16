@@ -1392,6 +1392,7 @@ export const fileUploadApi: ComponentApiProp[] = [
   { name: 'cancelIcon', type: 'string | undefined', defaultValue: '\'times\'', descriptionKey: 'components.file-upload.api.cancelIcon' },
   { name: 'showUploadButton', type: 'boolean', defaultValue: 'true', descriptionKey: 'components.file-upload.api.showUploadButton' },
   { name: 'showCancelButton', type: 'boolean', defaultValue: 'true', descriptionKey: 'components.file-upload.api.showCancelButton' },
+  { name: 'showFileLabel', type: 'boolean', defaultValue: 'true', descriptionKey: 'components.file-upload.api.showFileLabel' },
   { name: 'chooseButtonProps', type: 'ButtonProps | undefined', defaultValue: 'undefined', descriptionKey: 'components.file-upload.api.chooseButtonProps' },
   { name: 'uploadButtonProps', type: 'ButtonProps | undefined', defaultValue: 'undefined', descriptionKey: 'components.file-upload.api.uploadButtonProps' },
   { name: 'cancelButtonProps', type: 'ButtonProps | undefined', defaultValue: 'undefined', descriptionKey: 'components.file-upload.api.cancelButtonProps' },
