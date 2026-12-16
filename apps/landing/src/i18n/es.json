@@ -1440,6 +1440,84 @@
         "space": "Activa el botón."
       }
     },
+    "calendar": {
+      "name": "Calendar",
+      "description": "Una agenda de eventos por día, semana, siete días, mes o año, o como lista. La vista de día puede dividirse en una columna por persona o sala. El tiempo libre se elige con un clic o arrastrando, y los eventos editables se mueven y cambian de duración con el puntero o el teclado. El calendario informa el cambio y la página decide si aplicarlo.",
+      "api": {
+        "events": "Eventos a mostrar. Los eventos recurrentes se pasan ya desplegados, uno por fecha.",
+        "view": "Vista que se muestra. Admite enlace doble y se cambia desde el menú de la barra.",
+        "date": "Cualquier día dentro del período que se muestra. Admite enlace doble; Hoy, anterior y siguiente lo cambian.",
+        "views": "Vistas que ofrece el menú de la barra. Con una sola vista, el menú se oculta.",
+        "resources": "Personas o salas. La vista de día muestra una columna por cada una, y cada evento va en la columna de su recurso.",
+        "startHour": "Primera hora de la grilla.",
+        "endHour": "Hora en que termina la grilla.",
+        "slotMinutes": "Duración de cada intervalo de la grilla, en minutos. Un clic elige un intervalo.",
+        "weekStartsOn": "Primer día de la semana: 0 es domingo, 1 es lunes.",
+        "showWeekends": "Muestra sábado y domingo en las vistas de semana, siete días y mes. Admite enlace doble y se cambia desde el menú.",
+        "agendaDays": "Días que lista la vista de agenda a partir de la fecha actual.",
+        "editable": "Permite mover y cambiar la duración de los eventos arrastrando o con Alt y las flechas. Un evento con editable en false queda fijo.",
+        "businessHours": "Días y horas de atención. El tiempo fuera de ellos aparece sombreado.",
+        "toolbar": "Muestra Hoy, anterior y siguiente, el título del período y el menú de vistas. Desactívela para armar una propia.",
+        "height": "Altura máxima de la grilla de horas, que se desplaza por dentro.",
+        "class": "Clases que se agregan al elemento raíz."
+      },
+      "templates": {
+        "event": "Contenido de cada evento. El contexto da el evento, su horario como texto y si hay poco espacio."
+      },
+      "emitters": {
+        "slotSelect": "Se eligió tiempo libre con un clic, arrastrando o con Intro: inicio, fin, recurso y si es un día completo.",
+        "eventClick": "Se hizo clic en un evento o se abrió con Intro.",
+        "eventChange": "Se movió o cambió la duración de un evento editable. Los eventos no cambian: aplique el nuevo inicio, fin y recurso si corresponde."
+      },
+      "interfaces": {
+        "event": "Un evento del calendario.",
+        "id": "Clave única del evento.",
+        "title": "Texto del evento.",
+        "start": "Cuándo empieza.",
+        "end": "Cuándo termina.",
+        "resource": "Id de la persona o sala a la que pertenece.",
+        "color": "Color CSS del evento. Sin él, el color primario.",
+        "allDay": "Se muestra en la fila de días completos en lugar de la grilla.",
+        "editable": "false deja este evento fijo aunque el calendario sea editable.",
+        "data": "Cualquier otro dato que necesite la página, disponible en la plantilla del evento.",
+        "slot": "Tiempo libre elegido en el calendario.",
+        "slotStart": "Inicio del tiempo elegido.",
+        "slotEnd": "Fin del tiempo elegido.",
+        "slotResource": "Columna elegida, cuando la vista de día muestra recursos.",
+        "slotAllDay": "Si se eligió un día completo, desde la vista de mes.",
+        "change": "Un movimiento o cambio de duración para aplicar o rechazar.",
+        "changeEvent": "El evento como era.",
+        "changeStart": "Nuevo inicio.",
+        "changeEnd": "Nuevo fin.",
+        "changeResource": "Nuevo recurso, si pasó a otra columna.",
+        "hours": "Horario de atención.",
+        "hoursDays": "Días de atención, con 0 para el domingo.",
+        "hoursStart": "Hora en que empieza la jornada.",
+        "hoursEnd": "Hora en que termina la jornada."
+      },
+      "examples": {
+        "basic": {
+          "title": "Semana",
+          "description": "Una semana de eventos con la hora actual marcada. El menú cambia la vista y oculta los fines de semana."
+        },
+        "editable": {
+          "title": "Reservas por sala",
+          "description": "La vista de día con una columna por sala y horario de atención. Arrastre sobre tiempo libre para reservar, y arrastre una reserva o su borde inferior para cambiarla. La página rechaza las superposiciones."
+        },
+        "views": {
+          "title": "Mes y agenda",
+          "description": "Solo las vistas de mes y de agenda, con una plantilla para los eventos."
+        }
+      },
+      "accessibility": {
+        "screenReader": "Cada día o recurso es un grupo con su nombre. Un intervalo de la grilla recibe el foco por vez y lee su día, su hora y que está libre; una ayuda explica las teclas. Los eventos son botones que leen su título, recurso, día y horario. Los movimientos hechos con el teclado se anuncian, al igual que el título del período cuando cambia.",
+        "arrows": "Recorren los intervalos de la grilla, o los días en la vista de mes.",
+        "homeEnd": "Van al primer o al último intervalo del día.",
+        "enter": "Elige el intervalo libre o abre el evento.",
+        "altArrows": "En un evento editable, lo mueven un paso de tiempo o un día (o un recurso en la vista de día).",
+        "shiftAltArrows": "En un evento editable, lo alargan o acortan."
+      }
+    },
     "card": {
       "name": "Card",
       "description": "Agrupa el contenido de un tema en una caja, con título, medios, acciones y pie opcionales.",

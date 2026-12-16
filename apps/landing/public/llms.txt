@@ -107,6 +107,7 @@ Components are standalone and use signals. Import them from `@cyrvane/ui` (or fr
 
 ## Data
 
+- [Calendar](/components/calendar): A schedule of events by day, week, seven days, month or year, or as a list. The day view can split into a column per person or room. Free time is chosen by clicking or dragging, and editable events move and resize with the pointer or the keyboard. The calendar reports the change and the page decides whether to apply it.
 - [Description List](/components/description-list): Pairs of terms and values, such as the details of an order, in a native dl list. It stacks them, places them side by side or in a grid.
 - [Diagram](/components/diagram): Canvas of nodes joined by connections, for flows, data models and system maps. Nodes are dragged, joined, duplicated and deleted, with undo, export and full keyboard support.
 - [Kanban](/components/kanban): Board of columns whose cards move by dragging or with the keyboard, with collapsible columns and card limits.

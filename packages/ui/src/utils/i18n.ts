@@ -187,6 +187,29 @@ export interface CyrTexts {
     /** `{0}`: count. */
     selectedCount: string;
   };
+  calendar: {
+    today: string;
+    day: string;
+    week: string;
+    month: string;
+    days: string;
+    year: string;
+    agenda: string;
+    showWeekends: string;
+    noEvents: string;
+    /** Label of the menu of views. */
+    view: string;
+    allDay: string;
+    /** `{0}`: how many more events. */
+    more: string;
+    /** `{0}`: number of events. */
+    eventCount: string;
+    /** `{0}`: the day (and person or room), `{1}`: the time. */
+    slot: string;
+    keyboardHint: string;
+    /** `{0}`: event, `{1}`: new day and time. */
+    moved: string;
+  };
   datepicker: {
     /** Field placeholder when `placeholder` is not passed. */
     placeholder: string;
@@ -908,6 +931,24 @@ export const CYR_TEXTS_ES: CyrTexts = {
     resultsAvailable: '{0} resultados disponibles',
     selectedCount: '{0} opciones seleccionadas',
   },
+  calendar: {
+    today: 'Hoy',
+    day: 'Día',
+    week: 'Semana',
+    month: 'Mes',
+    days: '7 días',
+    year: 'Año',
+    agenda: 'Agenda',
+    showWeekends: 'Mostrar fines de semana',
+    noEvents: 'No hay eventos en estos días.',
+    view: 'Vista',
+    allDay: 'Todo el día',
+    more: '{0} más',
+    eventCount: '{0} eventos',
+    slot: '{0}, {1}, libre',
+    keyboardHint: 'Flechas para recorrer los horarios, Intro para elegir uno. En un evento, Alt y las flechas lo mueven; con Mayús, cambian su duración.',
+    moved: '{0} pasó a {1}',
+  },
   datepicker: {
     placeholder: 'DD/MM/AAAA',
     choose: 'Elegir fecha',
@@ -1532,6 +1573,24 @@ export const CYR_TEXTS_EN: CyrTexts = {
     noneSelected: 'No option selected',
     resultsAvailable: '{0} results available',
     selectedCount: '{0} options selected',
+  },
+  calendar: {
+    today: 'Today',
+    day: 'Day',
+    week: 'Week',
+    month: 'Month',
+    days: '7 days',
+    year: 'Year',
+    agenda: 'Schedule',
+    showWeekends: 'Show weekends',
+    noEvents: 'No events in these days.',
+    view: 'View',
+    allDay: 'All day',
+    more: '{0} more',
+    eventCount: '{0} events',
+    slot: '{0}, {1}, free',
+    keyboardHint: 'Arrows move through the times, Enter chooses one. On an event, Alt and the arrows move it; with Shift, they change its length.',
+    moved: '{0} moved to {1}',
   },
   datepicker: {
     placeholder: 'DD/MM/YYYY',

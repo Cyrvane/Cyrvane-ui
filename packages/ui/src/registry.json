@@ -84,6 +84,13 @@
         "icon"
       ]
     },
+    "calendar": {
+      "description": "A schedule of events by day, week or month, split by people or rooms, where free time is chosen and events move and resize.",
+      "dependencies": [
+        "icon",
+        "menu"
+      ]
+    },
     "candlestick-chart": {
       "description": "Open, high, low and close of each period as candles, with colors for rises and falls and optional lines such as a moving average.",
       "dependencies": [

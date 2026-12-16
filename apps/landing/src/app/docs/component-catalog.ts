@@ -16,6 +16,7 @@ import { DOC as blockUiDoc } from './catalog/block-ui';
 import { DOC as breadcrumbDoc } from './catalog/breadcrumb';
 import { DOC as bubbleDoc } from './catalog/bubble';
 import { DOC as buttonDoc } from './catalog/button';
+import { DOC as calendarDoc } from './catalog/calendar';
 import { DOC as candlestickChartDoc } from './catalog/candlestick-chart';
 import { DOC as cardDoc } from './catalog/card';
 import { DOC as carouselDoc } from './catalog/carousel';
@@ -179,6 +180,7 @@ export const COMPONENT_DOCS: readonly ComponentDoc[] = [
   breadcrumbDoc,
   bubbleDoc,
   buttonDoc,
+  calendarDoc,
   candlestickChartDoc,
   cardDoc,
   carouselDoc,

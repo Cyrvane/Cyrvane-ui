@@ -19,6 +19,7 @@ export * from './confirm-popup/public-api';
 export * from './context-menu/public-api';
 export * from './copy/public-api';
 export * from './country-flag/public-api';
+export * from './calendar/public-api';
 export * from './datepicker/public-api';
 export * from './dialog/public-api';
 export * from './divider/public-api';

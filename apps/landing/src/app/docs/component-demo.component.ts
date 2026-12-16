@@ -3,6 +3,7 @@ import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AiDemoComponent } from './ai-demo.component';
 import { OverlayDemoComponent } from './overlay-demo.component';
 import { MapDemoComponent } from './map-demo.component';
+import { CalendarDemoComponent } from './calendar-demo.component';
 import {
   DiagramDemoComponent,
 } from './diagram-demo.component';
@@ -283,7 +284,7 @@ interface CascadeDemoOption {
   imports: [
     AiDemoComponent,
     OverlayDemoComponent,
-    MapDemoComponent,
+    CalendarDemoComponent, MapDemoComponent,
     DiagramDemoComponent,
     HeatmapChartDemoComponent,
     TreemapChartDemoComponent,
@@ -6526,6 +6527,13 @@ interface CascadeDemoOption {
         @case ('tab-nav') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-tab-nav-demo [example]="example()" />
+          } @placeholder {
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
+          }
+        }
+        @case ('calendar') {
+          @defer (on viewport; prefetch on idle; hydrate on viewport) {
+            <app-calendar-demo [example]="example()" />
           } @placeholder {
             <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }

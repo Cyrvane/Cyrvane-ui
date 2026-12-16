@@ -1440,6 +1440,84 @@
         "space": "Activates the button."
       }
     },
+    "calendar": {
+      "name": "Calendar",
+      "description": "A schedule of events by day, week, seven days, month or year, or as a list. The day view can split into a column per person or room. Free time is chosen by clicking or dragging, and editable events move and resize with the pointer or the keyboard. The calendar reports the change and the page decides whether to apply it.",
+      "api": {
+        "events": "Events to show. Recurring events are passed already expanded, one per date.",
+        "view": "View shown. Two-way bound, and changed from the menu in the toolbar.",
+        "date": "Any day inside the period shown. Two-way bound; Today, previous and next change it.",
+        "views": "Views offered in the menu of the toolbar. With one view, the menu is hidden.",
+        "resources": "People or rooms. The day view shows a column for each, and events go in the column of their resource.",
+        "startHour": "First hour of the time grid.",
+        "endHour": "Hour where the time grid ends.",
+        "slotMinutes": "Length of each slot of the grid, in minutes. Clicking chooses one slot.",
+        "weekStartsOn": "First day of the week: 0 is Sunday, 1 is Monday.",
+        "showWeekends": "Shows Saturday and Sunday in the week, seven days and month views. Two-way bound, and changed from the menu.",
+        "agendaDays": "Days the agenda view lists from the current date.",
+        "editable": "Lets events move and resize by dragging or with Alt and the arrows. An event with editable false stays in place.",
+        "businessHours": "Working days and hours. Time outside them is shaded.",
+        "toolbar": "Shows Today, previous and next, the title of the period and the menu of views. Turn it off to build your own.",
+        "height": "Maximum height of the time grid, which scrolls inside.",
+        "class": "Classes added to the root element."
+      },
+      "templates": {
+        "event": "Content of each event. The context gives the event, its time as text and whether there is little room."
+      },
+      "emitters": {
+        "slotSelect": "Free time was chosen by clicking, dragging or pressing Enter: start, end, resource and whether it is a whole day.",
+        "eventClick": "An event was clicked or opened with Enter.",
+        "eventChange": "An editable event was moved or resized. The events are not changed: apply the new start, end and resource if they fit."
+      },
+      "interfaces": {
+        "event": "An event of the calendar.",
+        "id": "Unique key of the event.",
+        "title": "Text of the event.",
+        "start": "When it starts.",
+        "end": "When it ends.",
+        "resource": "Id of the person or room it belongs to.",
+        "color": "CSS color of the event. Without it, the primary color.",
+        "allDay": "Shown in the row of whole days instead of the grid.",
+        "editable": "false keeps this event in place even when the calendar is editable.",
+        "data": "Anything else the page needs, available in the event template.",
+        "slot": "Free time chosen on the calendar.",
+        "slotStart": "Start of the time chosen.",
+        "slotEnd": "End of the time chosen.",
+        "slotResource": "Column chosen, when the day view shows resources.",
+        "slotAllDay": "Whether a whole day was chosen, from the month view.",
+        "change": "A move or resize to apply or reject.",
+        "changeEvent": "The event as it was.",
+        "changeStart": "New start.",
+        "changeEnd": "New end.",
+        "changeResource": "New resource, when it moved to another column.",
+        "hours": "Working hours.",
+        "hoursDays": "Working days, with 0 for Sunday.",
+        "hoursStart": "Hour the working day starts.",
+        "hoursEnd": "Hour the working day ends."
+      },
+      "examples": {
+        "basic": {
+          "title": "Week",
+          "description": "A week of events with the current time marked. The menu changes the view and hides the weekends."
+        },
+        "editable": {
+          "title": "Bookings by room",
+          "description": "The day view with a column per room and business hours. Drag on free time to book, and drag a booking or its bottom edge to change it. The page rejects overlaps."
+        },
+        "views": {
+          "title": "Month and agenda",
+          "description": "Only the month and the agenda views, with a template for the events."
+        }
+      },
+      "accessibility": {
+        "screenReader": "Each day or resource is a group with its name. One slot of the grid takes the focus at a time and reads its day, time and that it is free; a hint explains the keys. Events are buttons that read their title, resource, day and time. Moves made with the keyboard are announced, and so is the title of the period when it changes.",
+        "arrows": "Move through the slots of the grid, or through the days in the month view.",
+        "homeEnd": "Go to the first or the last slot of the day.",
+        "enter": "Choose the free slot, or open the event.",
+        "altArrows": "On an editable event, move it by a step of time or by a day (or a resource in the day view).",
+        "shiftAltArrows": "On an editable event, make it longer or shorter."
+      }
+    },
     "card": {
       "name": "Card",
       "description": "Groups the content of one subject in a box, with an optional title, media, actions and footer.",

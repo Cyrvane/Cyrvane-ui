@@ -1187,6 +1187,125 @@ Renders a native button. The accessible name comes from ariaLabel; otherwise lab
 
 ---
 
+# Calendar
+
+A schedule of events by day, week, seven days, month or year, or as a list. The day view can split into a column per person or room. Free time is chosen by clicking or dragging, and editable events move and resize with the pointer or the keyboard. The calendar reports the change and the page decides whether to apply it.
+
+Selector: `cyr-calendar`. Category: data. CLI: `npx @cyrvane/ui add calendar`.
+
+```ts
+import { CyrCalendarComponent, type CyrCalendarEvent } from '@cyrvane/ui';
+```
+
+```html
+<cyr-calendar [events]="events" [(view)]="view" [(date)]="date" />
+```
+
+## Inputs
+
+| Name | Type | Default | Description |
+| --- | --- | --- | --- |
+| `events` | `readonly CyrCalendarEvent[]` | [] | Events to show. Recurring events are passed already expanded, one per date. |
+| `view` | `CyrCalendarView` | 'week' | View shown. Two-way bound, and changed from the menu in the toolbar. |
+| `date` | `Date` | new Date() | Any day inside the period shown. Two-way bound; Today, previous and next change it. |
+| `views` | `readonly CyrCalendarView[]` | ['day', 'week', 'days', 'month', 'year', 'agenda'] | Views offered in the menu of the toolbar. With one view, the menu is hidden. |
+| `resources` | `readonly CyrCalendarResource[]` | [] | People or rooms. The day view shows a column for each, and events go in the column of their resource. |
+| `startHour` | `number` | 8 | First hour of the time grid. |
+| `endHour` | `number` | 20 | Hour where the time grid ends. |
+| `slotMinutes` | `number` | 30 | Length of each slot of the grid, in minutes. Clicking chooses one slot. |
+| `weekStartsOn` | `number` | 0 | First day of the week: 0 is Sunday, 1 is Monday. |
+| `showWeekends` | `boolean` | true | Shows Saturday and Sunday in the week, seven days and month views. Two-way bound, and changed from the menu. |
+| `agendaDays` | `number` | 30 | Days the agenda view lists from the current date. |
+| `editable` | `boolean` | false | Lets events move and resize by dragging or with Alt and the arrows. An event with editable false stays in place. |
+| `businessHours` | `CyrCalendarBusinessHours \| undefined` | undefined | Working days and hours. Time outside them is shaded. |
+| `toolbar` | `boolean` | true | Shows Today, previous and next, the title of the period and the menu of views. Turn it off to build your own. |
+| `height` | `string` | '36rem' | Maximum height of the time grid, which scrolls inside. |
+| `class` | `string` | '' | Classes added to the root element. |
+
+## Outputs
+
+| Name | Parameters | Description |
+| --- | --- | --- |
+| `slotSelect` | `CyrCalendarSlot` | Free time was chosen by clicking, dragging or pressing Enter: start, end, resource and whether it is a whole day. |
+| `eventClick` | `CyrCalendarEvent` | An event was clicked or opened with Enter. |
+| `eventChange` | `CyrCalendarEventChange` | An editable event was moved or resized. The events are not changed: apply the new start, end and resource if they fit. |
+
+## Templates
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `#event` | `CyrCalendarEventContext` | Content of each event. The context gives the event, its time as text and whether there is little room. |
+
+## CyrCalendarEvent<TData>
+
+An event of the calendar.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `id` | `string \| number` | Unique key of the event. |
+| `title` | `string` | Text of the event. |
+| `start` | `Date` | When it starts. |
+| `end` | `Date` | When it ends. |
+| `resource` | `string \| undefined` | Id of the person or room it belongs to. |
+| `color` | `string \| undefined` | CSS color of the event. Without it, the primary color. |
+| `allDay` | `boolean \| undefined` | Shown in the row of whole days instead of the grid. |
+| `editable` | `boolean \| undefined` | false keeps this event in place even when the calendar is editable. |
+| `data` | `TData \| undefined` | Anything else the page needs, available in the event template. |
+
+## CyrCalendarSlot
+
+Free time chosen on the calendar.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `start` | `Date` | Start of the time chosen. |
+| `end` | `Date` | End of the time chosen. |
+| `resource` | `string \| undefined` | Column chosen, when the day view shows resources. |
+| `allDay` | `boolean` | Whether a whole day was chosen, from the month view. |
+
+## CyrCalendarEventChange
+
+A move or resize to apply or reject.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `event` | `CyrCalendarEvent` | The event as it was. |
+| `start` | `Date` | New start. |
+| `end` | `Date` | New end. |
+| `resource` | `string \| undefined` | New resource, when it moved to another column. |
+
+## CyrCalendarBusinessHours
+
+Working hours.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `days` | `readonly number[]` | Working days, with 0 for Sunday. |
+| `start` | `number` | Hour the working day starts. |
+| `end` | `number` | Hour the working day ends. |
+
+## Examples
+
+Full code with get_example.
+
+- `basic`: Week. A week of events with the current time marked. The menu changes the view and hides the weekends.
+- `editable`: Bookings by room. The day view with a column per room and business hours. Drag on free time to book, and drag a booking or its bottom edge to change it. The page rejects overlaps.
+- `views`: Month and agenda. Only the month and the agenda views, with a template for the events.
+
+## Accessibility
+
+Each day or resource is a group with its name. One slot of the grid takes the focus at a time and reads its day, time and that it is free; a hint explains the keys. Events are buttons that read their title, resource, day and time. Moves made with the keyboard are announced, and so is the title of the period when it changes.
+
+| Key | Action |
+| --- | --- |
+| Arrows | Move through the slots of the grid, or through the days in the month view. |
+| Home / End | Go to the first or the last slot of the day. |
+| Enter / Space | Choose the free slot, or open the event. |
+| Alt + Arrows | On an editable event, move it by a step of time or by a day (or a resource in the day view). |
+| Shift + Alt + Up / Down | On an editable event, make it longer or shorter. |
+
+---
+
 # Candlestick Chart
 
 Open, high, low and close of each period as candles, with colors for rises and falls and optional lines such as a moving average.
@@ -21706,10 +21825,23 @@ export class RichTextDocumentBlock {
 }
 
 function textOf(html: string): string {
-  return html
-    .replace(/<\/(p|h\d|li|pre|blockquote)>/g, ' ')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ');
+  return stripTags(html.replace(/<\/(p|h\d|li|pre|blockquote)>/g, ' ')).replace(/&nbsp;/g, ' ');
+}
+
+/** Text of an HTML string: everything between < and > is dropped, character by character. */
+function stripTags(html: string): string {
+  let text = '';
+  let inTag = false;
+  for (const char of html) {
+    if (char === '<') {
+      inTag = true;
+    } else if (char === '>' && inTag) {
+      inTag = false;
+    } else if (!inTag) {
+      text += char;
+    }
+  }
+  return text;
 }
 ```
 
@@ -21985,6 +22117,10 @@ const MENTION_CLASS =
                   type="button"
                   class="-ms-px block w-full cursor-pointer border-s-2 border-transparent py-1 text-start text-sm text-muted-foreground outline-none hover:border-border hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   [class]="heading.level === 1 ? 'ps-3' : heading.level === 2 ? 'ps-5' : 'ps-7'"
+                  [class.!border-foreground]="$index === activeHeading()"
+                  [class.!text-foreground]="$index === activeHeading()"
+                  [class.font-medium]="$index === activeHeading()"
+                  [attr.aria-current]="$index === activeHeading() ? 'location' : null"
                   (click)="goTo($index)"
                 >
                   {{ heading.text }}
@@ -22082,6 +22218,7 @@ export class RichTextWikiBlock {
   readonly menuAt = signal<{ top: number; left: number } | null>(null);
   readonly bubble = signal<{ top: number; left: number } | null>(null);
   readonly announcement = signal('');
+  readonly activeHeading = signal(0);
 
   readonly editorClass = computed(() =>
     [
@@ -22094,8 +22231,7 @@ export class RichTextWikiBlock {
   readonly outline = computed(() =>
     Array.from(this.content().matchAll(/<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/g), (match) => ({
       level: Number(match[1]),
-      text: match[2]
-        .replace(/<[^>]+>/g, '')
+      text: stripTags(match[2])
         .replace(/&nbsp;/g, ' ')
         .trim(),
     })).filter((heading) => heading.text.length > 0),
@@ -22268,6 +22404,7 @@ export class RichTextWikiBlock {
   }
 
   updateBubble(): void {
+    this.trackHeading();
     if (this.trigger() !== null) {
       return;
     }
@@ -22293,14 +22430,36 @@ export class RichTextWikiBlock {
     if (!(heading instanceof HTMLElement)) {
       return;
     }
-    heading.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    this.activeHeading.set(index);
+    // Only scrolls when the heading is out of view, and the focus does not scroll the page again.
+    heading.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     const range = document.createRange();
     range.selectNodeContents(heading);
     range.collapse(false);
-    this.editor().focus();
+    this.editor().contentElement()?.focus({ preventScroll: true });
     const selection = document.getSelection();
     selection?.removeAllRanges();
     selection?.addRange(range);
+  }
+
+  /** The heading of the section that holds the caret, marked in the outline. */
+  private trackHeading(): void {
+    const node = document.getSelection()?.anchorNode;
+    const headings = this.editor().contentElement()?.querySelectorAll('h1, h2, h3');
+    if (!node || !headings) {
+      return;
+    }
+    let active = 0;
+    headings.forEach((heading, index) => {
+      if (
+        heading === node ||
+        heading.contains(node) ||
+        heading.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING
+      ) {
+        active = index;
+      }
+    });
+    this.activeHeading.set(active);
   }
 
   private toggleLock(): void {
@@ -22345,6 +22504,22 @@ export class RichTextWikiBlock {
       element.removeAttribute('aria-activedescendant');
     }
   }
+}
+
+/** Text of an HTML string: everything between < and > is dropped, character by character. */
+function stripTags(html: string): string {
+  let text = '';
+  let inTag = false;
+  for (const char of html) {
+    if (char === '<') {
+      inTag = true;
+    } else if (char === '>' && inTag) {
+      inTag = false;
+    } else if (!inTag) {
+      text += char;
+    }
+  }
+  return text;
 }
 ```
 
@@ -22432,7 +22607,7 @@ const CHANGE = /<(ins|del)\b([^>]*)>([\s\S]*?)<\/\1>/g;
 
 const attr = (attributes: string, name: string): string =>
   new RegExp(`${name}="([^"]*)"`).exec(attributes)?.[1] ?? '';
-const plain = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
+const plain = (html: string): string => stripTags(html).replace(/&nbsp;/g, ' ');
 
 /** Keeps one side of the changes: accepting drops the deletions and keeps the insertions, rejecting the opposite. */
 function resolve(html: string, keep: 'ins' | 'del', id?: string): string {
@@ -22925,6 +23100,22 @@ export class RichTextContractBlock {
         .forEach((element) => element.setAttribute('data-active', ''));
     }
   }
+}
+
+/** Text of an HTML string: everything between < and > is dropped, character by character. */
+function stripTags(html: string): string {
+  let text = '';
+  let inTag = false;
+  for (const char of html) {
+    if (char === '<') {
+      inTag = true;
+    } else if (char === '>' && inTag) {
+      inTag = false;
+    } else if (!inTag) {
+      text += char;
+    }
+  }
+  return text;
 }
 ```
 
@@ -23695,7 +23886,7 @@ const AUTHOR = 'data-author="Assistant"';
 const SUGGESTION = /<(ins|del)\b([^>]*)>([\s\S]*?)<\/\1>/g;
 const idOf = (attributes: string): string =>
   /data-suggestion="([^"]*)"/.exec(attributes)?.[1] ?? '';
-const plain = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
+const plain = (html: string): string => stripTags(html).replace(/&nbsp;/g, ' ');
 
 /** Applies a replacement to the text between tags, never inside a tag. */
 function replaceText(html: string, find: string, make: (match: string) => string): string {
@@ -24171,6 +24362,22 @@ export class RichTextAssistantBlock {
     }
     this.scrolledTo = id;
   }
+}
+
+/** Text of an HTML string: everything between < and > is dropped, character by character. */
+function stripTags(html: string): string {
+  let text = '';
+  let inTag = false;
+  for (const char of html) {
+    if (char === '<') {
+      inTag = true;
+    } else if (char === '>' && inTag) {
+      inTag = false;
+    } else if (!inTag) {
+      text += char;
+    }
+  }
+  return text;
 }
 ```
 
