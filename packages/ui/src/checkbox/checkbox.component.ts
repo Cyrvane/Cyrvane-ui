@@ -273,7 +273,17 @@ export class CyrCheckboxComponent<TValue = boolean>
     return Object.is(cur, this.trueValue());
   });
 
-  readonly ariaCheckedAttr = computed<'true' | 'false' | 'mixed'>(() => {
+  /**
+   * Whether the native input has been brought in step with the state in the browser. HTML has no
+   * attribute for the indeterminate state, so before that (in the page rendered on the server, until
+   * it hydrates) aria-checked would announce a state the input does not have.
+   */
+  private readonly nativeSynced = signal(false);
+
+  readonly ariaCheckedAttr = computed<'true' | 'false' | 'mixed' | null>(() => {
+    if (!this.nativeSynced()) {
+      return null;
+    }
     if (this.indeterminate()) {
       return 'mixed';
     }
@@ -337,6 +347,7 @@ export class CyrCheckboxComponent<TValue = boolean>
   constructor() {
     // Keeps the native input's checked and indeterminate properties in step with the state.
     afterRenderEffect(() => this.syncNativeInput());
+    afterNextRender(() => this.nativeSynced.set(true));
   }
 
   ngAfterViewInit(): void {
