@@ -9986,6 +9986,14 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "industry-screens": {
+        "name": "Industry Screens",
+        "description": "Complete screens for one kind of business, built from the other blocks."
+      },
+      "assistants": {
+        "name": "AI Assistants",
+        "description": "Assistants that work inside a product: a complete chat app, an agent working on a task and a search that answers with sources."
+      },
       "landing-sections": {
         "name": "Landing Sections",
         "description": "Sections to build a product site: the opening, pricing, proof from customers, questions, contact and the footer."
@@ -10040,6 +10048,26 @@
       }
     },
     "pages": {
+      "clinic-front-desk": {
+        "name": "Clinic Front Desk",
+        "description": "The front desk of a clinic."
+      },
+      "store-admin": {
+        "name": "Store Admin",
+        "description": "The home of a store’s admin."
+      },
+      "ai-search": {
+        "name": "AI Search",
+        "description": "Answers with sources, in a thread."
+      },
+      "ai-agent": {
+        "name": "AI Agent",
+        "description": "An agent working on a task, and what it makes."
+      },
+      "ai-chat": {
+        "name": "AI Chat",
+        "description": "A complete assistant app."
+      },
       "contact": {
         "name": "Contact",
         "description": "A contact page that sends each message to the right team."
@@ -10150,6 +10178,31 @@
       }
     },
     "items": {
+      "solution-clinic": {
+        "name": "Clinic Front Desk",
+        "description": "The front desk in its app layout: today by practitioner, where each visit checks in, goes in and checks out; visits moved by dragging; the waiting room; copays collected by card, cash or insurance; a patient search and new visits in free slots.",
+        "variant": "Front desk"
+      },
+      "solution-store": {
+        "name": "Store Admin",
+        "description": "The home of a store’s admin in its app layout: sales against the period before, tasks with the action that clears each one, the latest orders with a filter, stock to reorder, search and notifications.",
+        "variant": "Home"
+      },
+      "ai-search": {
+        "name": "AI Search",
+        "description": "An answer engine for a help center: a question within a scope, what it searched and read, an answer with a citation beside each claim, code for API questions, source cards and related questions. Follow-ups keep the thread; an unanswered question goes to the team.",
+        "variant": "Answers"
+      },
+      "ai-agent": {
+        "name": "AI Agent",
+        "description": "An agent workspace: the task as a conversation with its plan, notes you send while it works and an approval before anything leaves the app, next to the report as it is written, every tool call and the files it made. Pause, stop, run again, a schedule and its permissions.",
+        "variant": "Workspace"
+      },
+      "ai-chat": {
+        "name": "AI Chat",
+        "description": "A full assistant app: chats grouped by date with search, pins, rename, share and delete; a model picker and temporary chats; answers with formatting, code, tables, reasoning and cited web search; editing a question with its versions, regenerating, feedback, read aloud, stop and continue; files, dictation and longer thinking in the composer.",
+        "variant": "Assistant"
+      },
       "contact": {
         "name": "Contact",
         "description": "Sales, support or partnerships change the fields and the reply time, validation in place, a sent state, and offices and hours with whether the team is open now.",

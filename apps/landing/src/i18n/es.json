@@ -9986,6 +9986,14 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "industry-screens": {
+        "name": "Pantallas por rubro",
+        "description": "Pantallas completas para un tipo de negocio, armadas con los demás bloques."
+      },
+      "assistants": {
+        "name": "Asistentes de IA",
+        "description": "Asistentes que trabajan dentro de un producto: una aplicación de chat completa, un agente trabajando en una tarea y una búsqueda que responde con fuentes."
+      },
       "landing-sections": {
         "name": "Secciones de landing",
         "description": "Secciones para armar el sitio de un producto: la apertura, precios, prueba de clientes, preguntas, contacto y el pie de página."
@@ -10040,6 +10048,26 @@
       }
     },
     "pages": {
+      "clinic-front-desk": {
+        "name": "Recepción de clínica",
+        "description": "La recepción de una clínica."
+      },
+      "store-admin": {
+        "name": "Administración de tienda",
+        "description": "El inicio de la administración de una tienda."
+      },
+      "ai-search": {
+        "name": "Búsqueda con IA",
+        "description": "Respuestas con fuentes, en un hilo."
+      },
+      "ai-agent": {
+        "name": "Agente de IA",
+        "description": "Un agente trabajando en una tarea, y lo que genera."
+      },
+      "ai-chat": {
+        "name": "Chat de IA",
+        "description": "Una aplicación de asistente completa."
+      },
       "contact": {
         "name": "Contacto",
         "description": "Una página de contacto que envía cada mensaje al equipo correcto."
@@ -10150,6 +10178,31 @@
       }
     },
     "items": {
+      "solution-clinic": {
+        "name": "Recepción de clínica",
+        "description": "La recepción con su diseño de aplicación: el día por profesional, donde cada turno registra la llegada, el ingreso y la salida; turnos que se mueven arrastrándolos; la sala de espera; copagos cobrados con tarjeta, efectivo o cobertura médica; una búsqueda de pacientes y turnos nuevos en horarios libres.",
+        "variant": "Recepción"
+      },
+      "solution-store": {
+        "name": "Administración de tienda",
+        "description": "El inicio de la administración de una tienda con su diseño de aplicación: ventas frente al período anterior, tareas con la acción que resuelve cada una, los últimos pedidos con un filtro, stock para reponer, búsqueda y notificaciones.",
+        "variant": "Inicio"
+      },
+      "ai-search": {
+        "name": "Búsqueda con IA",
+        "description": "Un motor de respuestas para un centro de ayuda: una pregunta dentro de un alcance, lo que buscó y leyó, una respuesta con una cita junto a cada afirmación, código para preguntas sobre la API, tarjetas de fuentes y preguntas relacionadas. Las preguntas de seguimiento mantienen el hilo; una pregunta sin respuesta se envía al equipo.",
+        "variant": "Respuestas"
+      },
+      "ai-agent": {
+        "name": "Agente de IA",
+        "description": "Un espacio de trabajo de un agente: la tarea como conversación con su plan, notas que usted envía mientras trabaja y una aprobación antes de que algo salga de la aplicación, junto al informe a medida que se escribe, cada llamada a herramientas y los archivos que generó. Pausa, detención, nueva ejecución, programación y permisos.",
+        "variant": "Espacio de trabajo"
+      },
+      "ai-chat": {
+        "name": "Chat de IA",
+        "description": "Una aplicación de asistente completa: conversaciones agrupadas por fecha con búsqueda, fijado, cambio de nombre, uso compartido y eliminación; selector de modelo y chats temporales; respuestas con formato, código, tablas, razonamiento y búsqueda web con citas; edición de una pregunta con sus versiones, regeneración, valoración, lectura en voz alta, detener y continuar; archivos, dictado y razonamiento extendido en el campo de mensaje.",
+        "variant": "Asistente"
+      },
       "contact": {
         "name": "Contacto",
         "description": "Ventas, soporte o alianzas cambian los campos y el tiempo de respuesta, validación en el lugar, un estado de enviado, y oficinas y horarios con si el equipo está atendiendo.",

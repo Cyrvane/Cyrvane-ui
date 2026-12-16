@@ -60,8 +60,24 @@
         }
       ]
     },
-    { "id": "ai", "categories": [] },
-    { "id": "solutions", "categories": [] },
+    {
+      "id": "ai",
+      "categories": [
+        {
+          "id": "assistants",
+          "blocks": [{ "page": "ai-chat", "variants": [{ "id": "default", "block": "ai-chat" }] }, { "page": "ai-agent", "variants": [{ "id": "default", "block": "ai-agent" }] }, { "page": "ai-search", "variants": [{ "id": "default", "block": "ai-search" }] }]
+        }
+      ]
+    },
+    {
+      "id": "solutions",
+      "categories": [
+        {
+          "id": "industry-screens",
+          "blocks": [{ "page": "store-admin", "variants": [{ "id": "default", "block": "solution-store" }] }, { "page": "clinic-front-desk", "variants": [{ "id": "default", "block": "solution-clinic" }] }]
+        }
+      ]
+    },
     {
       "id": "ecommerce",
       "categories": [

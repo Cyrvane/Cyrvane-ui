@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Industry screens: the home of a store's admin with tasks that clear in one click, the latest orders and stock to reorder, and the front desk of a clinic where each visit checks in, goes in and checks out, copays are collected and new visits go into free slots, both in an app layout with a drawer on phones.
+- AI blocks: a complete assistant app with chats grouped by date, a model picker, temporary chats, answers with code, tables, reasoning and cited web search, versions of a question and of its answer, feedback, read aloud and dictation; an agent workspace with its plan, notes sent while it works, an approval before an email, the report, its tool calls and files; and an answer engine for a help center with follow-ups in a thread, source cards and a hand-off to the team.
 - Landing section blocks: a centered and a split hero, pricing cards with the team size and a comparison table, testimonials, customer logos, a searchable FAQ, a footer with a newsletter and a contact page that routes each message to the right team.
 - App state blocks: a missing page, a server error that retries and a planned maintenance; empty states inside a real page (first visit, no results, no access and offline); an audit log with filters and the changes of each entry; a notifications page in step with the bell; and an onboarding checklist with a guided tour.
 - Scheduling blocks: the week of a clinic with a column per practitioner in the day view, quick booking on free time and a full editor with repetition and reminders; a booking flow for customers with the times that fit the service; and working hours with several ranges per day, exceptions and public holidays.

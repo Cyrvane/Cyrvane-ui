@@ -111,6 +111,31 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
     ]
   },
   {
+    "id": "ai",
+    "categories": [
+      {
+        "id": "assistants",
+        "blocks": [
+          "ai-chat",
+          "ai-agent",
+          "ai-search"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "solutions",
+    "categories": [
+      {
+        "id": "industry-screens",
+        "blocks": [
+          "store-admin",
+          "clinic-front-desk"
+        ]
+      }
+    ]
+  },
+  {
     "id": "ecommerce",
     "categories": [
       {
@@ -182,6 +207,11 @@ export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
   'in-app-onboarding': {"slug":"in-app-onboarding","variants":[{"id":"checklist","block":"onboarding-checklist"}]},
   'data-table': {"slug":"data-table","variants":[{"id":"orders","block":"data-table-orders"},{"id":"inventory","block":"data-table-inventory"},{"id":"users","block":"data-table-users"},{"id":"transactions","block":"data-table-transactions"}]},
   'dashboard': {"slug":"dashboard","variants":[{"id":"sales","block":"dashboard-sales"},{"id":"operations","block":"dashboard-operations"},{"id":"saas","block":"dashboard-saas"},{"id":"finance","block":"dashboard-finance"}]},
+  'ai-chat': {"slug":"ai-chat","variants":[{"id":"default","block":"ai-chat"}]},
+  'ai-agent': {"slug":"ai-agent","variants":[{"id":"default","block":"ai-agent"}]},
+  'ai-search': {"slug":"ai-search","variants":[{"id":"default","block":"ai-search"}]},
+  'store-admin': {"slug":"store-admin","variants":[{"id":"default","block":"solution-store"}]},
+  'clinic-front-desk': {"slug":"clinic-front-desk","variants":[{"id":"default","block":"solution-clinic"}]},
   'product-list': {"slug":"product-list","variants":[{"id":"filters","block":"product-list"},{"id":"sidebar","block":"product-list-sidebar"}]},
   'product-detail': {"slug":"product-detail","variants":[{"id":"default","block":"product-detail"}]},
   'cart': {"slug":"cart","variants":[{"id":"drawer","block":"cart-drawer"},{"id":"page","block":"cart-page"}]},
@@ -264,6 +294,11 @@ export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
   'dashboard-operations': {"slug":"dashboard-operations","page":"dashboard","variant":"operations","group":"charts","category":"dashboard","selector":"app-dashboard-operations-block","dependencies":["badge","bar-chart","chart","gauge-chart","heatmap-chart","line-chart","select","stat-card","table"],"packages":[],"files":["dashboard-operations.block.ts"]},
   'dashboard-saas': {"slug":"dashboard-saas","page":"dashboard","variant":"saas","group":"charts","category":"dashboard","selector":"app-dashboard-saas-block","dependencies":["bar-chart","chart","combo-chart","heatmap-chart","select-button","stat-card"],"packages":[],"files":["dashboard-saas.block.ts"]},
   'dashboard-finance': {"slug":"dashboard-finance","page":"dashboard","variant":"finance","group":"charts","category":"dashboard","selector":"app-dashboard-finance-block","dependencies":["badge","bar-chart","chart","line-chart","pie-chart","select","stat-card","table"],"packages":[],"files":["dashboard-finance.block.ts"]},
+  'ai-chat': {"slug":"ai-chat","page":"ai-chat","variant":"default","group":"ai","category":"assistants","selector":"app-ai-chat-block","dependencies":["avatar","button","checkbox","code-block","confirm-dialog","copy","dialog","drawer","inline-citation","input-text","kbd","menu","prompt-input","reasoning","sources","textarea","toast","tool","tooltip"],"packages":["@lucide/angular@^1.73.0"],"files":["ai-chat.block.ts"]},
+  'ai-agent': {"slug":"ai-agent","page":"ai-agent","variant":"default","group":"ai","category":"assistants","selector":"app-ai-agent-block","dependencies":["badge","button","checkbox","code-block","copy","dialog","menu","prompt-input","select","sources","tabs","toast","toggle-switch","tool","trace"],"packages":["@lucide/angular@^1.73.0"],"files":["ai-agent.block.ts"]},
+  'ai-search': {"slug":"ai-search","page":"ai-search","variant":"default","group":"ai","category":"assistants","selector":"app-ai-search-block","dependencies":["button","code-block","copy","dialog","inline-citation","input-text","prompt-input","select-button","sources","tabs","textarea","toast","trace"],"packages":["@lucide/angular@^1.73.0"],"files":["ai-search.block.ts"]},
+  'solution-store': {"slug":"solution-store","page":"store-admin","variant":"default","group":"solutions","category":"industry-screens","selector":"app-solution-store-block","dependencies":["avatar","badge","button","chart","command-menu","kbd","line-chart","menu","select-button","sidebar","table","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["solution-store.block.ts"]},
+  'solution-clinic': {"slug":"solution-clinic","page":"clinic-front-desk","variant":"default","group":"solutions","category":"industry-screens","selector":"app-solution-clinic-block","dependencies":["avatar","badge","button","calendar","checkbox","dialog","input-text","select","select-button","sidebar","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["solution-clinic.block.ts"]},
   'product-list': {"slug":"product-list","page":"product-list","variant":"filters","group":"ecommerce","category":"storefront","selector":"app-product-list-block","dependencies":["breadcrumb","button","checkbox","chip","dialog","empty-state","input-text","popover","progress-spinner","select","toast","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["product-list.block.ts"]},
   'product-list-sidebar': {"slug":"product-list-sidebar","page":"product-list","variant":"sidebar","group":"ecommerce","category":"storefront","selector":"app-product-list-sidebar-block","dependencies":["accordion","breadcrumb","button","checkbox","chip","dialog","drawer","empty-state","input-text","paginator","select","toast","toggle-switch"],"packages":["@lucide/angular@^1.73.0"],"files":["product-list-sidebar.block.ts"]},
   'product-detail': {"slug":"product-detail","page":"product-detail","variant":"default","group":"ecommerce","category":"storefront","selector":"app-product-detail-block","dependencies":["accordion","badge","breadcrumb","button","checkbox","dialog","gallery","input-text","popover","progress-bar","select","select-button","table","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["product-detail.block.ts"]},
@@ -352,6 +387,11 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
   'dashboard-operations': () => import('@cyrvane/blocks/dashboard-operations/dashboard-operations.block').then((m) => m.DashboardOperationsBlock),
   'dashboard-saas': () => import('@cyrvane/blocks/dashboard-saas/dashboard-saas.block').then((m) => m.DashboardSaasBlock),
   'dashboard-finance': () => import('@cyrvane/blocks/dashboard-finance/dashboard-finance.block').then((m) => m.DashboardFinanceBlock),
+  'ai-chat': () => import('@cyrvane/blocks/ai-chat/ai-chat.block').then((m) => m.AiChatBlock),
+  'ai-agent': () => import('@cyrvane/blocks/ai-agent/ai-agent.block').then((m) => m.AiAgentBlock),
+  'ai-search': () => import('@cyrvane/blocks/ai-search/ai-search.block').then((m) => m.AiSearchBlock),
+  'solution-store': () => import('@cyrvane/blocks/solution-store/solution-store.block').then((m) => m.SolutionStoreBlock),
+  'solution-clinic': () => import('@cyrvane/blocks/solution-clinic/solution-clinic.block').then((m) => m.SolutionClinicBlock),
   'product-list': () => import('@cyrvane/blocks/product-list/product-list.block').then((m) => m.ProductListBlock),
   'product-list-sidebar': () => import('@cyrvane/blocks/product-list-sidebar/product-list-sidebar.block').then((m) => m.ProductListSidebarBlock),
   'product-detail': () => import('@cyrvane/blocks/product-detail/product-detail.block').then((m) => m.ProductDetailBlock),
@@ -440,6 +480,11 @@ export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
   'dashboard-operations': () => import('./sources/dashboard-operations').then((m) => m.SOURCES),
   'dashboard-saas': () => import('./sources/dashboard-saas').then((m) => m.SOURCES),
   'dashboard-finance': () => import('./sources/dashboard-finance').then((m) => m.SOURCES),
+  'ai-chat': () => import('./sources/ai-chat').then((m) => m.SOURCES),
+  'ai-agent': () => import('./sources/ai-agent').then((m) => m.SOURCES),
+  'ai-search': () => import('./sources/ai-search').then((m) => m.SOURCES),
+  'solution-store': () => import('./sources/solution-store').then((m) => m.SOURCES),
+  'solution-clinic': () => import('./sources/solution-clinic').then((m) => m.SOURCES),
   'product-list': () => import('./sources/product-list').then((m) => m.SOURCES),
   'product-list-sidebar': () => import('./sources/product-list-sidebar').then((m) => m.SOURCES),
   'product-detail': () => import('./sources/product-detail').then((m) => m.SOURCES),

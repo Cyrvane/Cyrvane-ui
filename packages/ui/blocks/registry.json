@@ -1513,6 +1513,146 @@
         "dashboard-finance.block.ts"
       ]
     },
+    "ai-chat": {
+      "description": "A full assistant app: chats grouped by date with search, pins, rename, share and delete; a model picker and temporary chats; answers with formatting, code, tables, reasoning and cited web search; editing a question with its versions, regenerating, feedback, read aloud, stop and continue; files, dictation and longer thinking in the composer.",
+      "group": "ai",
+      "category": "assistants",
+      "selector": "app-ai-chat-block",
+      "dependencies": [
+        "avatar",
+        "button",
+        "checkbox",
+        "code-block",
+        "confirm-dialog",
+        "copy",
+        "dialog",
+        "drawer",
+        "inline-citation",
+        "input-text",
+        "kbd",
+        "menu",
+        "prompt-input",
+        "reasoning",
+        "sources",
+        "textarea",
+        "toast",
+        "tool",
+        "tooltip"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "ai-chat.block.ts"
+      ]
+    },
+    "ai-agent": {
+      "description": "An agent workspace: the task as a conversation with its plan, notes you send while it works and an approval before anything leaves the app, next to the report as it is written, every tool call and the files it made. Pause, stop, run again, a schedule and its permissions.",
+      "group": "ai",
+      "category": "assistants",
+      "selector": "app-ai-agent-block",
+      "dependencies": [
+        "badge",
+        "button",
+        "checkbox",
+        "code-block",
+        "copy",
+        "dialog",
+        "menu",
+        "prompt-input",
+        "select",
+        "sources",
+        "tabs",
+        "toast",
+        "toggle-switch",
+        "tool",
+        "trace"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "ai-agent.block.ts"
+      ]
+    },
+    "ai-search": {
+      "description": "An answer engine for a help center: a question within a scope, what it searched and read, an answer with a citation beside each claim, code for API questions, source cards and related questions. Follow-ups keep the thread; an unanswered question goes to the team.",
+      "group": "ai",
+      "category": "assistants",
+      "selector": "app-ai-search-block",
+      "dependencies": [
+        "button",
+        "code-block",
+        "copy",
+        "dialog",
+        "inline-citation",
+        "input-text",
+        "prompt-input",
+        "select-button",
+        "sources",
+        "tabs",
+        "textarea",
+        "toast",
+        "trace"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "ai-search.block.ts"
+      ]
+    },
+    "solution-store": {
+      "description": "The home of a store’s admin in its app layout: sales against the period before, tasks with the action that clears each one, the latest orders with a filter, stock to reorder, search and notifications.",
+      "group": "solutions",
+      "category": "industry-screens",
+      "selector": "app-solution-store-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "chart",
+        "command-menu",
+        "kbd",
+        "line-chart",
+        "menu",
+        "select-button",
+        "sidebar",
+        "table",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "solution-store.block.ts"
+      ]
+    },
+    "solution-clinic": {
+      "description": "The front desk in its app layout: today by practitioner, where each visit checks in, goes in and checks out; visits moved by dragging; the waiting room; copays collected by card, cash or insurance; a patient search and new visits in free slots.",
+      "group": "solutions",
+      "category": "industry-screens",
+      "selector": "app-solution-clinic-block",
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "calendar",
+        "checkbox",
+        "dialog",
+        "input-text",
+        "select",
+        "select-button",
+        "sidebar",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "solution-clinic.block.ts"
+      ]
+    },
     "product-list": {
       "description": "A product grid with search, brand, size, color and price filters, sorting, a quick view and add to cart.",
       "group": "ecommerce",
