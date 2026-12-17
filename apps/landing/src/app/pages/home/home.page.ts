@@ -50,8 +50,6 @@ interface HomeArea {
   readonly labelKey: string;
   readonly count: number;
   readonly link: string;
-  /** A few component names, as a preview of the category. */
-  readonly sample: string;
 }
 
 @Component({
@@ -132,10 +130,6 @@ export class HomePage {
       labelKey: category.labelKey,
       count: category.links.length,
       link: `/categories/${category.id}`,
-      sample: category.links
-        .slice(0, 3)
-        .map((link) => COMPONENT_INDEX.find((item) => item.slug === link.slug)?.name ?? link.slug)
-        .join(' · '),
     }),
   );
 }

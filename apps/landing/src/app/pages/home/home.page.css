@@ -188,7 +188,6 @@ h1 {
   flex-direction: column;
   gap: 0.5rem;
   height: 100%;
-  min-height: 13rem;
   padding: 1.5rem;
   text-decoration: none;
   background: var(--site-card);
@@ -250,15 +249,6 @@ h1 {
   font-size: 0.9rem;
   line-height: 1.55;
   color: var(--site-muted);
-}
-
-/* Preview of the category: a few component names, pinned to the bottom of the card. */
-.area__sample {
-  margin-top: auto;
-  padding-top: 1.25rem;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--site-ink-soft);
 }
 
 /* Blocks: two rows of block pictures moving in opposite directions, in a loop. */
