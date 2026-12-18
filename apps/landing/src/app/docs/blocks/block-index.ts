@@ -54,6 +54,12 @@ export const BLOCK_GROUPS: readonly BlockGroup[] = [
         ]
       },
       {
+        "id": "spreadsheet",
+        "blocks": [
+          "spreadsheet"
+        ]
+      },
+      {
         "id": "rich-text-editor",
         "blocks": [
           "rich-text-editor"
@@ -192,6 +198,7 @@ export const BLOCK_PAGES: Readonly<Record<string, BlockPage>> = {
   'flowchart-builder': {"slug":"flowchart-builder","variants":[{"id":"flowchart-builder","block":"flowchart-builder"}]},
   'system-architecture': {"slug":"system-architecture","variants":[{"id":"system-architecture","block":"system-architecture"}]},
   'kanban': {"slug":"kanban","variants":[{"id":"tasks","block":"kanban-tasks"},{"id":"workflow","block":"kanban-workflow"},{"id":"sales","block":"kanban-sales"},{"id":"support","block":"kanban-support"},{"id":"recruiting","block":"kanban-recruiting"}]},
+  'spreadsheet': {"slug":"spreadsheet","variants":[{"id":"budget","block":"spreadsheet-budget"},{"id":"forecast","block":"spreadsheet-forecast"},{"id":"timesheet","block":"spreadsheet-timesheet"},{"id":"price-editor","block":"spreadsheet-price-editor"}]},
   'rich-text-editor': {"slug":"rich-text-editor","variants":[{"id":"document","block":"rich-text-document"},{"id":"wiki","block":"rich-text-wiki"},{"id":"contract","block":"rich-text-contract"},{"id":"comments","block":"rich-text-comments"},{"id":"assistant","block":"rich-text-assistant"}]},
   'invoices': {"slug":"invoices","variants":[{"id":"list","block":"invoice-list"},{"id":"editor","block":"invoice-editor"}]},
   'pos': {"slug":"pos","variants":[{"id":"default","block":"pos"}]},
@@ -263,6 +270,10 @@ export const BLOCKS: Readonly<Record<string, BlockEntry>> = {
   'kanban-sales': {"slug":"kanban-sales","page":"kanban","variant":"sales","group":"application","category":"kanban","selector":"app-kanban-sales-block","dependencies":["avatar","button","datepicker","dialog","input-number","input-text","kanban","menu","select","slider","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-sales.block.ts"]},
   'kanban-support': {"slug":"kanban-support","page":"kanban","variant":"support","group":"application","category":"kanban","selector":"app-kanban-support-block","dependencies":["avatar","badge","button","dialog","input-text","kanban","menu","select","select-button","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-support.block.ts"]},
   'kanban-recruiting': {"slug":"kanban-recruiting","page":"kanban","variant":"recruiting","group":"application","category":"kanban","selector":"app-kanban-recruiting-block","dependencies":["avatar","badge","button","dialog","input-text","kanban","menu","rating","select","textarea"],"packages":["@lucide/angular@^1.73.0"],"files":["kanban-recruiting.block.ts"]},
+  'spreadsheet-budget': {"slug":"spreadsheet-budget","page":"spreadsheet","variant":"budget","group":"application","category":"spreadsheet","selector":"app-spreadsheet-budget-block","dependencies":["button","spreadsheet","stat-card","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["spreadsheet-budget.block.ts"]},
+  'spreadsheet-forecast': {"slug":"spreadsheet-forecast","page":"spreadsheet","variant":"forecast","group":"application","category":"spreadsheet","selector":"app-spreadsheet-forecast-block","dependencies":["line-chart","select-button","spreadsheet","stat-card"],"packages":[],"files":["spreadsheet-forecast.block.ts"]},
+  'spreadsheet-timesheet': {"slug":"spreadsheet-timesheet","page":"spreadsheet","variant":"timesheet","group":"application","category":"spreadsheet","selector":"app-spreadsheet-timesheet-block","dependencies":["button","spreadsheet","stat-card","tag","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["spreadsheet-timesheet.block.ts"]},
+  'spreadsheet-price-editor': {"slug":"spreadsheet-price-editor","page":"spreadsheet","variant":"price-editor","group":"application","category":"spreadsheet","selector":"app-spreadsheet-price-editor-block","dependencies":["button","dialog","input-number","select","select-button","spreadsheet","table","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["spreadsheet-price-editor.block.ts"]},
   'rich-text-document': {"slug":"rich-text-document","page":"rich-text-editor","variant":"document","group":"application","category":"rich-text-editor","selector":"app-rich-text-document-block","dependencies":["avatar","button","confirm-dialog","kbd","menu","popover","select-button","text-editor","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["rich-text-document.block.ts"]},
   'rich-text-wiki': {"slug":"rich-text-wiki","page":"rich-text-editor","variant":"wiki","group":"application","category":"rich-text-editor","selector":"app-rich-text-wiki-block","dependencies":["avatar","button","menu","text-editor"],"packages":["@lucide/angular@^1.73.0"],"files":["rich-text-wiki.block.ts"]},
   'rich-text-contract': {"slug":"rich-text-contract","page":"rich-text-editor","variant":"contract","group":"application","category":"rich-text-editor","selector":"app-rich-text-contract-block","dependencies":["avatar","badge","button","confirm-dialog","dialog","drawer","input-text","menu","select-button","text-editor","toast"],"packages":["@lucide/angular@^1.73.0"],"files":["rich-text-contract.block.ts"]},
@@ -356,6 +367,10 @@ export const BLOCK_LOADERS: Readonly<Record<string, BlockLoader>> = {
   'kanban-sales': () => import('@cyrvane/blocks/kanban-sales/kanban-sales.block').then((m) => m.KanbanSalesBlock),
   'kanban-support': () => import('@cyrvane/blocks/kanban-support/kanban-support.block').then((m) => m.KanbanSupportBlock),
   'kanban-recruiting': () => import('@cyrvane/blocks/kanban-recruiting/kanban-recruiting.block').then((m) => m.KanbanRecruitingBlock),
+  'spreadsheet-budget': () => import('@cyrvane/blocks/spreadsheet-budget/spreadsheet-budget.block').then((m) => m.SpreadsheetBudgetBlock),
+  'spreadsheet-forecast': () => import('@cyrvane/blocks/spreadsheet-forecast/spreadsheet-forecast.block').then((m) => m.SpreadsheetForecastBlock),
+  'spreadsheet-timesheet': () => import('@cyrvane/blocks/spreadsheet-timesheet/spreadsheet-timesheet.block').then((m) => m.SpreadsheetTimesheetBlock),
+  'spreadsheet-price-editor': () => import('@cyrvane/blocks/spreadsheet-price-editor/spreadsheet-price-editor.block').then((m) => m.SpreadsheetPriceEditorBlock),
   'rich-text-document': () => import('@cyrvane/blocks/rich-text-document/rich-text-document.block').then((m) => m.RichTextDocumentBlock),
   'rich-text-wiki': () => import('@cyrvane/blocks/rich-text-wiki/rich-text-wiki.block').then((m) => m.RichTextWikiBlock),
   'rich-text-contract': () => import('@cyrvane/blocks/rich-text-contract/rich-text-contract.block').then((m) => m.RichTextContractBlock),
@@ -449,6 +464,10 @@ export const BLOCK_SOURCES: Readonly<Record<string, BlockSourceLoader>> = {
   'kanban-sales': () => import('./sources/kanban-sales').then((m) => m.SOURCES),
   'kanban-support': () => import('./sources/kanban-support').then((m) => m.SOURCES),
   'kanban-recruiting': () => import('./sources/kanban-recruiting').then((m) => m.SOURCES),
+  'spreadsheet-budget': () => import('./sources/spreadsheet-budget').then((m) => m.SOURCES),
+  'spreadsheet-forecast': () => import('./sources/spreadsheet-forecast').then((m) => m.SOURCES),
+  'spreadsheet-timesheet': () => import('./sources/spreadsheet-timesheet').then((m) => m.SOURCES),
+  'spreadsheet-price-editor': () => import('./sources/spreadsheet-price-editor').then((m) => m.SOURCES),
   'rich-text-document': () => import('./sources/rich-text-document').then((m) => m.SOURCES),
   'rich-text-wiki': () => import('./sources/rich-text-wiki').then((m) => m.SOURCES),
   'rich-text-contract': () => import('./sources/rich-text-contract').then((m) => m.SOURCES),

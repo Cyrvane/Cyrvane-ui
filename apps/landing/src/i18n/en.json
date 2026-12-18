@@ -10136,6 +10136,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "spreadsheet": {
+        "name": "Spreadsheet",
+        "description": "Screens built on the Spreadsheet component: grids with formulas, formats and validation for budgets, forecasts, hours and prices."
+      },
       "industry-screens": {
         "name": "Industry Screens",
         "description": "Complete screens for one kind of business, built from the other blocks."
@@ -10198,6 +10202,10 @@
       }
     },
     "pages": {
+      "spreadsheet": {
+        "name": "Spreadsheet",
+        "description": "Spreadsheet screens for everyday work: a budget with totals and variances, a sales forecast that follows its assumptions, a weekly timesheet that can be submitted, and a bulk price editor with a review before saving."
+      },
       "clinic-front-desk": {
         "name": "Clinic Front Desk",
         "description": "The front desk of a clinic."
@@ -10328,6 +10336,26 @@
       }
     },
     "items": {
+      "spreadsheet-budget": {
+        "name": "Budget spreadsheet",
+        "variant": "Budget",
+        "description": "A six-month operating budget by category, with totals, what is left and the share used worked out by formulas, categories over budget flagged, and a download as XLSX."
+      },
+      "spreadsheet-forecast": {
+        "name": "Sales forecast spreadsheet",
+        "variant": "Forecast",
+        "description": "Assumptions in one sheet and a monthly forecast in another, a scenario switch, and a chart and figures that follow every change."
+      },
+      "spreadsheet-timesheet": {
+        "name": "Timesheet spreadsheet",
+        "variant": "Timesheet",
+        "description": "Hours by person, project and day with checked entries, billable flags, totals by row and day, weeks to move between, and a week that can be submitted and reopened."
+      },
+      "spreadsheet-price-editor": {
+        "name": "Price editor spreadsheet",
+        "variant": "Price editor",
+        "description": "Bulk price changes by percent or amount with rounding, written as formulas that can be edited, low margins flagged, and a review of every change before saving."
+      },
       "solution-clinic": {
         "name": "Clinic Front Desk",
         "description": "The front desk in its app layout: today by practitioner, where each visit checks in, goes in and checks out; visits moved by dragging; the waiting room; copays collected by card, cash or insurance; a patient search and new visits in free slots.",

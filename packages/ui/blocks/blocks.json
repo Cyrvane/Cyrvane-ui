@@ -25,6 +25,10 @@
           "blocks": [{ "page": "kanban", "variants": [{ "id": "tasks", "block": "kanban-tasks" }, { "id": "workflow", "block": "kanban-workflow" }, { "id": "sales", "block": "kanban-sales" }, { "id": "support", "block": "kanban-support" }, { "id": "recruiting", "block": "kanban-recruiting" }] }]
         },
         {
+          "id": "spreadsheet",
+          "blocks": [{ "page": "spreadsheet", "variants": [{ "id": "budget", "block": "spreadsheet-budget" }, { "id": "forecast", "block": "spreadsheet-forecast" }, { "id": "timesheet", "block": "spreadsheet-timesheet" }, { "id": "price-editor", "block": "spreadsheet-price-editor" }] }]
+        },
+        {
           "id": "rich-text-editor",
           "blocks": [{ "page": "rich-text-editor", "variants": [{ "id": "document", "block": "rich-text-document" }, { "id": "wiki", "block": "rich-text-wiki" }, { "id": "contract", "block": "rich-text-contract" }, { "id": "comments", "block": "rich-text-comments" }, { "id": "assistant", "block": "rich-text-assistant" }] }]
         },

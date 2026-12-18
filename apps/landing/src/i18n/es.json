@@ -10136,6 +10136,10 @@
       "marketing": "Marketing"
     },
     "categories": {
+      "spreadsheet": {
+        "name": "Spreadsheet",
+        "description": "Pantallas hechas con el componente Spreadsheet: grillas con fórmulas, formatos y validación para presupuestos, pronósticos, horas y precios."
+      },
       "industry-screens": {
         "name": "Pantallas por rubro",
         "description": "Pantallas completas para un tipo de negocio, armadas con los demás bloques."
@@ -10198,6 +10202,10 @@
       }
     },
     "pages": {
+      "spreadsheet": {
+        "name": "Spreadsheet",
+        "description": "Pantallas de hoja de cálculo para el trabajo diario: un presupuesto con totales y desvíos, un pronóstico de ventas que sigue a sus supuestos, una hoja de horas semanal que se puede enviar y un editor de precios masivo con revisión antes de guardar."
+      },
       "clinic-front-desk": {
         "name": "Recepción de clínica",
         "description": "La recepción de una clínica."
@@ -10328,6 +10336,26 @@
       }
     },
     "items": {
+      "spreadsheet-budget": {
+        "name": "Presupuesto en hoja de cálculo",
+        "variant": "Presupuesto",
+        "description": "Un presupuesto operativo de seis meses por categoría, con totales, saldo y porcentaje usado calculados con fórmulas, categorías excedidas señaladas y descarga en XLSX."
+      },
+      "spreadsheet-forecast": {
+        "name": "Pronóstico de ventas en hoja de cálculo",
+        "variant": "Pronóstico",
+        "description": "Supuestos en una hoja y un pronóstico mensual en otra, un selector de escenario, y un gráfico y cifras que siguen cada cambio."
+      },
+      "spreadsheet-timesheet": {
+        "name": "Hoja de horas",
+        "variant": "Horas",
+        "description": "Horas por persona, proyecto y día con valores controlados, marca de facturable, totales por fila y por día, navegación entre semanas y una semana que se puede enviar y reabrir."
+      },
+      "spreadsheet-price-editor": {
+        "name": "Editor de precios en hoja de cálculo",
+        "variant": "Editor de precios",
+        "description": "Cambios de precio masivos por porcentaje o monto con redondeo, escritos como fórmulas editables, márgenes bajos señalados y una revisión de cada cambio antes de guardar."
+      },
       "solution-clinic": {
         "name": "Recepción de clínica",
         "description": "La recepción con su diseño de aplicación: el día por profesional, donde cada turno registra la llegada, el ingreso y la salida; turnos que se mueven arrastrándolos; la sala de espera; copagos cobrados con tarjeta, efectivo o cobertura médica; una búsqueda de pacientes y turnos nuevos en horarios libres.",

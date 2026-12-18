@@ -790,6 +790,88 @@
         "kanban-recruiting.block.ts"
       ]
     },
+    "spreadsheet-budget": {
+      "description": "A six-month operating budget by category, with totals, what is left and the share used worked out by formulas, categories over budget flagged, and a download as XLSX.",
+      "group": "application",
+      "category": "spreadsheet",
+      "page": "spreadsheet",
+      "variant": "budget",
+      "selector": "app-spreadsheet-budget-block",
+      "dependencies": [
+        "button",
+        "spreadsheet",
+        "stat-card",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "spreadsheet-budget.block.ts"
+      ]
+    },
+    "spreadsheet-forecast": {
+      "description": "Assumptions in one sheet and a monthly forecast in another, a scenario switch, and a chart and figures that follow every change.",
+      "group": "application",
+      "category": "spreadsheet",
+      "page": "spreadsheet",
+      "variant": "forecast",
+      "selector": "app-spreadsheet-forecast-block",
+      "dependencies": [
+        "line-chart",
+        "select-button",
+        "spreadsheet",
+        "stat-card"
+      ],
+      "files": [
+        "spreadsheet-forecast.block.ts"
+      ]
+    },
+    "spreadsheet-timesheet": {
+      "description": "Hours by person, project and day with checked entries, billable flags, totals by row and day, weeks to move between, and a week that can be submitted and reopened.",
+      "group": "application",
+      "category": "spreadsheet",
+      "page": "spreadsheet",
+      "variant": "timesheet",
+      "selector": "app-spreadsheet-timesheet-block",
+      "dependencies": [
+        "button",
+        "spreadsheet",
+        "stat-card",
+        "tag",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "spreadsheet-timesheet.block.ts"
+      ]
+    },
+    "spreadsheet-price-editor": {
+      "description": "Bulk price changes by percent or amount with rounding, written as formulas that can be edited, low margins flagged, and a review of every change before saving.",
+      "group": "application",
+      "category": "spreadsheet",
+      "page": "spreadsheet",
+      "variant": "price-editor",
+      "selector": "app-spreadsheet-price-editor-block",
+      "dependencies": [
+        "button",
+        "dialog",
+        "input-number",
+        "select",
+        "select-button",
+        "spreadsheet",
+        "table",
+        "toast"
+      ],
+      "packages": [
+        "@lucide/angular@^1.73.0"
+      ],
+      "files": [
+        "spreadsheet-price-editor.block.ts"
+      ]
+    },
     "rich-text-document": {
       "description": "A document inside an app, with the full toolbar, task lists, live word and reading time counts, a shortcuts popover and a menu to copy or clear it with an undo.",
       "group": "application",
