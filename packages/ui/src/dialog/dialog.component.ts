@@ -695,6 +695,14 @@ export class CyrDialogComponent {
     if (event.target !== event.currentTarget) {
       return;
     }
+    // The dialog element is also the target of a click on its own padding: only a click
+    // outside its box is a click on the dimmed area.
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const outside =
+      event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+    if (!outside) {
+      return;
+    }
     if (!this.dismissableMask()) {
       return;
     }
