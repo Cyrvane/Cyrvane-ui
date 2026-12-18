@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- File upload: the default Spanish drop text is neutral Spanish instead of the Rioplatense form.
+- Password: the default Spanish prompt uses the same formal address as the other texts.
 - Dialog: the footer no longer adds its own space above the buttons; the gap that separates it from the content is the same as between the header and the content.
 
 ### Fixed

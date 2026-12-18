@@ -1114,7 +1114,7 @@ export const CYR_TEXTS_ES: CyrTexts = {
     decrement: 'Decrementar',
   },
   password: {
-    prompt: 'Ingresa una contraseña',
+    prompt: 'Ingrese una contraseña',
     weak: 'Débil',
     medium: 'Media',
     strong: 'Fuerte',
@@ -1208,7 +1208,7 @@ export const CYR_TEXTS_ES: CyrTexts = {
     maximum: 'Máximo',
   },
   fileUpload: {
-    drop: 'Arrastrá archivos o elegilos desde el equipo.',
+    drop: 'Arrastre archivos aquí o selecciónelos desde el equipo.',
     choose: 'Elegir archivos',
     upload: 'Subir',
     cancel: 'Cancelar',
