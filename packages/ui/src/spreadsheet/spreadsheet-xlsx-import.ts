@@ -1,0 +1,300 @@
+import { cellAddress, columnName, parseAddress, parseRange } from './spreadsheet-address';
+import { shiftFormula } from './spreadsheet-formula';
+import type {
+  CyrSpreadsheetCell,
+  CyrSpreadsheetCellStyle,
+  CyrSpreadsheetData,
+  CyrSpreadsheetSheet,
+} from './spreadsheet.models';
+
+// ---------------------------------------------------------------- ZIP
+
+/** Reads the files of a ZIP archive. Compressed entries are inflated with the browser's own decompressor. */
+export async function unzip(data: ArrayBuffer): Promise<Map<string, Uint8Array>> {
+  const bytes = new Uint8Array(data);
+  const view = new DataView(data);
+  let end = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65_557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) throw new Error('Not a ZIP file');
+  const count = view.getUint16(end + 10, true);
+  let at = view.getUint32(end + 16, true);
+  const decoder = new TextDecoder();
+  const files = new Map<string, Uint8Array>();
+  for (let i = 0; i < count; i++) {
+    if (view.getUint32(at, true) !== 0x02014b50) throw new Error('Broken ZIP directory');
+    const method = view.getUint16(at + 10, true);
+    const size = view.getUint32(at + 20, true);
+    const nameLength = view.getUint16(at + 28, true);
+    const extraLength = view.getUint16(at + 30, true);
+    const commentLength = view.getUint16(at + 32, true);
+    const offset = view.getUint32(at + 42, true);
+    const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
+    const start = offset + 30 + view.getUint16(offset + 26, true) + view.getUint16(offset + 28, true);
+    const raw = bytes.subarray(start, start + size);
+    if (method === 0) files.set(name, raw);
+    else if (method === 8) files.set(name, await inflate(raw));
+    at += 46 + nameLength + extraLength + commentLength;
+  }
+  return files;
+}
+
+async function inflate(raw: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([raw as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+// ---------------------------------------------------------------- XML helpers
+
+function xml(files: Map<string, Uint8Array>, path: string): Document | null {
+  const file = files.get(path.replace(/^\//, ''));
+  return file ? new DOMParser().parseFromString(new TextDecoder().decode(file), 'application/xml') : null;
+}
+
+function all(parent: Document | Element, name: string): Element[] {
+  return Array.from(parent.getElementsByTagNameNS('*', name));
+}
+
+function first(parent: Document | Element, name: string): Element | null {
+  return parent.getElementsByTagNameNS('*', name)[0] ?? null;
+}
+
+function own(parent: Element, name: string): Element[] {
+  return Array.from(parent.children).filter((child) => child.localName === name);
+}
+
+/** The text of a string item, joining its formatted runs. */
+function text(element: Element): string {
+  return all(element, 't')
+    .filter((t) => t.parentElement?.localName !== 'rPh')
+    .map((t) => t.textContent ?? '')
+    .join('');
+}
+
+/** An ARGB color as CSS; pure black and white are left out so the theme decides (and dark mode stays readable). */
+function color(element: Element | null): string | undefined {
+  const rgb = element?.getAttribute('rgb');
+  if (!rgb || rgb.length < 6) return undefined;
+  const hex = rgb.slice(-6).toLowerCase();
+  if (hex === '000000' || hex === 'ffffff') return undefined;
+  return `#${hex}`;
+}
+
+// ---------------------------------------------------------------- styles
+
+const DATE_FORMATS = new Set([14, 15, 16, 17, 27, 30, 36, 50, 57]);
+const DATETIME_FORMATS = new Set([18, 19, 20, 21, 22, 45, 46, 47]);
+
+function formatOf(id: number, code: string | undefined): Pick<CyrSpreadsheetCellStyle, 'format' | 'decimals'> {
+  const decimals = (pattern: string) => {
+    const match = /\.(0+)/.exec(pattern);
+    return match ? match[1].length : 0;
+  };
+  if (code !== undefined) {
+    const clean = code.replace(/"[^"]*"/g, '').replace(/\\./g, '').split(';')[0];
+    if (/%/.test(clean)) return { format: 'percent', decimals: decimals(clean) };
+    if (/[$€£¥]|\[\$/.test(code)) return { format: 'currency', decimals: decimals(clean) };
+    if (/[yd]/i.test(clean) && !/[#0]/.test(clean)) return { format: /[hs]/i.test(clean) ? 'datetime' : 'date' };
+    if (/^@$/.test(clean.trim())) return { format: 'text' };
+    if (/[#0]/.test(clean)) return { format: 'number', decimals: decimals(clean) };
+    return {};
+  }
+  if (id === 1) return { format: 'number', decimals: 0 };
+  if (id === 2 || id === 4) return { format: 'number', decimals: 2 };
+  if (id === 3) return { format: 'number', decimals: 0 };
+  if (id >= 5 && id <= 8) return { format: 'currency', decimals: id >= 7 ? 2 : 0 };
+  if (id === 9) return { format: 'percent', decimals: 0 };
+  if (id === 10) return { format: 'percent', decimals: 2 };
+  if (id === 44) return { format: 'currency', decimals: 2 };
+  if (DATE_FORMATS.has(id)) return { format: 'date' };
+  if (DATETIME_FORMATS.has(id)) return { format: 'datetime' };
+  if (id === 49) return { format: 'text' };
+  return {};
+}
+
+function readStyles(doc: Document | null): (CyrSpreadsheetCellStyle | undefined)[] {
+  if (!doc) return [];
+  const codes = new Map(all(doc, 'numFmt').map((fmt) => [Number(fmt.getAttribute('numFmtId')), fmt.getAttribute('formatCode') ?? '']));
+  const fonts = all(doc, 'font').filter((font) => font.parentElement?.localName === 'fonts');
+  const fills = all(doc, 'fill').filter((fill) => fill.parentElement?.localName === 'fills');
+  const borders = all(doc, 'border').filter((border) => border.parentElement?.localName === 'borders');
+  const xfs = first(doc, 'cellXfs');
+  if (!xfs) return [];
+  return own(xfs, 'xf').map((xf) => {
+    const style: CyrSpreadsheetCellStyle = {};
+    const numFmt = Number(xf.getAttribute('numFmtId') ?? 0);
+    Object.assign(style, formatOf(numFmt, codes.get(numFmt)));
+    const font = fonts[Number(xf.getAttribute('fontId') ?? 0)];
+    if (font) {
+      const flag = (name: string) => {
+        const element = own(font, name)[0];
+        return !!element && element.getAttribute('val') !== '0' && element.getAttribute('val') !== 'false' && element.getAttribute('val') !== 'none';
+      };
+      if (flag('b')) style.bold = true;
+      if (flag('i')) style.italic = true;
+      if (flag('u')) style.underline = true;
+      if (flag('strike')) style.strike = true;
+      const textColor = color(own(font, 'color')[0] ?? null);
+      if (textColor) style.color = textColor;
+    }
+    const fill = fills[Number(xf.getAttribute('fillId') ?? 0)];
+    const pattern = fill ? first(fill, 'patternFill') : null;
+    if (pattern?.getAttribute('patternType') === 'solid') {
+      const background = color(first(pattern, 'fgColor'));
+      if (background) style.background = background;
+    }
+    const border = borders[Number(xf.getAttribute('borderId') ?? 0)];
+    if (border) {
+      const side = (name: string) => !!own(border, name)[0]?.getAttribute('style');
+      const sides = { top: side('top'), right: side('right'), bottom: side('bottom'), left: side('left') };
+      if (sides.top || sides.right || sides.bottom || sides.left) {
+        style.borders = Object.fromEntries(Object.entries(sides).filter(([, on]) => on));
+      }
+    }
+    const alignment = own(xf, 'alignment')[0];
+    const horizontal = alignment?.getAttribute('horizontal');
+    if (horizontal === 'left' || horizontal === 'center' || horizontal === 'right') style.align = horizontal;
+    if (alignment?.getAttribute('wrapText') === '1' || alignment?.getAttribute('wrapText') === 'true') style.wrap = true;
+    return Object.keys(style).length ? style : undefined;
+  });
+}
+
+// ---------------------------------------------------------------- workbook
+
+function resolve(base: string, target: string): string {
+  if (target.startsWith('/')) return target.slice(1);
+  const parts = base.split('/').slice(0, -1);
+  for (const piece of target.split('/')) {
+    if (piece === '..') parts.pop();
+    else if (piece !== '.') parts.push(piece);
+  }
+  return parts.join('/');
+}
+
+function relationships(files: Map<string, Uint8Array>, path: string): Map<string, string> {
+  const folder = path.split('/').slice(0, -1).join('/');
+  const name = path.split('/').pop();
+  const doc = xml(files, `${folder}/_rels/${name}.rels`);
+  const map = new Map<string, string>();
+  for (const rel of doc ? all(doc, 'Relationship') : []) map.set(rel.getAttribute('Id') ?? '', resolve(path, rel.getAttribute('Target') ?? ''));
+  return map;
+}
+
+/**
+ * Reads an .xlsx file into spreadsheet data: values, formulas, number formats, text styles, colors,
+ * borders, alignment, column widths, row heights, merged cells, frozen panes and filters. Charts, pictures,
+ * comments and conditional formats are left out.
+ */
+export async function xlsxToData(file: ArrayBuffer): Promise<CyrSpreadsheetData> {
+  const files = await unzip(file);
+  const root = xml(files, '_rels/.rels');
+  const workbookPath =
+    (root && all(root, 'Relationship').find((rel) => rel.getAttribute('Type')?.endsWith('/officeDocument'))?.getAttribute('Target')?.replace(/^\//, '')) ||
+    'xl/workbook.xml';
+  const workbook = xml(files, workbookPath);
+  if (!workbook) throw new Error('No workbook');
+  const rels = relationships(files, workbookPath);
+  const relType = (suffix: string) => {
+    const doc = xml(files, `${workbookPath.split('/').slice(0, -1).join('/')}/_rels/${workbookPath.split('/').pop()}.rels`);
+    const rel = doc ? all(doc, 'Relationship').find((item) => item.getAttribute('Type')?.endsWith(suffix)) : undefined;
+    return rel ? resolve(workbookPath, rel.getAttribute('Target') ?? '') : null;
+  };
+  const sharedPath = relType('/sharedStrings');
+  const shared = sharedPath ? xml(files, sharedPath) : null;
+  const strings = shared ? own(shared.documentElement, 'si').map(text) : [];
+  const stylesPath = relType('/styles');
+  const styles = readStyles(stylesPath ? xml(files, stylesPath) : null);
+  const activeTab = Number(first(workbook, 'workbookView')?.getAttribute('activeTab') ?? 0);
+
+  const sheets: CyrSpreadsheetSheet[] = [];
+  all(workbook, 'sheet').forEach((entry, index) => {
+    const id = entry.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') ?? entry.getAttribute('r:id') ?? '';
+    const path = rels.get(id);
+    const doc = path ? xml(files, path) : null;
+    if (!doc) return;
+    sheets.push(readSheet(doc, `xlsx-${index + 1}`, entry.getAttribute('name') ?? `Sheet${index + 1}`, strings, styles));
+  });
+  if (!sheets.length) throw new Error('No sheets');
+  return { sheets, activeSheet: sheets[Math.min(activeTab, sheets.length - 1)].id };
+}
+
+function readSheet(
+  doc: Document,
+  id: string,
+  name: string,
+  strings: string[],
+  styles: (CyrSpreadsheetCellStyle | undefined)[],
+): CyrSpreadsheetSheet {
+  const cells: Record<string, CyrSpreadsheetCell> = {};
+  const masters = new Map<string, { formula: string; row: number; col: number }>();
+  const rowHeights: Record<number, number> = {};
+  let maxRow = 0;
+  let maxCol = 0;
+  for (const row of all(doc, 'row')) {
+    const height = row.getAttribute('ht');
+    const rowNumber = Number(row.getAttribute('r'));
+    if (height && row.getAttribute('customHeight') === '1' && rowNumber) rowHeights[rowNumber] = Math.round(Number(height) / 0.75);
+    for (const c of own(row, 'c')) {
+      const address = c.getAttribute('r') ?? '';
+      const pos = parseAddress(address);
+      if (!pos) continue;
+      const type = c.getAttribute('t') ?? 'n';
+      const raw = own(c, 'v')[0]?.textContent ?? null;
+      const f = own(c, 'f')[0];
+      const cell: CyrSpreadsheetCell = {};
+      if (type === 's' && raw !== null) cell.value = strings[Number(raw)] ?? '';
+      else if (type === 'inlineStr') cell.value = text(own(c, 'is')[0] ?? c);
+      else if (type === 'b') cell.value = raw === '1';
+      else if (type === 'str' || type === 'e') cell.value = raw ?? '';
+      else if (raw !== null && raw !== '') cell.value = Number(raw);
+      if (f) {
+        const si = f.getAttribute('si');
+        const body = f.textContent ?? '';
+        if (body) {
+          cell.formula = '=' + body;
+          if (f.getAttribute('t') === 'shared' && si !== null) masters.set(si, { formula: cell.formula, ...pos });
+        } else if (si !== null && masters.has(si)) {
+          const master = masters.get(si)!;
+          cell.formula = shiftFormula(master.formula, pos.row - master.row, pos.col - master.col);
+        }
+      }
+      const style = styles[Number(c.getAttribute('s') ?? 0)];
+      if (style) cell.style = style;
+      if (cell.value === undefined && !cell.formula && !cell.style) continue;
+      cells[cellAddress(pos.row, pos.col)] = cell;
+      maxRow = Math.max(maxRow, pos.row);
+      maxCol = Math.max(maxCol, pos.col);
+    }
+  }
+  const columnWidths: Record<string, number> = {};
+  for (const col of all(doc, 'col')) {
+    const width = Number(col.getAttribute('width'));
+    if (!width || col.getAttribute('customWidth') === '0') continue;
+    const min = Number(col.getAttribute('min'));
+    const max = Math.min(Number(col.getAttribute('max')), min + 200);
+    for (let i = min; i <= max; i++) columnWidths[columnName(i - 1)] = Math.round(width * 7 + 5);
+  }
+  const pane = first(doc, 'pane');
+  const frozen = pane?.getAttribute('state') === 'frozen' || pane?.getAttribute('state') === 'frozenSplit';
+  const merges = all(doc, 'mergeCell')
+    .map((merge) => merge.getAttribute('ref') ?? '')
+    .filter((ref) => parseRange(ref));
+  const filter = first(doc, 'autoFilter')?.getAttribute('ref') ?? undefined;
+  return {
+    id,
+    name,
+    cells,
+    rowCount: Math.max(1000, maxRow + 50),
+    columnCount: Math.max(26, maxCol + 5),
+    ...(Object.keys(columnWidths).length ? { columnWidths } : {}),
+    ...(Object.keys(rowHeights).length ? { rowHeights } : {}),
+    ...(frozen && pane?.getAttribute('ySplit') ? { frozenRows: Math.round(Number(pane.getAttribute('ySplit'))) } : {}),
+    ...(frozen && pane?.getAttribute('xSplit') ? { frozenColumns: Math.round(Number(pane.getAttribute('xSplit'))) } : {}),
+    ...(merges.length ? { merges } : {}),
+    ...(filter && parseRange(filter) ? { filterRange: filter } : {}),
+  };
+}

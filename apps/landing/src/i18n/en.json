@@ -3920,6 +3920,131 @@
         "screenReader": "Skeletons have aria-hidden, so screen readers ignore them. Announce the loading state on the container instead: set aria-busy while it loads and add a visually hidden text or a live region that says what is loading. When the content arrives, remove aria-busy so it is read normally."
       }
     },
+    "spreadsheet": {
+      "name": "Spreadsheet",
+      "description": "A spreadsheet with formulas, several sheets, formatting, sorting and filters. It draws only the cells in view, so it stays fast with large sheets, and it opens and downloads XLSX and CSV files.",
+      "api": {
+        "data": "The workbook: its sheets, cells, formats and layout. Replacing it reloads the spreadsheet; edits are reported through dataChange and cellsChange.",
+        "readonly": "Shows the content without letting it change. Selecting, copying, filtering and downloading still work.",
+        "showToolbar": "Shows the bar with undo, number formats, text styles, colors, borders, merging, alignment, freezing, filters and the file menu.",
+        "showFormulaBar": "Shows the cell address and the formula or value of the active cell, which can be edited there.",
+        "showSheetTabs": "Shows the sheet tabs, the button that adds a sheet and the summary of the selection.",
+        "height": "Any CSS height for the whole spreadsheet.",
+        "currency": "ISO 4217 code used by the currency format.",
+        "fileName": "Name of the downloaded files, without the extension.",
+        "defaultColumnWidth": "Width in pixels of the columns without a width of their own.",
+        "defaultRowHeight": "Height in pixels of the rows without a height of their own.",
+        "ariaLabel": "Name of the grid for screen readers.",
+        "class": "Extra classes for the frame."
+      },
+      "emitters": {
+        "cellsChange": "Fires after each step that changes cells (an edit, a paste, a fill, an undo), with the cells before and after.",
+        "dataChange": "Fires a moment after the last change, with the whole workbook and the computed value of every formula.",
+        "selectionChange": "Fires when the active cell or the selected range changes."
+      },
+      "methods": {
+        "getData": "Returns the workbook as plain data.",
+        "setCell": "Sets a cell as if the user typed the value. Formulas start with =.",
+        "select": "Selects a cell or a range, such as B4 or A1:C10, and scrolls to it.",
+        "focus": "Moves the focus to the grid.",
+        "undo": "Undoes the last change.",
+        "redo": "Redoes the last undone change.",
+        "toCsv": "Returns the sheet on show as CSV text.",
+        "exportCsv": "Downloads the sheet on show as a CSV file.",
+        "exportXlsx": "Downloads the whole workbook as an XLSX file, with formulas, formats, widths, merged cells and frozen panes.",
+        "importCsv": "Replaces the sheet on show with CSV text. The change can be undone.",
+        "importXlsx": "Replaces the workbook with an XLSX file: values, formulas, number formats, text styles, colors, borders, widths, merged cells, frozen panes and filters. The change can be undone; the promise rejects when the file cannot be read."
+      },
+      "interfaces": {
+        "sheet": {
+          "description": "A sheet of the workbook.",
+          "id": "Stable id; the name can change.",
+          "name": "Name shown on the tab and used in formulas, such as Assumptions!B2.",
+          "cells": "Cells by address, such as A1. Empty cells are left out.",
+          "rowCount": "Number of rows. 1,000 by default.",
+          "columnCount": "Number of columns. 26 by default.",
+          "columnWidths": "Widths in pixels by column letter.",
+          "rowHeights": "Heights in pixels by row number.",
+          "frozenRows": "Rows that stay in view at the top while scrolling.",
+          "frozenColumns": "Columns that stay in view at the left while scrolling.",
+          "merges": "Merged ranges, such as A1:C1.",
+          "conditionalFormats": "Styles applied when a value meets a rule, or a color scale over a range.",
+          "filterRange": "Range with a filter; its first row holds the headers.",
+          "filters": "Values shown in each filtered column, by column letter."
+        },
+        "cell": {
+          "description": "A cell.",
+          "value": "The value. Dates are serial numbers, as in other spreadsheets.",
+          "formula": "A formula starting with =, such as =SUM(A1:A10).",
+          "style": "Text style, colors, alignment, number format and borders.",
+          "readonly": "Blocks editing of this cell.",
+          "validation": "Rule for what the cell accepts: a list of options, a number range or a date range."
+        },
+        "style": {
+          "description": "How a cell looks.",
+          "text": "Bold, italic, underlined and struck-through text.",
+          "align": "Horizontal alignment. Numbers go right and text left by default.",
+          "colors": "Text and background colors, as any CSS color.",
+          "format": "How numbers are shown. The stored value does not change.",
+          "decimals": "Decimal places of the number, currency and percent formats.",
+          "wrap": "Wraps long text inside the cell.",
+          "borders": "Sides of the cell that get a border."
+        },
+        "functions": {
+          "description": "Functions available in formulas. Their names are not case sensitive and arguments are separated by commas. CYR_SPREADSHEET_FUNCTIONS exports this list.",
+          "math": "Arithmetic and statistics over numbers and ranges. Text and empty cells in a range are skipped.",
+          "logic": "Conditions and checks. IFERROR and IFNA replace an error with another value.",
+          "conditional": "Sums, counts and averages of the cells that meet a criterion such as \">100\" or \"North\".",
+          "lookup": "Find a value in a range and return another one from the same row or column.",
+          "text": "Join, cut, change the case of and convert text.",
+          "date": "Dates are stored as day numbers, so they can be added, subtracted and compared."
+        }
+      },
+      "examples": {
+        "preview": {
+          "title": "Budget with formulas",
+          "description": "Totals with SUM, shares with absolute references, a reference to another sheet, a color scale, and a frozen header row and first column. Edit a quarter and every total follows."
+        },
+        "large": {
+          "title": "Large sheet",
+          "description": "20,000 orders with a formula per row in a sheet of 100,000 rows and 200 columns. Only the cells in view are drawn. Use the filter buttons in the header row to sort or filter."
+        },
+        "validation": {
+          "title": "Validation and changes",
+          "description": "Status accepts only the listed options (Alt+Down opens the list), hours accept 0 to 40, and the ID column is read-only. The text below reports each change."
+        },
+        "readonly": {
+          "title": "Read-only",
+          "description": "Shows formatted data with conditional colors. Cells can be selected and copied, but not changed."
+        }
+      },
+      "accessibility": {
+        "screenReader": "The grid uses the grid role with row and column counts and indexes. The active cell is announced with its address, value and formula. Copying, pasting, sorting, filtering, undoing and rejected entries are announced, and the toolbar, sheet tabs and menus are reachable with the keyboard.",
+        "arrows": "Moves the active cell.",
+        "shiftArrows": "Extends the selection.",
+        "ctrlArrows": "Jumps to the edge of the data.",
+        "tab": "Moves right; inside a selection, moves through it.",
+        "enter": "Edits the active cell; while editing, saves and moves down.",
+        "f2": "Edits the active cell with the cursor at the end.",
+        "escape": "Cancels the edit or clears the copy marker.",
+        "delete": "Clears the selected cells.",
+        "ctrlEnter": "While editing, writes the entry in every selected cell.",
+        "altEnter": "While editing, adds a line break.",
+        "altDown": "Opens the list of a cell with options, or the filter of a header.",
+        "copy": "Copies the selection; Ctrl+X cuts it.",
+        "paste": "Pastes into the selection.",
+        "undo": "Undoes the last change.",
+        "redo": "Redoes the last undone change.",
+        "bold": "Toggles bold; Ctrl+I italic and Ctrl+U underline.",
+        "fillDown": "Fills the selection down from its first row; Ctrl+R fills right.",
+        "selectAll": "Selects the whole sheet.",
+        "selectColumn": "Selects the whole column.",
+        "selectRow": "Selects the whole row.",
+        "home": "Goes to the first column; Ctrl+Home goes to A1.",
+        "pageDown": "Moves one screen down; Page Up moves up.",
+        "menu": "Opens the cell menu."
+      }
+    },
     "split-button": {
       "name": "Split Button",
       "description": "Button with a primary action and a menu of secondary actions.",

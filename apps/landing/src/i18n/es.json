@@ -3920,6 +3920,131 @@
         "screenReader": "Los skeletons tienen aria-hidden, así que los lectores de pantalla los ignoran. Anuncia la carga en el contenedor: usa aria-busy mientras carga y agrega un texto visualmente oculto o una región viva que diga qué se está cargando. Cuando llegue el contenido, quita aria-busy para que se lea normalmente."
       }
     },
+    "spreadsheet": {
+      "name": "Spreadsheet",
+      "description": "Una hoja de cálculo con fórmulas, varias hojas, formato, orden y filtros. Dibuja solo las celdas visibles, por lo que sigue siendo rápida con hojas grandes, y abre y descarga archivos XLSX y CSV.",
+      "api": {
+        "data": "El libro: sus hojas, celdas, formatos y disposición. Reemplazarlo recarga la hoja; los cambios se informan con dataChange y cellsChange.",
+        "readonly": "Muestra el contenido sin permitir cambios. Seleccionar, copiar, filtrar y descargar siguen funcionando.",
+        "showToolbar": "Muestra la barra con deshacer, formatos de número, estilos de texto, colores, bordes, combinación, alineación, inmovilización, filtros y el menú de archivo.",
+        "showFormulaBar": "Muestra la dirección de la celda y la fórmula o el valor de la celda activa, que puede editarse allí.",
+        "showSheetTabs": "Muestra las pestañas de las hojas, el botón para agregar una hoja y el resumen de la selección.",
+        "height": "Cualquier altura CSS para toda la hoja.",
+        "currency": "Código ISO 4217 que usa el formato de moneda.",
+        "fileName": "Nombre de los archivos descargados, sin la extensión.",
+        "defaultColumnWidth": "Ancho en píxeles de las columnas sin un ancho propio.",
+        "defaultRowHeight": "Alto en píxeles de las filas sin un alto propio.",
+        "ariaLabel": "Nombre de la grilla para lectores de pantalla.",
+        "class": "Clases adicionales para el marco."
+      },
+      "emitters": {
+        "cellsChange": "Se emite después de cada paso que cambia celdas (una edición, un pegado, un relleno, un deshacer), con las celdas antes y después.",
+        "dataChange": "Se emite un momento después del último cambio, con todo el libro y el valor calculado de cada fórmula.",
+        "selectionChange": "Se emite cuando cambia la celda activa o el rango seleccionado."
+      },
+      "methods": {
+        "getData": "Devuelve el libro como datos simples.",
+        "setCell": "Establece una celda como si el usuario escribiera el valor. Las fórmulas empiezan con =.",
+        "select": "Selecciona una celda o un rango, como B4 o A1:C10, y se desplaza hasta él.",
+        "focus": "Lleva el foco a la grilla.",
+        "undo": "Deshace el último cambio.",
+        "redo": "Rehace el último cambio deshecho.",
+        "toCsv": "Devuelve la hoja visible como texto CSV.",
+        "exportCsv": "Descarga la hoja visible como archivo CSV.",
+        "exportXlsx": "Descarga todo el libro como archivo XLSX, con fórmulas, formatos, anchos, celdas combinadas y paneles inmovilizados.",
+        "importCsv": "Reemplaza la hoja visible con texto CSV. El cambio puede deshacerse.",
+        "importXlsx": "Reemplaza el libro con un archivo XLSX: valores, fórmulas, formatos de número, estilos de texto, colores, bordes, anchos, celdas combinadas, paneles inmovilizados y filtros. El cambio puede deshacerse; la promesa se rechaza si el archivo no puede leerse."
+      },
+      "interfaces": {
+        "sheet": {
+          "description": "Una hoja del libro.",
+          "id": "Identificador estable; el nombre puede cambiar.",
+          "name": "Nombre que se muestra en la pestaña y que usan las fórmulas, como Assumptions!B2.",
+          "cells": "Celdas por dirección, como A1. Las celdas vacías se omiten.",
+          "rowCount": "Cantidad de filas. 1.000 por defecto.",
+          "columnCount": "Cantidad de columnas. 26 por defecto.",
+          "columnWidths": "Anchos en píxeles por letra de columna.",
+          "rowHeights": "Altos en píxeles por número de fila.",
+          "frozenRows": "Filas que quedan visibles arriba al desplazarse.",
+          "frozenColumns": "Columnas que quedan visibles a la izquierda al desplazarse.",
+          "merges": "Rangos combinados, como A1:C1.",
+          "conditionalFormats": "Estilos que se aplican cuando un valor cumple una regla, o una escala de color sobre un rango.",
+          "filterRange": "Rango con filtro; su primera fila contiene los encabezados.",
+          "filters": "Valores visibles en cada columna filtrada, por letra de columna."
+        },
+        "cell": {
+          "description": "Una celda.",
+          "value": "El valor. Las fechas son números de serie, como en otras hojas de cálculo.",
+          "formula": "Una fórmula que empieza con =, como =SUM(A1:A10).",
+          "style": "Estilo del texto, colores, alineación, formato de número y bordes.",
+          "readonly": "Impide editar esta celda.",
+          "validation": "Regla de lo que acepta la celda: una lista de opciones, un rango de números o un rango de fechas."
+        },
+        "style": {
+          "description": "El aspecto de una celda.",
+          "text": "Texto en negrita, cursiva, subrayado y tachado.",
+          "align": "Alineación horizontal. Por defecto, los números van a la derecha y el texto a la izquierda.",
+          "colors": "Colores del texto y del fondo, como cualquier color CSS.",
+          "format": "Cómo se muestran los números. El valor guardado no cambia.",
+          "decimals": "Decimales de los formatos de número, moneda y porcentaje.",
+          "wrap": "Ajusta el texto largo dentro de la celda.",
+          "borders": "Lados de la celda que llevan borde."
+        },
+        "functions": {
+          "description": "Funciones disponibles en las fórmulas. Los nombres no distinguen mayúsculas y los argumentos se separan con comas. CYR_SPREADSHEET_FUNCTIONS exporta esta lista.",
+          "math": "Aritmética y estadística sobre números y rangos. El texto y las celdas vacías de un rango se omiten.",
+          "logic": "Condiciones y comprobaciones. IFERROR e IFNA reemplazan un error por otro valor.",
+          "conditional": "Sumas, cuentas y promedios de las celdas que cumplen un criterio como \">100\" o \"North\".",
+          "lookup": "Buscan un valor en un rango y devuelven otro de la misma fila o columna.",
+          "text": "Unen, recortan, cambian mayúsculas y convierten texto.",
+          "date": "Las fechas se guardan como números de día, así que se pueden sumar, restar y comparar."
+        }
+      },
+      "examples": {
+        "preview": {
+          "title": "Presupuesto con fórmulas",
+          "description": "Totales con SUM, porcentajes con referencias absolutas, una referencia a otra hoja, una escala de color y la fila de encabezado y la primera columna inmovilizadas. Edite un trimestre y todos los totales se actualizan."
+        },
+        "large": {
+          "title": "Hoja grande",
+          "description": "20.000 pedidos con una fórmula por fila en una hoja de 100.000 filas y 200 columnas. Solo se dibujan las celdas visibles. Use los botones de filtro de la fila de encabezado para ordenar o filtrar."
+        },
+        "validation": {
+          "title": "Validación y cambios",
+          "description": "El estado acepta solo las opciones de la lista (Alt+Abajo abre la lista), las horas aceptan de 0 a 40 y la columna ID es de solo lectura. El texto de abajo informa cada cambio."
+        },
+        "readonly": {
+          "title": "Solo lectura",
+          "description": "Muestra datos con formato y colores condicionales. Las celdas pueden seleccionarse y copiarse, pero no cambiarse."
+        }
+      },
+      "accessibility": {
+        "screenReader": "La grilla usa el rol grid con la cantidad y los índices de filas y columnas. La celda activa se anuncia con su dirección, su valor y su fórmula. Se anuncian las acciones de copiar, pegar, ordenar, filtrar y deshacer, y las entradas rechazadas; la barra de herramientas, las pestañas y los menús se usan con el teclado.",
+        "arrows": "Mueve la celda activa.",
+        "shiftArrows": "Extiende la selección.",
+        "ctrlArrows": "Salta al borde de los datos.",
+        "tab": "Mueve a la derecha; dentro de una selección, la recorre.",
+        "enter": "Edita la celda activa; al editar, guarda y baja.",
+        "f2": "Edita la celda activa con el cursor al final.",
+        "escape": "Cancela la edición o quita la marca de copia.",
+        "delete": "Borra las celdas seleccionadas.",
+        "ctrlEnter": "Al editar, escribe la entrada en todas las celdas seleccionadas.",
+        "altEnter": "Al editar, agrega un salto de línea.",
+        "altDown": "Abre la lista de una celda con opciones o el filtro de un encabezado.",
+        "copy": "Copia la selección; Ctrl+X la corta.",
+        "paste": "Pega en la selección.",
+        "undo": "Deshace el último cambio.",
+        "redo": "Rehace el último cambio deshecho.",
+        "bold": "Activa o desactiva la negrita; Ctrl+I la cursiva y Ctrl+U el subrayado.",
+        "fillDown": "Rellena la selección hacia abajo desde su primera fila; Ctrl+R hacia la derecha.",
+        "selectAll": "Selecciona toda la hoja.",
+        "selectColumn": "Selecciona toda la columna.",
+        "selectRow": "Selecciona toda la fila.",
+        "home": "Va a la primera columna; Ctrl+Inicio va a A1.",
+        "pageDown": "Baja una pantalla; Re Pág sube.",
+        "menu": "Abre el menú de la celda."
+      }
+    },
     "split-button": {
       "name": "Split Button",
       "description": "Botón con una acción principal y un menú de acciones secundarias.",

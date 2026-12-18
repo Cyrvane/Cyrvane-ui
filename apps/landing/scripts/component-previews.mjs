@@ -69,6 +69,8 @@ const ACTIONS = {
   'text-editor': 'none',
   // The week with its events: the menu of views stays closed.
   calendar: 'none',
+  // The sheet with its numbers: the menus of the toolbar stay closed.
+  spreadsheet: 'none',
   // A signature drawn on the pad, so it is not an empty box.
   'signature-pad': 'sign',
 };

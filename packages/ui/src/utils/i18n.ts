@@ -747,6 +747,140 @@ export interface CyrTexts {
     /** `{0}`: the node; `{1}`, `{2}`: its width and height. */
     resized: string;
   };
+  spreadsheet: {
+    grid: string;
+    description: string;
+    toolbar: string;
+    nameBox: string;
+    formula: string;
+    functions: string;
+    undo: string;
+    redo: string;
+    bold: string;
+    italic: string;
+    underline: string;
+    strike: string;
+    textColor: string;
+    fillColor: string;
+    resetColor: string;
+    alignLeft: string;
+    alignCenter: string;
+    alignRight: string;
+    wrap: string;
+    merge: string;
+    unmerge: string;
+    borders: string;
+    bordersAll: string;
+    bordersOuter: string;
+    bordersBottom: string;
+    bordersNone: string;
+    numberFormat: string;
+    formatGeneral: string;
+    formatNumber: string;
+    formatCurrency: string;
+    formatPercent: string;
+    formatDate: string;
+    formatDateTime: string;
+    formatText: string;
+    decreaseDecimals: string;
+    increaseDecimals: string;
+    freeze: string;
+    freezeNone: string;
+    /** `{0}`: the row number. */
+    freezeRows: string;
+    /** `{0}`: the column letter. */
+    freezeColumns: string;
+    freezeFirstRow: string;
+    filter: string;
+    addFilter: string;
+    removeFilter: string;
+    /** `{0}`: the column letter. */
+    filterColumn: string;
+    sortAscending: string;
+    sortDescending: string;
+    search: string;
+    selectAllValues: string;
+    emptyValue: string;
+    apply: string;
+    clearFilter: string;
+    cut: string;
+    copy: string;
+    paste: string;
+    pasteValues: string;
+    insertRowAbove: string;
+    insertRowBelow: string;
+    insertColumnLeft: string;
+    insertColumnRight: string;
+    /** `{0}`: how many rows. */
+    deleteRows: string;
+    /** `{0}`: how many columns. */
+    deleteColumns: string;
+    clearContents: string;
+    cellMenu: string;
+    sheets: string;
+    addSheet: string;
+    /** `{0}`: the number of the new sheet. */
+    sheetName: string;
+    /** `{0}`: the name of the sheet. */
+    sheetOptions: string;
+    renameSheet: string;
+    duplicateSheet: string;
+    deleteSheet: string;
+    /** `{0}`: the name of the sheet. */
+    deleteSheetNamed: string;
+    /** `{0}`: the name of the sheet. */
+    sheetDeleted: string;
+    newWorkbook: string;
+    newWorkbookDone: string;
+    moveLeft: string;
+    moveRight: string;
+    /** `{0}`: the name of the sheet. */
+    copyOf: string;
+    sheetNameTaken: string;
+    file: string;
+    exportCsv: string;
+    exportXlsx: string;
+    importFile: string;
+    importFailed: string;
+    sum: string;
+    average: string;
+    count: string;
+    summary: string;
+    /** `{0}`: the column letter. */
+    resizeColumn: string;
+    /** `{0}`: the row number. */
+    resizeRow: string;
+    fillHandle: string;
+    readonlyCell: string;
+    /** `{0}`: the allowed values. */
+    invalidList: string;
+    invalidNumber: string;
+    invalidInteger: string;
+    invalidDate: string;
+    /** `{0}`: the lowest value, `{1}`: the highest. */
+    invalidRange: string;
+    /** `{0}`: the range. */
+    copied: string;
+    /** `{0}`: the range. */
+    cutDone: string;
+    /** `{0}`: the range. */
+    pasted: string;
+    /** `{0}`: the range. */
+    filled: string;
+    sorted: string;
+    /** `{0}`: how many rows are shown. */
+    filtered: string;
+    undone: string;
+    redone: string;
+    /** `{0}`: the range. */
+    selected: string;
+    /** `{0}`: the formula. */
+    formulaOf: string;
+    clipboardBlocked: string;
+    /** `{0}`: the file name. */
+    imported: string;
+    dataValidation: string;
+  };
   validation: {
     required: string;
     /** `{0}`: minimum number of characters. */
@@ -1398,6 +1532,118 @@ export const CYR_TEXTS_ES: CyrTexts = {
     manyToMany: 'Muchos a muchos',
     resized: '{0} con tamaño {1} × {2}',
   },
+  spreadsheet: {
+    grid: 'Hoja de cálculo',
+    description: 'Hoja de cálculo. Las flechas mueven, Enter o F2 editan y al escribir se reemplaza la celda.',
+    toolbar: 'Herramientas de la hoja',
+    nameBox: 'Dirección de celda',
+    formula: 'Fórmula',
+    functions: 'Funciones',
+    undo: 'Deshacer',
+    redo: 'Rehacer',
+    bold: 'Negrita',
+    italic: 'Cursiva',
+    underline: 'Subrayado',
+    strike: 'Tachado',
+    textColor: 'Color de texto',
+    fillColor: 'Color de relleno',
+    resetColor: 'Restablecer',
+    alignLeft: 'Alinear a la izquierda',
+    alignCenter: 'Centrar',
+    alignRight: 'Alinear a la derecha',
+    wrap: 'Ajustar texto',
+    merge: 'Combinar celdas',
+    unmerge: 'Separar celdas',
+    borders: 'Bordes',
+    bordersAll: 'Todos los bordes',
+    bordersOuter: 'Bordes externos',
+    bordersBottom: 'Borde inferior',
+    bordersNone: 'Sin bordes',
+    numberFormat: 'Formato de número',
+    formatGeneral: 'General',
+    formatNumber: 'Número',
+    formatCurrency: 'Moneda',
+    formatPercent: 'Porcentaje',
+    formatDate: 'Fecha',
+    formatDateTime: 'Fecha y hora',
+    formatText: 'Texto sin formato',
+    decreaseDecimals: 'Menos decimales',
+    increaseDecimals: 'Más decimales',
+    freeze: 'Inmovilizar',
+    freezeNone: 'Movilizar todo',
+    freezeRows: 'Inmovilizar hasta la fila {0}',
+    freezeColumns: 'Inmovilizar hasta la columna {0}',
+    freezeFirstRow: 'Inmovilizar la primera fila',
+    filter: 'Filtro',
+    addFilter: 'Crear un filtro',
+    removeFilter: 'Quitar el filtro',
+    filterColumn: 'Filtrar la columna {0}',
+    sortAscending: 'Ordenar de la A a la Z',
+    sortDescending: 'Ordenar de la Z a la A',
+    search: 'Buscar',
+    selectAllValues: 'Seleccionar todo',
+    emptyValue: '(Vacías)',
+    apply: 'Aplicar',
+    clearFilter: 'Borrar el filtro',
+    cut: 'Cortar',
+    copy: 'Copiar',
+    paste: 'Pegar',
+    pasteValues: 'Pegar solo valores',
+    insertRowAbove: 'Insertar fila arriba',
+    insertRowBelow: 'Insertar fila abajo',
+    insertColumnLeft: 'Insertar columna a la izquierda',
+    insertColumnRight: 'Insertar columna a la derecha',
+    deleteRows: 'Eliminar {0} fila(s)',
+    deleteColumns: 'Eliminar {0} columna(s)',
+    clearContents: 'Borrar el contenido',
+    cellMenu: 'Opciones de celda',
+    sheets: 'Hojas',
+    addSheet: 'Agregar hoja',
+    sheetName: 'Hoja{0}',
+    sheetOptions: 'Opciones de {0}',
+    renameSheet: 'Cambiar el nombre',
+    duplicateSheet: 'Duplicar',
+    deleteSheet: 'Eliminar',
+    deleteSheetNamed: 'Eliminar {0}',
+    sheetDeleted: 'Se eliminó {0}. Ctrl+Z la recupera.',
+    newWorkbook: 'Nueva hoja de cálculo',
+    newWorkbookDone: 'Hoja de cálculo nueva. Ctrl+Z recupera la anterior.',
+    moveLeft: 'Mover a la izquierda',
+    moveRight: 'Mover a la derecha',
+    copyOf: 'Copia de {0}',
+    sheetNameTaken: 'Otra hoja ya tiene este nombre.',
+    file: 'Archivo',
+    exportCsv: 'Descargar como CSV',
+    exportXlsx: 'Descargar como XLSX',
+    importFile: 'Importar CSV o XLSX',
+    importFailed: 'No se pudo leer el archivo.',
+    sum: 'Suma',
+    average: 'Promedio',
+    count: 'Recuento',
+    summary: 'Resumen de la selección',
+    resizeColumn: 'Cambiar el ancho de la columna {0}',
+    resizeRow: 'Cambiar el alto de la fila {0}',
+    fillHandle: 'Controlador de relleno: arrástrelo para extender la selección',
+    readonlyCell: 'Esta celda es de solo lectura.',
+    invalidList: 'Elija uno de estos valores: {0}.',
+    invalidNumber: 'Ingrese un número.',
+    invalidInteger: 'Ingrese un número entero.',
+    invalidDate: 'Ingrese una fecha.',
+    invalidRange: 'Ingrese un valor entre {0} y {1}.',
+    copied: 'Se copió {0}.',
+    cutDone: 'Se cortó {0}.',
+    pasted: 'Se pegó en {0}.',
+    filled: 'Se completó {0}.',
+    sorted: 'Se ordenó.',
+    filtered: 'Filtro aplicado: se muestran {0} filas.',
+    undone: 'Se deshizo.',
+    redone: 'Se rehízo.',
+    selected: 'Se seleccionó {0}.',
+    formulaOf: 'Fórmula {0}',
+    clipboardBlocked: 'El navegador bloqueó el portapapeles. Use Ctrl+V para pegar.',
+    imported: 'Se importó {0}.',
+    dataValidation: 'Valores permitidos',
+  },
   validation: {
     required: 'Este campo es obligatorio.',
     minLength: 'Debe tener al menos {0} caracteres.',
@@ -2040,6 +2286,118 @@ export const CYR_TEXTS_EN: CyrTexts = {
     oneToZeroOrMany: 'One to zero or many',
     manyToMany: 'Many to many',
     resized: '{0} resized to {1} × {2}',
+  },
+  spreadsheet: {
+    grid: 'Spreadsheet',
+    description: 'Spreadsheet. Arrow keys move, Enter or F2 edits, type to replace a cell.',
+    toolbar: 'Spreadsheet tools',
+    nameBox: 'Cell address',
+    formula: 'Formula',
+    functions: 'Functions',
+    undo: 'Undo',
+    redo: 'Redo',
+    bold: 'Bold',
+    italic: 'Italic',
+    underline: 'Underline',
+    strike: 'Strikethrough',
+    textColor: 'Text color',
+    fillColor: 'Fill color',
+    resetColor: 'Reset',
+    alignLeft: 'Align left',
+    alignCenter: 'Center',
+    alignRight: 'Align right',
+    wrap: 'Wrap text',
+    merge: 'Merge cells',
+    unmerge: 'Unmerge cells',
+    borders: 'Borders',
+    bordersAll: 'All borders',
+    bordersOuter: 'Outer borders',
+    bordersBottom: 'Bottom border',
+    bordersNone: 'No borders',
+    numberFormat: 'Number format',
+    formatGeneral: 'General',
+    formatNumber: 'Number',
+    formatCurrency: 'Currency',
+    formatPercent: 'Percent',
+    formatDate: 'Date',
+    formatDateTime: 'Date and time',
+    formatText: 'Plain text',
+    decreaseDecimals: 'Fewer decimals',
+    increaseDecimals: 'More decimals',
+    freeze: 'Freeze',
+    freezeNone: 'Unfreeze',
+    freezeRows: 'Freeze up to row {0}',
+    freezeColumns: 'Freeze up to column {0}',
+    freezeFirstRow: 'Freeze first row',
+    filter: 'Filter',
+    addFilter: 'Create a filter',
+    removeFilter: 'Remove filter',
+    filterColumn: 'Filter column {0}',
+    sortAscending: 'Sort A to Z',
+    sortDescending: 'Sort Z to A',
+    search: 'Search',
+    selectAllValues: 'Select all',
+    emptyValue: '(Blanks)',
+    apply: 'Apply',
+    clearFilter: 'Clear filter',
+    cut: 'Cut',
+    copy: 'Copy',
+    paste: 'Paste',
+    pasteValues: 'Paste values only',
+    insertRowAbove: 'Insert row above',
+    insertRowBelow: 'Insert row below',
+    insertColumnLeft: 'Insert column left',
+    insertColumnRight: 'Insert column right',
+    deleteRows: 'Delete {0} row(s)',
+    deleteColumns: 'Delete {0} column(s)',
+    clearContents: 'Clear contents',
+    cellMenu: 'Cell options',
+    sheets: 'Sheets',
+    addSheet: 'Add sheet',
+    sheetName: 'Sheet{0}',
+    sheetOptions: 'Options for {0}',
+    renameSheet: 'Rename',
+    duplicateSheet: 'Duplicate',
+    deleteSheet: 'Delete',
+    deleteSheetNamed: 'Delete {0}',
+    sheetDeleted: '{0} deleted. Ctrl+Z brings it back.',
+    newWorkbook: 'New spreadsheet',
+    newWorkbookDone: 'New spreadsheet. Ctrl+Z brings the previous one back.',
+    moveLeft: 'Move left',
+    moveRight: 'Move right',
+    copyOf: '{0} copy',
+    sheetNameTaken: 'Another sheet already has this name.',
+    file: 'File',
+    exportCsv: 'Download as CSV',
+    exportXlsx: 'Download as XLSX',
+    importFile: 'Import CSV or XLSX',
+    importFailed: 'The file could not be read.',
+    sum: 'Sum',
+    average: 'Average',
+    count: 'Count',
+    summary: 'Selection summary',
+    resizeColumn: 'Resize column {0}',
+    resizeRow: 'Resize row {0}',
+    fillHandle: 'Fill handle: drag to extend the selection',
+    readonlyCell: 'This cell is read-only.',
+    invalidList: 'Pick one of: {0}.',
+    invalidNumber: 'Enter a number.',
+    invalidInteger: 'Enter a whole number.',
+    invalidDate: 'Enter a date.',
+    invalidRange: 'Enter a value from {0} to {1}.',
+    copied: 'Copied {0}.',
+    cutDone: 'Cut {0}.',
+    pasted: 'Pasted into {0}.',
+    filled: 'Filled {0}.',
+    sorted: 'Sorted.',
+    filtered: 'Filter applied: {0} rows shown.',
+    undone: 'Undone.',
+    redone: 'Redone.',
+    selected: 'Selected {0}.',
+    formulaOf: 'Formula {0}',
+    clipboardBlocked: 'The browser blocked the clipboard. Use Ctrl+V to paste.',
+    imported: 'Imported {0}.',
+    dataValidation: 'Allowed values',
   },
   validation: {
     required: 'This field is required.',

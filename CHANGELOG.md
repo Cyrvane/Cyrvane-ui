@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Spreadsheet component (`cyr-spreadsheet`): cells with formulas (63 functions, references to other sheets, circular references caught), several sheets, formats for numbers, currency, percent and dates, borders, merged cells, frozen rows and columns, sorting, filters, conditional formats, allowed values and read-only cells. It copies and pastes with other spreadsheets, fills series with its handle, undoes every change, opens and downloads XLSX and CSV files, and draws only the cells in view, so 100,000 rows stay smooth. `dataChange` and `cellsChange` give the content to save.
+
 ## [0.4.1] - 2026-12-17
 
 ### Fixed

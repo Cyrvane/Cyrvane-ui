@@ -98,6 +98,7 @@ export * from './utils/public-api';
 export * from './trace/public-api';
 export * from './hover-card/public-api';
 export * from './sources/public-api';
+export * from './spreadsheet/public-api';
 export * from './inline-citation/public-api';
 export * from './suggestion/public-api';
 export * from './reasoning/public-api';

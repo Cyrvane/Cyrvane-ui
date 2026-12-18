@@ -126,6 +126,7 @@ import { DOC as sortableListDoc } from './catalog/sortable-list';
 import { DOC as sourcesDoc } from './catalog/sources';
 import { DOC as speedDialDoc } from './catalog/speed-dial';
 import { DOC as splitButtonDoc } from './catalog/split-button';
+import { DOC as spreadsheetDoc } from './catalog/spreadsheet';
 import { DOC as stackTraceDoc } from './catalog/stack-trace';
 import { DOC as statCardDoc } from './catalog/stat-card';
 import { DOC as stepperDoc } from './catalog/stepper';
@@ -290,6 +291,7 @@ export const COMPONENT_DOCS: readonly ComponentDoc[] = [
   sourcesDoc,
   speedDialDoc,
   splitButtonDoc,
+  spreadsheetDoc,
   stackTraceDoc,
   statCardDoc,
   stepperDoc,

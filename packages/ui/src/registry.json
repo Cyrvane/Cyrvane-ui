@@ -742,6 +742,16 @@
         "trace"
       ]
     },
+    "spreadsheet": {
+      "description": "Spreadsheet with formulas, several sheets, formatting, sorting and filters, that opens and downloads XLSX and CSV files and stays fast with large sheets.",
+      "dependencies": [
+        "button",
+        "checkbox",
+        "input-text",
+        "menu",
+        "popover"
+      ]
+    },
     "speed-dial": {
       "description": "Floating button that opens a short list of actions, in a line or around the button.",
       "dependencies": [

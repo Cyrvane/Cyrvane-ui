@@ -7,6 +7,7 @@ import { CalendarDemoComponent } from './calendar-demo.component';
 import {
   DiagramDemoComponent,
 } from './diagram-demo.component';
+import { SpreadsheetDemoComponent } from './spreadsheet-demo.component';
 import {
   HeatmapChartDemoComponent,
   TreemapChartDemoComponent,
@@ -286,6 +287,7 @@ interface CascadeDemoOption {
     OverlayDemoComponent,
     CalendarDemoComponent, MapDemoComponent,
     DiagramDemoComponent,
+    SpreadsheetDemoComponent,
     HeatmapChartDemoComponent,
     TreemapChartDemoComponent,
     CandlestickChartDemoComponent,
@@ -6723,6 +6725,13 @@ interface CascadeDemoOption {
         @case ('function-plot') {
           @defer (on viewport; prefetch on idle; hydrate on viewport) {
             <app-function-plot-demo [example]="example()" />
+          } @placeholder {
+            <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
+          }
+        }
+        @case ('spreadsheet') {
+          @defer (on viewport; prefetch on idle; hydrate on viewport) {
+            <app-spreadsheet-demo [example]="example()" />
           } @placeholder {
             <div class="cyr-skeleton-wave relative min-h-40 w-full overflow-hidden rounded-md bg-muted" aria-hidden="true"></div>
           }

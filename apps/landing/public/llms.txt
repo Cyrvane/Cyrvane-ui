@@ -115,6 +115,7 @@ Components are standalone and use signals. Import them from `@cyrvane/ui` (or fr
 - [Organization Chart](/components/organization-chart): Hierarchy drawn as boxes joined by lines, from the top down: teams, family trees or decision trees.
 - [Pick List](/components/pick-list): Two lists to move items between and reorder, with buttons, drag and drop, keyboard, multiple selection and filters.
 - [Sortable List](/components/sortable-list): List that the user reorders by dragging, with mouse, pen or touch, or with the keyboard. Each step is announced to screen readers.
+- [Spreadsheet](/components/spreadsheet): A spreadsheet with formulas, several sheets, formatting, sorting and filters. It draws only the cells in view, so it stays fast with large sheets, and it opens and downloads XLSX and CSV files.
 - [Stat Card](/components/stat-card): Key figure with its label and its change against a previous period. The color of the change says whether it is good.
 - [Table](/components/table): Data table with sorting, filters, pagination, selection, per-column templates and server-side loading.
 - [Timeline](/components/timeline): Shows a sequence of events along a line, such as the steps of an order or the history of a project. The events can have any shape: templates decide what each part shows.

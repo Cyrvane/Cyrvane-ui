@@ -10240,6 +10240,161 @@ The main button is a native button whose accessible name comes from label or its
 
 ---
 
+# Spreadsheet
+
+A spreadsheet with formulas, several sheets, formatting, sorting and filters. It draws only the cells in view, so it stays fast with large sheets, and it opens and downloads XLSX and CSV files.
+
+Selector: `cyr-spreadsheet`. Category: data. CLI: `npx @cyrvane/ui add spreadsheet`.
+
+```ts
+import { CyrSpreadsheetComponent, type CyrSpreadsheetData } from '@cyrvane/ui';
+```
+
+```html
+<cyr-spreadsheet ariaLabel="Budget" [data]="data" (dataChange)="save($event)" />
+```
+
+## Inputs
+
+| Name | Type | Default | Description |
+| --- | --- | --- | --- |
+| `data` | `CyrSpreadsheetData \| null` | null | The workbook: its sheets, cells, formats and layout. Replacing it reloads the spreadsheet; edits are reported through dataChange and cellsChange. |
+| `readonly` | `boolean` | false | Shows the content without letting it change. Selecting, copying, filtering and downloading still work. |
+| `showToolbar` | `boolean` | true | Shows the bar with undo, number formats, text styles, colors, borders, merging, alignment, freezing, filters and the file menu. |
+| `showFormulaBar` | `boolean` | true | Shows the cell address and the formula or value of the active cell, which can be edited there. |
+| `showSheetTabs` | `boolean` | true | Shows the sheet tabs, the button that adds a sheet and the summary of the selection. |
+| `height` | `string` | '32rem' | Any CSS height for the whole spreadsheet. |
+| `currency` | `string` | 'USD' | ISO 4217 code used by the currency format. |
+| `fileName` | `string` | 'spreadsheet' | Name of the downloaded files, without the extension. |
+| `defaultColumnWidth` | `number` | 100 | Width in pixels of the columns without a width of their own. |
+| `defaultRowHeight` | `number` | 28 | Height in pixels of the rows without a height of their own. |
+| `ariaLabel` | `string \| undefined` | undefined | Name of the grid for screen readers. |
+| `class` | `string` | '' | Extra classes for the frame. |
+
+## Outputs
+
+| Name | Parameters | Description |
+| --- | --- | --- |
+| `cellsChange` | `CyrSpreadsheetCellsChangeEvent` | Fires after each step that changes cells (an edit, a paste, a fill, an undo), with the cells before and after. |
+| `dataChange` | `CyrSpreadsheetData` | Fires a moment after the last change, with the whole workbook and the computed value of every formula. |
+| `selectionChange` | `CyrSpreadsheetSelection` | Fires when the active cell or the selected range changes. |
+
+## Methods
+
+| Name | Parameters | Description |
+| --- | --- | --- |
+| `getData` | `` | Returns the workbook as plain data. |
+| `setCell` | `address: string, value: CyrSpreadsheetValue, sheetId?: string` | Sets a cell as if the user typed the value. Formulas start with =. |
+| `select` | `ref: string` | Selects a cell or a range, such as B4 or A1:C10, and scrolls to it. |
+| `focus` | `` | Moves the focus to the grid. |
+| `undo` | `` | Undoes the last change. |
+| `redo` | `` | Redoes the last undone change. |
+| `toCsv` | `` | Returns the sheet on show as CSV text. |
+| `exportCsv` | `` | Downloads the sheet on show as a CSV file. |
+| `exportXlsx` | `` | Downloads the whole workbook as an XLSX file, with formulas, formats, widths, merged cells and frozen panes. |
+| `importCsv` | `text: string` | Replaces the sheet on show with CSV text. The change can be undone. |
+| `importXlsx` | `file: ArrayBuffer \| Blob` | Replaces the workbook with an XLSX file: values, formulas, number formats, text styles, colors, borders, widths, merged cells, frozen panes and filters. The change can be undone; the promise rejects when the file cannot be read. |
+
+## CyrSpreadsheetSheet
+
+A sheet of the workbook.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `id` | `string` | Stable id; the name can change. |
+| `name` | `string` | Name shown on the tab and used in formulas, such as Assumptions!B2. |
+| `cells` | `Record<string, CyrSpreadsheetCell>` | Cells by address, such as A1. Empty cells are left out. |
+| `rowCount` | `number \| undefined` | Number of rows. 1,000 by default. |
+| `columnCount` | `number \| undefined` | Number of columns. 26 by default. |
+| `columnWidths` | `Record<string, number> \| undefined` | Widths in pixels by column letter. |
+| `rowHeights` | `Record<number, number> \| undefined` | Heights in pixels by row number. |
+| `frozenRows` | `number \| undefined` | Rows that stay in view at the top while scrolling. |
+| `frozenColumns` | `number \| undefined` | Columns that stay in view at the left while scrolling. |
+| `merges` | `string[] \| undefined` | Merged ranges, such as A1:C1. |
+| `conditionalFormats` | `CyrSpreadsheetConditionalFormat[] \| undefined` | Styles applied when a value meets a rule, or a color scale over a range. |
+| `filterRange` | `string \| undefined` | Range with a filter; its first row holds the headers. |
+| `filters` | `Record<string, string[]> \| undefined` | Values shown in each filtered column, by column letter. |
+
+## CyrSpreadsheetCell
+
+A cell.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `value` | `string \| number \| boolean \| null` | The value. Dates are serial numbers, as in other spreadsheets. |
+| `formula` | `string \| undefined` | A formula starting with =, such as =SUM(A1:A10). |
+| `style` | `CyrSpreadsheetCellStyle \| undefined` | Text style, colors, alignment, number format and borders. |
+| `readonly` | `boolean \| undefined` | Blocks editing of this cell. |
+| `validation` | `CyrSpreadsheetValidation \| undefined` | Rule for what the cell accepts: a list of options, a number range or a date range. |
+
+## CyrSpreadsheetCellStyle
+
+How a cell looks.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `bold, italic, underline, strike` | `boolean \| undefined` | Bold, italic, underlined and struck-through text. |
+| `align` | `'left' \| 'center' \| 'right' \| undefined` | Horizontal alignment. Numbers go right and text left by default. |
+| `color, background` | `string \| undefined` | Text and background colors, as any CSS color. |
+| `format` | `'general' \| 'number' \| 'currency' \| 'percent' \| 'date' \| 'datetime' \| 'text'` | How numbers are shown. The stored value does not change. |
+| `decimals` | `number \| undefined` | Decimal places of the number, currency and percent formats. |
+| `wrap` | `boolean \| undefined` | Wraps long text inside the cell. |
+| `borders` | `{ top?: boolean; right?: boolean; bottom?: boolean; left?: boolean }` | Sides of the cell that get a border. |
+
+## Formula functions
+
+Functions available in formulas. Their names are not case sensitive and arguments are separated by commas. CYR_SPREADSHEET_FUNCTIONS exports this list.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `Math` | `SUM, AVERAGE, MIN, MAX, MEDIAN, COUNT, COUNTA, COUNTBLANK, SUMPRODUCT, ROUND, ROUNDUP, ROUNDDOWN, INT, ABS, SIGN, SQRT, POWER, MOD, PI` | Arithmetic and statistics over numbers and ranges. Text and empty cells in a range are skipped. |
+| `Logic` | `IF, IFERROR, IFNA, AND, OR, NOT, TRUE, FALSE, ISBLANK, ISNUMBER, ISTEXT, ISERROR` | Conditions and checks. IFERROR and IFNA replace an error with another value. |
+| `Conditional` | `SUMIF, SUMIFS, COUNTIF, COUNTIFS, AVERAGEIF` | Sums, counts and averages of the cells that meet a criterion such as ">100" or "North". |
+| `Lookup` | `VLOOKUP, XLOOKUP, INDEX, MATCH` | Find a value in a range and return another one from the same row or column. |
+| `Text` | `CONCAT, CONCATENATE, TEXTJOIN, LEFT, RIGHT, MID, LEN, UPPER, LOWER, PROPER, TRIM, SUBSTITUTE, VALUE` | Join, cut, change the case of and convert text. |
+| `Date` | `TODAY, NOW, DATE, YEAR, MONTH, DAY, WEEKDAY, EOMONTH, EDATE, DAYS` | Dates are stored as day numbers, so they can be added, subtracted and compared. |
+
+## Examples
+
+Full code with get_example.
+
+- `preview`: Budget with formulas. Totals with SUM, shares with absolute references, a reference to another sheet, a color scale, and a frozen header row and first column. Edit a quarter and every total follows.
+- `large`: Large sheet. 20,000 orders with a formula per row in a sheet of 100,000 rows and 200 columns. Only the cells in view are drawn. Use the filter buttons in the header row to sort or filter.
+- `validation`: Validation and changes. Status accepts only the listed options (Alt+Down opens the list), hours accept 0 to 40, and the ID column is read-only. The text below reports each change.
+- `readonly`: Read-only. Shows formatted data with conditional colors. Cells can be selected and copied, but not changed.
+
+## Accessibility
+
+The grid uses the grid role with row and column counts and indexes. The active cell is announced with its address, value and formula. Copying, pasting, sorting, filtering, undoing and rejected entries are announced, and the toolbar, sheet tabs and menus are reachable with the keyboard.
+
+| Key | Action |
+| --- | --- |
+| ArrowRight | Moves the active cell. |
+| Shift+ArrowRight | Extends the selection. |
+| Ctrl+ArrowRight | Jumps to the edge of the data. |
+| Tab | Moves right; inside a selection, moves through it. |
+| Enter | Edits the active cell; while editing, saves and moves down. |
+| F2 | Edits the active cell with the cursor at the end. |
+| Escape | Cancels the edit or clears the copy marker. |
+| Delete | Clears the selected cells. |
+| Ctrl+Enter | While editing, writes the entry in every selected cell. |
+| Alt+Enter | While editing, adds a line break. |
+| Alt+ArrowDown | Opens the list of a cell with options, or the filter of a header. |
+| Ctrl+C | Copies the selection; Ctrl+X cuts it. |
+| Ctrl+V | Pastes into the selection. |
+| Ctrl+Z | Undoes the last change. |
+| Ctrl+Y | Redoes the last undone change. |
+| Ctrl+B | Toggles bold; Ctrl+I italic and Ctrl+U underline. |
+| Ctrl+D | Fills the selection down from its first row; Ctrl+R fills right. |
+| Ctrl+A | Selects the whole sheet. |
+| Ctrl+Space | Selects the whole column. |
+| Shift+Space | Selects the whole row. |
+| Home | Goes to the first column; Ctrl+Home goes to A1. |
+| PageDown | Moves one screen down; Page Up moves up. |
+| Shift+F10 | Opens the cell menu. |
+
+---
+
 # Stack Trace
 
 An error and the functions it went through: it opens to show the message and the frames, and folds the frames of dependencies.
