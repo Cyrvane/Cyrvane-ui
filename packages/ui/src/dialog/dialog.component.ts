@@ -108,7 +108,7 @@ let dialogLayerSequence = 1000;
       @if (headlessTemplate(); as headlessTpl) {
         <ng-container *ngTemplateOutlet="headlessTpl; context: templateContext()" />
       } @else {
-        <div class="flex h-full min-h-0 flex-col gap-ui-4">
+        <div class="flex min-h-0 flex-1 flex-col gap-ui-4">
           @if (shouldShowHeader()) {
             <div
               class="flex shrink-0 items-center justify-between gap-ui-3"
@@ -236,6 +236,13 @@ let dialogLayerSequence = 1000;
       max-height: calc(100vh - 2 * var(--ui-space-6));
       margin: 0;
       outline: none;
+    }
+
+    /* A column: when the dialog reaches its maximum height only the content scrolls; the header and footer stay. */
+    dialog[open]:not([data-headless='true']) {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
 
     dialog[open]:not([data-motion-disabled='true']) {

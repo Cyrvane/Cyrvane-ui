@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Dialog: when the content is taller than the screen, only the content scrolls; the header and the footer stay in view.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added
