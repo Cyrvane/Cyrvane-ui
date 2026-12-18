@@ -182,7 +182,7 @@ let dialogLayerSequence = 1000;
           </div>
 
           @if (footerTemplate(); as footerTpl) {
-            <div class="flex shrink-0 justify-end gap-ui-2 pt-ui-2">
+            <div class="flex shrink-0 justify-end gap-ui-2">
               <ng-container *ngTemplateOutlet="footerTpl" />
             </div>
           }
