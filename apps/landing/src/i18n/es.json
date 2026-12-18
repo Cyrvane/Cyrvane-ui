@@ -9872,7 +9872,23 @@
       },
       "language": {
         "title": "Elegir el idioma",
-        "body": "Los textos vienen en español (por defecto) e inglés. Pase el juego en inglés y un locale:"
+        "body": "El punto de entrada principal trae español (por defecto) e inglés. Pase el juego en inglés y un locale:"
+      },
+      "locales": {
+        "title": "Más idiomas",
+        "body": "Otros nueve idiomas vienen en sus propios puntos de entrada, así una aplicación solo descarga los que usa:",
+        "entry": "Punto de entrada",
+        "language": "Idioma",
+        "de": "Alemán",
+        "fr": "Francés",
+        "it": "Italiano",
+        "ptBr": "Portugués (Brasil)",
+        "esEs": "Español (España)",
+        "ru": "Ruso",
+        "tr": "Turco",
+        "zhCn": "Chino simplificado",
+        "ar": "Árabe, de derecha a izquierda (vea Soporte RTL)",
+        "lazy": "Para cambiar de idioma en tiempo de ejecución, importe el que elige el usuario en el momento en que lo elige:"
       },
       "override": {
         "title": "Cambiar algunos textos",

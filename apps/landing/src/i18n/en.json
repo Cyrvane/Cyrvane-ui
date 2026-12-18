@@ -9872,7 +9872,23 @@
       },
       "language": {
         "title": "Choosing the language",
-        "body": "The texts come in Spanish (the default) and English. Pass the English set and a locale:"
+        "body": "The main entry point brings Spanish (the default) and English. Pass the English set and a locale:"
+      },
+      "locales": {
+        "title": "More languages",
+        "body": "Nine more languages come in their own entry points, so an app only downloads the ones it uses:",
+        "entry": "Entry point",
+        "language": "Language",
+        "de": "German",
+        "fr": "French",
+        "it": "Italian",
+        "ptBr": "Portuguese (Brazil)",
+        "esEs": "Spanish (Spain)",
+        "ru": "Russian",
+        "tr": "Turkish",
+        "zhCn": "Chinese (Simplified)",
+        "ar": "Arabic, written right to left (see RTL support)",
+        "lazy": "To switch languages at runtime, import the one the user picks when they pick it:"
       },
       "override": {
         "title": "Changing some texts",

@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Spreadsheet component (`cyr-spreadsheet`): cells with formulas (63 functions, references to other sheets, circular references caught), several sheets, formats for numbers, currency, percent and dates, borders, merged cells, frozen rows and columns, sorting, filters, conditional formats, allowed values and read-only cells. It copies and pastes with other spreadsheets, fills series with its handle, undoes every change, opens and downloads XLSX and CSV files, and draws only the cells in view, so 100,000 rows stay smooth. `dataChange` and `cellsChange` give the content to save.
 - Spreadsheet blocks: a budget by category with what is left and the categories over budget, a sales forecast whose chart follows its assumptions, a weekly timesheet per person and project that checks the hours before it is sent, and a bulk price editor with a review of the changes before saving.
+- Translations of the components' texts in nine more languages, each in its own entry point so an app only loads the ones it uses: `@cyrvane/ui/locales/de`, `fr`, `it`, `pt-br`, `es-es`, `ru`, `tr`, `zh-cn` and `ar`. Use them with `inject(CyrI18n).use(CYR_TEXTS_DE, 'de')` or `provideCyrvaneUi({ texts: CYR_TEXTS_DE, locale: 'de' })`.
 
 ### Changed
 

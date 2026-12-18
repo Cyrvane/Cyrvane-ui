@@ -368,6 +368,26 @@ const i18n: readonly GuideSection[] = [
     ],
   },
   {
+    id: 'locales',
+    blocks: [
+      text('body'),
+      code('ts', "import { provideCyrvaneUi } from '@cyrvane/ui';\nimport { CYR_TEXTS_DE } from '@cyrvane/ui/locales/de';\n\nprovideCyrvaneUi({ texts: CYR_TEXTS_DE, locale: 'de-DE' });"),
+      table(['entry', 'language'], [
+        ['@cyrvane/ui/locales/de', 'de'],
+        ['@cyrvane/ui/locales/fr', 'fr'],
+        ['@cyrvane/ui/locales/it', 'it'],
+        ['@cyrvane/ui/locales/pt-br', 'ptBr'],
+        ['@cyrvane/ui/locales/es-es', 'esEs'],
+        ['@cyrvane/ui/locales/ru', 'ru'],
+        ['@cyrvane/ui/locales/tr', 'tr'],
+        ['@cyrvane/ui/locales/zh-cn', 'zhCn'],
+        ['@cyrvane/ui/locales/ar', 'ar'],
+      ]),
+      text('lazy'),
+      code('ts', "const ui = inject(CyrI18n);\nconst { CYR_TEXTS_FR } = await import('@cyrvane/ui/locales/fr');\nui.use(CYR_TEXTS_FR, 'fr-FR');"),
+    ],
+  },
+  {
     id: 'override',
     blocks: [
       text('body'),
@@ -379,7 +399,7 @@ const i18n: readonly GuideSection[] = [
     id: 'new',
     blocks: [
       text('body'),
-      code('ts', "import { type CyrTexts, CYR_TEXTS_EN } from '@cyrvane/ui';\n\nexport const CYR_TEXTS_PT: CyrTexts = {\n  ...CYR_TEXTS_EN,\n  common: { ...CYR_TEXTS_EN.common /* , translated texts */ },\n  // ...one entry per group\n};"),
+      code('ts', "import { type CyrTexts, CYR_TEXTS_EN } from '@cyrvane/ui';\n\nexport const CYR_TEXTS_NL: CyrTexts = {\n  ...CYR_TEXTS_EN,\n  common: { ...CYR_TEXTS_EN.common /* , translated texts */ },\n  // ...one entry per group\n};"),
       note('typed'),
     ],
   },
