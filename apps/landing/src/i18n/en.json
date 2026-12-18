@@ -9947,6 +9947,10 @@
       "releases": {
         "title": "Versions",
         "body": "Each version with its changes. The full notes are in `CHANGELOG.md` and the GitHub releases.",
+        "v041": {
+          "title": "0.4.1 · December 17, 2026",
+          "fixed": "Fixed: when a [Dialog](/components/dialog) is taller than the screen, only its content scrolls; the header and the footer stay in view."
+        },
         "v040": {
           "title": "0.4.0 · December 16, 2026",
           "blocks": "Added: [blocks](/blocks) for dashboards, data tables, a storefront, account settings, back office, scheduling, app states, landing sections, AI assistants and industry screens, ready to copy with `npx @cyrvane/ui add <block>`.",

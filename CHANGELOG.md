@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-17
+
 ### Fixed
 
 - Dialog: when the content is taller than the screen, only the content scrolls; the header and the footer stay in view.
@@ -87,7 +89,8 @@ First public version.
 - CLI (`init`, `add`, `list`) to copy components into a project.
 - MCP server and `llms.txt` with the documentation for AI assistants.
 
-[Unreleased]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.1.0...v0.2.0

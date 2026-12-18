@@ -9947,6 +9947,10 @@
       "releases": {
         "title": "Versiones",
         "body": "Cada versión con sus cambios. Las notas completas están en `CHANGELOG.md` y en los releases de GitHub.",
+        "v041": {
+          "title": "0.4.1 · 17 de diciembre de 2026",
+          "fixed": "Corregido: cuando un [Dialog](/components/dialog) es más alto que la pantalla, solo se desplaza su contenido; el título y el pie quedan a la vista."
+        },
         "v040": {
           "title": "0.4.0 · 16 de diciembre de 2026",
           "blocks": "Agregado: [bloques](/blocks) de tableros, tablas de datos, tienda, configuración de cuenta, back office, agenda, estados de la aplicación, secciones de landing, asistentes de IA y pantallas por rubro, listos para copiar con `npx @cyrvane/ui add <bloque>`.",
