@@ -35,6 +35,14 @@ export function isSafeEditorUrl(url: string): boolean {
  * display and edit. Applied to the value coming from outside and to pasted content.
  */
 export function cleanEditorHtml(html: string, doc: Document): string {
+  const Parser = doc.defaultView?.DOMParser;
+  if (Parser) {
+    // Parsed into a document of its own, which runs no scripts and loads nothing.
+    const body = new Parser().parseFromString(html, 'text/html').body;
+    cleanChildren(body, doc);
+    return body.innerHTML;
+  }
+  // Without a parser (rendering on the server): a template, whose content is also inert.
   const template = doc.createElement('template');
   template.innerHTML = html;
   cleanChildren(template.content, doc);

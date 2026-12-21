@@ -1114,6 +1114,26 @@ const round10 = (n: number) => Math.round(n * 1e10) / 1e10;
 
 const separatorCache = new Map<string, { decimal: string; group: string; grouped: RegExp | null; order: ('day' | 'month' | 'year')[] }>();
 
+const CURRENCY_SIGNS = '$€£¥';
+
+/**
+ * An amount with a currency sign before or after it ("$ 12", "-€5", "12 €"), split into its sign
+ * and its number. Read by position, not with a pattern: any text takes one pass.
+ */
+function moneyParts(text: string): { negative: boolean; amount: string } | null {
+  const signed = text.startsWith('-') || text.startsWith('+');
+  const negative = text.startsWith('-');
+  const rest = signed ? text.slice(1) : text;
+  const start = rest.trimStart();
+  let amount = '';
+  if (start.length > 1 && CURRENCY_SIGNS.includes(start[0])) {
+    amount = start.slice(1).trimStart();
+  } else if (rest.length > 1 && CURRENCY_SIGNS.includes(rest[rest.length - 1])) {
+    amount = rest.slice(0, -1).trimEnd();
+  }
+  return amount.length > 0 ? { negative, amount } : null;
+}
+
 function localeInfo(locale: string | undefined) {
   const key = locale ?? '';
   let info = separatorCache.get(key);
@@ -1170,7 +1190,8 @@ export function parseInput(
       if (compact.includes('.')) return null;
       normalized = compact.replace(info.decimal, '.');
     }
-    if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(normalized)) return null;
+    // Each digit can be read in one way only, so a long text that is not a number is refused in one pass.
+    if (!/^[-+]?(\d+(\.\d*)?|\.\d+)(e[-+]?\d+)?$/i.test(normalized)) return null;
     const n = Number(normalized);
     return Number.isFinite(n) ? n : null;
   };
@@ -1179,10 +1200,10 @@ export function parseInput(
     const n = toNumber(percent[1]);
     if (n !== null) return { value: n / 100, format: 'percent' };
   }
-  const money = /^([-+]?)\s*[$€£¥]\s*(.+)$/.exec(trimmed) ?? /^([-+]?)(.+?)\s*[$€£¥]$/.exec(trimmed);
+  const money = moneyParts(trimmed);
   if (money) {
-    const n = toNumber(money[2]);
-    if (n !== null) return { value: money[1] === '-' ? -n : n, format: 'currency' };
+    const n = toNumber(money.amount);
+    if (n !== null) return { value: money.negative ? -n : n, format: 'currency' };
   }
   const n = toNumber(trimmed);
   if (n !== null) return { value: n };

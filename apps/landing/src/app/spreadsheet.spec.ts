@@ -312,3 +312,20 @@ describe('CyrSpreadsheetComponent', () => {
     expect(sheet.getData().sheets[0].cells['A3'].value).toBe(6);
   });
 });
+
+describe('reading long texts', () => {
+  it('reads amounts of money and refuses long texts quickly', () => {
+    const format = { locale: 'en-US' } as WbFormat;
+    const read = (text: string) => parseInput(text, format);
+    expect(read('$ 12.50')).toMatchObject({ value: 12.5, format: 'currency' });
+    expect(read('-$5')).toMatchObject({ value: -5, format: 'currency' });
+    expect(read('12 €')).toMatchObject({ value: 12, format: 'currency' });
+    expect(read('1,234.5')).toMatchObject({ value: 1234.5 });
+    expect(read('$').format).toBeUndefined();
+    const started = performance.now();
+    read('1'.repeat(200_000) + 'x');
+    read('$' + ' '.repeat(200_000) + '\n');
+    read('a' + ' '.repeat(200_000) + 'b$');
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
