@@ -602,7 +602,7 @@ import { CyrAvatarComponent, CyrAvatarGroupComponent } from '@cyrvane/ui';
 | `alt` | `string` | '' | Alternative text of the image. It also names the avatar when the image fails. |
 | `initials` | `string` | '' | Initials shown when there is no image. |
 | `icon` | `string \| undefined` | undefined | Built-in icon shown when there is no image or initials. |
-| `size` | `'sm' \| 'md' \| 'lg' \| 'xl'` | 'md' | Size of the avatar. |
+| `size` | `'sm' \| 'md' \| 'lg' \| 'xl' \| '2xl'` | 'md' | Size of the avatar. |
 | `shape` | `'circle' \| 'square'` | 'circle' | Shape of the avatar: circle or square. |
 | `background` | `string \| undefined` | undefined | Custom background color. |
 | `color` | `string \| undefined` | undefined | Custom text color. |
@@ -615,7 +615,7 @@ Full code with get_example.
 - `initials`: Initials. initials shows text; background and color change the colors.
 - `icon`: Icon. icon shows a built-in icon when there is no image or initials.
 - `image`: Image. src shows an image; when it fails to load, the initials are shown instead.
-- `size`: Size. size accepts sm, md, lg and xl.
+- `size`: Size. size accepts sm, md, lg, xl and 2xl. Use 2xl where the photo is the subject, such as a profile page.
 - `group`: Group. cyr-avatar-group stacks the avatars with an overlap.
 - `badge`: Badge. cyr-overlay-badge adds a counter or a status dot to the avatar.
 
@@ -3507,6 +3507,7 @@ import { CyrDialogComponent } from '@cyrvane/ui';
 | `closable` | `boolean` | true | Shows the close button. |
 | `closeOnEscape` | `boolean` | true | Closes it with Escape. |
 | `dismissableMask` | `boolean` | true | Closes it with a click on the mask. |
+| `closeGuard` | `() => boolean \| Promise<boolean>` | undefined | Asked before it closes from inside (Escape, the close button, a click on the mask); false, or a promise of false, keeps it open. Use it to confirm before losing unsaved changes. |
 | `draggable` | `boolean` | false | Allows moving it by dragging the header. |
 | `resizable` | `boolean` | false | Allows resizing it from the corner. |
 | `maximizable` | `boolean` | false | Shows a button to use the whole screen. |
@@ -7174,6 +7175,8 @@ import { CyrNotificationCenterComponent, type CyrNotification } from '@cyrvane/u
 | --- | --- | --- | --- |
 | `notifications` | `readonly CyrNotification[]` | [] | Notifications of the panel. It supports two-way binding: marking and removing update it. |
 | `header` | `string \| undefined` | undefined | Title of the panel. By default, Notifications. |
+| `unreadCount` | `number \| undefined` | undefined | Unread notifications in all, when the list holds only the latest ones. By default, the unread ones of the list. |
+| `closeOnItemClick` | `boolean` | false | Closes the panel when a notification is opened, as when it takes to another page. |
 
 ## Outputs
 
@@ -7181,6 +7184,8 @@ import { CyrNotificationCenterComponent, type CyrNotification } from '@cyrvane/u
 | --- | --- | --- |
 | `itemClick` | `CyrNotification` | A notification was opened; it is already marked as read. |
 | `removed` | `CyrNotification` | A notification was removed. |
+| `markedRead` | `CyrNotification` | A notification was marked as read with its button. |
+| `markedAllRead` | `void` | Mark all as read was pressed. |
 
 ## Templates
 
@@ -9618,7 +9623,7 @@ import { CyrSidebarLayoutComponent, CyrSidebarComponent, CyrSidebarNavComponent,
 
 ## CyrSidebarNavComponent
 
-cyr-sidebar-nav: list of navigation items. Items with url render links and items with items open a submenu.
+cyr-sidebar-nav: list of navigation items. Items with url render links and items with items open a submenu, which may hold submenus of its own.
 
 | Property | Type | Description |
 | --- | --- | --- |
@@ -10289,8 +10294,8 @@ import { CyrSpreadsheetComponent, type CyrSpreadsheetData } from '@cyrvane/ui';
 | `focus` | `` | Moves the focus to the grid. |
 | `undo` | `` | Undoes the last change. |
 | `redo` | `` | Redoes the last undone change. |
-| `toCsv` | `` | Returns the sheet on show as CSV text. |
-| `exportCsv` | `` | Downloads the sheet on show as a CSV file. |
+| `toCsv` | `options?: { escapeFormulas?: boolean }` | Returns the sheet on show as CSV text. A text that a spreadsheet program would run as a formula gets an apostrophe before it; escapeFormulas: false leaves it as it is. |
+| `exportCsv` | `options?: { escapeFormulas?: boolean }` | Downloads the sheet on show as a CSV file, with the same options as toCsv. |
 | `exportXlsx` | `` | Downloads the whole workbook as an XLSX file, with formulas, formats, widths, merged cells and frozen panes. |
 | `importCsv` | `text: string` | Replaces the sheet on show with CSV text. The change can be undone. |
 | `importXlsx` | `file: ArrayBuffer \| Blob` | Replaces the workbook with an XLSX file: values, formulas, number formats, text styles, colors, borders, widths, merged cells, frozen panes and filters. The change can be undone; the promise rejects when the file cannot be read. |
@@ -10902,7 +10907,8 @@ import { CyrTableCellDirective, CyrTableComponent, CyrTableEmptyDirective, CyrTa
 | `headerGroups` | `CyrTableHeaderGroup[]` | [] | Header cells that span several columns, in a row above the column headers. |
 | `scrollHeight` | `string \| undefined` | undefined | Maximum CSS height. The rows scroll under a header that stays in view. |
 | `minWidth` | `string \| undefined` | undefined | Minimum CSS width of the table; narrower containers scroll sideways. |
-| `gridlines` | `boolean` | false | Lines between the columns. |
+| `fixedLayout` | `boolean` | false | Columns keep the widths of width (columns without it share the rest) instead of following their content, so new rows or another page do not move them. |
+| `gridlines` | `boolean` | false | Lines between the columns, fixed ones included. Without it no column has lines. |
 | `editMode` | `'none' \| 'cell' \| 'row'` | 'none' | cell edits one cell: click it, or press Enter or F2 on it. row adds edit, save and cancel buttons to each row. Only columns with editor can be edited. |
 | `groupBy` | `string \| ((row: TRow) => unknown) \| undefined` | undefined | Groups the rows by a key or a function. Each group gets a header row with its value and number of rows. |
 | `collapsibleGroups` | `boolean` | false | Group headers become buttons that show or hide their rows. |
@@ -10954,7 +10960,7 @@ A column definition.
 | `filter` | `'text' \| 'number' \| 'select'` | Shows a filter for the column: text, number or select. |
 | `filterOptions` | `{ label: string; value: string \| number }[]` | Choices of a select filter. Defaults to the different values of the column. |
 | `filterPlaceholder` | `string` | Placeholder of the filter field. |
-| `fixed` | `'start' \| 'end'` | Keeps the column in view when scrolling sideways, at the start or the end side. Give it a width. |
+| `fixed` | `'start' \| 'end'` | Keeps the column in view when scrolling sideways, at the start or the end side. Give it a width. It has a line only with gridlines. |
 | `footer` | `string` | Text of the column in the footer row. |
 | `editor` | `'text' \| 'number' \| 'select'` | Lets the column be edited with editMode cell or row: text, number or select. |
 | `editorOptions` | `{ label: string; value: string \| number }[]` | Choices of a select editor. Defaults to the different values of the column. |
@@ -11017,6 +11023,7 @@ Options of exportCsv and toCsv.
 | `rows` | `'filtered' \| 'page' \| 'selected' \| 'all'` | filtered (default): the rows that pass the search and filters, sorted. page: the current page. selected: the selection. all: every row as given. |
 | `separator` | `string` | Separator of the values. Defaults to ','. |
 | `fileName` | `string` | Name of the downloaded file. Defaults to 'table.csv'. |
+| `escapeFormulas` | `boolean` | Writes an apostrophe before a text that a spreadsheet program would run as a formula (it starts with =, +, - or @), so data typed by users cannot run there. Numbers are left as they are. Defaults to true; set it to false when another program reads the file. |
 
 ## CyrTableRowReorderEvent<TRow>
 
@@ -12641,7 +12648,7 @@ import { CyrTreeTableComponent } from '@cyrvane/ui';
 | `caption` | `string \| undefined` | undefined | Accessible title of the table, not visible. |
 | `size` | `'sm' \| 'md'` | 'md' | Padding of the cells: sm or md. |
 | `striped` | `boolean` | false | Shades every other row. |
-| `gridlines` | `boolean` | false | Draws lines between the columns. |
+| `gridlines` | `boolean` | false | Draws lines between the columns, fixed ones included. Without it no column has lines. |
 | `searchable` | `boolean` | false | Shows a search field above the table. A row stays when it or one of its descendants matches; a match keeps its children, and its ancestors open to show it. Accents and case are ignored. |
 | `searchPlaceholder` | `string \| undefined` | undefined | Placeholder and accessible name of the search field. |
 | `search` | `string` | '' | Search text. Supports two-way binding. |

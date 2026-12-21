@@ -34,10 +34,19 @@ export interface CyrToastRequest {
   key?: string;
   /** Free data for the #message template. */
   data?: unknown;
+  /** A button in the toast, such as "Retry" or "Undo". Pressing it also closes the toast. */
+  action?: CyrToastAction;
+}
+
+export interface CyrToastAction {
+  label: string;
+  run: () => void;
 }
 
 export interface CyrToastItem extends CyrToastRequest {
   id: string;
+  /** Goes up on every `update`, so the toast restarts its time to close. */
+  revision?: number;
 }
 
 export interface CyrToastMessageContext {
@@ -61,6 +70,25 @@ export class CyrToastService {
 
   dismiss(id: string): void {
     this.items.update((current) => current.filter((item) => item.id !== id));
+  }
+
+  /**
+   * Changes a toast on screen in place, such as "Saving…" that turns into "Saved": no new toast
+   * comes in and no other one moves. Returns false if it is no longer shown (it closed or was
+   * dismissed). Its time to close starts again with the new values.
+   */
+  update(id: string, changes: Partial<CyrToastRequest>): boolean {
+    let found = false;
+    this.items.update((current) =>
+      current.map((item) => {
+        if (item.id !== id) {
+          return item;
+        }
+        found = true;
+        return { ...item, ...changes, id, revision: (item.revision ?? 0) + 1 };
+      }),
+    );
+    return found;
   }
 
   /** Removes every toast, or only the ones with the given key. */
@@ -133,6 +161,15 @@ const positionClass: Record<CyrToastPosition, string> = {
               }
             </div>
           }
+          @if (toast.action; as action) {
+            <button
+              type="button"
+              class="-my-1 inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md border border-current/25 px-ui-3 text-ui-sm font-medium outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring"
+              (click)="runAction(toast.id, action)"
+            >
+              {{ action.label }}
+            </button>
+          }
           @if (toast.closable !== false) {
             <button
               type="button"
@@ -192,6 +229,11 @@ export class CyrToastComponent {
     return defaultIcon[toast.severity ?? 'secondary'];
   }
 
+  protected runAction(id: string, action: CyrToastAction): void {
+    this.dismiss(id);
+    action.run();
+  }
+
   protected closer(id: string): () => void {
     return () => this.dismiss(id);
   }
@@ -199,6 +241,7 @@ export class CyrToastComponent {
   dismiss(id: string): void {
     clearTimeout(this.timers.get(id)?.handle);
     this.timers.delete(id);
+    this.timerRevisions.delete(id);
     this.toastService.dismiss(id);
   }
 
@@ -219,11 +262,20 @@ export class CyrToastComponent {
     this.timers.forEach((timer, id) => this.start(id, timer));
   }
 
+  /** Revision each timer was started for: an updated toast starts its time again. */
+  private readonly timerRevisions = new Map<string, number>();
+
   private syncTimers(toasts: readonly CyrToastItem[]): void {
     for (const toast of toasts) {
+      const existing = this.timers.get(toast.id);
+      if (existing !== undefined && (toast.sticky || this.timerRevisions.get(toast.id) !== (toast.revision ?? 0))) {
+        clearTimeout(existing.handle);
+        this.timers.delete(toast.id);
+      }
       if (toast.sticky || this.timers.has(toast.id)) {
         continue;
       }
+      this.timerRevisions.set(toast.id, toast.revision ?? 0);
       const timer = { remaining: toast.life ?? this.life(), started: 0 } as {
         remaining: number;
         started: number;

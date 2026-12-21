@@ -14,6 +14,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { cyrVariants, type CyrVariantProps } from '../utils/variants';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cn } from '../utils/cn';
@@ -195,6 +196,7 @@ export class CyrButtonComponent implements AfterViewInit {
   readonly link = input(false, { transform: booleanAttribute });
   readonly tabindex = input<number | undefined>(undefined);
   readonly size = input<ButtonSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
   readonly variant = input<ButtonVariant | undefined>(undefined);
   readonly badgeSeverity = input<ButtonBadgeSeverity | null | undefined>(undefined);
   readonly ariaLabel = input<string | undefined>(undefined);
@@ -567,10 +569,10 @@ export class CyrButtonComponent implements AfterViewInit {
       return direct;
     }
     const props = this.buttonProps();
-    if (props !== undefined) {
+    if (props !== undefined && props.size !== undefined) {
       return props.size;
     }
-    return undefined;
+    return this.cyrConfig.size();
   }
 
   private rawVariant(): ButtonVariant | undefined {

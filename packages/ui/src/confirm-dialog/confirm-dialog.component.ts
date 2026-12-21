@@ -19,6 +19,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import {
   CyrButtonComponent,
   type CyrButtonSize,
@@ -26,8 +27,10 @@ import {
 } from '../button/button.component';
 import { type CyrDialogPosition } from '../dialog/dialog.component';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
+import { cyrIsOnBackdrop } from '../utils/backdrop';
 import { cn } from '../utils/cn';
 import { CyrI18n } from '../utils/i18n';
+import { cyrLockScroll, cyrUnlockScroll } from '../utils/scroll-lock';
 import {
   ConfirmEventType,
   type ConfirmButtonProps,
@@ -86,6 +89,7 @@ let confirmDialogLayerSequence = 1000;
       [style.--ui-confirm-easing]="motionEasing()"
       [style.--ui-confirm-mask-duration]="maskMotionDuration()"
       [style.--ui-confirm-mask-easing]="maskMotionEasing()"
+      (pointerdown)="onBackdropPress($event)"
       (click)="onBackdropClick($event)"
       (cancel)="onDialogCancel($event)"
       (keydown)="onKeydown($event)"
@@ -395,7 +399,6 @@ export class CyrConfirmDialogComponent {
   private acceptSub: Unsubscribable | undefined;
   private rejectSub: Unsubscribable | undefined;
   private triggerElement: HTMLElement | undefined;
-  private previousBodyOverflow: string | undefined;
   private scrollBlocked = false;
   private breakpointStyleEl: HTMLStyleElement | undefined;
   private dragSession: DragSession | undefined;
@@ -631,12 +634,14 @@ export class CyrConfirmDialogComponent {
     return this.resolveButtonVariant(conf.closeButtonProps, 'ghost');
   });
 
+  private readonly cyrConfig = inject(CyrConfig);
+
   readonly resolvedAcceptSize = computed<CyrButtonSize>(() => {
     const conf = this.activeConfirmation();
     if (conf !== null && conf.acceptButtonProps !== undefined && conf.acceptButtonProps.size !== undefined) {
       return conf.acceptButtonProps.size;
     }
-    return 'md';
+    return this.cyrConfig.size();
   });
 
   readonly resolvedRejectSize = computed<CyrButtonSize>(() => {
@@ -644,7 +649,7 @@ export class CyrConfirmDialogComponent {
     if (conf !== null && conf.rejectButtonProps !== undefined && conf.rejectButtonProps.size !== undefined) {
       return conf.rejectButtonProps.size;
     }
-    return 'md';
+    return this.cyrConfig.size();
   });
 
   readonly resolvedCloseSize = computed<CyrButtonSize>(() => {
@@ -919,16 +924,19 @@ export class CyrConfirmDialogComponent {
     this.hide(ConfirmEventType.CANCEL);
   }
 
+  /** Whether the press of the current click started on the dimmed area. */
+  private backdropPressed = false;
+
+  onBackdropPress(event: PointerEvent): void {
+    this.backdropPressed = cyrIsOnBackdrop(event, event.currentTarget as HTMLElement);
+  }
+
   onBackdropClick(event: MouseEvent): void {
-    if (event.target !== event.currentTarget) {
-      return;
-    }
-    // The dialog element is also the target of a click on its own padding: only a click
-    // outside its box is a click on the dimmed area.
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const outside =
-      event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
-    if (!outside) {
+    // The dialog element is also the target of a click on its own padding, and of a drag that starts
+    // inside (selecting text) and ends outside: only a press and a release on the dimmed area close it.
+    const pressed = this.backdropPressed;
+    this.backdropPressed = false;
+    if (!pressed || !cyrIsOnBackdrop(event, event.currentTarget as HTMLElement)) {
       return;
     }
     if (!this.resolvedDismissableMask()) {
@@ -948,6 +956,8 @@ export class CyrConfirmDialogComponent {
   onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       event.preventDefault();
+      // The key is for this dialog: a dialog that holds it does not close too.
+      event.stopPropagation();
       if (!this.resolvedCloseOnEscape()) {
         return;
       }
@@ -1201,12 +1211,13 @@ export class CyrConfirmDialogComponent {
     this.triggerElement = undefined;
   }
 
+  // The lock is shared by every dialog and drawer: the page scrolls again when the last one closes,
+  // whatever the order they close in.
   private lockBodyScroll(): void {
     if (this.scrollBlocked) {
       return;
     }
-    this.previousBodyOverflow = this.document.body.style.overflow;
-    this.document.body.style.overflow = 'hidden';
+    cyrLockScroll(this.document);
     this.scrollBlocked = true;
   }
 
@@ -1214,12 +1225,7 @@ export class CyrConfirmDialogComponent {
     if (!this.scrollBlocked) {
       return;
     }
-    if (this.previousBodyOverflow !== undefined) {
-      this.document.body.style.overflow = this.previousBodyOverflow;
-    } else {
-      this.document.body.style.removeProperty('overflow');
-    }
-    this.previousBodyOverflow = undefined;
+    cyrUnlockScroll(this.document);
     this.scrollBlocked = false;
   }
 

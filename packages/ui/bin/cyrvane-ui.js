@@ -102,6 +102,7 @@ async function init(args) {
   const projectRoot = await findProjectRoot(process.cwd());
   const parsed = parseArgs(args);
   const config = await resolveConfig(projectRoot, parsed.path);
+  await preflight(projectRoot, config);
   await ensureDependencies(projectRoot);
   await ensurePaths(projectRoot, config.path);
   await copySupport(projectRoot, config.path, false);
@@ -144,6 +145,7 @@ async function add(args) {
   if (blocks.length > 0 && config.blocksPath === undefined) {
     config.blocksPath = DEFAULT_BLOCKS_PATH;
   }
+  await preflight(projectRoot, config);
   await ensureDependencies(projectRoot, packages);
   await ensurePaths(projectRoot, config.path);
   await copySupport(projectRoot, config.path, parsed.overwrite);
@@ -268,7 +270,27 @@ async function resolveConfig(projectRoot, pathOverride, blocksPathOverride = "")
   if (typeof stored.style !== "string" || stored.style.length === 0) {
     throw new Error("cyrvane-ui.json has no style.");
   }
+  if (stored.blocksPath !== undefined && (typeof stored.blocksPath !== "string" || stored.blocksPath.length === 0)) {
+    throw new Error("cyrvane-ui.json has an empty blocksPath.");
+  }
+  // The command writes files in these folders: all of them stay inside the project.
+  for (const key of ["path", "style", "blocksPath"]) {
+    if (stored[key] !== undefined && !isInside(projectRoot, stored[key])) {
+      throw new Error(`${key} must be inside the project: ${stored[key]}`);
+    }
+  }
   return stored;
+}
+
+function isInside(projectRoot, target) {
+  const relative = path.relative(projectRoot, path.resolve(projectRoot, target));
+  return relative.length > 0 && !relative.startsWith("..") && !path.isAbsolute(relative);
+}
+
+/** Checks, before anything is installed or written, that the files to change can be changed. */
+async function preflight(projectRoot, config) {
+  await planPaths(projectRoot, config.path);
+  await planStyleImport(projectRoot, config);
 }
 
 async function writeConfig(projectRoot, config) {
@@ -320,34 +342,65 @@ async function detectPackageManager(projectRoot) {
 }
 
 async function ensurePaths(projectRoot, cyrPath) {
+  const plan = await planPaths(projectRoot, cyrPath);
+  if (plan !== null) {
+    await writeFile(plan.file, plan.text);
+  }
+}
+
+/** The tsconfig.json with the @ui alias, or null when it already has it. Throws when it cannot be added. */
+async function planPaths(projectRoot, cyrPath) {
   const tsconfigPath = path.join(projectRoot, "tsconfig.json");
+  if (!(await exists(tsconfigPath))) {
+    throw new Error("tsconfig.json not found next to angular.json.");
+  }
   const text = await readFile(tsconfigPath, "utf8");
-  if (text.includes('"@ui"')) {
-    return;
+  if (/"@ui"\s*:/.test(text)) {
+    return null;
   }
   const normalized = cyrPath.replaceAll("\\", "/").replace(/^\.\//, "");
-  const cyrImport = `./${normalized}/index.ts`;
-  const cyrStar = `./${normalized}/*`;
-  if (text.includes('"paths"')) {
-    const next = text.replace(
-      '"paths": {',
-      `"paths": {\n      "@ui": ["${cyrImport}"],\n      "@ui/*": ["${cyrStar}"],`,
+  const cyrImport = JSON.stringify(`./${normalized}/index.ts`);
+  const cyrStar = JSON.stringify(`./${normalized}/*`);
+  // The file may have comments, so it is changed as text; any spacing around the colon is fine.
+  const paths = /"paths"\s*:\s*\{/;
+  const compilerOptions = /"compilerOptions"\s*:\s*\{/;
+  let next = text;
+  if (paths.test(text)) {
+    // An empty "paths": {} takes no comma after the new entries.
+    const empty = /"paths"\s*:\s*\{\s*\}/.test(text);
+    next = text.replace(
+      paths,
+      (found) => `${found}\n      "@ui": [${cyrImport}],\n      "@ui/*": [${cyrStar}]${empty ? "\n    " : ","}`,
     );
-    await writeFile(tsconfigPath, next);
-    return;
+  } else if (compilerOptions.test(text)) {
+    const empty = /"compilerOptions"\s*:\s*\{\s*\}/.test(text);
+    next = text.replace(
+      compilerOptions,
+      (found) =>
+        `${found}\n    "paths": {\n      "@ui": [${cyrImport}],\n      "@ui/*": [${cyrStar}]\n    }${empty ? "\n  " : ","}`,
+    );
   }
-  if (!text.includes('"compilerOptions"')) {
-    throw new Error("tsconfig.json has no compilerOptions.");
+  if (next === text) {
+    throw new Error(
+      'Could not add the @ui alias to tsconfig.json: it has no "compilerOptions". Add "paths" there by hand.',
+    );
   }
-  const next = text.replace(
-    '"compilerOptions": {',
-    `"compilerOptions": {\n    "paths": {\n      "@ui": ["${cyrImport}"],\n      "@ui/*": ["${cyrStar}"]\n    },`,
-  );
-  await writeFile(tsconfigPath, next);
+  return { file: tsconfigPath, text: next };
 }
 
 async function ensureStyleImport(projectRoot, config) {
+  const plan = await planStyleImport(projectRoot, config);
+  if (plan !== null) {
+    await writeFile(plan.file, plan.text);
+  }
+}
+
+/** The style sheet with the import of the components' styles, or null when it already has it. */
+async function planStyleImport(projectRoot, config) {
   const stylePath = path.join(projectRoot, config.style);
+  if (!(await exists(stylePath))) {
+    throw new Error(`${config.style} not found. Set "style" in cyrvane-ui.json to the global style sheet.`);
+  }
   const cyrStylePath = path.join(projectRoot, config.path, "styles.css");
   const relative = path
     .relative(path.dirname(stylePath), cyrStylePath)
@@ -355,22 +408,17 @@ async function ensureStyleImport(projectRoot, config) {
   const importPath = relative.startsWith(".") ? relative : `./${relative}`;
   const importLine = `@import '${importPath}';`;
   const text = await readFile(stylePath, "utf8");
-  if (text.includes(importLine)) {
-    return;
+  if (text.includes(importLine) || text.includes(importLine.replaceAll("'", '"'))) {
+    return null;
   }
-  const tailwindSingle = "@import 'tailwindcss';";
-  const tailwindDouble = '@import "tailwindcss";';
-  let anchor = "";
-  if (text.includes(tailwindSingle)) {
-    anchor = tailwindSingle;
-  } else if (text.includes(tailwindDouble)) {
-    anchor = tailwindDouble;
-  } else {
+  // Either quote, and the options the import may carry: @import "tailwindcss" source(...);
+  const tailwind = /@import\s+(?:url\(\s*)?(['"])tailwindcss\1[^;]*;/;
+  if (!tailwind.test(text)) {
     throw new Error(
       `${config.style} must import tailwindcss before the cyrvane-ui styles.`,
     );
   }
-  await writeFile(stylePath, text.replace(anchor, `${anchor}\n${importLine}`));
+  return { file: stylePath, text: text.replace(tailwind, (found) => `${found}\n${importLine}`) };
 }
 
 async function copySupport(projectRoot, cyrPath, overwrite) {

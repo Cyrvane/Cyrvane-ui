@@ -19,6 +19,7 @@ import {
   TemplateRef,
   contentChild,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { optionalBooleanAttribute, injectCyrFormField, joinCyrIds } from '../utils/form-field';
 import {
@@ -144,6 +145,9 @@ export class CyrTextareaComponent implements ControlValueAccessor, AfterViewInit
   readonly fluid = input<boolean | undefined, unknown>(undefined, { transform: optionalBooleanAttribute });
   readonly variant = input<InputVariant | undefined>(undefined);
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The size it is shown with: its own `size`, or the one of `CyrConfig` (`md` by default). */
+  readonly controlSize = computed<InputSize>(() => this.size() ?? this.cyrConfig.size());
   readonly unstyled = input<boolean | undefined>(undefined);
   readonly autofocus = input(false, { transform: booleanAttribute });
   readonly tabindex = input<number | undefined>(undefined);
@@ -409,8 +413,9 @@ export class CyrTextareaComponent implements ControlValueAccessor, AfterViewInit
     this.onTouched();
   }
 
-  writeValue(value: string | null): void {
-    if (value === null) {
+  writeValue(value: string | null | undefined): void {
+    // A form control without a value, or a model not set yet, writes undefined.
+    if (value === null || value === undefined) {
       this.value.set('');
       return;
     }
@@ -453,6 +458,6 @@ export class CyrTextareaComponent implements ControlValueAccessor, AfterViewInit
   }
 
   private rawSize(): InputSize | undefined {
-    return this.size();
+    return this.controlSize();
   }
 }

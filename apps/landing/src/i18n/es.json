@@ -1213,7 +1213,7 @@
         },
         "size": {
           "title": "Tamaño",
-          "description": "size acepta sm, md, lg y xl."
+          "description": "size acepta sm, md, lg, xl y 2xl. 2xl es para cuando la foto es lo principal, como en una página de perfil."
         },
         "group": {
           "title": "Grupo",
@@ -2343,6 +2343,7 @@
         "closable": "Muestra el botón de cerrar.",
         "closeOnEscape": "Se cierra con Escape.",
         "dismissableMask": "Se cierra con un clic en la máscara.",
+        "closeGuard": "Se consulta antes de cerrarlo desde adentro (Escape, el botón de cerrar, un clic en la máscara); false, o una promesa de false, lo mantiene abierto. Sirve para confirmar antes de perder cambios sin guardar.",
         "draggable": "Permite moverlo arrastrando el encabezado.",
         "resizable": "Permite cambiar su tamaño desde la esquina.",
         "maximizable": "Muestra un botón para usar toda la pantalla.",
@@ -3949,8 +3950,8 @@
         "focus": "Lleva el foco a la grilla.",
         "undo": "Deshace el último cambio.",
         "redo": "Rehace el último cambio deshecho.",
-        "toCsv": "Devuelve la hoja visible como texto CSV.",
-        "exportCsv": "Descarga la hoja visible como archivo CSV.",
+        "toCsv": "Devuelve la hoja visible como texto CSV. Un texto que un programa de hojas de cálculo ejecutaría como fórmula lleva un apóstrofo antes; escapeFormulas: false lo deja como está.",
+        "exportCsv": "Descarga la hoja visible como archivo CSV, con las mismas opciones que toCsv.",
         "exportXlsx": "Descarga todo el libro como archivo XLSX, con fórmulas, formatos, anchos, celdas combinadas y paneles inmovilizados.",
         "importCsv": "Reemplaza la hoja visible con texto CSV. El cambio puede deshacerse.",
         "importXlsx": "Reemplaza el libro con un archivo XLSX: valores, fórmulas, formatos de número, estilos de texto, colores, bordes, anchos, celdas combinadas, paneles inmovilizados y filtros. El cambio puede deshacerse; la promesa se rechaza si el archivo no puede leerse."
@@ -4280,7 +4281,8 @@
         "headerGroups": "Celdas de encabezado que abarcan varias columnas, en una fila sobre los encabezados.",
         "scrollHeight": "Alto máximo CSS. Las filas se desplazan bajo un encabezado que queda a la vista.",
         "minWidth": "Ancho mínimo CSS de la tabla; en contenedores más angostos se desplaza de costado.",
-        "gridlines": "Líneas entre las columnas.",
+        "fixedLayout": "Las columnas mantienen el ancho de width (las que no lo tienen se reparten el resto) en lugar de seguir su contenido, así cambiar las filas o la página no las mueve.",
+        "gridlines": "Líneas entre las columnas, también las fijas. Sin esta propiedad ninguna columna tiene líneas.",
         "editMode": "cell edita una celda: se hace clic o se presiona Enter o F2 sobre ella. row agrega a cada fila botones para editar, guardar y cancelar. Solo se editan las columnas con editor.",
         "groupBy": "Agrupa las filas por una clave o una función. Cada grupo tiene una fila de encabezado con su valor y cantidad de filas.",
         "collapsibleGroups": "Los encabezados de grupo pasan a ser botones que muestran u ocultan sus filas.",
@@ -4325,7 +4327,7 @@
           "filter": "Muestra un filtro para la columna: text, number o select.",
           "filterOptions": "Opciones de un filtro select. Por defecto, los distintos valores de la columna.",
           "filterPlaceholder": "Texto de ejemplo del campo de filtro.",
-          "fixed": "Mantiene la columna a la vista al desplazarse de costado, del lado inicial o final. Dele un ancho.",
+          "fixed": "Mantiene la columna a la vista al desplazarse de costado, del lado inicial o final. Dele un ancho. Solo tiene línea con gridlines.",
           "footer": "Texto de la columna en la fila de pie.",
           "editor": "Permite editar la columna con editMode cell o row: text, number o select.",
           "editorOptions": "Opciones de un editor select. Por defecto, los distintos valores de la columna.",
@@ -4363,7 +4365,8 @@
           "description": "Opciones de exportCsv y toCsv.",
           "rows": "filtered (por defecto): las filas que pasan la búsqueda y los filtros, ordenadas. page: la página actual. selected: la selección. all: todas las filas como se recibieron.",
           "separator": "Separador de los valores. Por defecto, ','.",
-          "fileName": "Nombre del archivo descargado. Por defecto, 'table.csv'."
+          "fileName": "Nombre del archivo descargado. Por defecto, 'table.csv'.",
+          "escapeFormulas": "Escribe un apóstrofo antes de un texto que un programa de hojas de cálculo ejecutaría como fórmula (comienza con =, +, - o @), para que los datos escritos por los usuarios no se ejecuten allí. Los números quedan como están. Por defecto, true; use false cuando otro programa lee el archivo."
         },
         "rowReorder": {
           "description": "Filas después de mover una.",
@@ -7108,7 +7111,7 @@
       },
       "interfaces": {
         "nav": {
-          "description": "cyr-sidebar-nav: lista de ítems de navegación. Los ítems con url generan enlaces y los que tienen items abren un submenú.",
+          "description": "cyr-sidebar-nav: lista de ítems de navegación. Los ítems con url generan enlaces y los que tienen items abren un submenú, que puede tener submenús propios.",
           "items": "Ítems, cada uno con id, label, icon, url, badge, disabled, command e items.",
           "activeId": "id del ítem de la página actual. Admite enlace bidireccional.",
           "itemClick": "Emite el ítem presionado. Llamar a preventDefault en el evento original permite navegar con un router."
@@ -7421,14 +7424,18 @@
       "description": "Botón de campana con la cantidad de notificaciones sin leer y un panel que las lista, las marca como leídas y las quita.",
       "api": {
         "notifications": "Notificaciones del panel. Admite enlace bidireccional: marcarlas y quitarlas lo actualiza.",
-        "header": "Título del panel. Por defecto, Notificaciones."
+        "header": "Título del panel. Por defecto, Notificaciones.",
+        "unreadCount": "Total de notificaciones sin leer, cuando la lista tiene solo las últimas. Por defecto, las sin leer de la lista.",
+        "closeOnItemClick": "Cierra el panel al abrir una notificación, como cuando lleva a otra página."
       },
       "templates": {
         "item": "Muestra el texto de cada notificación."
       },
       "emitters": {
         "itemClick": "Se abrió una notificación; ya está marcada como leída.",
-        "removed": "Se quitó una notificación."
+        "removed": "Se quitó una notificación.",
+        "markedRead": "Se marcó una notificación como leída con su botón.",
+        "markedAllRead": "Se presionó Marcar todas como leídas."
       },
       "examples": {
         "basic": {
@@ -7608,7 +7615,7 @@
         "caption": "Título accesible de la tabla, no visible.",
         "size": "Relleno de las celdas: sm o md.",
         "striped": "Sombrea una fila de por medio.",
-        "gridlines": "Dibuja líneas entre las columnas.",
+        "gridlines": "Dibuja líneas entre las columnas, también las fijas. Sin esta propiedad ninguna columna tiene líneas.",
         "searchable": "Muestra un campo de búsqueda sobre la tabla. Una fila queda cuando ella o uno de sus descendientes coincide; una coincidencia conserva sus hijos, y sus ancestros se abren para mostrarla. No distingue acentos ni mayúsculas.",
         "searchPlaceholder": "Texto de ejemplo y nombre accesible del campo de búsqueda.",
         "search": "Texto de búsqueda. Admite enlace bidireccional.",
@@ -9574,7 +9581,8 @@
         "texts": "Textos de los componentes (etiquetas, mensajes, anuncios para lectores de pantalla). Pase `CYR_TEXTS_EN`, o solo los textos que quiera cambiar.",
         "locale": "Idioma BCP 47 para fechas y números, como `en-US`. Sin él, se usa el del navegador.",
         "ripple": "Onda al presionar. `true` la activa en botones e ítems; un objeto elige cada grupo. Desactivada por defecto.",
-        "scrollToInvalid": "Desplaza hasta el primer campo inválido al enviar un formulario. `true` o un objeto con opciones. Desactivado por defecto."
+        "scrollToInvalid": "Desplaza hasta el primer campo inválido al enviar un formulario. `true` o un objeto con opciones. Desactivado por defecto.",
+        "size": "Tamaño de los controles que no fijan su propio `size`: `sm`, `md` o `lg`. `md` por defecto."
       },
       "texts": {
         "title": "Textos e idioma",
@@ -9586,6 +9594,12 @@
         "body": "Con `ripple`, los botones y los ítems de listas y menús muestran una onda al presionarlos. No se muestra en elementos deshabilitados ni cuando el usuario pide menos movimiento.",
         "custom": "Para agregarlo a elementos propios, use el atributo `data-cyr-ripple` con el valor `button` o `item`; el elemento sigue la configuración de ese grupo.",
         "directive": "Para una onda con color, duración u origen propios, o sin la opción global, use la directiva [Ripple](/components/ripple)."
+      },
+      "size": {
+        "title": "Tamaño de los controles",
+        "body": "Con `size`, todo control sin `size` propio toma ese: botones, campos de texto, número y contraseña, selects, selectores de fecha, casillas, botones de opción, interruptores y el buscador de las tablas. Un panel de gestión denso puede usar `sm` y una pantalla táctil `lg`.",
+        "own": "Un control con su propio `size` lo mantiene:",
+        "runtime": "Se puede cambiar en tiempo de ejecución, por ejemplo desde una preferencia del usuario o de la organización:"
       },
       "scroll-to-invalid": {
         "title": "Desplazamiento al primer campo inválido",

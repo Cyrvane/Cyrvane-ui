@@ -16,6 +16,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { cyrHelpTextClass, cyrInvalidTextClass } from '../utils/classes';
 import { cn } from '../utils/cn';
@@ -278,6 +279,7 @@ export class CyrRadioButtonComponent<TValue = string>
   readonly autofocus = input(false, { transform: booleanAttribute });
   readonly variant = input<InputVariant | undefined>(undefined);
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
 
   readonly onClick = output<RadioButtonClickEvent<TValue>>();
   readonly onFocus = output<FocusEvent>();
@@ -539,10 +541,10 @@ export class CyrRadioButtonComponent<TValue = string>
     if (direct !== undefined) {
       return direct;
     }
-    if (this.group !== null) {
+    if (this.group !== null && this.group.size() !== undefined) {
       return this.group.size();
     }
-    return undefined;
+    return this.cyrConfig.size();
   }
 
   private effectiveVariant(): InputVariant | undefined {

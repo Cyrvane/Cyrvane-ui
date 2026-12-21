@@ -21,9 +21,11 @@ import {
 import { CyrButtonComponent } from '../button/button.component';
 import { type ButtonProps } from '../button/button.models';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
+import { cyrIsOnBackdrop } from '../utils/backdrop';
 import { cn } from '../utils/cn';
 import { CyrI18n } from '../utils/i18n';
 import { type MotionOptions, type CyrAppendToTarget } from '../utils/models';
+import { cyrLockScroll, cyrUnlockScroll } from '../utils/scroll-lock';
 import {
   type DialogContentTemplateContext,
   type DialogHeaderTemplateContext,
@@ -100,6 +102,7 @@ let dialogLayerSequence = 1000;
       [style.--ui-dialog-easing]="motionEasing()"
       [style.--ui-dialog-mask-duration]="maskMotionDuration()"
       [style.--ui-dialog-mask-easing]="maskMotionEasing()"
+      (pointerdown)="onBackdropPress($event)"
       (click)="onBackdrop($event)"
       (cancel)="onDialogCancel($event)"
       (keydown)="onKeydown($event)"
@@ -365,6 +368,11 @@ export class CyrDialogComponent {
   readonly dismissableMask = input(true, { transform: booleanAttribute });
   readonly rtl = input(false, { transform: booleanAttribute });
   readonly closable = input(true, { transform: booleanAttribute });
+  /**
+   * Asked before the dialog closes from inside (Escape, its close button, a click outside): false,
+   * or a promise of false, keeps it open. A form with unsaved changes asks the user here.
+   */
+  readonly closeGuard = input<(() => boolean | Promise<boolean>) | undefined>(undefined);
   readonly breakpoints = input<Record<string, string> | undefined>(undefined);
   readonly showHeader = input(true, { transform: booleanAttribute });
   readonly blockScroll = input(true, { transform: booleanAttribute });
@@ -428,7 +436,6 @@ export class CyrDialogComponent {
   private dragSession: DialogDragSession | undefined;
   private resizeSession: DialogResizeSession | undefined;
   private breakpointStyleEl: HTMLStyleElement | undefined;
-  private previousBodyOverflow: string | undefined;
   private scrollBlocked = false;
   private wasOpen = false;
   private triggerElement: HTMLElement | undefined;
@@ -682,8 +689,32 @@ export class CyrDialogComponent {
   }
 
   close(): void {
-    this.setVisibility(false);
+    const guard = this.closeGuard();
+    if (guard === undefined) {
+      this.setVisibility(false);
+      return;
+    }
+    // One question at a time: Escape pressed twice does not ask twice.
+    if (this.guarding) {
+      return;
+    }
+    this.guarding = true;
+    Promise.resolve()
+      .then(() => guard())
+      .then(
+        (allowed) => {
+          if (allowed) {
+            this.setVisibility(false);
+          }
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        this.guarding = false;
+      });
   }
+
+  private guarding = false;
 
   toggleMaximize(): void {
     const next = !this.maximized();
@@ -691,16 +722,19 @@ export class CyrDialogComponent {
     this.onMaximize.emit({ maximized: next });
   }
 
+  /** Whether the press of the current click started on the dimmed area. */
+  private backdropPressed = false;
+
+  onBackdropPress(event: PointerEvent): void {
+    this.backdropPressed = cyrIsOnBackdrop(event, event.currentTarget as HTMLElement);
+  }
+
   onBackdrop(event: MouseEvent): void {
-    if (event.target !== event.currentTarget) {
-      return;
-    }
-    // The dialog element is also the target of a click on its own padding: only a click
-    // outside its box is a click on the dimmed area.
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const outside =
-      event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
-    if (!outside) {
+    // The dialog element is also the target of a click on its own padding, and of a drag that starts
+    // inside (selecting text) and ends outside: only a press and a release on the dimmed area close it.
+    const pressed = this.backdropPressed;
+    this.backdropPressed = false;
+    if (!pressed || !cyrIsOnBackdrop(event, event.currentTarget as HTMLElement)) {
       return;
     }
     if (!this.dismissableMask()) {
@@ -720,6 +754,8 @@ export class CyrDialogComponent {
   onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       event.preventDefault();
+      // The key is for this dialog: a dialog that holds it does not close too.
+      event.stopPropagation();
       if (!this.closeOnEscape()) {
         return;
       }
@@ -1040,12 +1076,13 @@ export class CyrDialogComponent {
     return Array.from(nodes).filter((node) => node.getClientRects().length > 0);
   }
 
+  // The lock is shared by every dialog and drawer: the page scrolls again when the last one closes,
+  // whatever the order they close in.
   private lockBodyScroll(): void {
     if (this.scrollBlocked) {
       return;
     }
-    this.previousBodyOverflow = this.document.body.style.overflow;
-    this.document.body.style.overflow = 'hidden';
+    cyrLockScroll(this.document);
     this.scrollBlocked = true;
   }
 
@@ -1053,12 +1090,7 @@ export class CyrDialogComponent {
     if (!this.scrollBlocked) {
       return;
     }
-    if (this.previousBodyOverflow !== undefined) {
-      this.document.body.style.overflow = this.previousBodyOverflow;
-    } else {
-      this.document.body.style.removeProperty('overflow');
-    }
-    this.previousBodyOverflow = undefined;
+    cyrUnlockScroll(this.document);
     this.scrollBlocked = false;
   }
 

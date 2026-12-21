@@ -11,16 +11,72 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Spreadsheet component (`cyr-spreadsheet`): cells with formulas (63 functions, references to other sheets, circular references caught), several sheets, formats for numbers, currency, percent and dates, borders, merged cells, frozen rows and columns, sorting, filters, conditional formats, allowed values and read-only cells. It copies and pastes with other spreadsheets, fills series with its handle, undoes every change, opens and downloads XLSX and CSV files, and draws only the cells in view, so 100,000 rows stay smooth. `dataChange` and `cellsChange` give the content to save.
 - Spreadsheet blocks: a budget by category with what is left and the categories over budget, a sales forecast whose chart follows its assumptions, a weekly timesheet per person and project that checks the hours before it is sent, and a bulk price editor with a review of the changes before saving.
 - Translations of the components' texts in nine more languages, each in its own entry point so an app only loads the ones it uses: `@cyrvane/ui/locales/de`, `fr`, `it`, `pt-br`, `es-es`, `ru`, `tr`, `zh-cn` and `ar`. Use them with `inject(CyrI18n).use(CYR_TEXTS_DE, 'de')` or `provideCyrvaneUi({ texts: CYR_TEXTS_DE, locale: 'de' })`.
+- Avatar: `size="2xl"` (128 px), for pages where the photo is the subject, such as a profile.
+- Toast: `CyrToastService.update(id, changes)` changes a toast on screen in place, such as "Saving…" that turns into "Saved", and restarts its time to close; and `action` adds a button such as "Retry" or "Undo".
+- Notification center: `unreadCount` shows the unread notifications in all when the list holds only the latest ones, `closeOnItemClick` closes the panel when one is opened, and `markedRead` and `markedAllRead` tell when they are marked as read, to save it.
+- Table: `fixedLayout` keeps the columns at the widths of `width` instead of following their content, so changing the rows or the page does not move them.
+- Global size of the controls: `provideCyrvaneUi({ size: 'sm' })` (or `CyrConfig.configure({ size })` at runtime) gives `sm`, `md` or `lg` to every control without a `size` of its own: buttons, split buttons, text, number, password, OTP and tag fields, textareas, selects, multi selects, cascade and tree selects, autocomplete, date pickers, checkboxes, radio buttons, switches, toggle and select buttons, and the buttons of the confirm dialog. `md` by default, as before.
+- Dialog: `closeGuard`, asked before the dialog closes from inside (Escape, its close button, a click outside); `false`, or a promise of `false`, keeps it open, so a form can confirm before losing unsaved changes.
+- Popover: `showAt(x, y, event)` opens it with its corner at a point, as a context menu from a right click, turned to the side where it fits and without the arrow.
 
 ### Changed
 
+- Table: a body wider than its box (it scrolls sideways) can be focused to scroll with the keyboard, as one with `scrollHeight` already could; with a `caption` it is a region named by it.
+- Table and tree table: the search of the toolbar has the size of the controls (`md` by default, 40 px) instead of a fixed 32 px, so it lines up with the fields and buttons next to it.
 - File upload: the default Spanish drop text is neutral Spanish instead of the Rioplatense form.
 - Password: the default Spanish prompt uses the same formal address as the other texts.
+- Table and tree table: fixed columns no longer draw a line of their own. Like the other columns, they have lines only with `gridlines`.
 - Dialog: the footer no longer adds its own space above the buttons; the gap that separates it from the content is the same as between the header and the content.
+- Table and spreadsheet: `toCsv` and `exportCsv` write an apostrophe before a text that a spreadsheet program would run as a formula (see Security). `escapeFormulas: false` gives the text as before.
+- Spreadsheet: a typed number is read with the separators of its language only where they are well placed. In Spanish or German, `3.14` is 3.14 (before, 314) and `25.12.2026` is a date; in English, `1,5` stays a text (before, 15).
+- Dialog and confirm dialog: the page scroll is blocked on the `html` element, with the lock they now share with the drawer, instead of on `body`.
+- Paginator: when `page` points after the last page (the total dropped after a filter or a deleted row), it shows the last page instead of a range that does not exist; `page` itself is not changed.
 
 ### Fixed
 
+- Select, autocomplete, multi select, date picker and the other fields with a panel: inside a modal dialog their open panel no longer stretches the dialog's content (a scrollbar appeared when opening the list or the calendar). It floats over the dialog, next to its field, and still works inside it. `cyrFloatInModal` and `cyrModalOf` do the same for panels of an app.
+- Tooltip: it turns to the other side when it does not fit, moves along the edge to stay inside the window, and its arrow keeps pointing at the element; before, near an edge it was cut and the arrow pointed beside it.
+- Popover, select and the other floating panels: they are placed again when their content changes size after opening, so a panel whose content renders late no longer opens on the side where it does not fit. When a panel fits on neither side of its element, it goes on the side with more room and is pushed inside the window; a popover then hides its arrow.
+- Right-to-left languages: the fields keep their icons and buttons at the end of the text, as the language reads. The password toggle, the clear button, the arrow of selects, the icons of text fields and their room, the steppers of number fields, the button of the date picker and the dropdown of autocomplete use the logical sides (start and end), and the options of selects, multi selects, autocomplete, listbox and tree select align to the start.
+- Sidebar nav: submenus can hold submenus of their own, at any depth. The parents of the current page open with it and show as current while closed.
+- Tree: with drag and drop, the middle of a row where nothing can go inside (`canDrop` refuses it) drops before or after it, by the half, instead of dropping nowhere.
+- Sidebar nav: a submenu opened by itself only when the items changed, not when the current page changed to one of its items (a link elsewhere on the page, the browser's back); it opens then too. While it is closed or the sidebar shows only icons, its parent shows as current.
+- Color picker: when the app kept the picked color written another way (without the alpha, in upper case), dragging over dark colors moved the hue on its own; the hue now stays while it is the same color.
+- Date picker: with `showOnFocus` (the default), closing the panel with Escape or after picking a date put the focus back on the field and opened the panel again; it stays closed now.
+- Date picker: the month title capitalized every word ("Diciembre De 2026"); only the first letter is now.
+- Tooltip: after a click on its element (such as an item of a collapsed sidebar), the tooltip stayed on screen once the pointer left, because the click had focused the element. Only focus reached with the keyboard keeps it open now.
+- Table: the empty message of a table wider than its space was centred on the whole width and could be out of view; it now stays centred in the visible part while scrolling sideways.
 - Dialog and confirm dialog: a click on the padding of the dialog closed it as if it were the dimmed area; only a click outside the dialog closes it now.
+- File upload: in `basic` mode, a file of another type or over `maxFileSize` was refused without a word; it now shows the same message as the `advanced` mode.
+- Spreadsheet: a formula without the values its function needs, such as `=INT()` or `=LEFT()`, gives `#VALUE!`; before, it broke the whole sheet, and a saved workbook with one could not be opened.
+- Spreadsheet: `EDATE` from the 31st gives the last day of the month it lands on (it skipped to the next one); comparing texts tells accents apart (`"María"` is not `"Maria"`); `MIN` and `MAX` take any number of values; a reference past the last row or column (`XFE1`) is no longer read as another cell, and a range over five million cells gives `#NUM!` instead of freezing the page.
+- Spreadsheet: editing a text that looks like a number or a formula (`00123`, `=1+1`) and pressing Enter keeps it a text; cutting a range no longer empties its read-only cells, nor the cells whose destination is read-only; pasting an empty clipboard no longer clears the cell; a pasted or imported table larger than the sheet is cut at its last row and column.
+- Dialog, confirm dialog, drawer and command menu: a press that starts inside (selecting text with the mouse) and ends on the dimmed area no longer closes them; both the press and the release must be outside.
+- Dialog and confirm dialog: Escape in a dialog inside another closes only the inner one. With several open, the page scroll comes back when the last one closes, in any order (it could stay blocked, or come back too early).
+- Drawer: removed from the page while open (its `@if` turns false, the route changes), it left the page without scroll.
+- Popover, confirm popup, split button, notification center, tooltip and the fields with `appendTo="body"`: inside a modal dialog their panel was drawn under the dialog and could not be used, because it went to the body, which is inert and behind while a modal is open. It now goes into the dialog of its element, next to it.
+- Hover card: opened from the app with `[(open)]`, it was not placed next to its element and did not follow it on scroll.
+- Text, password, OTP, tag, color and number fields, textarea, select, autocomplete, date picker, slider, knob and file upload: a form control without a value (`undefined`) is an empty field; before, some showed "undefined" or failed.
+- Date picker: a typed date before `minDate`, after `maxDate` or on a disabled day is no longer taken as the value; `yy` in `dateFormat` writes the year with two digits, the same it reads; Page Up and Page Down from the 31st go to the last day of the shorter month instead of skipping it.
+- Color picker: a hex text that is not a color (`#zzz`) is refused instead of becoming white, `#rgba` is read, and `rgb()` values over 255 are capped.
+- Tag field: `remove()` does nothing while the field is disabled or read-only.
+- Select, multi select, autocomplete, tag field, mention, listbox, tree select and command menu: while an input method composes a character (Chinese, Japanese, Korean), Enter, Escape and the arrows confirm the character instead of picking an option or closing the list.
+- Command menu: the shortcut no longer fires with Alt or Shift also pressed, which on some keyboards types a character.
+- Math expression: a name that every object has, such as `constructor` or `toString`, is an unknown name instead of an error that stopped the page. The same in the terminal, where a command that fails now prints its error.
+- Avatar: after an image that failed to load, a new `src` is tried; before, it kept the initials.
+- Image editor and PDF viewer: when `src` changes before the last one loads, the one that arrives late no longer replaces the new one; a document still loading when the viewer is removed is closed.
+- CLI: `init` and `add` add the `@ui` alias to a `tsconfig.json` written with any spacing or with empty `paths` (they could finish without adding it), accept the Tailwind import with options, and check the files they will change before installing or copying anything, so a failure no longer leaves the project half changed.
+
+### Security
+
+- Table and spreadsheet: in the CSV they export, a text that starts with `=`, `+`, `-` or `@` gets an apostrophe before it, so a value typed by a user cannot run as a formula in the program that opens the file. Numbers are left as they are.
+- Spreadsheet: opening an XLSX file unpacks only the parts it reads and stops at 256 MB, so a small file made to unpack into gigabytes cannot take the memory of the page.
+- Diagram and signature pad: colors and the address of the background image are escaped in the SVG they export; a value with a quote could add markup to the file.
+- Command menu: an item whose `url` would run a script is ignored.
+- Text editor: content dragged into the editor is cleaned like pasted content.
+- 3D viewer: the options of `cyrLoadGltf` (credentials, headers) go only to the server of the model, not to other servers the file names. A model or an HDR image with sizes that make no sense is refused instead of asking for all the memory.
+- Map: the embedded map receives the origin of the page instead of its whole address.
+- CLI: `path`, `blocksPath` and `style` of `cyrvane-ui.json` must be inside the project.
 
 ## [0.4.1] - 2026-12-17
 

@@ -1,5 +1,6 @@
 export { CyrToastComponent, CyrToastService } from './toast.component';
 export type {
+  CyrToastAction,
   CyrToastItem,
   CyrToastMessageContext,
   CyrToastPosition,

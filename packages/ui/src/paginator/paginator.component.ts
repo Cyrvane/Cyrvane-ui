@@ -81,7 +81,7 @@ const SIZE: Record<CyrPaginatorSize, { box: string; text: string }> = {
           [class]="navButtonClass()"
           [disabled]="isFirst()"
           [attr.aria-label]="iconNav() ? (previousLabel() ?? texts().paginator.previousPage) : null"
-          (click)="go(page() - 1)"
+          (click)="go(current() - 1)"
         >
           @if (iconNav()) {
             @if (previousIconTemplate(); as icon) {
@@ -98,9 +98,9 @@ const SIZE: Record<CyrPaginatorSize, { box: string; text: string }> = {
           @for (pageNumber of pages(); track $index) {
             <button
               type="button"
-              [class]="pageButtonClass(pageNumber === page())"
+              [class]="pageButtonClass(pageNumber === current())"
               [attr.aria-label]="pageLabel(pageNumber)"
-              [attr.aria-current]="pageNumber === page() ? 'page' : null"
+              [attr.aria-current]="pageNumber === current() ? 'page' : null"
               (click)="go(pageNumber)"
             >
               <span class="cyr-paginator-label">{{ pageNumber }}</span>
@@ -109,7 +109,7 @@ const SIZE: Record<CyrPaginatorSize, { box: string; text: string }> = {
         } @else {
           <span class="inline-grid px-ui-2 text-ui text-muted-foreground tabular-nums">
             <span class="invisible col-start-1 row-start-1 whitespace-nowrap" aria-hidden="true">{{ pageCount() }} / {{ pageCount() }}</span>
-            <span class="col-start-1 row-start-1 whitespace-nowrap text-center">{{ page() }} / {{ pageCount() }}</span>
+            <span class="col-start-1 row-start-1 whitespace-nowrap text-center">{{ current() }} / {{ pageCount() }}</span>
           </span>
         }
 
@@ -118,7 +118,7 @@ const SIZE: Record<CyrPaginatorSize, { box: string; text: string }> = {
           [class]="navButtonClass()"
           [disabled]="isLast()"
           [attr.aria-label]="iconNav() ? (nextLabel() ?? texts().paginator.nextPage) : null"
-          (click)="go(page() + 1)"
+          (click)="go(current() + 1)"
         >
           @if (iconNav()) {
             @if (nextIconTemplate(); as icon) {
@@ -232,24 +232,30 @@ export class CyrPaginatorComponent {
 
   readonly pageCount = computed(() => Math.max(1, Math.ceil(Math.max(0, this.total()) / Math.max(1, this.pageSize()))));
 
-  readonly isFirst = computed(() => this.page() <= 1);
-  readonly isLast = computed(() => this.page() >= this.pageCount());
+  /**
+   * The page that is shown: `page` kept between 1 and the last page. When the total drops (a filter,
+   * a deleted row) `page` can point after the end until the app corrects it.
+   */
+  protected readonly current = computed(() => Math.min(Math.max(1, Math.trunc(this.page()) || 1), this.pageCount()));
+
+  readonly isFirst = computed(() => this.current() <= 1);
+  readonly isLast = computed(() => this.current() >= this.pageCount());
   readonly iconNav = computed(() => this.variant() !== 'label');
   readonly hidden = computed(() => !this.alwaysShow() && this.pageCount() <= 1);
   readonly rowsLabel = computed(() => this.rowsPerPageLabel() ?? this.texts().paginator.rowsPerPage);
 
   readonly state = computed<CyrPaginatorState>(() => ({
-    page: this.page(),
+    page: this.current(),
     pageSize: this.pageSize(),
     pageCount: this.pageCount(),
     total: this.total(),
-    first: (this.page() - 1) * this.pageSize(),
+    first: (this.current() - 1) * this.pageSize(),
   }));
 
   readonly pages = computed(() => {
     const count = this.pageCount();
     const links = Math.max(1, this.pageLinks());
-    const current = Math.min(this.page(), count);
+    const current = Math.min(this.current(), count);
     let start = Math.max(1, current - Math.floor(links / 2));
     const end = Math.min(count, start + links - 1);
     start = Math.max(1, end - links + 1);
@@ -262,9 +268,9 @@ export class CyrPaginatorComponent {
 
   readonly rangeLabel = computed(() => {
     const total = this.total();
-    const first = total === 0 ? 0 : (this.page() - 1) * this.pageSize() + 1;
-    const last = Math.min(total, this.page() * this.pageSize());
-    return this.formatRange(first, last, total, this.page());
+    const first = total === 0 ? 0 : (this.current() - 1) * this.pageSize() + 1;
+    const last = Math.min(total, this.current() * this.pageSize());
+    return this.formatRange(first, last, total, this.current());
   });
 
   /** Range label with every number as wide as the total, to reserve its width. */
@@ -352,7 +358,7 @@ export class CyrPaginatorComponent {
       return;
     }
     // Keeps the first visible row on screen.
-    const firstRow = (this.page() - 1) * this.pageSize();
+    const firstRow = (this.current() - 1) * this.pageSize();
     this.pageSize.set(size);
     this.page.set(Math.floor(firstRow / size) + 1);
     this.changed.emit(this.state());

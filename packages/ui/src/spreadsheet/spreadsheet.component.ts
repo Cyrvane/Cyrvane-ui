@@ -46,6 +46,7 @@ import { xlsxToData } from './spreadsheet-xlsx-import';
 import type {
   CyrSpreadsheetCellStyle,
   CyrSpreadsheetCellsChangeEvent,
+  CyrSpreadsheetCsvOptions,
   CyrSpreadsheetData,
   CyrSpreadsheetNumberFormat,
   CyrSpreadsheetSelection,
@@ -916,13 +917,18 @@ export class CyrSpreadsheetComponent {
     }
   }
 
-  /** The sheet on show (or the selection, when it spans several cells) as CSV text. */
-  toCsv(): string {
-    return this.workbook.toDelimited(this.workbook.active, null, ',', this.format());
+  /**
+   * The sheet on show as CSV text. A text that another spreadsheet would run as a formula is written
+   * with an apostrophe before it, unless `escapeFormulas` is false.
+   */
+  toCsv(options: CyrSpreadsheetCsvOptions = {}): string {
+    return this.workbook.toDelimited(this.workbook.active, null, ',', this.format(), {
+      escapeFormulas: options.escapeFormulas ?? true,
+    });
   }
 
-  exportCsv(): void {
-    this.download(new Blob(['﻿' + this.toCsv()], { type: 'text/csv;charset=utf-8' }), `${this.fileName()}.csv`);
+  exportCsv(options: CyrSpreadsheetCsvOptions = {}): void {
+    this.download(new Blob(['﻿' + this.toCsv(options)], { type: 'text/csv;charset=utf-8' }), `${this.fileName()}.csv`);
   }
 
   exportXlsx(): void {
@@ -2620,6 +2626,8 @@ export class CyrSpreadsheetComponent {
       });
       if (copy.cut) this.clipboard.set(null);
     } else {
+      // An empty clipboard, or one that holds no text (a picture), pastes nothing.
+      if (text === '') return;
       target = this.workbook.pasteText(sheet, at, text, this.format());
     }
     this.changed();

@@ -1,4 +1,4 @@
-import { columnIndex, columnName } from './spreadsheet-address';
+import { MAX_COLS, MAX_ROWS, columnIndex, columnName } from './spreadsheet-address';
 
 /** Errors a formula can produce, with the codes other spreadsheets use. */
 export type CyrFormulaErrorCode = '#DIV/0!' | '#REF!' | '#NAME?' | '#VALUE!' | '#N/A' | '#NUM!' | '#CIRC!' | '#ERROR!';
@@ -98,7 +98,7 @@ function tokenize(input: string): Token[] {
     if (ref && (prefix || !/^[A-Za-z]{1,3}\d+\s*\(/.test(rest))) {
       const col = columnIndex(ref[2]);
       const row = Number(ref[4]) - 1;
-      if (col >= 0 && row >= 0) {
+      if (col >= 0 && row >= 0 && col < MAX_COLS && row < MAX_ROWS) {
         const text = (prefix ? prefix[0] : '') + ref[0];
         tokens.push({
           kind: 'ref',
@@ -374,6 +374,9 @@ export function serialToDate(serial: number): Date {
 const err = (code: CyrFormulaErrorCode) => new CyrFormulaError(code);
 const isErr = (value: unknown): value is CyrFormulaError => value instanceof CyrFormulaError;
 
+/** The most cells a range can hold in a formula; a bigger one gives #NUM! instead of freezing the page. */
+const MAX_RANGE_CELLS = 5_000_000;
+
 function toNumber(value: CyrScalar): number | CyrFormulaError {
   if (isErr(value)) return value;
   if (value === null || value === '') return 0;
@@ -438,7 +441,8 @@ function compare(a: CyrScalar, b: CyrScalar): number {
   const av = a === null ? (typeof b === 'string' ? '' : typeof b === 'boolean' ? false : 0) : a;
   const bv = b === null ? (typeof a === 'string' ? '' : typeof a === 'boolean' ? false : 0) : b;
   if (rank(av) !== rank(bv)) return rank(av) - rank(bv);
-  if (typeof av === 'string' && typeof bv === 'string') return av.localeCompare(bv, undefined, { sensitivity: 'base' });
+  // Upper and lower case are the same text; a letter with an accent is another letter.
+  if (typeof av === 'string' && typeof bv === 'string') return av.localeCompare(bv, undefined, { sensitivity: 'accent' });
   return Number(av) - Number(bv);
 }
 
@@ -512,8 +516,8 @@ function ifs(args: Value[], each: (matching: number[]) => Value, valueRangeFirst
 const FUNCTIONS: Record<string, Fn> = {
   SUM: aggregate((v) => v.reduce((a, b) => a + b, 0)),
   AVERAGE: aggregate((v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : err('#DIV/0!'))),
-  MIN: aggregate((v) => (v.length ? Math.min(...v) : 0)),
-  MAX: aggregate((v) => (v.length ? Math.max(...v) : 0)),
+  MIN: aggregate((v) => v.reduce((a, b) => (b < a ? b : a), v[0] ?? 0)),
+  MAX: aggregate((v) => v.reduce((a, b) => (b > a ? b : a), v[0] ?? 0)),
   MEDIAN: aggregate((v) => {
     if (!v.length) return err('#NUM!');
     const s = [...v].sort((a, b) => a - b);
@@ -679,9 +683,24 @@ const FUNCTIONS: Record<string, Fn> = {
   }),
   EDATE: ([v, months]) => num2(v, months ?? 0, (n, k) => {
     const date = serialToDate(n);
-    return Math.floor(dateToSerial(new Date(date.getFullYear(), date.getMonth() + k, date.getDate())));
+    // The 31st of a month gives the last day of a shorter one, not a day of the month after it.
+    const month = new Date(date.getFullYear(), date.getMonth() + Math.trunc(k), 1);
+    const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    month.setDate(Math.min(date.getDate(), lastDay));
+    return Math.floor(dateToSerial(month));
   }),
   DAYS: ([end, start]) => num2(end, start, (a, b) => Math.floor(a) - Math.floor(b)),
+};
+
+/** Arguments a function cannot do without; with fewer it gives #VALUE!. The others take any number. */
+const MIN_ARGS: Readonly<Record<string, number>> = {
+  ROUND: 1, ROUNDUP: 1, ROUNDDOWN: 1, INT: 1, ABS: 1, SIGN: 1, SQRT: 1, POWER: 2, MOD: 2,
+  NOT: 1, ISBLANK: 1, ISNUMBER: 1, ISTEXT: 1, ISERROR: 1,
+  SUMIF: 2, COUNTIF: 2, AVERAGEIF: 2, SUMIFS: 3, COUNTIFS: 2,
+  VLOOKUP: 3, XLOOKUP: 3, INDEX: 2, MATCH: 2,
+  TEXTJOIN: 3, LEFT: 1, RIGHT: 1, MID: 3, LEN: 1, UPPER: 1, LOWER: 1, PROPER: 1, TRIM: 1, SUBSTITUTE: 3, VALUE: 1,
+  DATE: 3, YEAR: 1, MONTH: 1, DAY: 1, WEEKDAY: 1, EOMONTH: 1, EDATE: 1, DAYS: 2,
+  IF: 1, IFERROR: 1, IFNA: 1,
 };
 
 /** Names of the functions formulas can use, for the docs and suggestions. */
@@ -737,8 +756,13 @@ function logic(args: Value[], fn: (values: boolean[]) => boolean): CyrScalar {
 /** Evaluates a parsed formula. Reads cells through the context; never throws. */
 export function evaluateFormula(node: CyrFormulaNode | CyrFormulaError, ctx: CyrFormulaContext): CyrScalar {
   if (isErr(node)) return node;
-  const value = evaluate(node, ctx);
-  const result = scalar(value);
+  let result: CyrScalar;
+  try {
+    result = scalar(evaluate(node, ctx));
+  } catch {
+    // Nothing a formula holds may stop the recalculation of the others.
+    return err('#VALUE!');
+  }
   return typeof result === 'number' && !Number.isFinite(result) ? err('#NUM!') : result;
 }
 
@@ -757,6 +781,7 @@ function evaluate(node: CyrFormulaNode, ctx: CyrFormulaContext): Value {
       return ctx.cell(node.sheet, node.row, node.col);
     case 'range': {
       if (node.sheet !== undefined && !ctx.hasSheet(node.sheet)) return err('#REF!');
+      if ((node.bottom - node.top + 1) * (node.right - node.left + 1) > MAX_RANGE_CELLS) return err('#NUM!');
       const rows: CyrScalar[][] = [];
       for (let r = node.top; r <= node.bottom; r++) {
         const row: CyrScalar[] = [];
@@ -776,6 +801,7 @@ function evaluate(node: CyrFormulaNode, ctx: CyrFormulaContext): Value {
     case 'binary':
       return binary(node.op, scalar(evaluate(node.a, ctx)), scalar(evaluate(node.b, ctx)));
     case 'call': {
+      if (node.args.length < (MIN_ARGS[node.name] ?? 0)) return err('#VALUE!');
       // These three only evaluate the branch they need.
       if (node.name === 'IF') {
         const test = toBool(scalar(evaluate(node.args[0] ?? { t: 'bool', v: false }, ctx)));
@@ -791,7 +817,11 @@ function evaluate(node: CyrFormulaNode, ctx: CyrFormulaContext): Value {
       const fn = FUNCTIONS[node.name];
       if (!fn) return err('#NAME?');
       const args = node.args.map((arg) => evaluate(arg, ctx));
-      return fn(args, ctx);
+      try {
+        return fn(args, ctx);
+      } catch {
+        return err('#VALUE!');
+      }
     }
   }
 }

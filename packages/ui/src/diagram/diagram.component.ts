@@ -1624,8 +1624,9 @@ export class CyrDiagramComponent {
       const [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data;
       return a === 255 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${Math.round((a / 255) * 100) / 100})`;
     };
-    const color = (value: string) => srgb(value.replace(/var\((--[\w-]+)\)/g, (_, name: string) => style.getPropertyValue(name).trim() || '#888888'));
     const text = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    // A color comes from the data of the diagram: escaped, so it cannot close its attribute.
+    const color = (value: string) => text(srgb(value.replace(/var\((--[\w-]+)\)/g, (_, name: string) => style.getPropertyValue(name).trim() || '#888888')));
     const n = (value: number) => Math.round(value * 100) / 100;
     const boxes = [...this.boxes().values()];
     const lanes = this.laneViews();

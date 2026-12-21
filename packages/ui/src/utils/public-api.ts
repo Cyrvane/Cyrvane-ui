@@ -70,6 +70,7 @@ export { removeWithLeaveAnimation, cyrOverlayPanelClass } from './overlay-motion
 export {
   CyrConfig,
   type CyrConfigOptions,
+  type CyrControlSize,
   type CyrResolvedRippleOptions,
   type CyrResolvedScrollToInvalidOptions,
   type CyrRippleOptions,

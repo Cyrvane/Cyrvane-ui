@@ -1,6 +1,7 @@
 import {
   Component,
   DOCUMENT,
+  DestroyRef,
   Directive,
   ElementRef,
   PLATFORM_ID,
@@ -19,6 +20,7 @@ import {
 import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cyrTabbableElements } from '../focus-trap/focus-trap.directive';
+import { cyrIsOnBackdrop } from '../utils/backdrop';
 import { cn } from '../utils/cn';
 import { CyrI18n } from '../utils/i18n';
 import { cyrLockScroll, cyrUnlockScroll } from '../utils/scroll-lock';
@@ -68,6 +70,7 @@ let drawerSequence = 0;
       [style.--ui-drawer-size]="size() ?? null"
       (cancel)="onCancel($event)"
       (close)="onNativeClose()"
+      (pointerdown)="onDialogPointerDown($event)"
       (click)="onDialogClick($event)"
       (keydown.escape)="onKeydownEscape($event)"
     >
@@ -173,6 +176,14 @@ export class CyrDrawerComponent {
       const open = this.visible();
       untracked(() => (open ? this.openPanel() : this.closePanel()));
     });
+    // Removed while open (its `@if` turns false, the page changes): the dialog element never
+    // tells it closed, so the page scroll is given back here.
+    inject(DestroyRef).onDestroy(() => {
+      if (this.scrollLocked) {
+        cyrUnlockScroll(this.document);
+        this.scrollLocked = false;
+      }
+    });
   }
 
   show(): void {
@@ -241,15 +252,22 @@ export class CyrDrawerComponent {
 
   /** A click on the dialog element itself, outside its box, is a click on the dimmed area. */
   protected onDialogClick(event: MouseEvent): void {
-    if (!this.modal() || !this.dismissableMask() || event.target !== this.panel().nativeElement) {
+    // A drag that starts inside (selecting text) and ends outside is not a click on the dimmed area.
+    const pressed = this.backdropPressed;
+    this.backdropPressed = false;
+    if (!this.modal() || !this.dismissableMask() || !pressed) {
       return;
     }
-    const rect = this.panel().nativeElement.getBoundingClientRect();
-    const outside =
-      event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
-    if (outside) {
+    if (cyrIsOnBackdrop(event, this.panel().nativeElement)) {
       this.hide();
     }
+  }
+
+  /** Whether the press of the current click started on the dimmed area. */
+  private backdropPressed = false;
+
+  protected onDialogPointerDown(event: PointerEvent): void {
+    this.backdropPressed = cyrIsOnBackdrop(event, this.panel().nativeElement);
   }
 
   protected onNativeClose(): void {

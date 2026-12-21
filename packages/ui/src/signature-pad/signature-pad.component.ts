@@ -476,13 +476,15 @@ export class CyrSignaturePadComponent implements ControlValueAccessor, Validator
     const source = this.canvasRef().nativeElement;
     const width = source.clientWidth;
     const height = source.clientHeight;
-    const color = this.exportColor();
+    // The color and the address of the image go into attributes: escaped, so they cannot close them.
+    const attr = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const color = attr(this.exportColor());
     const round = (value: number) => Math.round(value * 100) / 100;
     const parts: string[] = [];
     const image = this.background();
     if (image && image.naturalWidth) {
       const ratio = Math.min(width / image.naturalWidth, height / image.naturalHeight);
-      parts.push(`<image href="${image.src}" width="${round(image.naturalWidth * ratio)}" height="${round(image.naturalHeight * ratio)}"/>`);
+      parts.push(`<image href="${attr(image.src)}" width="${round(image.naturalWidth * ratio)}" height="${round(image.naturalHeight * ratio)}"/>`);
     }
     for (const stroke of this.strokes()) {
       const scale = width / stroke.baseWidth;

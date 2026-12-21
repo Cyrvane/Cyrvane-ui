@@ -20,6 +20,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { optionalBooleanAttribute, injectCyrFormField, joinCyrIds } from '../utils/form-field';
 import { cyrFormat } from '../utils/i18n';
@@ -141,7 +142,7 @@ let multiSelectLayerSequence = 1050;
             [attr.aria-describedby]="resolvedAriaDescribedBy()"
             [attr.aria-invalid]="ariaInvalidAttr()"
             [attr.aria-required]="isRequired() ? true : null"
-            class="flex min-w-0 flex-1 cursor-pointer items-center bg-transparent text-left outline-none disabled:cursor-not-allowed"
+            class="flex min-w-0 flex-1 cursor-pointer items-center bg-transparent text-start outline-none disabled:cursor-not-allowed"
             [class.truncate]="!chipsShown()"
             [class.self-stretch]="isInLabel()"
             [class.pt-6]="isInLabel()"
@@ -290,7 +291,7 @@ let multiSelectLayerSequence = 1050;
                   (input)="onFilterInput($event)"
                   (keydown)="onFilterKeydown($event)"
                 />
-                <span class="pointer-events-none absolute right-2 text-muted-foreground" aria-hidden="true">
+                <span class="pointer-events-none absolute end-2 text-muted-foreground" aria-hidden="true">
                   @if (filterIconTemplate(); as fltIconTpl) {
                     <ng-container *ngTemplateOutlet="fltIconTpl" />
                   } @else {
@@ -438,6 +439,9 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
   readonly fluid = input<boolean | undefined, unknown>(undefined, { transform: optionalBooleanAttribute });
   readonly variant = input<InputVariant | undefined>(undefined);
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The size it is shown with: its own `size`, or the one of `CyrConfig` (`md` by default). */
+  readonly controlSize = computed<InputSize>(() => this.size() ?? this.cyrConfig.size());
   readonly id = input<string | undefined>(undefined);
   readonly inputId = input<string | undefined>(undefined);
   readonly scrollHeight = input('15rem');
@@ -599,7 +603,7 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
 
   readonly isDisabled = computed(() => this.disabled() || this.formDisabled());
 
-  readonly labelSize = computed(() => resolveFieldLabelSize(this.size()));
+  readonly labelSize = computed(() => resolveFieldLabelSize(this.controlSize()));
 
   readonly floated = computed(() =>
     isLabelFloated(this.labelType(), this.focused() || this.open() || this.loading(), this.hasValue()),
@@ -1339,6 +1343,10 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
   }
 
   onFilterKeydown(event: KeyboardEvent): void {
+    // Enter, Escape and the arrows belong to the input method while it composes a character.
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
     if (event.key === 'Escape' || event.key === 'Enter') {
       event.preventDefault();
       event.stopPropagation();
@@ -1366,6 +1374,10 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
   }
 
   onPanelKeydown(event: KeyboardEvent): void {
+    // Enter, Escape and the arrows belong to the input method while it composes a character.
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -1465,7 +1477,7 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
       disabledClass = 'pointer-events-none opacity-50';
     }
     return cn(
-      'flex w-full items-center gap-ui-2 rounded-md px-ui-3 py-ui-2 text-left text-ui transition-colors select-none',
+      'flex w-full items-center gap-ui-2 rounded-md px-ui-3 py-ui-2 text-start text-ui transition-colors select-none',
       stateClass,
       disabledClass,
     );

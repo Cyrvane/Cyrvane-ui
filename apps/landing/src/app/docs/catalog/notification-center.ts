@@ -11,6 +11,8 @@ export const DOC: ComponentDoc = {
   api: [
     { name: 'notifications', type: `readonly CyrNotification[]`, defaultValue: `[]`, descriptionKey: 'components.notification-center.api.notifications' },
     { name: 'header', type: `string | undefined`, defaultValue: `undefined`, descriptionKey: 'components.notification-center.api.header' },
+    { name: 'unreadCount', type: `number | undefined`, defaultValue: `undefined`, descriptionKey: 'components.notification-center.api.unreadCount' },
+    { name: 'closeOnItemClick', type: `boolean`, defaultValue: `false`, descriptionKey: 'components.notification-center.api.closeOnItemClick' },
   ],
   templates: [
     { name: 'item', type: `TemplateRef<CyrNotificationContext>`, descriptionKey: 'components.notification-center.templates.item' },
@@ -18,6 +20,8 @@ export const DOC: ComponentDoc = {
   emitters: [
     { name: 'itemClick', parameters: 'CyrNotification', descriptionKey: 'components.notification-center.emitters.itemClick' },
     { name: 'removed', parameters: 'CyrNotification', descriptionKey: 'components.notification-center.emitters.removed' },
+    { name: 'markedRead', parameters: 'CyrNotification', descriptionKey: 'components.notification-center.emitters.markedRead' },
+    { name: 'markedAllRead', parameters: 'void', descriptionKey: 'components.notification-center.emitters.markedAllRead' },
   ],
   examples: [
     {

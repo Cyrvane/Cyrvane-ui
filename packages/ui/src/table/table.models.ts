@@ -110,6 +110,11 @@ export interface CyrTableCsvOptions {
   separator?: string;
   /** Defaults to 'table.csv'. */
   fileName?: string;
+  /**
+   * Writes an apostrophe before a text that a spreadsheet program would run as a formula (it starts
+   * with `=`, `+`, `-` or `@`). True by default; set it to false when a program reads the file.
+   */
+  escapeFormulas?: boolean;
 }
 
 export interface CyrTableRowReorderEvent<TRow = Record<string, unknown>> {

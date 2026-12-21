@@ -1,6 +1,8 @@
 import { DOCUMENT, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
   AfterViewInit,
+  Injector,
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -21,6 +23,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { optionalBooleanAttribute, injectCyrFormField, joinCyrIds } from '../utils/form-field';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
@@ -32,7 +35,7 @@ import {
   cyrInputVariantClass,
 } from '../utils/classes';
 import { cn } from '../utils/cn';
-import { type CyrPortal, cyrAttachPortal, cyrListenOverlay, cyrPlaceOverlay } from '../overlay/overlay';
+import { type CyrPortal, cyrAttachPortal, cyrFloatInModal, cyrListenOverlay, cyrPlaceOverlay } from '../overlay/overlay';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import {
   isLabelFloated,
@@ -174,7 +177,7 @@ interface MaskSegment {
           />
 
           @if (shouldShowClear() || showInputIcon()) {
-            <div class="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-ui-1">
+            <div class="absolute top-1/2 end-2 flex -translate-y-1/2 items-center gap-ui-1">
               @if (shouldShowClear()) {
                 <button
                   type="button"
@@ -208,7 +211,7 @@ interface MaskSegment {
         @if (showTriggerButton()) {
           <button
             type="button"
-            class="-ml-px inline-flex shrink-0 cursor-pointer items-center justify-center rounded-r-md border border-input bg-muted px-ui-3 text-foreground hover:bg-accent focus-visible:z-10 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50"
+            class="-ms-px inline-flex shrink-0 cursor-pointer items-center justify-center rounded-e-md border border-input bg-muted px-ui-3 text-foreground hover:bg-accent focus-visible:z-10 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50"
             [attr.aria-label]="resolvedIconAriaLabel()"
             [attr.aria-expanded]="isExpanded()"
             [attr.aria-controls]="ariaControlsAttr()"
@@ -221,7 +224,7 @@ interface MaskSegment {
       </div>
 
       @if (inline() || (open() && !portalMode())) {
-        <div [class]="inlinePanelHostClass()">
+        <div #inlineHost [class]="inlinePanelHostClass()">
           <ng-container *ngTemplateOutlet="calendarPanel" />
         </div>
       }
@@ -279,7 +282,7 @@ interface MaskSegment {
             </button>
             <button
               type="button"
-              class="min-w-0 flex-1 cursor-pointer truncate rounded-md px-ui-2 py-ui-1 text-center font-ui capitalize hover:bg-accent"
+              class="min-w-0 flex-1 cursor-pointer truncate rounded-md px-ui-2 py-ui-1 text-center font-ui first-letter:uppercase hover:bg-accent"
               [attr.aria-label]="headerLabel() + ', ' + headerActionLabel()"
               (click)="drillHeader($event)"
             >
@@ -305,7 +308,7 @@ interface MaskSegment {
             @for (month of monthViews(); track month.iso) {
               <div class="w-64">
                 @if (effectiveMonthCount() > 1) {
-                  <div class="mb-ui-2 text-center text-ui font-ui capitalize">{{ month.title }}</div>
+                  <div class="mb-ui-2 text-center text-ui font-ui first-letter:uppercase">{{ month.title }}</div>
                 }
                 <div data-date-grid role="grid" [attr.aria-label]="month.title">
                   <div [class]="gridClass()" role="row">
@@ -549,6 +552,9 @@ export class CyrDatepickerComponent<TValue = string>
   readonly fluid = input<boolean | undefined, unknown>(undefined, { transform: optionalBooleanAttribute });
   readonly variant = input<InputVariant | undefined>(undefined);
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The size it is shown with: its own `size`, or the one of `CyrConfig` (`md` by default). */
+  readonly controlSize = computed<InputSize>(() => this.size() ?? this.cyrConfig.size());
   readonly inputSize = input<number | null | undefined>(undefined);
   readonly pattern = input<string | readonly RegExp[] | null | undefined>(undefined);
   readonly min = input<Date | Date[] | null | undefined>(undefined);
@@ -667,9 +673,11 @@ export class CyrDatepickerComponent<TValue = string>
   private readonly anchorElement = viewChild<ElementRef<HTMLElement>>('anchor');
   private readonly inputElement = viewChild<ElementRef<HTMLInputElement>>('inputEl');
   private readonly panelElement = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly inlineHost = viewChild<ElementRef<HTMLElement>>('inlineHost');
   private readonly calendarTemplate = viewChild<TemplateRef<void>>('calendarPanel');
 
   private readonly viewContainer = inject(ViewContainerRef);
+  private readonly injector = inject(Injector);
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
@@ -755,7 +763,7 @@ export class CyrDatepickerComponent<TValue = string>
     }
     return false;
   });
-  readonly labelSize = computed(() => resolveFieldLabelSize(this.size()));
+  readonly labelSize = computed(() => resolveFieldLabelSize(this.controlSize()));
   readonly floated = computed(() =>
     isLabelFloated(this.labelType(), this.focused() || this.open(), this.hasValue()),
   );
@@ -924,7 +932,7 @@ export class CyrDatepickerComponent<TValue = string>
       disabledClass,
       triggerExtras,
       // With a calendar button, field and button form a single control.
-      this.showTriggerButton() ? 'rounded-r-none focus-within:z-10' : '',
+      this.showTriggerButton() ? 'rounded-e-none focus-within:z-10' : '',
     );
   });
   readonly inputClasses = computed(() => {
@@ -1000,6 +1008,17 @@ export class CyrDatepickerComponent<TValue = string>
       this.currentView.set(this.view());
     });
 
+    // Inside a modal dialog the calendar hanging below the field would stretch the dialog: it
+    // floats over it. Placed again when it opens and when its view (days, months, years) changes.
+    effect(() => {
+      const host = this.inlineHost();
+      this.currentView();
+      this.visibleMonth();
+      if (host !== undefined && !this.inline()) {
+        afterNextRender(() => this.floatInline(), { injector: this.injector });
+      }
+    });
+
     effect(() => {
       const opened = this.open();
       const inlineMode = this.inline();
@@ -1073,7 +1092,7 @@ export class CyrDatepickerComponent<TValue = string>
     this.focused.set(true);
     this.draftText.set(this.formattedValue());
     this.onFocus.emit(event);
-    if (this.showOnFocus() && !this.inline() && !this.isDisabled()) {
+    if (this.showOnFocus() && !this.inline() && !this.isDisabled() && !this.restoringFocus) {
       this.openPanel(false);
     }
   }
@@ -1087,7 +1106,7 @@ export class CyrDatepickerComponent<TValue = string>
       }
     }
     const text = this.draftText();
-    const parsed = this.parseSelectionText(text);
+    const parsed = this.parseAllowedText(text);
     if (parsed === null && text.trim().length > 0 && this.keepInvalid() && this.resolvedDataType() === 'string') {
       const invalidValue = text as unknown as TValue;
       this.value.set(invalidValue);
@@ -1113,7 +1132,7 @@ export class CyrDatepickerComponent<TValue = string>
     }
     this.draftText.set(target.value);
     this.onInput.emit(target.value);
-    const parsed = this.parseSelectionText(target.value);
+    const parsed = this.parseAllowedText(target.value);
     if (parsed === null) {
       return;
     }
@@ -1504,8 +1523,9 @@ export class CyrDatepickerComponent<TValue = string>
     return 'AM';
   }
 
-  writeValue(value: TValue | null): void {
-    if (value === null) {
+  writeValue(value: TValue | null | undefined): void {
+    // A form control without a value, or a model not set yet, writes undefined.
+    if (value === null || value === undefined) {
       this.value.set(this.emptyValue());
     } else {
       this.value.set(value);
@@ -1564,6 +1584,9 @@ export class CyrDatepickerComponent<TValue = string>
     this.open.set(true);
   }
 
+  /** True while closePanel puts the focus back on the field. */
+  private restoringFocus = false;
+
   private closePanel(restoreFocus: boolean): void {
     if (!this.open()) {
       return;
@@ -1574,7 +1597,14 @@ export class CyrDatepickerComponent<TValue = string>
       this.onClose.emit(panel);
     }
     if (restoreFocus) {
-      this.focus();
+      // Focus goes back to the field without opening the panel again (showOnFocus): closing
+      // with Escape or after picking a date would otherwise reopen it at once.
+      this.restoringFocus = true;
+      try {
+        this.focus();
+      } finally {
+        this.restoringFocus = false;
+      }
     }
   }
 
@@ -1908,8 +1938,21 @@ export class CyrDatepickerComponent<TValue = string>
         this.onClickOutside.emit(event);
         this.closePanel(false);
       },
-      viewportChange: () => this.positionPortal(),
+      viewportChange: () => {
+        this.positionPortal();
+        this.floatInline();
+      },
     });
+  }
+
+  /** The calendar below the field, floating when the field is in a modal dialog. */
+  private floatInline(): void {
+    const host = this.inlineHost()?.nativeElement;
+    const anchor = this.anchorElement()?.nativeElement;
+    if (host === undefined || anchor === undefined || this.inline() || this.portalMode()) {
+      return;
+    }
+    cyrFloatInModal(host, anchor, this.matchFieldWidth() ? { matchWidth: 'equal' } : {});
   }
 
   private unbindOutside(): void {
@@ -2043,6 +2086,20 @@ export class CyrDatepickerComponent<TValue = string>
       }
     }
     return 'string';
+  }
+
+  /**
+   * What the text of the field says, when it can be picked: a typed date before minDate, after
+   * maxDate or on a disabled day is not a value, the same as in the calendar.
+   */
+  private parseAllowedText(text: string): Date[] | null {
+    const dates = this.parseSelectionText(text);
+    if (dates === null || this.timeOnly()) {
+      return dates;
+    }
+    const allowed = (date: Date) =>
+      this.view() === 'month' ? this.isMonthSelectable(this.startOfMonth(date)) : this.isDaySelectable(date, true);
+    return dates.every(allowed) ? dates : null;
   }
 
   private parseSelectionText(text: string): Date[] | null {
@@ -2384,8 +2441,9 @@ export class CyrDatepickerComponent<TValue = string>
     const month = String(date.getMonth() + 1);
     const day = String(date.getDate());
     return this.dateFormat()
-      .replace(/yyyy/g, year)
-      .replace(/yy/g, year)
+      .replace(/yyyy/g, year.padStart(4, '0'))
+      // yy is the year with two digits, the same that is read back.
+      .replace(/yy/g, year.slice(-2).padStart(2, '0'))
       .replace(/mm/g, this.pad2(date.getMonth() + 1))
       .replace(/m/g, month)
       .replace(/dd/g, this.pad2(date.getDate()))
@@ -2780,7 +2838,9 @@ export class CyrDatepickerComponent<TValue = string>
   }
 
   private addMonths(date: Date, amount: number): Date {
-    return new Date(date.getFullYear(), date.getMonth() + amount, date.getDate());
+    // The 31st plus a month is the last day of the next month, not a day of the one after.
+    const lastDay = new Date(date.getFullYear(), date.getMonth() + amount + 1, 0).getDate();
+    return new Date(date.getFullYear(), date.getMonth() + amount, Math.min(date.getDate(), lastDay));
   }
 
   private startOfMonth(date: Date): Date {

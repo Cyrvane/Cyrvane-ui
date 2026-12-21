@@ -370,6 +370,8 @@ export class CyrPdfViewerComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(() => {
+      // A document still loading is closed when it arrives, instead of being kept.
+      this.loadRequest++;
       this.release();
       if (this.objectUrl) {
         URL.revokeObjectURL(this.objectUrl);
@@ -435,18 +437,26 @@ export class CyrPdfViewerComponent {
     });
   }
 
+  /** Counts the loads: only the last one counts, and none after the viewer is destroyed. */
+  private loadRequest = 0;
+
   private async load(engine: CyrPdfEngine, src: CyrPdfSource): Promise<void> {
     this.release();
+    const request = ++this.loadRequest;
     this.status.set('loading');
     this.sizes.set([]);
     try {
       const document = await engine.load(src);
-      if (src !== this.src()) {
+      if (request !== this.loadRequest) {
         document.destroy?.();
         return;
       }
       this.document = document;
       const sizes = await Promise.all(Array.from({ length: document.pageCount }, (_, i) => document.pageSize(i + 1)));
+      if (request !== this.loadRequest) {
+        // Another document was asked for meanwhile, and `release` already closed this one.
+        return;
+      }
       this.sizes.set(sizes);
       this.status.set('ready');
       const start = Math.min(Math.max(1, this.page() ?? 1), sizes.length);
@@ -456,6 +466,9 @@ export class CyrPdfViewerComponent {
       }
       this.loaded.emit({ pageCount: document.pageCount });
     } catch (error) {
+      if (request !== this.loadRequest) {
+        return;
+      }
       this.status.set('error');
       this.loadError.emit(error);
     }

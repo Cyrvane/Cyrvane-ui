@@ -281,8 +281,9 @@ export class CyrKnobComponent implements ControlValueAccessor, AfterViewInit {
     this.commit(this.value() + delta);
   }
 
-  writeValue(value: number | null): void {
-    if (value === null) {
+  writeValue(value: number | null | undefined): void {
+    // A form control without a value, or a model not set yet, writes undefined.
+    if (value === null || value === undefined) {
       this.value.set(this.min());
       return;
     }

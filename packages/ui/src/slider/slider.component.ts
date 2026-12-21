@@ -374,8 +374,9 @@ export class CyrSliderComponent implements ControlValueAccessor, AfterViewInit {
     this.updateHandle(handle, current + delta, event);
   }
 
-  writeValue(value: SliderValue | null): void {
-    if (value === null) {
+  writeValue(value: SliderValue | null | undefined): void {
+    // A form control without a value, or a model not set yet, writes undefined.
+    if (value === null || value === undefined) {
       this.value.set(this.min());
       return;
     }

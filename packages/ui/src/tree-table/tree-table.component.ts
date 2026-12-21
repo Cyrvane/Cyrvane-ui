@@ -53,6 +53,8 @@ import type {
   CyrTableStateStorage,
 } from '../table/table.models';
 import { cn } from '../utils/cn';
+import { cyrInputSizeClass } from '../utils/classes';
+import { CyrConfig } from '../utils/config';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 
 export interface CyrTreeTableNode<TData = Record<string, unknown>> {
@@ -161,6 +163,8 @@ interface Filtered<TData> {
 
 const fieldClass =
   'h-8 w-full min-w-0 rounded-md border border-input bg-background px-ui-2 text-ui-sm font-normal text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/25';
+/** The field without its height, padding and text size, which come from the size of the controls. */
+const searchBaseClass = fieldClass.replace(/\b(?:h-8|px-ui-2|text-ui-sm)\b/g, '').replace(/\s+/g, ' ').trim();
 const smallButtonClass =
   'inline-flex h-8 cursor-pointer items-center justify-center rounded-md px-ui-3 text-ui-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/25';
 /** Field of a cell being edited: as tall as the toggle of the first column, so the row keeps its height. */
@@ -198,7 +202,7 @@ let nextId = 0;
           />
           <input
             type="search"
-            [class]="fieldClass + ' ps-8'"
+            [class]="searchClass()"
             [attr.aria-label]="searchPlaceholder() ?? texts().table.search"
             [placeholder]="searchPlaceholder() ?? texts().table.search"
             [value]="search()"
@@ -620,6 +624,11 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
   private readonly i18n = inject(CyrI18n);
   protected readonly texts = this.i18n.texts;
   protected readonly fieldClass = fieldClass;
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The search of the toolbar sits next to other controls: it has their size (`CyrConfig.size`). */
+  protected readonly searchClass = computed(() =>
+    cn(searchBaseClass, cyrInputSizeClass[this.cyrConfig.size()], 'ps-8'),
+  );
   protected readonly smallButtonClass = smallButtonClass;
   protected readonly editorClass = editorClass;
   protected readonly iconButtonClass = iconButtonClass;
@@ -1104,7 +1113,8 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
     if (!side) {
       return false;
     }
-    return cn('sticky', header ? 'z-[3]' : 'z-[1]', side === 'start' ? 'shadow-[inset_-1px_0_0_var(--color-border)]' : 'shadow-[inset_1px_0_0_var(--color-border)]');
+    // No line of its own: like the other columns, it has one only with gridlines.
+    return cn('sticky', header ? 'z-[3]' : 'z-[1]');
   }
 
   private paddingClass(): string {

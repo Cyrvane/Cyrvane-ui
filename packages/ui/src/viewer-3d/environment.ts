@@ -108,6 +108,10 @@ export function cyrParseHdr(buffer: ArrayBuffer): CyrEnvironmentImage {
   if (!size) throw new Error('Unsupported HDR orientation');
   const height = Number(size[1]);
   const width = Number(size[2]);
+  // The size comes from the file: it has to be a real picture, and one that fits in memory.
+  if (width < 1 || height < 1 || width > 16384 || height > 16384 || width * height > 33_554_432) {
+    throw new Error('Unsupported HDR size');
+  }
   const data = new Float32Array(width * height * 4);
   const scanline = new Uint8Array(width * 4);
   for (let y = 0; y < height; y++) {

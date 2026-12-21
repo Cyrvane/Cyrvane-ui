@@ -20,6 +20,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { injectCyrFormField, nextCyrFieldId, joinCyrIds } from '../utils/form-field';
 import { CyrCountryFlagDirective } from '../country-flag/country-flag.directive';
@@ -248,6 +249,9 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
   readonly isRequired = computed(() => this.required() || this.formField.required());
   readonly variant = input<InputVariant | undefined>(undefined);
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The size it is shown with: its own `size`, or the one of `CyrConfig` (`md` by default). */
+  readonly controlSize = computed<InputSize>(() => this.size() ?? this.cyrConfig.size());
   readonly loading = input(false, { transform: booleanAttribute });
   readonly showClear = input(false, { transform: booleanAttribute });
   readonly triggerIcon = input<string | undefined>(undefined);
@@ -423,7 +427,7 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
     }
     return 'text-foreground';
   });
-  readonly labelSize = computed(() => resolveFieldLabelSize(this.size()));
+  readonly labelSize = computed(() => resolveFieldLabelSize(this.controlSize()));
   readonly shellClass = computed(() =>
     resolveFieldLabelShellClass({
       labelType: this.labelType(),

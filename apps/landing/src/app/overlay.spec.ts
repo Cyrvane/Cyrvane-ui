@@ -1,4 +1,4 @@
-import { cyrComputeOverlayPlacement, type CyrOverlayRect } from '@cyrvane/ui';
+import { cyrComputeOverlayPlacement, cyrFloatInModal, cyrModalOf, type CyrOverlayRect } from '@cyrvane/ui';
 
 const viewport = { width: 1000, height: 800 };
 
@@ -18,9 +18,39 @@ describe('cyrComputeOverlayPlacement', () => {
     expect(placement.top).toBe(600 - 4 - 300);
   });
 
-  it('stays below when it fits on neither side', () => {
+  it('fits on neither side: the side with more room, pushed inside the viewport', () => {
+    // 460 px below, 300 above, the panel needs 700: below, moved up to stay on screen.
     const placement = cyrComputeOverlayPlacement(rect(100, 300, 200, 40), { width: 240, height: 700 }, viewport);
     expect(placement.side).toBe('bottom');
+    expect(placement.top).toBe(800 - 700 - 8);
+    expect(placement.shifted).toBe(true);
+  });
+
+  it('fits on neither side and there is more room above: above, pushed inside the viewport', () => {
+    const placement = cyrComputeOverlayPlacement(rect(100, 500, 200, 40), { width: 240, height: 600 }, viewport);
+    expect(placement.side).toBe('top');
+    expect(placement.top).toBe(8);
+    expect(placement.shifted).toBe(true);
+  });
+
+  it('is not shifted when it fits on a side', () => {
+    expect(cyrComputeOverlayPlacement(rect(100, 100, 200, 40), { width: 240, height: 300 }, viewport).shifted).toBe(false);
+    expect(cyrComputeOverlayPlacement(rect(100, 600, 200, 40), { width: 240, height: 300 }, viewport).shifted).toBe(false);
+  });
+
+  it('a tooltip near the corner flips and moves along the edge, with the arrow on its element', () => {
+    // A 36 px button 4 px from the top right corner, a 140 x 32 tooltip asked above it.
+    const button = rect(960, 4, 36, 36);
+    const placement = cyrComputeOverlayPlacement(button, { width: 140, height: 32 }, viewport, {
+      side: 'top',
+      align: 'center',
+      gap: 0,
+      margin: 8,
+    });
+    expect(placement.side).toBe('bottom');
+    expect(placement.left).toBe(1000 - 140 - 8);
+    // The center of the button, measured from the tooltip's start edge.
+    expect(placement.arrowOffset).toBe(960 + 18 - (1000 - 140 - 8));
   });
 
   it('aligns to the end edge when the start would overflow', () => {
@@ -62,5 +92,19 @@ describe('cyrComputeOverlayPlacement', () => {
     expect(placement.left).toBe(150);
     expect(placement.top).toBe(270);
     expect(placement.arrowOffset).toBe(50);
+  });
+});
+
+describe('cyrFloatInModal', () => {
+  it('leaves a panel outside a modal dialog as it is', () => {
+    const field = document.createElement('div');
+    const panel = document.createElement('div');
+    panel.style.position = 'absolute';
+    field.appendChild(panel);
+    document.body.appendChild(field);
+    expect(cyrModalOf(field)).toBeNull();
+    expect(cyrFloatInModal(panel, field)).toBeNull();
+    expect(panel.style.position).toBe('absolute');
+    field.remove();
   });
 });

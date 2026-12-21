@@ -21,6 +21,7 @@ import {
   effect,
   untracked,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR, type AbstractControl, NG_VALIDATORS, type ValidationErrors, type Validator } from '@angular/forms';
 import { cyrHelpTextClass, cyrInvalidTextClass } from '../utils/classes';
 import { injectCyrFormField, joinCyrIds, nextCyrFieldId, cyrRequiredError } from '../utils/form-field';
@@ -152,6 +153,9 @@ export class CyrToggleSwitchComponent<TValue = boolean>
   readonly showInvalidText = input(true, { transform: booleanAttribute });
   readonly ariaDescribedBy = input<string | undefined>(undefined);
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The size it is shown with: its own `size`, or the one of `CyrConfig` (`md` by default). */
+  readonly controlSize = computed<InputSize>(() => this.size() ?? this.cyrConfig.size());
   readonly autofocus = input(false, { transform: booleanAttribute });
 
   readonly onChange = output<ToggleSwitchChangeEvent<TValue>>();
@@ -225,7 +229,7 @@ export class CyrToggleSwitchComponent<TValue = boolean>
   });
 
   readonly trackClass = computed(() => {
-    const rawSize = this.size();
+    const rawSize = this.controlSize();
     let trackDimensions = 'h-6 w-11';
     if (rawSize === 'small' || rawSize === 'sm') {
       trackDimensions = 'h-5 w-9';
@@ -250,7 +254,7 @@ export class CyrToggleSwitchComponent<TValue = boolean>
   });
 
   readonly thumbClass = computed(() => {
-    const rawSize = this.size();
+    const rawSize = this.controlSize();
     const checked = this.isChecked();
     // The thumb stays 2px from the edge in both states: track width - thumb - 2px.
     let sizeAndOffset = checked ? 'size-5 translate-x-[22px]' : 'size-5 translate-x-0.5';

@@ -19,6 +19,7 @@ import {
   effect,
   untracked,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR, type AbstractControl, NG_VALIDATORS, type ValidationErrors, type Validator } from '@angular/forms';
 import { cyrHelpTextClass, cyrInvalidTextClass } from '../utils/classes';
 import { optionalBooleanAttribute, injectCyrFormField, joinCyrIds, nextCyrFieldId, cyrRequiredError } from '../utils/form-field';
@@ -162,6 +163,9 @@ export class CyrToggleButtonComponent implements ControlValueAccessor, Validator
   readonly iconPos = input<ToggleButtonIconPosition>('left');
   readonly autofocus = input(false, { transform: booleanAttribute });
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The size it is shown with: its own `size`, or the one of `CyrConfig` (`md` by default). */
+  readonly controlSize = computed<InputSize>(() => this.size() ?? this.cyrConfig.size());
   readonly allowEmpty = input<boolean | undefined, unknown>(undefined, { transform: optionalBooleanAttribute });
   readonly fluid = input<boolean | undefined, unknown>(undefined, { transform: optionalBooleanAttribute });
 
@@ -258,7 +262,7 @@ export class CyrToggleButtonComponent implements ControlValueAccessor, Validator
   }));
 
   readonly classes = computed(() => {
-    const rawSize = this.size();
+    const rawSize = this.controlSize();
     let sizeClass = 'h-ui-control-md px-ui-4 text-ui';
     if (rawSize === 'small' || rawSize === 'sm') {
       sizeClass = 'h-ui-control-sm px-ui-3 text-ui-xs';

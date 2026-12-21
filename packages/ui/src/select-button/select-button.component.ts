@@ -17,6 +17,7 @@ import {
   signal,
   viewChildren,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { cyrHelpTextClass, cyrInvalidTextClass } from '../utils/classes';
 import { resolveFieldLabelClass } from '../utils/field-label';
@@ -166,6 +167,9 @@ export class CyrSelectButtonComponent<TValue = string, TOption = CyrOption>
   readonly dataKey = input<string | undefined>(undefined);
   readonly autofocus = input(false, { transform: booleanAttribute });
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The size it is shown with: its own `size`, or the one of `CyrConfig` (`md` by default). */
+  readonly controlSize = computed<InputSize>(() => this.size() ?? this.cyrConfig.size());
   readonly fluid = input<boolean | undefined, unknown>(undefined, { transform: optionalBooleanAttribute });
 
   readonly onOptionClick = output<SelectButtonOptionClickEvent<TOption>>();
@@ -368,7 +372,7 @@ export class CyrSelectButtonComponent<TValue = string, TOption = CyrOption>
   }
 
   optionButtonClasses(option: TOption, isFirst: boolean, isLast: boolean): string {
-    const rawSize = this.size();
+    const rawSize = this.controlSize();
     let sizeClass = 'h-ui-control-md px-ui-4 text-ui';
     if (rawSize === 'small' || rawSize === 'sm') {
       sizeClass = 'h-ui-control-sm px-ui-3 text-ui-xs';

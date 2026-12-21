@@ -22,7 +22,7 @@ import {
 import { CyrButtonComponent } from '../button/button.component';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef } from '../overlay/overlay';
+import { CyrOverlayRef, cyrPlaceOverlay } from '../overlay/overlay';
 import { CyrI18n } from '../utils/i18n';
 import { type MotionOptions, type CyrAppendToTarget } from '../utils/models';
 import { type PopoverContentTemplateContext, type PopoverTarget } from './popover.models';
@@ -57,11 +57,13 @@ let popoverLayerSequence = 1050;
         [style.--ui-popover-easing]="motionEasing()"
         (keydown)="onKeydown($event)"
       >
-        <span
-          aria-hidden="true"
-          [class]="arrowClasses()"
-          [style.left.px]="arrowOffset()"
-        ></span>
+        @if (showArrow()) {
+          <span
+            aria-hidden="true"
+            [class]="arrowClasses()"
+            [style.left.px]="arrowOffset()"
+          ></span>
+        }
 
         @if (shouldShowCloseButton()) {
           <div class="mb-ui-1 flex justify-end">
@@ -150,6 +152,11 @@ export class CyrPopoverComponent {
   private readonly layerIndex = signal(popoverLayerSequence);
   readonly placement = signal<'top' | 'bottom'>('bottom');
   readonly arrowOffset = signal(20);
+  /** Opened at a point (a right click) instead of next to its trigger: it has no arrow. */
+  private readonly point = signal<{ x: number; y: number } | null>(null);
+  /** It fit on neither side and covers its trigger: an arrow would point elsewhere. */
+  private readonly shifted = signal(false);
+  readonly showArrow = computed(() => this.point() === null && !this.shifted());
 
   private readonly overlay = new CyrOverlayRef({
     viewContainer: this.viewContainer,
@@ -157,6 +164,19 @@ export class CyrPopoverComponent {
     anchor: () => this.resolveAnchorElement(),
     container: () => this.resolveAppendContainer(),
     placement: () => ({ gap: 10, align: 'start' }),
+    place: (panel) => {
+      const point = this.point();
+      if (point === null) {
+        return false;
+      }
+      // Its corner at the point, turned to the side where it fits (as a context menu).
+      cyrPlaceOverlay(
+        panel,
+        { top: point.y, bottom: point.y, left: point.x, right: point.x, width: 0, height: 0 },
+        { side: 'bottom', align: 'start', gap: 2, container: this.resolveAppendContainer() },
+      );
+      return true;
+    },
     inside: () => [this.triggerElement],
     outside: () => {
       if (!this.dismissable()) {
@@ -170,6 +190,7 @@ export class CyrPopoverComponent {
         return;
       }
       this.placement.set(placement.side === 'top' ? 'top' : 'bottom');
+      this.shifted.set(placement.shifted);
       this.arrowOffset.set(Math.max(14, Math.min(placement.arrowOffset, Math.max(14, placement.width - 14))));
     },
   });
@@ -298,10 +319,30 @@ export class CyrPopoverComponent {
   }
 
   show(event?: Event, target?: PopoverTarget): void {
+    this.point.set(null);
     const resolvedTarget = this.extractTargetElement(event, target);
     if (resolvedTarget !== undefined) {
       this.unlinkTrigger(false);
       this.triggerElement = resolvedTarget;
+    }
+    this.setOpenState(true);
+  }
+
+  /**
+   * Opens with its corner at a point of the viewport, as a context menu: `showAt(event.clientX,
+   * event.clientY, event)` from a `contextmenu` event. It turns to the side where it fits. The
+   * element of the event (or `target`) gets the focus back when it closes.
+   */
+  showAt(x: number, y: number, event?: Event, target?: PopoverTarget): void {
+    const resolvedTarget = this.extractTargetElement(event, target);
+    if (resolvedTarget !== undefined) {
+      this.unlinkTrigger(false);
+      this.triggerElement = resolvedTarget;
+    }
+    this.point.set({ x, y });
+    if (this.isOpen()) {
+      this.overlay.update();
+      return;
     }
     this.setOpenState(true);
   }

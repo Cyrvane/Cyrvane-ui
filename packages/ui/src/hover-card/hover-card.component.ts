@@ -10,12 +10,14 @@ import {
   booleanAttribute,
   computed,
   contentChild,
+  effect,
   forwardRef,
   inject,
   input,
   model,
   numberAttribute,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { cn } from '../utils/cn';
@@ -116,6 +118,11 @@ export class CyrHoverCardComponent {
       clearTimeout(this.timer);
       this.unlisten();
     });
+    // The card is placed and followed whenever it opens, from `show()` or from `[(open)]`.
+    effect(() => {
+      const open = this.open();
+      untracked(() => (open ? this.attach() : this.unlisten()));
+    });
   }
 
   show(): void {
@@ -123,12 +130,6 @@ export class CyrHoverCardComponent {
       return;
     }
     this.open.set(true);
-    this.position.set({ top: 0, left: 0, ready: false });
-    afterNextRender(() => this.place(), { injector: this.injector });
-    this.stopListening = cyrListenOverlay(this.host.nativeElement.ownerDocument, {
-      inside: () => [],
-      viewportChange: () => this.place(),
-    });
   }
 
   hide(): void {
@@ -137,7 +138,16 @@ export class CyrHoverCardComponent {
       return;
     }
     this.open.set(false);
+  }
+
+  private attach(): void {
     this.unlisten();
+    this.position.set({ top: 0, left: 0, ready: false });
+    afterNextRender(() => this.place(), { injector: this.injector });
+    this.stopListening = cyrListenOverlay(this.host.nativeElement.ownerDocument, {
+      inside: () => [],
+      viewportChange: () => this.place(),
+    });
   }
 
   protected scheduleOpen(delay = this.openDelay()): void {

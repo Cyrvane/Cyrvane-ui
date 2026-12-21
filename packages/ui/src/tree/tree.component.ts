@@ -515,7 +515,11 @@ export class CyrTreeComponent {
     const row = event.currentTarget as HTMLElement;
     const rect = row.getBoundingClientRect();
     const offset = (event.clientY - rect.top) / rect.height;
-    const position: CyrTreeDropPosition = offset < 0.25 ? 'before' : offset > 0.75 ? 'after' : 'inside';
+    let position: CyrTreeDropPosition = offset < 0.25 ? 'before' : offset > 0.75 ? 'after' : 'inside';
+    // Where it cannot go inside (a leaf, by canDrop), the middle of the row means next to it.
+    if (position === 'inside' && !this.allowed(drag, node, position)) {
+      position = offset < 0.5 ? 'before' : 'after';
+    }
     if (!this.allowed(drag, node, position)) {
       this.dropTarget.set(null);
       return;

@@ -276,18 +276,28 @@ export class CyrImageEditorComponent {
     }
     this.ready.set(false);
     this.error.set(null);
+    // Only the last image asked for counts: a slow one that arrives late does not replace it.
+    const request = ++this.loadRequest;
     const image = new Image();
     image.crossOrigin = 'anonymous';
     image.onload = () => {
+      if (request !== this.loadRequest) {
+        return;
+      }
       this.image.set(image);
       this.ready.set(true);
     };
     image.onerror = () => {
+      if (request !== this.loadRequest) {
+        return;
+      }
       this.error.set(src);
       this.loadError.emit(src);
     };
     image.src = src;
   }
+
+  private loadRequest = 0;
 
   /** Draws the image with the edits into a canvas; without the crop while cropping. */
   private draw(target: HTMLCanvasElement, image: HTMLImageElement, state: CyrImageEditorState, ignoreCrop: boolean): void {

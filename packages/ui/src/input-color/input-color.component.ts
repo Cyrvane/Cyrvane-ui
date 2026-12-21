@@ -533,6 +533,12 @@ export class CyrInputColorComponent implements ControlValueAccessor, AfterViewIn
       if (value.length === 0 || !next.applyFormatted(value)) {
         next.applyFormatted(fallback);
       }
+      // The same color written another way (without the alpha, in upper case, in another
+      // format): the app kept what the picker gave it in its own form. The picked HSB stays, or
+      // the hue would be read again from the rounded RGB and jump while dragging dark colors.
+      if (picked !== null && CyrInputColorComponent.sameColor(next, picked.color)) {
+        return picked.color;
+      }
       // White, black and grays have no hue: the previous one is kept so the marker does not jump to 0.
       if (previous !== undefined && (next.s === 0 || next.b === 0)) {
         next.applyHsb(previous.value.h, next.s, next.b, next.a);
@@ -907,8 +913,9 @@ export class CyrInputColorComponent implements ControlValueAccessor, AfterViewIn
     this.commit(next, event, true);
   }
 
-  writeValue(value: string | null): void {
-    if (value === null) {
+  writeValue(value: string | null | undefined): void {
+    // A form control without a value, or a model not set yet, writes undefined.
+    if (value === null || value === undefined) {
       this.value.set('');
       return;
     }
@@ -983,6 +990,13 @@ export class CyrInputColorComponent implements ControlValueAccessor, AfterViewIn
     const next = new CyrColor();
     next.applyHsb(current.h, channel === 's' ? value : current.s, channel === 'b' ? value : current.b, current.a);
     return next;
+  }
+
+  /** Same color on screen: equal RGB once rounded, and equal alpha. */
+  private static sameColor(left: CyrColor, right: CyrColor): boolean {
+    const a = left.rgb();
+    const b = right.rgb();
+    return a.r === b.r && a.g === b.g && a.b === b.b && Math.abs(a.a - b.a) < 0.005;
   }
 
   private hsbHex(h: number, s: number, b: number): string {

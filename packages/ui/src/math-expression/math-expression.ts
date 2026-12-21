@@ -298,7 +298,8 @@ class Parser {
   private name(): Node {
     const token = this.next();
     const name = token.text;
-    const fn = CYR_MATH_FUNCTIONS[name];
+    // Own names only: "constructor" or "toString" are in every object, and are not functions of the language.
+    const fn = Object.hasOwn(CYR_MATH_FUNCTIONS, name) ? CYR_MATH_FUNCTIONS[name] : undefined;
     if (fn) {
       if (this.current().kind !== '(') {
         throw new CyrMathError('arguments', name, token.position);
@@ -323,7 +324,7 @@ class Parser {
       }
       return (s) => call(...args.map((arg) => arg(s)));
     }
-    if (this.current().kind === '(' && !this.known.has(name) && !(name in CYR_MATH_CONSTANTS)) {
+    if (this.current().kind === '(' && !this.known.has(name) && !Object.hasOwn(CYR_MATH_CONSTANTS, name)) {
       throw new CyrMathError('notFunction', name, token.position);
     }
     return this.reference(name, token.position);
@@ -331,13 +332,13 @@ class Parser {
 
   /** A constant or a free name; an unknown run of known letters is their product: `xy` is `x * y`. */
   private reference(name: string, position: number): Node {
-    if (name in CYR_MATH_CONSTANTS) {
+    if (Object.hasOwn(CYR_MATH_CONSTANTS, name)) {
       const value = CYR_MATH_CONSTANTS[name];
       return () => value;
     }
     if (this.known.size > 0 && !this.known.has(name)) {
       const letters = [...name];
-      if (letters.length > 1 && letters.every((letter) => this.known.has(letter) || letter in CYR_MATH_CONSTANTS)) {
+      if (letters.length > 1 && letters.every((letter) => this.known.has(letter) || Object.hasOwn(CYR_MATH_CONSTANTS, letter))) {
         const factors = letters.map((letter) => this.reference(letter, position));
         return (s) => factors.reduce((product, factor) => product * factor(s), 1);
       }
@@ -346,7 +347,10 @@ class Parser {
     if (!this.names.includes(name)) {
       this.names.push(name);
     }
-    return (s) => s[name] ?? NaN;
+    return (s) => {
+      const value = Object.hasOwn(s, name) ? s[name] : undefined;
+      return typeof value === 'number' ? value : NaN;
+    };
   }
 }
 

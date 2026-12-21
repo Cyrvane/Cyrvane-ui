@@ -17,6 +17,7 @@ export const DOC: ComponentDoc = {
     { name: 'closable', type: `boolean`, defaultValue: `true`, descriptionKey: 'components.dialog.api.closable' },
     { name: 'closeOnEscape', type: `boolean`, defaultValue: `true`, descriptionKey: 'components.dialog.api.closeOnEscape' },
     { name: 'dismissableMask', type: `boolean`, defaultValue: `true`, descriptionKey: 'components.dialog.api.dismissableMask' },
+    { name: 'closeGuard', type: `() => boolean | Promise<boolean>`, defaultValue: `undefined`, descriptionKey: 'components.dialog.api.closeGuard' },
     { name: 'draggable', type: `boolean`, defaultValue: `false`, descriptionKey: 'components.dialog.api.draggable' },
     { name: 'resizable', type: `boolean`, defaultValue: `false`, descriptionKey: 'components.dialog.api.resizable' },
     { name: 'maximizable', type: `boolean`, defaultValue: `false`, descriptionKey: 'components.dialog.api.maximizable' },

@@ -1,4 +1,4 @@
-import { cyrComputeOverlayPlacement, cyrHideWithAnchor } from '../overlay/overlay';
+import { cyrComputeOverlayPlacement, cyrFixedOrigin, cyrHideWithAnchor, cyrModalOf } from '../overlay/overlay';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   Directive,
@@ -205,7 +205,9 @@ export class CyrTooltipDirective implements OnDestroy {
     if (!this.allows('hover')) {
       return;
     }
-    if (this.resolvedAutoHide() && this.focusInside() && this.allows('focus')) {
+    // Only keyboard focus keeps it open: a click also focuses a link or button, and the tooltip
+    // would stay on screen after the pointer left (and after the click navigated away).
+    if (this.resolvedAutoHide() && this.keyboardFocusInside() && this.allows('focus')) {
       return;
     }
     this.scheduleHide();
@@ -513,12 +515,15 @@ export class CyrTooltipDirective implements OnDestroy {
     if (target !== null && target !== undefined && typeof target === 'object' && 'nativeElement' in target) {
       return target.nativeElement;
     }
-    return this.document.body;
+    // While a modal dialog is open the rest of the page is drawn under it: the tooltip of an
+    // element inside the dialog goes into the dialog, or it would not be seen.
+    return cyrModalOf(this.host.nativeElement) ?? this.document.body;
   }
 
+  /** Whether the tooltip is fixed to the viewport: in the body, or in the modal dialog of its element. */
   private usesBodyContainer(): boolean {
     const container = this.resolveContainer();
-    return container === this.document.body;
+    return container === this.document.body || container === cyrModalOf(this.host.nativeElement);
   }
 
   private place(): void {
@@ -527,15 +532,26 @@ export class CyrTooltipDirective implements OnDestroy {
       return;
     }
     const hostRect = this.host.nativeElement.getBoundingClientRect();
-    const tipRect = popup.getBoundingClientRect();
     const position = this.resolvedPosition();
     const viewport = this.document.documentElement;
-    const basePoint = cyrComputeOverlayPlacement(
-      hostRect,
-      { width: tipRect.width, height: tipRect.height },
-      { width: viewport.clientWidth, height: viewport.clientHeight },
-      { side: position, align: 'center', gap: 0, margin: 0, flip: false },
-    );
+    const compute = () => {
+      const tipRect = popup.getBoundingClientRect();
+      return cyrComputeOverlayPlacement(
+        hostRect,
+        { width: tipRect.width, height: tipRect.height },
+        { width: viewport.clientWidth, height: viewport.clientHeight },
+        // Inside the viewport with a margin: turned to the other side when it does not fit, and
+        // moved along the edge (the arrow keeps pointing at the element).
+        { side: position, align: 'center', gap: 0, margin: 8, flip: true },
+      );
+    };
+    this.setSide(position);
+    let basePoint = compute();
+    if (basePoint.side !== position) {
+      this.setSide(basePoint.side);
+      basePoint = compute();
+    }
+    this.pointArrow(basePoint.side, basePoint.arrowOffset, basePoint.width, basePoint.height);
     const offsetTop = this.resolvedPositionTop();
     const offsetLeft = this.resolvedPositionLeft();
 
@@ -547,11 +563,47 @@ export class CyrTooltipDirective implements OnDestroy {
       const containerRect = container.getBoundingClientRect();
       finalTop = finalTop - containerRect.top + container.scrollTop;
       finalLeft = finalLeft - containerRect.left + container.scrollLeft;
+    } else {
+      // A transformed ancestor (a dialog moved by dragging) holds fixed boxes: from its corner.
+      const origin = cyrFixedOrigin(popup);
+      finalTop -= origin.y;
+      finalLeft -= origin.x;
     }
 
     popup.style.top = `${finalTop}px`;
     popup.style.left = `${finalLeft}px`;
     cyrHideWithAnchor(popup, this.host.nativeElement);
+  }
+
+  /** The padding and the arrow of a side (the frame keeps a gap between the element and the bubble). */
+  private setSide(side: CyrTooltipPosition): void {
+    const popup = this.popup;
+    const arrow = this.arrow;
+    if (popup === undefined || arrow === undefined || this.resolvedUnstyled()) {
+      return;
+    }
+    for (const padding of Object.values(framePaddingClass)) {
+      popup.classList.remove(padding);
+    }
+    popup.classList.add(framePaddingClass[side]);
+    arrow.className = arrowClass[side];
+  }
+
+  /** The arrow at the center of the element, wherever the bubble ended up along the edge. */
+  private pointArrow(side: CyrTooltipPosition, offset: number, width: number, height: number): void {
+    const arrow = this.arrow;
+    if (arrow === undefined || this.resolvedUnstyled()) {
+      return;
+    }
+    // Away from the rounded corners of the bubble.
+    const inset = 10;
+    if (side === 'top' || side === 'bottom') {
+      arrow.style.top = '';
+      arrow.style.left = `${Math.min(Math.max(offset, inset), Math.max(inset, width - inset))}px`;
+    } else {
+      arrow.style.left = '';
+      arrow.style.top = `${Math.min(Math.max(offset, inset), Math.max(inset, height - inset))}px`;
+    }
   }
 
   private bindViewport(): void {
@@ -729,5 +781,11 @@ export class CyrTooltipDirective implements OnDestroy {
       return false;
     }
     return this.host.nativeElement.contains(active);
+  }
+
+  /** Focus reached with the keyboard (`:focus-visible`), not left behind by a click. */
+  private keyboardFocusInside(): boolean {
+    const active = this.document.activeElement;
+    return active instanceof Element && this.focusInside() && active.matches(':focus-visible');
   }
 }

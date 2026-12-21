@@ -151,6 +151,14 @@ export function formatFileSize(bytes: number): string {
         </span>
         }
       </div>
+      <!-- A file of another type or too large is refused here too: say why, or the pick looks ignored. -->
+      @if (messages().length > 0) {
+        <div role="alert" class="mt-ui-2 flex flex-col gap-ui-1 rounded-md border border-destructive/40 bg-destructive/10 p-ui-3 text-ui text-destructive">
+          @for (message of messages(); track $index) {
+            <p><span class="font-medium">{{ message.summary }}</span> {{ message.detail }}</p>
+          }
+        </div>
+      }
     } @else {
       <div
         [class]="panelClass()"
@@ -733,8 +741,9 @@ export class CyrFileUploadComponent implements ControlValueAccessor {
     this.onRemoveUploadedFile.emit({ file });
   }
 
-  writeValue(value: readonly File[] | null): void {
-    if (value === null) {
+  writeValue(value: readonly File[] | null | undefined): void {
+    // A form control without a value, or a model not set yet, writes undefined.
+    if (value === null || value === undefined) {
       this.files.set([]);
       return;
     }

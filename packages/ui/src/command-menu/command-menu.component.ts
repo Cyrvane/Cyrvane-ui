@@ -20,9 +20,11 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
+import { cyrIsOnBackdrop } from '../utils/backdrop';
 import { cn } from '../utils/cn';
 import { CyrI18n } from '../utils/i18n';
 import type { CyrMenuItem } from '../utils/models';
+import { cyrIsSafeUrl } from '../utils/url';
 
 export interface CyrCommandMenuSelectEvent {
   originalEvent: Event;
@@ -67,6 +69,7 @@ let nextId = 0;
         [attr.aria-label]="ariaLabel() ?? texts().common.search"
         (cancel)="onCancel($event)"
         (close)="visible.set(false)"
+        (pointerdown)="onDialogPointerDown($event)"
         (click)="onDialogClick($event)"
       >
         @if (visible()) {
@@ -284,7 +287,9 @@ export class CyrCommandMenuComponent {
     }
     item.command?.({ originalEvent: event, item });
     this.select.emit({ originalEvent: event, item });
-    if (item.url) {
+    // The address is opened from code, so it does not go through the check of `href`: one that
+    // would run a script is ignored.
+    if (item.url && cyrIsSafeUrl(item.url)) {
       if (item.target) {
         this.document.defaultView?.open(item.url, item.target, 'noopener');
       } else {
@@ -297,6 +302,10 @@ export class CyrCommandMenuComponent {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
+    // Enter and the arrows belong to the input method while it composes a character.
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
     const entries = this.flat().filter((entry) => !entry.item.disabled);
     if (entries.length === 0) {
       return;
@@ -340,6 +349,10 @@ export class CyrCommandMenuComponent {
     if (this.inline() || !key || event.key.toLowerCase() !== key.toLowerCase() || !(event.ctrlKey || event.metaKey)) {
       return;
     }
+    // Alt with Control is AltGr on some keyboards, which types a character; Shift makes another shortcut.
+    if (event.altKey || event.shiftKey || event.isComposing) {
+      return;
+    }
     event.preventDefault();
     this.toggle();
   }
@@ -349,14 +362,20 @@ export class CyrCommandMenuComponent {
     this.hide();
   }
 
+  /** Whether the press of the current click started on the dimmed area. */
+  private backdropPressed = false;
+
+  protected onDialogPointerDown(event: PointerEvent): void {
+    const dialog = this.dialog()?.nativeElement;
+    this.backdropPressed = dialog !== undefined && cyrIsOnBackdrop(event, dialog);
+  }
+
   protected onDialogClick(event: MouseEvent): void {
     const dialog = this.dialog()?.nativeElement;
-    if (!dialog || event.target !== dialog) {
-      return;
-    }
-    const rect = dialog.getBoundingClientRect();
-    const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
-    if (!inside) {
+    // A drag that starts inside (selecting the text of the search) and ends outside is not a click outside.
+    const pressed = this.backdropPressed;
+    this.backdropPressed = false;
+    if (dialog && pressed && cyrIsOnBackdrop(event, dialog)) {
       this.hide();
     }
   }

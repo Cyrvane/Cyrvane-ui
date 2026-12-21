@@ -1213,7 +1213,7 @@
         },
         "size": {
           "title": "Size",
-          "description": "size accepts sm, md, lg and xl."
+          "description": "size accepts sm, md, lg, xl and 2xl. Use 2xl where the photo is the subject, such as a profile page."
         },
         "group": {
           "title": "Group",
@@ -2343,6 +2343,7 @@
         "closable": "Shows the close button.",
         "closeOnEscape": "Closes it with Escape.",
         "dismissableMask": "Closes it with a click on the mask.",
+        "closeGuard": "Asked before it closes from inside (Escape, the close button, a click on the mask); false, or a promise of false, keeps it open. Use it to confirm before losing unsaved changes.",
         "draggable": "Allows moving it by dragging the header.",
         "resizable": "Allows resizing it from the corner.",
         "maximizable": "Shows a button to use the whole screen.",
@@ -3949,8 +3950,8 @@
         "focus": "Moves the focus to the grid.",
         "undo": "Undoes the last change.",
         "redo": "Redoes the last undone change.",
-        "toCsv": "Returns the sheet on show as CSV text.",
-        "exportCsv": "Downloads the sheet on show as a CSV file.",
+        "toCsv": "Returns the sheet on show as CSV text. A text that a spreadsheet program would run as a formula gets an apostrophe before it; escapeFormulas: false leaves it as it is.",
+        "exportCsv": "Downloads the sheet on show as a CSV file, with the same options as toCsv.",
         "exportXlsx": "Downloads the whole workbook as an XLSX file, with formulas, formats, widths, merged cells and frozen panes.",
         "importCsv": "Replaces the sheet on show with CSV text. The change can be undone.",
         "importXlsx": "Replaces the workbook with an XLSX file: values, formulas, number formats, text styles, colors, borders, widths, merged cells, frozen panes and filters. The change can be undone; the promise rejects when the file cannot be read."
@@ -4280,7 +4281,8 @@
         "headerGroups": "Header cells that span several columns, in a row above the column headers.",
         "scrollHeight": "Maximum CSS height. The rows scroll under a header that stays in view.",
         "minWidth": "Minimum CSS width of the table; narrower containers scroll sideways.",
-        "gridlines": "Lines between the columns.",
+        "fixedLayout": "Columns keep the widths of width (columns without it share the rest) instead of following their content, so new rows or another page do not move them.",
+        "gridlines": "Lines between the columns, fixed ones included. Without it no column has lines.",
         "editMode": "cell edits one cell: click it, or press Enter or F2 on it. row adds edit, save and cancel buttons to each row. Only columns with editor can be edited.",
         "groupBy": "Groups the rows by a key or a function. Each group gets a header row with its value and number of rows.",
         "collapsibleGroups": "Group headers become buttons that show or hide their rows.",
@@ -4325,7 +4327,7 @@
           "filter": "Shows a filter for the column: text, number or select.",
           "filterOptions": "Choices of a select filter. Defaults to the different values of the column.",
           "filterPlaceholder": "Placeholder of the filter field.",
-          "fixed": "Keeps the column in view when scrolling sideways, at the start or the end side. Give it a width.",
+          "fixed": "Keeps the column in view when scrolling sideways, at the start or the end side. Give it a width. It has a line only with gridlines.",
           "footer": "Text of the column in the footer row.",
           "editor": "Lets the column be edited with editMode cell or row: text, number or select.",
           "editorOptions": "Choices of a select editor. Defaults to the different values of the column.",
@@ -4363,7 +4365,8 @@
           "description": "Options of exportCsv and toCsv.",
           "rows": "filtered (default): the rows that pass the search and filters, sorted. page: the current page. selected: the selection. all: every row as given.",
           "separator": "Separator of the values. Defaults to ','.",
-          "fileName": "Name of the downloaded file. Defaults to 'table.csv'."
+          "fileName": "Name of the downloaded file. Defaults to 'table.csv'.",
+          "escapeFormulas": "Writes an apostrophe before a text that a spreadsheet program would run as a formula (it starts with =, +, - or @), so data typed by users cannot run there. Numbers are left as they are. Defaults to true; set it to false when another program reads the file."
         },
         "rowReorder": {
           "description": "Rows after moving one.",
@@ -7108,7 +7111,7 @@
       },
       "interfaces": {
         "nav": {
-          "description": "cyr-sidebar-nav: list of navigation items. Items with url render links and items with items open a submenu.",
+          "description": "cyr-sidebar-nav: list of navigation items. Items with url render links and items with items open a submenu, which may hold submenus of its own.",
           "items": "Items, each with id, label, icon, url, badge, disabled, command and items.",
           "activeId": "id of the item of the current page. Supports two-way binding.",
           "itemClick": "Emits the item pressed. Call preventDefault on the original event to navigate with a router."
@@ -7421,14 +7424,18 @@
       "description": "Bell button with the count of unread notifications and a panel that lists them, marks them as read and removes them.",
       "api": {
         "notifications": "Notifications of the panel. It supports two-way binding: marking and removing update it.",
-        "header": "Title of the panel. By default, Notifications."
+        "header": "Title of the panel. By default, Notifications.",
+        "unreadCount": "Unread notifications in all, when the list holds only the latest ones. By default, the unread ones of the list.",
+        "closeOnItemClick": "Closes the panel when a notification is opened, as when it takes to another page."
       },
       "templates": {
         "item": "Renders the text of each notification."
       },
       "emitters": {
         "itemClick": "A notification was opened; it is already marked as read.",
-        "removed": "A notification was removed."
+        "removed": "A notification was removed.",
+        "markedRead": "A notification was marked as read with its button.",
+        "markedAllRead": "Mark all as read was pressed."
       },
       "examples": {
         "basic": {
@@ -7608,7 +7615,7 @@
         "caption": "Accessible title of the table, not visible.",
         "size": "Padding of the cells: sm or md.",
         "striped": "Shades every other row.",
-        "gridlines": "Draws lines between the columns.",
+        "gridlines": "Draws lines between the columns, fixed ones included. Without it no column has lines.",
         "searchable": "Shows a search field above the table. A row stays when it or one of its descendants matches; a match keeps its children, and its ancestors open to show it. Accents and case are ignored.",
         "searchPlaceholder": "Placeholder and accessible name of the search field.",
         "search": "Search text. Supports two-way binding.",
@@ -9574,7 +9581,8 @@
         "texts": "Texts of the components (labels, messages, screen reader announcements). Pass `CYR_TEXTS_EN`, or only the texts you want to change.",
         "locale": "BCP 47 locale for dates and numbers, such as `en-US`. Without it, the browser locale is used.",
         "ripple": "Wave on press. `true` turns it on for buttons and items; an object chooses each group. Off by default.",
-        "scrollToInvalid": "Scrolls to the first invalid field when a form is submitted. `true` or an object with options. Off by default."
+        "scrollToInvalid": "Scrolls to the first invalid field when a form is submitted. `true` or an object with options. Off by default.",
+        "size": "Size of the controls that do not set their own `size`: `sm`, `md` or `lg`. `md` by default."
       },
       "texts": {
         "title": "Texts and locale",
@@ -9586,6 +9594,12 @@
         "body": "With `ripple`, buttons and the items of lists and menus show a wave on press. It is not shown on disabled elements or when the user asks for reduced motion.",
         "custom": "To add it to your own elements, use the `data-cyr-ripple` attribute with the value `button` or `item`; the element follows the setting of that group.",
         "directive": "For a wave with its own color, duration or origin, or without the global option, use the [Ripple](/components/ripple) directive."
+      },
+      "size": {
+        "title": "Size of the controls",
+        "body": "With `size`, every control without a `size` of its own takes that one: buttons, text, number and password fields, selects, date pickers, checkboxes, radio buttons, switches and the search of the tables. A dense back office can use `sm` and a touch screen `lg`.",
+        "own": "A control with its own `size` keeps it:",
+        "runtime": "It can change at runtime, for example from a setting of the user or the organization:"
       },
       "scroll-to-invalid": {
         "title": "Scroll to the first invalid field",

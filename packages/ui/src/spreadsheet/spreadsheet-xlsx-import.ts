@@ -9,8 +9,15 @@ import type {
 
 // ---------------------------------------------------------------- ZIP
 
-/** Reads the files of a ZIP archive. Compressed entries are inflated with the browser's own decompressor. */
-export async function unzip(data: ArrayBuffer): Promise<Map<string, Uint8Array>> {
+/** The most a file may hold once inflated: a small archive can be made to expand without end. */
+const MAX_INFLATED_BYTES = 256 * 1024 * 1024;
+
+/**
+ * Reads the files of a ZIP archive. Compressed entries are inflated with the browser's own decompressor.
+ * Only the entries `wanted` accepts are read (all of them by default), and never more than
+ * 256 MB in all: a bigger archive is refused.
+ */
+export async function unzip(data: ArrayBuffer, wanted: (name: string) => boolean = () => true): Promise<Map<string, Uint8Array>> {
   const bytes = new Uint8Array(data);
   const view = new DataView(data);
   let end = -1;
@@ -25,6 +32,7 @@ export async function unzip(data: ArrayBuffer): Promise<Map<string, Uint8Array>>
   let at = view.getUint32(end + 16, true);
   const decoder = new TextDecoder();
   const files = new Map<string, Uint8Array>();
+  const budget = { left: MAX_INFLATED_BYTES };
   for (let i = 0; i < count; i++) {
     if (view.getUint32(at, true) !== 0x02014b50) throw new Error('Broken ZIP directory');
     const method = view.getUint16(at + 10, true);
@@ -35,17 +43,41 @@ export async function unzip(data: ArrayBuffer): Promise<Map<string, Uint8Array>>
     const offset = view.getUint32(at + 42, true);
     const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
     const start = offset + 30 + view.getUint16(offset + 26, true) + view.getUint16(offset + 28, true);
-    const raw = bytes.subarray(start, start + size);
-    if (method === 0) files.set(name, raw);
-    else if (method === 8) files.set(name, await inflate(raw));
     at += 46 + nameLength + extraLength + commentLength;
+    if (!wanted(name)) continue;
+    const raw = bytes.subarray(start, start + size);
+    if (method === 0) {
+      budget.left -= raw.length;
+      if (budget.left < 0) throw new Error('The archive is too large');
+      files.set(name, raw);
+    } else if (method === 8) files.set(name, await inflate(raw, budget));
   }
   return files;
 }
 
-async function inflate(raw: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([raw as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+/** Inflates an entry piece by piece, and stops as soon as the archive goes over its budget. */
+async function inflate(raw: Uint8Array, budget: { left: number }): Promise<Uint8Array> {
+  const reader = new Blob([raw as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    budget.left -= value.length;
+    if (budget.left < 0) {
+      await reader.cancel();
+      throw new Error('The archive is too large');
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.length;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- XML helpers
@@ -190,7 +222,8 @@ function relationships(files: Map<string, Uint8Array>, path: string): Map<string
  * comments and conditional formats are left out.
  */
 export async function xlsxToData(file: ArrayBuffer): Promise<CyrSpreadsheetData> {
-  const files = await unzip(file);
+  // Only the parts a workbook is read from; pictures and other media are left compressed.
+  const files = await unzip(file, (name) => /\.(xml|rels)$/i.test(name));
   const root = xml(files, '_rels/.rels');
   const workbookPath =
     (root && all(root, 'Relationship').find((rel) => rel.getAttribute('Type')?.endsWith('/officeDocument'))?.getAttribute('Target')?.replace(/^\//, '')) ||

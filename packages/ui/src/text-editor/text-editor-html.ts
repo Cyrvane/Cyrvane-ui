@@ -41,6 +41,11 @@ export function cleanEditorHtml(html: string, doc: Document): string {
   return template.innerHTML;
 }
 
+/** Cleans the content of the editor in place, after the browser inserted something by itself (a drop). */
+export function cleanEditorElement(element: HTMLElement): void {
+  cleanChildren(element, element.ownerDocument);
+}
+
 function cleanChildren(parent: ParentNode, doc: Document): void {
   for (const node of Array.from(parent.childNodes)) {
     if (node.nodeType === 3) {

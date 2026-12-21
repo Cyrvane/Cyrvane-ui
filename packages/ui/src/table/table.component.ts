@@ -28,6 +28,9 @@ import { CyrPaginatorComponent } from '../paginator/paginator.component';
 import { CyrProgressSpinnerComponent } from '../progress-spinner/progress-spinner.component';
 import { CyrSkeletonComponent } from '../skeleton/skeleton.component';
 import { cn } from '../utils/cn';
+import { cyrInputSizeClass } from '../utils/classes';
+import { CyrConfig } from '../utils/config';
+import { cyrEscapeCsvFormula } from '../utils/csv';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import {
   type CyrTableCellContext,
@@ -90,6 +93,8 @@ interface RenderItem<TRow> {
 
 const fieldClass =
   'h-8 w-full min-w-0 rounded-md border border-input bg-background px-ui-2 text-ui-sm font-normal text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/25';
+/** The field without its height, padding and text size, which come from the size of the controls. */
+const searchBaseClass = fieldClass.replace(/\b(?:h-8|px-ui-2|text-ui-sm)\b/g, '').replace(/\s+/g, ' ').trim();
 /** Field of a cell being edited. It sits in a box one line tall, so the row keeps its height. */
 const editorClass = fieldClass.replace('h-8', 'h-7');
 const smallButtonClass =
@@ -117,7 +122,7 @@ let nextId = 0;
           <cyr-builtin-icon icon="search" sizeClass="size-4" class="pointer-events-none absolute start-ui-2 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <input
             type="search"
-            [class]="fieldClass + ' ps-8'"
+            [class]="searchClass()"
             [attr.aria-label]="searchPlaceholder() ?? texts().table.search"
             [placeholder]="searchPlaceholder() ?? texts().table.search"
             [value]="search()"
@@ -131,14 +136,14 @@ let nextId = 0;
     @if (reorderableRows()) {
       <span [id]="id + '-move-hint'" class="sr-only">{{ texts().table.moveHint }}</span>
     }
-    <!-- With a fixed height the body scrolls, so keyboard users can focus it to scroll with the arrows. -->
+    <!-- With a fixed height, or wider than its box, the body scrolls, so keyboard users can focus it to scroll with the arrows. -->
     <div
       #scroller
       class="relative overflow-auto rounded-md border border-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
       [style.max-height]="scrollHeight() ?? null"
-      [attr.tabindex]="scrollHeight() ? 0 : null"
-      [attr.role]="scrollHeight() && caption() ? 'region' : null"
-      [attr.aria-label]="scrollHeight() && caption() ? caption() : null"
+      [attr.tabindex]="scrollHeight() || scrollsSideways() ? 0 : null"
+      [attr.role]="(scrollHeight() || scrollsSideways()) && caption() ? 'region' : null"
+      [attr.aria-label]="(scrollHeight() || scrollsSideways()) && caption() ? caption() : null"
       [attr.aria-busy]="loading()"
       (scroll)="onScroll()"
     >
@@ -158,6 +163,7 @@ let nextId = 0;
       <table
         #table
         class="w-full border-separate border-spacing-0 text-ui"
+        [class.table-fixed]="fixedLayout()"
         [style.min-width]="minWidth() ?? null"
         [attr.aria-rowcount]="virtualActive() ? rowCountForAria() : null"
         [attr.inert]="loading() && loadingMode() === 'overlay' ? '' : null"
@@ -530,9 +536,12 @@ let nextId = 0;
               } @else {
                 <tr>
                   <td class="border-t border-border p-0" [attr.colspan]="columnCount()">
+                    <!-- As wide as the visible part and stuck to it: a wide table that scrolls sideways
+                         keeps the message in view instead of centring it on the whole width. -->
                     <div
-                      class="flex flex-col items-center justify-center gap-ui-3 p-ui-4 text-center text-ui text-muted-foreground"
+                      class="sticky start-0 flex flex-col items-center justify-center gap-ui-3 p-ui-4 text-center text-ui text-muted-foreground"
                       [style.min-height.px]="emptyHeight()"
+                      [style.width.px]="viewportWidth() || null"
                     >
                       @if (emptyTemplate(); as empty) {
                         <ng-container *ngTemplateOutlet="empty.template" />
@@ -645,6 +654,11 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   protected readonly texts = this.i18n.texts;
   protected readonly fieldClass = fieldClass;
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The search of the toolbar sits next to other controls: it has their size (`CyrConfig.size`). */
+  protected readonly searchClass = computed(() =>
+    cn(searchBaseClass, cyrInputSizeClass[this.cyrConfig.size()], 'ps-8'),
+  );
   protected readonly editorClass = editorClass;
   protected readonly smallButtonClass = smallButtonClass;
   protected readonly iconButtonClass =
@@ -715,6 +729,11 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
   readonly scrollHeight = input<string | undefined>(undefined);
   /** Minimum CSS width of the table; narrower containers scroll sideways. */
   readonly minWidth = input<string | undefined>(undefined);
+  /**
+   * The columns keep the widths of `width` (the ones without it share the rest) instead of
+   * following their content, so changing the rows or the page does not move them.
+   */
+  readonly fixedLayout = input(false, { transform: booleanAttribute });
 
   /** Editing of the columns with editor: cell or row. */
   readonly editMode = input<CyrTableEditMode>('none');
@@ -770,6 +789,17 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
   protected readonly draftMatch = signal<CyrTableMatch>('contains');
   private readonly offsets = signal<{ start: Record<string, number>; end: Record<string, number> }>({ start: {}, end: {} });
   private readonly layoutTick = signal(0);
+  /** Visible width of the scroller, for the empty message; 0 until measured. */
+  protected readonly viewportWidth = signal(0);
+  /** The table is wider than its box, so the body scrolls sideways (measured again when either changes size). */
+  protected readonly scrollsSideways = computed(() => {
+    this.layoutTick();
+    if (!this.browser || this.viewportWidth() === 0) {
+      return false;
+    }
+    const scroller = this.scroller().nativeElement;
+    return scroller.scrollWidth > scroller.clientWidth + 1;
+  });
   private readonly scrollTop = signal(0);
   private readonly viewportHeight = signal(0);
   private readonly drafts = signal<ReadonlyMap<unknown, Readonly<Record<string, unknown>>>>(new Map());
@@ -1090,6 +1120,17 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
       onCleanup(() => observer.disconnect());
     });
 
+    // The visible width, which changes with the window and not with the columns.
+    effect((onCleanup) => {
+      const scroller = this.scroller().nativeElement;
+      if (!this.browser || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      const observer = new ResizeObserver(() => this.viewportWidth.set(scroller.clientWidth));
+      observer.observe(scroller);
+      onCleanup(() => observer.disconnect());
+    });
+
     // Restore the saved state once per key, then save every change.
     let restoredKey: string | null = null;
     effect(() => {
@@ -1227,7 +1268,8 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
     if (!side) {
       return false;
     }
-    return cn('sticky', header ? 'z-[3]' : 'z-[1]', side === 'start' ? 'shadow-[inset_-1px_0_0_var(--color-border)]' : 'shadow-[inset_1px_0_0_var(--color-border)]');
+    // No line of its own: like the other columns, it has one only with gridlines.
+    return cn('sticky', header ? 'z-[3]' : 'z-[1]');
   }
 
   private gridClass(): string | false {
@@ -1799,11 +1841,14 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
           : source === 'selected'
             ? this.selection()
             : this.groupedRows();
-    const cell = (value: string) =>
+    const quote = (value: string) =>
       /["\n\r]/.test(value) || value.includes(separator) ? `"${value.replaceAll('"', '""')}"` : value;
+    const escape = options.escapeFormulas ?? true;
+    // Numbers are data; only a text can be a formula in the program that opens the file.
+    const cell = (value: string, text = true) => quote(escape && text ? cyrEscapeCsvFormula(value) : value);
     const lines = [columns.map((column) => cell(column.header)).join(separator)];
     for (const row of rows) {
-      lines.push(columns.map((column) => cell(this.display(row, column))).join(separator));
+      lines.push(columns.map((column) => cell(this.display(row, column), typeof this.rawValue(row, column) !== 'number')).join(separator));
     }
     return lines.join('\r\n');
   }
@@ -1820,7 +1865,8 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
     link.href = url;
     link.download = options.fileName ?? 'table.csv';
     link.click();
-    setTimeout(() => URL.revokeObjectURL(url));
+    // Some browsers start the download after the click returns: the address lives a moment longer.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   // Column width and order

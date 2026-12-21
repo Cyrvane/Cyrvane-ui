@@ -1,5 +1,7 @@
 import {
   type CyrCellRange,
+  MAX_COLS,
+  MAX_ROWS,
   cellAddress,
   cellKey,
   columnIndex,
@@ -25,6 +27,7 @@ import {
   serialToDate,
   shiftFormula,
 } from './spreadsheet-formula';
+import { cyrEscapeCsvFormula } from '../utils/csv';
 import type {
   CyrSpreadsheetCell,
   CyrSpreadsheetCellChange,
@@ -83,8 +86,7 @@ export interface WbFormat {
 
 export const DEFAULT_ROWS = 1000;
 export const DEFAULT_COLS = 26;
-export const MAX_ROWS = 1_048_576;
-export const MAX_COLS = 16_384;
+export { MAX_COLS, MAX_ROWS };
 
 let nextSheetId = 0;
 
@@ -299,7 +301,12 @@ export class CyrWorkbook {
     if (typeof value === 'number' && cell.style?.format === 'percent') return `${round10(value * 100)}%`;
     if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
     if (typeof value === 'number') return String(round10(value)).replace('.', decimalSeparator(format.locale));
-    if (typeof value === 'string' && /^[=+\-]/.test(value)) return "'" + value;
+    if (typeof value === 'string') {
+      // Text that would be read back as something else ("00123", "TRUE", "=A1", a date) keeps its
+      // apostrophe, so confirming the editor without a change leaves it as it was.
+      const again = parseInput(value, format, cell.style?.format);
+      return again.formula !== undefined || again.value !== value ? "'" + value : value;
+    }
     return isError(value) ? value.code : String(value);
   }
 
@@ -432,6 +439,7 @@ export class CyrWorkbook {
 
   /** Writes a cell inside a transaction (undefined deletes it). */
   put(sheet: WbSheet, row: number, col: number, cell: WbCell | undefined): void {
+    if (row < 0 || col < 0 || row >= MAX_ROWS || col >= MAX_COLS) return;
     const key = cellKey(row, col);
     const before = sheet.cells.get(key);
     const normalized = cell && isEmptyCell(cell) ? undefined : cell;
@@ -579,11 +587,25 @@ export class CyrWorkbook {
     origin: { row: number; col: number } | null,
     options: { valuesOnly?: boolean; cut?: { sheet: WbSheet; range: CyrCellRange } } = {},
   ): CyrCellRange {
-    const target = { top: at.row, left: at.col, bottom: at.row + grid.length - 1, right: at.col + (grid[0]?.length ?? 1) - 1 };
+    const target = {
+      top: at.row,
+      left: at.col,
+      bottom: Math.min(MAX_ROWS - 1, at.row + grid.length - 1),
+      right: Math.min(MAX_COLS - 1, at.col + (grid[0]?.length ?? 1) - 1),
+    };
     this.transaction(() => {
       if (options.cut) {
-        for (let row = options.cut.range.top; row <= options.cut.range.bottom; row++) {
-          for (let col = options.cut.range.left; col <= options.cut.range.right; col++) this.put(options.cut.sheet, row, col, undefined);
+        const { sheet: from, range } = options.cut;
+        for (let row = range.top; row <= range.bottom; row++) {
+          for (let col = range.left; col <= range.right; col++) {
+            // A read-only cell is copied, not moved; and a cell stays where it was when the place
+            // it goes to cannot be written, so it is never lost.
+            if (this.cell(from, row, col)?.readonly) continue;
+            const line = grid[row - range.top];
+            const lands = line !== undefined && col - range.left < line.length;
+            if (lands && this.cell(sheet, at.row + row - range.top, at.col + col - range.left)?.readonly) continue;
+            this.put(from, row, col, undefined);
+          }
         }
       }
       sheet.rowCount = Math.min(MAX_ROWS, Math.max(sheet.rowCount, target.bottom + 1));
@@ -627,8 +649,8 @@ export class CyrWorkbook {
   fill(sheet: WbSheet, source: CyrCellRange, target: CyrCellRange, format: WbFormat): void {
     const vertical = target.left === source.left && target.right === source.right;
     this.transaction(() => {
-      sheet.rowCount = Math.max(sheet.rowCount, target.bottom + 1);
-      sheet.colCount = Math.max(sheet.colCount, target.right + 1);
+      sheet.rowCount = Math.min(MAX_ROWS, Math.max(sheet.rowCount, target.bottom + 1));
+      sheet.colCount = Math.min(MAX_COLS, Math.max(sheet.colCount, target.right + 1));
       const lanes = vertical ? source.right - source.left + 1 : source.bottom - source.top + 1;
       for (let lane = 0; lane < lanes; lane++) {
         const seed: { cell: WbCell | undefined; row: number; col: number }[] = [];
@@ -939,7 +961,17 @@ export class CyrWorkbook {
 
   // ------------------------------------------------------------ text formats
 
-  toDelimited(sheet: WbSheet, range: CyrCellRange | null, delimiter: string, format: WbFormat): string {
+  /**
+   * The cells as delimited text. With `escapeFormulas`, a text that another spreadsheet would run as a
+   * formula (it starts with `=`, `+`, `-` or `@`) is written with an apostrophe before it.
+   */
+  toDelimited(
+    sheet: WbSheet,
+    range: CyrCellRange | null,
+    delimiter: string,
+    format: WbFormat,
+    options: { escapeFormulas?: boolean } = {},
+  ): string {
     const area = range ?? this.usedRange(sheet);
     if (!area) return '';
     const lines: string[] = [];
@@ -947,7 +979,9 @@ export class CyrWorkbook {
       if (sheet.hiddenRows.has(row) && range === null) continue;
       const fields: string[] = [];
       for (let col = area.left; col <= area.right; col++) {
-        const text = this.display(sheet, row, col, format);
+        let text = this.display(sheet, row, col, format);
+        // Numbers and dates are data; only what is text in the cell can be a formula elsewhere.
+        if (options.escapeFormulas && typeof this.value(sheet, row, col) === 'string') text = cyrEscapeCsvFormula(text);
         fields.push(/["\n\r]/.test(text) || text.includes(delimiter) ? `"${text.replace(/"/g, '""')}"` : text);
       }
       lines.push(fields.join(delimiter));
@@ -957,14 +991,16 @@ export class CyrWorkbook {
 
   /** Replaces the content of a sheet with CSV text. */
   importDelimited(sheet: WbSheet, text: string, delimiter: string, format: WbFormat): void {
-    const rows = parseDelimited(text, delimiter);
+    const rows = parseDelimited(text, delimiter).slice(0, MAX_ROWS);
+    let width = 0;
+    for (const line of rows) width = Math.max(width, line.length);
     this.transaction(() => {
       for (const [key] of [...sheet.cells]) {
         const { row, col } = keyPos(key);
         this.put(sheet, row, col, undefined);
       }
-      sheet.rowCount = Math.max(DEFAULT_ROWS, rows.length + 1);
-      sheet.colCount = Math.max(DEFAULT_COLS, Math.max(...rows.map((r) => r.length), 0) + 1);
+      sheet.rowCount = Math.min(MAX_ROWS, Math.max(DEFAULT_ROWS, rows.length + 1));
+      sheet.colCount = Math.min(MAX_COLS, Math.max(DEFAULT_COLS, width + 1));
       sheet.merges = [];
       sheet.filterRange = null;
       sheet.filters = new Map();
@@ -1076,7 +1112,7 @@ const round10 = (n: number) => Math.round(n * 1e10) / 1e10;
 
 // ---------------------------------------------------------------- input and display
 
-const separatorCache = new Map<string, { decimal: string; group: string; order: ('day' | 'month' | 'year')[] }>();
+const separatorCache = new Map<string, { decimal: string; group: string; grouped: RegExp | null; order: ('day' | 'month' | 'year')[] }>();
 
 function localeInfo(locale: string | undefined) {
   const key = locale ?? '';
@@ -1087,9 +1123,15 @@ function localeInfo(locale: string | undefined) {
       .formatToParts(new Date(2026, 10, 25))
       .filter((p) => p.type === 'day' || p.type === 'month' || p.type === 'year')
       .map((p) => p.type as 'day' | 'month' | 'year');
+    const decimal = parts.find((p) => p.type === 'decimal')?.value ?? '.';
+    const group = parts.find((p) => p.type === 'group')?.value ?? ',';
+    const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     info = {
-      decimal: parts.find((p) => p.type === 'decimal')?.value ?? '.',
-      group: parts.find((p) => p.type === 'group')?.value ?? ',',
+      decimal,
+      group,
+      // A number with its thousands in groups of three: 1.234.567,8 or 1,234,567.8. A space as the
+      // separator needs no pattern, because spaces are removed before reading the number.
+      grouped: /\s/.test(group) || group === '' ? null : new RegExp(`^[-+]?\\d{1,3}(?:${literal(group)}\\d{3})+(?:${literal(decimal)}\\d*)?$`),
       order,
     };
     separatorCache.set(key, info);
@@ -1117,11 +1159,18 @@ export function parseInput(
   if (upper === 'TRUE' || upper === 'FALSE') return { value: upper === 'TRUE' };
   const info = localeInfo(format.locale);
   const toNumber = (s: string): number | null => {
-    const normalized = s.replace(/\s/g, '').split(info.group === '.' ? '.' : info.group).join('').replace(info.decimal, '.');
-    if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(normalized)) {
-      // Also accept a plain dot decimal, as pasted from other places.
-      return /^[-+]?\d+\.\d+$/.test(s) ? Number(s) : null;
+    const compact = s.replace(/\s/g, '');
+    let normalized = compact;
+    if (info.grouped?.test(compact)) {
+      // The thousands separator counts only where it groups three digits: in Spanish "1.234" is 1234,
+      // and "3.14" is a number with a decimal point, as pasted from other places.
+      normalized = compact.split(info.group).join('').replace(info.decimal, '.');
+    } else if (info.decimal !== '.' && compact.includes(info.decimal)) {
+      // Both a decimal comma and a point, out of the locale's grouping: not a number that can be trusted.
+      if (compact.includes('.')) return null;
+      normalized = compact.replace(info.decimal, '.');
     }
+    if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(normalized)) return null;
     const n = Number(normalized);
     return Number.isFinite(n) ? n : null;
   };

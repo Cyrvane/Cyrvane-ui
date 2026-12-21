@@ -120,11 +120,18 @@ function dataUri(uri: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+/** The most values an accessor can hold (100 million, some 400 MB as floats). */
+const MAX_ACCESSOR_VALUES = 100_000_000;
+
 /** Reads an accessor as a typed array, unpacking interleaved and normalized data. */
 function readAccessor(json: any, buffers: ArrayBuffer[], index: number): Float32Array | Uint32Array | Uint16Array | Uint8Array {
   const accessor = json.accessors[index];
   const size = COMPONENTS[accessor.type];
   const count = accessor.count * size;
+  // The count comes from the file: one that makes no sense would ask for all the memory.
+  if (!Number.isInteger(count) || count < 0 || count > MAX_ACCESSOR_VALUES) {
+    throw new Error('The model has an accessor that is too large');
+  }
   const Type = ({ 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array } as any)[
     accessor.componentType
   ];
@@ -269,8 +276,12 @@ export function cyrBuildGltfModel(json: any, buffers: ArrayBuffer[], resolve: (u
 
   const min: Vec3 = [Infinity, Infinity, Infinity];
   const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+  // The nodes of a file are a tree; one that names itself, or a node that is not there, is skipped.
+  const visited = new Set<number>();
   const visit = (index: number, parent: Mat4): void => {
     const node = nodes[index];
+    if (node === undefined || visited.has(index)) return;
+    visited.add(index);
     node.world = multiply(parent, node.local);
     if (node.mesh !== undefined) {
       for (const primitive of meshes[node.mesh]?.primitives ?? []) {
@@ -307,8 +318,11 @@ export function cyrBuildGltfModel(json: any, buffers: ArrayBuffer[], resolve: (u
   let triangles = 0;
   let vertices = 0;
   let primitives = 0;
+  const counted = new Set<number>();
   const countNode = (index: number): void => {
     const node = nodes[index];
+    if (node === undefined || counted.has(index)) return;
+    counted.add(index);
     for (const primitive of node.mesh === undefined ? [] : (meshes[node.mesh]?.primitives ?? [])) {
       primitives++;
       vertices += primitive.positions.length / 3;
@@ -362,7 +376,10 @@ export async function cyrLoadGltf(url: string, init?: RequestInit): Promise<CyrG
         throw new Error('Missing binary chunk');
       }
       if (buffer.uri.startsWith('data:')) return dataUri(buffer.uri);
-      const res = await fetch(resolve(buffer.uri), init);
+      // The options (credentials, headers) are for the server of the model: a file that names a
+      // buffer somewhere else does not get them.
+      const address = new URL(buffer.uri, base);
+      const res = await fetch(address.href, address.origin === base.origin ? init : undefined);
       if (!res.ok) throw new Error(`Could not load ${buffer.uri}: ${res.status}`);
       return res.arrayBuffer();
     }),

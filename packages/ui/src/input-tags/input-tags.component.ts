@@ -23,6 +23,7 @@ import {
   viewChildren,
   contentChild,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { optionalBooleanAttribute, injectCyrFormField, joinCyrIds } from '../utils/form-field';
 import { CyrChipComponent } from '../chip/chip.component';
@@ -214,6 +215,9 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
   readonly fluid = input<boolean | undefined, unknown>(undefined, { transform: optionalBooleanAttribute });
   readonly variant = input<InputVariant | undefined>(undefined);
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The size it is shown with: its own `size`, or the one of `CyrConfig` (`md` by default). */
+  readonly controlSize = computed<InputSize>(() => this.size() ?? this.cyrConfig.size());
   readonly ariaLabel = input<string | undefined>(undefined);
 
   readonly completeMethod = output<InputTagsCompleteEvent>();
@@ -267,7 +271,7 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
   private portalGeneration = 0;
 
   readonly isDisabled = computed(() => this.disabled() || this.formDisabled());
-  readonly labelSize = computed(() => resolveFieldLabelSize(this.size()));
+  readonly labelSize = computed(() => resolveFieldLabelSize(this.controlSize()));
   readonly floated = computed(() =>
     isLabelFloated(
       this.labelType(),
@@ -442,6 +446,10 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
   }
 
   onInputKeydown(event: KeyboardEvent): void {
+    // Enter, Escape and the arrows belong to the input method while it composes a character.
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
     if (event.key === 'Enter') {
       event.preventDefault();
       this.commitHighlightedOrQuery(event);
@@ -551,6 +559,9 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
   }
 
   remove(index: number): void {
+    if (this.isDisabled() || this.readonly()) {
+      return;
+    }
     const next = this.value().filter((_, itemIndex) => itemIndex !== index);
     this.commit(next);
   }
@@ -572,8 +583,9 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
     return String(option);
   }
 
-  writeValue(value: string[] | null): void {
-    if (value === null) {
+  writeValue(value: string[] | null | undefined): void {
+    // A form control without a value, or a model not set yet, writes undefined.
+    if (value === null || value === undefined) {
       this.value.set([]);
       return;
     }

@@ -4,7 +4,10 @@ import { By } from '@angular/platform-browser';
 import { FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   CyrCheckboxComponent,
+  CyrDatepickerComponent,
   CyrFileUploadComponent,
+  CyrInputNumberComponent,
+  CyrInputTagsComponent,
   CyrInputTextComponent,
   CyrMultiSelectComponent,
   CyrRadioButtonComponent,
@@ -153,5 +156,62 @@ describe('API de formularios', () => {
     fixture.detectChanges();
     const zone = el.querySelector('#fu [role="group"]') as HTMLElement;
     expect(zone.getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe('fields with values a form can write', () => {
+  @Component({
+    imports: [ReactiveFormsModule, CyrInputTextComponent, CyrInputNumberComponent, CyrDatepickerComponent, CyrInputTagsComponent],
+    template: `
+      <cyr-input-text id="t" label="Name" [formControl]="text" />
+      <cyr-input-number id="n" label="Amount" [formControl]="amount" />
+      <cyr-datepicker id="d" label="Date" [maxDate]="max" [formControl]="date" />
+      <cyr-input-tags id="g" label="Tags" readonly [formControl]="tags" />
+    `,
+  })
+  class Host {
+    readonly text = new FormControl<string | null | undefined>('Ada');
+    readonly amount = new FormControl<number | null | undefined>(4);
+    readonly date = new FormControl<Date | string | null>(null);
+    readonly tags = new FormControl<string[]>(['one', 'two']);
+    readonly max = new Date(2026, 5, 15);
+  }
+
+  async function setup() {
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  it('shows an empty field when the control has no value', async () => {
+    const fixture = await setup();
+    fixture.componentInstance.text.setValue(undefined);
+    fixture.componentInstance.amount.setValue(undefined);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector<HTMLInputElement>('#t input')?.value).toBe('');
+    expect(root.querySelector<HTMLInputElement>('#n input')?.value).toBe('');
+  });
+
+  it('does not take a typed date after maxDate', async () => {
+    const fixture = await setup();
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#d input')!;
+    const typeDate = (text: string) => {
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+    };
+    typeDate('20/06/2026');
+    expect(fixture.componentInstance.date.value).toBeNull();
+    typeDate('10/06/2026');
+    expect(fixture.componentInstance.date.value).not.toBeNull();
+  });
+
+  it('keeps the tags of a read-only field when remove is called', async () => {
+    const fixture = await setup();
+    fixture.debugElement.query(By.directive(CyrInputTagsComponent)).componentInstance.remove(0);
+    expect(fixture.componentInstance.tags.value).toEqual(['one', 'two']);
   });
 });

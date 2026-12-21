@@ -22,14 +22,15 @@ export class CyrColor {
     return { h: this.h, s: this.s, b: this.b, a: this.a };
   }
 
-  applyHex(value: string): void {
+  /** Reads #rgb, #rgba, #rrggbb or #rrggbbaa. Returns false, and changes nothing, when the text is not one. */
+  applyHex(value: string): boolean {
     const normalized = value.trim().replace('#', '');
-    if (normalized.length !== 3 && normalized.length !== 6 && normalized.length !== 8) {
-      return;
+    if (!/^(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(normalized)) {
+      return false;
     }
     let hex = normalized;
-    if (normalized.length === 3) {
-      hex = `${normalized[0]}${normalized[0]}${normalized[1]}${normalized[1]}${normalized[2]}${normalized[2]}`;
+    if (normalized.length < 6) {
+      hex = [...normalized].map((digit) => digit + digit).join('');
     }
     const r = Number.parseInt(hex.slice(0, 2), 16);
     const g = Number.parseInt(hex.slice(2, 4), 16);
@@ -38,16 +39,14 @@ export class CyrColor {
     if (hex.length === 8) {
       alpha = Number.parseInt(hex.slice(6, 8), 16) / 255;
     }
-    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
-      return;
-    }
     this.applyRgb(r, g, b, alpha);
+    return true;
   }
 
   applyRgb(r: number, g: number, b: number, a = 1): void {
-    const red = r / 255;
-    const green = g / 255;
-    const blue = b / 255;
+    const red = this.clamp(r, 0, 255) / 255;
+    const green = this.clamp(g, 0, 255) / 255;
+    const blue = this.clamp(b, 0, 255) / 255;
     const max = Math.max(red, green, blue);
     const min = Math.min(red, green, blue);
     const delta = max - min;
@@ -72,7 +71,7 @@ export class CyrColor {
       this.s = (delta / max) * 100;
     }
     this.b = max * 100;
-    this.a = a;
+    this.a = this.clamp(a, 0, 1);
   }
 
   applyHsb(h: number, s: number, b: number, a = 1): void {
@@ -183,8 +182,7 @@ export class CyrColor {
   applyFormatted(value: string): boolean {
     const text = value.trim();
     if (text.startsWith('#')) {
-      this.applyHex(text);
-      return true;
+      return this.applyHex(text);
     }
     const hsb = /^hsba?\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%(?:\s*,\s*([\d.]+))?\s*\)$/i.exec(text);
     if (hsb !== null) {

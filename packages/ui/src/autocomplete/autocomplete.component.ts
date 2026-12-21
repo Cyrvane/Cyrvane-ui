@@ -22,6 +22,7 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { optionalBooleanAttribute, injectCyrFormField, joinCyrIds, cyrAttributeValue } from '../utils/form-field';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
@@ -259,7 +260,7 @@ let autoCompleteLayerSequence = 1050;
             tabindex="-1"
             [disabled]="isDisabled() || readonly()"
             [attr.aria-label]="resolvedDropdownAriaLabel()"
-            class="inline-flex shrink-0 cursor-pointer items-center justify-center self-stretch rounded-r-md border-l border-input px-ui-3 text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
+            class="inline-flex shrink-0 cursor-pointer items-center justify-center self-stretch rounded-e-md border-s border-input px-ui-3 text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
             (click)="handleDropdownClick($event)"
           >
             @if (dropdownIconTemplate(); as drpTpl) {
@@ -469,6 +470,9 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
   readonly fluid = input<boolean | undefined, unknown>(undefined, { transform: optionalBooleanAttribute });
   readonly variant = input<InputVariant | undefined>(undefined);
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The size it is shown with: its own `size`, or the one of `CyrConfig` (`md` by default). */
+  readonly controlSize = computed<InputSize>(() => this.size() ?? this.cyrConfig.size());
   readonly inputSize = input<number | null | undefined>(undefined);
   /** Native `pattern` attribute. Signal Forms passes its patterns as `RegExp[]`, which it validates itself. */
   readonly pattern = input<string | readonly RegExp[] | null | undefined>(undefined);
@@ -569,7 +573,7 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
 
   readonly isDisabled = computed(() => this.disabled() || this.formDisabled());
 
-  readonly labelSize = computed(() => resolveFieldLabelSize(this.size()));
+  readonly labelSize = computed(() => resolveFieldLabelSize(this.controlSize()));
 
   readonly resolvedFluid = computed(() => {
     const fl = this.fluid();
@@ -1158,6 +1162,10 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
     if (this.isDisabled() || this.readonly()) {
       return;
     }
+    // Enter, Escape and the arrows belong to the input method while it composes a character.
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
 
     if (this.multiple()) {
       if (event.key === 'Backspace' && this.query().length === 0) {
@@ -1488,7 +1496,7 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
       disabledClass = 'pointer-events-none opacity-50';
     }
     return cn(
-      'flex w-full items-center rounded-md px-ui-3 py-ui-2 text-left text-ui transition-colors select-none',
+      'flex w-full items-center rounded-md px-ui-3 py-ui-2 text-start text-ui transition-colors select-none',
       stateClass,
       disabledClass,
     );
@@ -1531,8 +1539,9 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
     };
   }
 
-  writeValue(value: TValue | null): void {
-    if (value === null) {
+  writeValue(value: TValue | null | undefined): void {
+    // A form control without a value, or a model not set yet, writes undefined.
+    if (value === null || value === undefined) {
       if (this.multiple()) {
         this.value.set([] as unknown as TValue);
       } else {

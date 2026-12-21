@@ -34,11 +34,19 @@ export const CYR_SCROLL_TO_INVALID_DEFAULTS: CyrResolvedScrollToInvalidOptions =
   focus: true,
 };
 
+/** Size of the controls (buttons, fields, selects…) that do not set their own `size`. */
+export type CyrControlSize = 'sm' | 'md' | 'lg';
+
 export interface CyrConfigOptions {
   /** `true` turns the ripple on for buttons and items; an object chooses each group. Off by default. */
   ripple?: boolean | CyrRippleOptions;
   /** `true` (or an object with options) scrolls to the first invalid field on submit. Off by default. */
   scrollToInvalid?: boolean | CyrScrollToInvalidOptions;
+  /**
+   * Size of every control that does not set its own `size`: buttons, text and number fields,
+   * passwords, selects, date pickers, checkboxes, switches and the like. `md` by default.
+   */
+  size?: CyrControlSize;
 }
 
 function resolveRipple(value: boolean | CyrRippleOptions | undefined): CyrResolvedRippleOptions {
@@ -72,17 +80,21 @@ export class CyrConfig {
   private readonly state = signal<{
     ripple: CyrResolvedRippleOptions;
     scrollToInvalid: CyrResolvedScrollToInvalidOptions | null;
-  }>({ ripple: resolveRipple(undefined), scrollToInvalid: null });
+    size: CyrControlSize;
+  }>({ ripple: resolveRipple(undefined), scrollToInvalid: null, size: 'md' });
 
   readonly ripple = computed(() => this.state().ripple);
   /** Options of the scroll to the first invalid field, or `null` when it is off. */
   readonly scrollToInvalid = computed(() => this.state().scrollToInvalid);
+  /** Size of the controls that do not set their own. */
+  readonly size = computed(() => this.state().size);
 
   /** Applies only the options that are passed; the rest keep their value. */
   configure(options: CyrConfigOptions): void {
     this.state.update((current) => ({
       ripple: 'ripple' in options ? resolveRipple(options.ripple) : current.ripple,
       scrollToInvalid: 'scrollToInvalid' in options ? resolveScrollToInvalid(options.scrollToInvalid) : current.scrollToInvalid,
+      size: options.size ?? current.size,
     }));
   }
 }

@@ -103,6 +103,28 @@ describe('provideCyrvaneUi global options', () => {
     expect(outer.querySelector(':scope > .cyr-ripple-container .cyr-ripple')).not.toBeNull();
   });
 
+  it('size: controls without their own size take the global one, and follow its changes', async () => {
+    const { fixture, root } = await setup({ size: 'sm' });
+    const save = root.querySelector('#save button') as HTMLButtonElement;
+    const name = root.querySelector('#name input') as HTMLInputElement;
+    expect(save.className).toContain('h-ui-control-sm');
+    expect(name.className).toContain('h-ui-control-sm');
+    TestBed.inject(CyrConfig).configure({ size: 'lg' });
+    fixture.detectChanges();
+    expect(save.className).toContain('h-ui-control-lg');
+    expect(name.className).toContain('h-ui-control-lg');
+    // Other options do not reset it.
+    TestBed.inject(CyrConfig).configure({ ripple: false });
+    fixture.detectChanges();
+    expect(save.className).toContain('h-ui-control-lg');
+  });
+
+  it('size: md by default', async () => {
+    const { root } = await setup({});
+    expect((root.querySelector('#save button') as HTMLButtonElement).className).toContain('h-ui-control-md');
+    expect(TestBed.inject(CyrConfig).size()).toBe('md');
+  });
+
   it('scrollToInvalid: focuses the first invalid field after submit', async () => {
     const scrolled: Element[] = [];
     const original = Element.prototype.scrollIntoView;

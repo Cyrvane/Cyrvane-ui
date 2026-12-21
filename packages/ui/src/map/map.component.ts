@@ -118,7 +118,7 @@ export const cyrGoogleMapsProvider: CyrMapProvider = {
           [src]="url"
           [title]="label()"
           loading="lazy"
-          referrerpolicy="no-referrer-when-downgrade"
+          referrerpolicy="strict-origin-when-cross-origin"
           allowfullscreen
         ></iframe>
       } @else {

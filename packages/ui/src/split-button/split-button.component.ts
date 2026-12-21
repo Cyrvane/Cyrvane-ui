@@ -17,6 +17,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { CyrButtonComponent } from '../button/button.component';
 import { type ButtonSeverity, type ButtonSize, type ButtonVariant } from '../button/button.models';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
@@ -197,6 +198,7 @@ export class CyrSplitButtonComponent {
   readonly text = input(false, { transform: booleanAttribute });
   readonly outlined = input(false, { transform: booleanAttribute });
   readonly size = input<ButtonSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
   readonly plain = input(false, { transform: booleanAttribute });
   readonly icon = input<string | undefined>(undefined);
   readonly iconPos = input<SplitButtonIconPosition>('left');
@@ -715,7 +717,7 @@ export class CyrSplitButtonComponent {
   }
 
   private computeDropdownSizeClasses(): string {
-    const raw = this.size();
+    const raw = this.size() ?? this.cyrConfig.size();
     if (raw === 'small' || raw === 'sm') {
       return 'size-ui-control-sm px-0';
     }

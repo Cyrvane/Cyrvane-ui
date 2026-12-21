@@ -277,7 +277,8 @@ export class CyrMentionDirective {
 
   protected onKeydown(event: Event): void {
     if (!(event instanceof KeyboardEvent)) return;
-    if (!this.isOpen()) {
+    // Enter, Escape and the arrows belong to the input method while it composes a character.
+    if (!this.isOpen() || event.isComposing || event.keyCode === 229) {
       return;
     }
     const count = this.matches().length;

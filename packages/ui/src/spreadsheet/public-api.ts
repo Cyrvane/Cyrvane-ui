@@ -8,6 +8,7 @@ export type {
   CyrSpreadsheetCellsChangeEvent,
   CyrSpreadsheetConditionalFormat,
   CyrSpreadsheetConditionalRule,
+  CyrSpreadsheetCsvOptions,
   CyrSpreadsheetData,
   CyrSpreadsheetNumberFormat,
   CyrSpreadsheetRangeRef,

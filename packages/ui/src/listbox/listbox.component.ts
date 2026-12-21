@@ -113,7 +113,7 @@ let listboxSequence = 0;
                   (input)="onFilterInput($event)"
                   (keydown)="onFilterKeydown($event)"
                 />
-                <span class="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true">
+                <span class="pointer-events-none absolute top-1/2 end-2.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true">
                   @if (filterIconTemplate(); as iconTpl) {
                     <ng-container *ngTemplateOutlet="iconTpl" />
                   } @else {
@@ -494,7 +494,7 @@ export class CyrListboxComponent<TValue = string, TOption = CyrOption> implement
       state = 'bg-accent text-accent-foreground ring-1 ring-inset ring-ring/40';
     }
     return cn(
-      'flex w-full items-center gap-ui-2 rounded-md px-ui-2 py-ui-2 text-left text-ui select-none',
+      'flex w-full items-center gap-ui-2 rounded-md px-ui-2 py-ui-2 text-start text-ui select-none',
       this.striped() && entry.index % 2 === 1 && !highlighted && !selected ? 'bg-muted/50' : '',
       state,
       entry.disabled || this.isDisabled() ? 'pointer-events-none opacity-50' : 'cursor-pointer',
@@ -641,6 +641,10 @@ export class CyrListboxComponent<TValue = string, TOption = CyrOption> implement
 
   /** From the filter, the arrows move focus to the list. */
   onFilterKeydown(event: KeyboardEvent): void {
+    // Enter, Escape and the arrows belong to the input method while it composes a character.
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       this.highlighted.set(this.nextEnabled(-1, 1));

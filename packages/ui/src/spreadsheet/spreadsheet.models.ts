@@ -99,6 +99,15 @@ export interface CyrSpreadsheetCellsChangeEvent {
 }
 
 /** Active cell and selected range, in A1 notation. */
+/** Options of `toCsv` and `exportCsv`. */
+export interface CyrSpreadsheetCsvOptions {
+  /**
+   * Writes an apostrophe before a text that another spreadsheet would run as a formula (it starts with
+   * `=`, `+`, `-` or `@`). True by default; set it to false when a program reads the file.
+   */
+  escapeFormulas?: boolean;
+}
+
 export interface CyrSpreadsheetSelection {
   sheet: string;
   active: string;

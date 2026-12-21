@@ -132,6 +132,7 @@ export const DOC: ComponentDoc = {
     { name: 'headerGroups', type: `CyrTableHeaderGroup[]`, defaultValue: `[]`, descriptionKey: 'components.table.api.headerGroups' },
     { name: 'scrollHeight', type: `string | undefined`, defaultValue: `undefined`, descriptionKey: 'components.table.api.scrollHeight' },
     { name: 'minWidth', type: `string | undefined`, defaultValue: `undefined`, descriptionKey: 'components.table.api.minWidth' },
+    { name: 'fixedLayout', type: `boolean`, defaultValue: `false`, descriptionKey: 'components.table.api.fixedLayout' },
     { name: 'gridlines', type: `boolean`, defaultValue: `false`, descriptionKey: 'components.table.api.gridlines' },
     { name: 'editMode', type: `'none' | 'cell' | 'row'`, defaultValue: `'none'`, descriptionKey: 'components.table.api.editMode' },
     { name: 'groupBy', type: `string | ((row: TRow) => unknown) | undefined`, defaultValue: `undefined`, descriptionKey: 'components.table.api.groupBy' },
@@ -270,6 +271,7 @@ export const DOC: ComponentDoc = {
         { name: 'rows', type: `'filtered' | 'page' | 'selected' | 'all'`, descriptionKey: 'components.table.interfaces.csv.rows' },
         { name: 'separator', type: 'string', descriptionKey: 'components.table.interfaces.csv.separator' },
         { name: 'fileName', type: 'string', descriptionKey: 'components.table.interfaces.csv.fileName' },
+        { name: 'escapeFormulas', type: 'boolean', descriptionKey: 'components.table.interfaces.csv.escapeFormulas' },
       ],
     },
     {

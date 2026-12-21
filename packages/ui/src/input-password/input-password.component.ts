@@ -19,6 +19,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import {
   type AbstractControl,
   type ControlValueAccessor,
@@ -123,7 +124,7 @@ let inputPasswordSequence = 0;
           (keydown.escape)="dismissMeter()"
         />
 
-        <div class="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-ui-1">
+        <div class="absolute top-1/2 end-2 flex -translate-y-1/2 items-center gap-ui-1">
           @if (hasIconRight()) {
             <cyr-field-icon class="size-6" [icon]="icon()" [template]="iconTemplate()" />
           }
@@ -297,6 +298,9 @@ export class CyrInputPasswordComponent implements ControlValueAccessor, Validato
   readonly fluid = input<boolean | undefined, unknown>(undefined, { transform: optionalBooleanAttribute });
   readonly variant = input<InputVariant | undefined>(undefined);
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The size it is shown with: its own `size`, or the one of `CyrConfig` (`md` by default). */
+  readonly controlSize = computed<InputSize>(() => this.size() ?? this.cyrConfig.size());
   readonly autofocus = input(false, { transform: booleanAttribute });
   readonly tabindex = input<number | undefined>(undefined);
   readonly autocomplete = input<string | undefined>(undefined);
@@ -417,7 +421,7 @@ export class CyrInputPasswordComponent implements ControlValueAccessor, Validato
     this.meterDismissed.set(true);
   }
 
-  readonly labelSize = computed(() => resolveFieldLabelSize(this.size()));
+  readonly labelSize = computed(() => resolveFieldLabelSize(this.controlSize()));
 
   readonly floated = computed(() =>
     isLabelFloated(this.labelType(), this.focused(), this.value().length > 0),
@@ -672,8 +676,9 @@ export class CyrInputPasswordComponent implements ControlValueAccessor, Validato
     this.onTouched();
   }
 
-  writeValue(value: string | null): void {
-    if (value === null) {
+  writeValue(value: string | null | undefined): void {
+    // A form control without a value, or a model not set yet, writes undefined.
+    if (value === null || value === undefined) {
       this.value.set('');
       return;
     }

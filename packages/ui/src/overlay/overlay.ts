@@ -82,6 +82,11 @@ export interface CyrOverlayPlacement {
   /** Size used for the panel, after matching the anchor width. */
   width: number;
   height: number;
+  /**
+   * It fit on neither side, so it was pushed inside the viewport and may cover the anchor: an
+   * arrow would not point at it.
+   */
+  shifted: boolean;
 }
 
 const OPPOSITE: Record<CyrOverlaySide, CyrOverlaySide> = {
@@ -132,8 +137,25 @@ export function cyrComputeOverlayPlacement(
   };
 
   let side = options.side ?? 'bottom';
-  if ((options.flip ?? true) && !fits(side) && fits(OPPOSITE[side])) {
-    side = OPPOSITE[side];
+  let shifted = false;
+  if ((options.flip ?? true) && !fits(side)) {
+    if (fits(OPPOSITE[side])) {
+      side = OPPOSITE[side];
+    } else {
+      // Fits on neither side: the one with more room, and pushed inside the viewport below.
+      const room = (candidate: CyrOverlaySide): number =>
+        candidate === 'top'
+          ? anchor.top
+          : candidate === 'bottom'
+            ? viewport.height - anchor.bottom
+            : candidate === 'left'
+              ? anchor.left
+              : viewport.width - anchor.right;
+      if (room(OPPOSITE[side]) > room(side)) {
+        side = OPPOSITE[side];
+      }
+      shifted = true;
+    }
   }
 
   const vertical = side === 'top' || side === 'bottom';
@@ -158,11 +180,14 @@ export function cyrComputeOverlayPlacement(
   }
   cross = clamp(cross, margin, crossLimit - ownSize - margin);
 
-  const main = offset(side);
+  let main = offset(side);
+  if (shifted) {
+    main = clamp(main, margin, (vertical ? viewport.height - height : viewport.width - width) - margin);
+  }
   const arrowOffset = clamp(crossStart + crossSize / 2 - cross, 0, ownSize);
   return vertical
-    ? { top: main, left: cross, side, arrowOffset, width, height }
-    : { top: cross, left: main, side, arrowOffset, width, height };
+    ? { top: main, left: cross, side, arrowOffset, width, height, shifted }
+    : { top: cross, left: main, side, arrowOffset, width, height, shifted };
 }
 
 /** Element that holds a panel: `body` (default), `self` or an element. */
@@ -295,6 +320,72 @@ export function cyrPlaceOverlay(
   return placement;
 }
 
+/** The open modal dialog an element is in, if any. */
+export function cyrModalOf(element: Element): HTMLDialogElement | null {
+  const dialog = element.closest('dialog');
+  if (dialog === null || !dialog.open) {
+    return null;
+  }
+  try {
+    return dialog.matches(':modal') ? dialog : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Inside a modal dialog a panel that hangs from its field stretches the dialog's content (which
+ * scrolls, so a scrollbar shows up) and cannot go to the body either (the rest of the page is inert
+ * while a modal is open). There it floats instead: fixed to the viewport, next to its field, still
+ * inside the dialog. Returns where it went, or `null` when the field is not in a modal dialog.
+ */
+export function cyrFloatInModal(
+  panel: HTMLElement,
+  anchor: HTMLElement,
+  options: CyrOverlayPlacementOptions = {},
+): CyrOverlayPlacement | null {
+  if (cyrModalOf(anchor) === null) {
+    return null;
+  }
+  panel.style.position = 'fixed';
+  panel.style.right = 'auto';
+  panel.style.bottom = 'auto';
+  panel.style.marginTop = '0px';
+  if (panel.style.zIndex === '') {
+    panel.style.zIndex = '1';
+  }
+  const placement = cyrPlaceOverlay(panel, anchor, options);
+  // A transformed ancestor (a dialog moved by dragging) holds fixed boxes: from its corner.
+  const origin = cyrFixedOrigin(panel);
+  if (origin.x !== 0 || origin.y !== 0) {
+    panel.style.top = `${placement.top - origin.y}px`;
+    panel.style.left = `${placement.left - origin.x}px`;
+  }
+  return placement;
+}
+
+/** Where a fixed box's coordinates start: the viewport, or an ancestor that holds fixed boxes. */
+export function cyrFixedOrigin(panel: HTMLElement): { x: number; y: number } {
+  const view = panel.ownerDocument.defaultView;
+  if (view === null) {
+    return { x: 0, y: 0 };
+  }
+  for (let element = panel.parentElement; element !== null; element = element.parentElement) {
+    const style = view.getComputedStyle(element);
+    if (
+      style.transform !== 'none' ||
+      style.perspective !== 'none' ||
+      style.filter !== 'none' ||
+      /paint|layout|strict|content/.test(style.contain) ||
+      style.willChange.includes('transform')
+    ) {
+      const box = element.getBoundingClientRect();
+      return { x: box.left + element.clientLeft, y: box.top + element.clientTop };
+    }
+  }
+  return { x: 0, y: 0 };
+}
+
 export interface CyrOverlayListeners {
   /** Elements that count as inside: a press on them does not close the panel. */
   inside: () => readonly (Element | null | undefined)[];
@@ -425,6 +516,7 @@ export interface CyrOverlayConfig<C = unknown> {
 export class CyrOverlayRef<C = unknown> {
   private portal: CyrPortal<C> | undefined;
   private stop: (() => void) | undefined;
+  private resizing: ResizeObserver | undefined;
 
   constructor(private readonly config: CyrOverlayConfig<C>) {}
 
@@ -455,6 +547,13 @@ export class CyrOverlayRef<C = unknown> {
     }
     this.portal = cyrAttachPortal(this.config.viewContainer, template, this.container(document), this.config.context?.());
     this.update();
+    // Its content can grow after it opens (it renders later, or changes): placed again with its size.
+    const Observer = document.defaultView?.ResizeObserver;
+    const panel = this.portal.element;
+    if (Observer !== undefined && panel !== undefined) {
+      this.resizing = new Observer(() => this.update());
+      this.resizing.observe(panel);
+    }
     this.stop = cyrListenOverlay(document, {
       inside: () => [this.portal?.element, this.config.anchor(), ...(this.config.inside?.() ?? [])],
       outside: (event) => this.config.outside?.(event),
@@ -472,6 +571,28 @@ export class CyrOverlayRef<C = unknown> {
       return;
     }
     const container = this.container(document);
+    // Meant for the body but held by the modal dialog of its anchor: what places it by itself (a
+    // panel at a point) works as in the body, on the viewport.
+    if (container !== document.body && (this.config.container?.() ?? document.body) === document.body) {
+      if (this.config.place?.(panel, anchor, document.body) === true) {
+        const origin = cyrFixedOrigin(panel);
+        if (origin.x !== 0 || origin.y !== 0) {
+          panel.style.top = `${Number.parseFloat(panel.style.top) - origin.y}px`;
+          panel.style.left = `${Number.parseFloat(panel.style.left) - origin.x}px`;
+        }
+        cyrHideWithAnchor(panel, anchor);
+        this.config.placed?.(undefined);
+        return;
+      }
+    }
+    // Hanging from its field inside a modal dialog it would stretch the dialog: it floats.
+    if (container !== document.body) {
+      const floating = cyrFloatInModal(panel, anchor, this.config.placement?.());
+      if (floating !== null) {
+        this.config.placed?.(floating);
+        return;
+      }
+    }
     if (this.config.place?.(panel, anchor, container) === true) {
       cyrHideWithAnchor(panel, anchor);
       this.config.placed?.(undefined);
@@ -485,6 +606,8 @@ export class CyrOverlayRef<C = unknown> {
   detach(animate = true): void {
     this.stop?.();
     this.stop = undefined;
+    this.resizing?.disconnect();
+    this.resizing = undefined;
     const portal = this.portal;
     this.portal = undefined;
     portal?.detach(animate);
@@ -496,6 +619,13 @@ export class CyrOverlayRef<C = unknown> {
   }
 
   private container(document: Document): HTMLElement {
-    return this.config.container?.() ?? document.body;
+    const container = this.config.container?.() ?? document.body;
+    if (container !== document.body) {
+      return container;
+    }
+    // While a modal dialog is open the rest of the page is inert and drawn under it: the panel of
+    // an element inside the dialog goes into the dialog, where it can be seen and used.
+    const anchor = this.config.anchor();
+    return (anchor === undefined ? null : cyrModalOf(anchor)) ?? container;
   }
 }

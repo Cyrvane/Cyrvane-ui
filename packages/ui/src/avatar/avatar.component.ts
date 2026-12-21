@@ -1,8 +1,8 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, linkedSignal } from '@angular/core';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cn } from '../utils/cn';
 
-export type CyrAvatarSize = 'sm' | 'md' | 'lg' | 'xl';
+export type CyrAvatarSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 export type CyrAvatarShape = 'circle' | 'square';
 
 const sizeClass: Record<CyrAvatarSize, string> = {
@@ -10,9 +10,10 @@ const sizeClass: Record<CyrAvatarSize, string> = {
   md: 'size-9 text-ui-xs',
   lg: 'size-12 text-ui-base',
   xl: 'size-16 text-ui-lg',
+  '2xl': 'size-32 text-4xl',
 };
 
-const iconSize: Record<CyrAvatarSize, string> = { sm: 'size-3.5', md: 'size-4', lg: 'size-6', xl: 'size-8' };
+const iconSize: Record<CyrAvatarSize, string> = { sm: 'size-3.5', md: 'size-4', lg: 'size-6', xl: 'size-8', '2xl': 'size-16' };
 
 /** Represents a person or an entity with an image, initials or an icon. */
 @Component({
@@ -50,7 +51,8 @@ export class CyrAvatarComponent {
   /** Accessible name when there is no image, such as the full name behind the initials. */
   readonly ariaLabel = input<string | undefined>(undefined);
 
-  readonly failed = signal(false);
+  /** Whether the image could not be loaded; a new `src` gets a new chance. */
+  readonly failed = linkedSignal({ source: () => this.src(), computation: () => false });
   readonly showImage = computed(() => this.src().length > 0 && !this.failed());
   protected readonly iconSizeClass = computed(() => iconSize[this.size()]);
   protected readonly classes = computed(() =>

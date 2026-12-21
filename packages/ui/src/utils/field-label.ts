@@ -143,12 +143,12 @@ export function resolveFieldLabelClass(options: FieldLabelClassOptions): string 
         if (options.hasIconLeft) {
           classNames.push('left-[2.125rem]');
         } else {
-          classNames.push('left-3');
+          classNames.push('start-3');
         }
       } else if (options.hasIconLeft) {
         classNames.push('left-9');
       } else {
-        classNames.push('left-3');
+        classNames.push('start-3');
       }
       // Same color as `inset` in every floating variant; only `static` uses foreground.
       if (options.invalid) {
@@ -216,16 +216,16 @@ export function resolveFieldLabelControlExtras(options: FieldLabelControlOptions
   }
 
   if (options.hasIconLeft) {
-    classNames.push('pl-9');
+    classNames.push('ps-9');
   }
 
   const endSlots = options.endSlots ?? (options.hasIconRight ? 1 : 0);
   if (endSlots === 1) {
-    classNames.push('pr-9');
+    classNames.push('pe-9');
   } else if (endSlots === 2) {
-    classNames.push('pr-16');
+    classNames.push('pe-16');
   } else if (endSlots > 2) {
-    classNames.push('pr-24');
+    classNames.push('pe-24');
   }
 
   if (labelType === 'inset') {
@@ -276,6 +276,6 @@ export function resolveFieldLabelControlHeight(size: FieldLabelSize): string {
 /** Position of a field's decorative icon; multiline aligns it with the first line. */
 export function resolveFieldIconClass(position: FieldIconPosition, multiline = false): string {
   const vertical = multiline ? 'top-2.5' : 'top-1/2 -translate-y-1/2';
-  const side = position === 'right' ? 'right-3' : 'left-3';
+  const side = position === 'right' ? 'end-3' : 'start-3';
   return `absolute z-10 ${vertical} ${side}`;
 }

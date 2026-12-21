@@ -4,6 +4,10 @@ export interface CyrCellPos {
   col: number;
 }
 
+/** The most rows and columns a sheet can have, as other spreadsheets. */
+export const MAX_ROWS = 1_048_576;
+export const MAX_COLS = 16_384;
+
 /** A rectangle of cells, zero-based and inclusive. */
 export interface CyrCellRange {
   top: number;
@@ -48,7 +52,8 @@ export function parseAddress(address: string): CyrCellPos | null {
   }
   const row = Number(match[2]) - 1;
   const col = columnIndex(match[1]);
-  return row < 0 || col < 0 ? null : { row, col };
+  // An address past the last row or column is not a cell: its key would be the one of another cell.
+  return row < 0 || col < 0 || row >= MAX_ROWS || col >= MAX_COLS ? null : { row, col };
 }
 
 /** `A1:C10`, `C10:A1` or `B4`, always returned with top-left first. */
@@ -90,9 +95,9 @@ export function rangeSize(range: CyrCellRange): { rows: number; cols: number } {
 
 /** Internal key of a cell, faster than its address. */
 export function cellKey(row: number, col: number): number {
-  return row * 16384 + col;
+  return row * MAX_COLS + col;
 }
 
 export function keyPos(key: number): CyrCellPos {
-  return { row: Math.floor(key / 16384), col: key % 16384 };
+  return { row: Math.floor(key / MAX_COLS), col: key % MAX_COLS };
 }

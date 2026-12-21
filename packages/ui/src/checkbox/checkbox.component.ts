@@ -22,6 +22,7 @@ import {
   viewChild,
   untracked,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, type FormControl, NG_VALUE_ACCESSOR, type AbstractControl, NG_VALIDATORS, type ValidationErrors, type Validator } from '@angular/forms';
 import { injectCyrFormField, joinCyrIds, nextCyrFieldId, cyrRequiredError } from '../utils/form-field';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
@@ -218,7 +219,8 @@ export class CyrCheckboxComponent<TValue = boolean>
   readonly labelClass = cyrLabelClass;
 
   readonly isDisabled = computed(() => this.disabled() || this.formDisabled() || (this.group?.isDisabled() ?? false));
-  private readonly resolvedSize = computed(() => this.size() ?? this.group?.size());
+  private readonly cyrConfig = inject(CyrConfig);
+  private readonly resolvedSize = computed(() => this.size() ?? this.group?.size() ?? this.cyrConfig.size());
   private readonly resolvedVariant = computed(() => this.variant() ?? this.group?.variant());
 
   readonly resolvedId = computed(() => {

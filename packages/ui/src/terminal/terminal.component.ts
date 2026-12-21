@@ -128,10 +128,16 @@ export class CyrTerminalComponent {
       this.command.emit(event);
       return;
     }
-    const known = this.commands()[name];
+    // Own names only: "constructor" or "toString" are in every object, and are not commands.
+    const commands = this.commands();
+    const known = Object.hasOwn(commands, name) ? commands[name] : undefined;
     let result: CyrTerminalResult = undefined;
     if (known !== undefined) {
-      result = typeof known === 'function' ? known(args) : known;
+      try {
+        result = typeof known === 'function' ? known(args) : known;
+      } catch (error) {
+        result = { error: error instanceof Error ? error.message : String(error) };
+      }
     } else if (this.handler()) {
       this.busy.set(true);
       try {

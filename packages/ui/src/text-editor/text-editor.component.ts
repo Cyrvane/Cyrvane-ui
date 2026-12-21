@@ -36,7 +36,7 @@ import { injectCyrFormField, joinCyrIds, nextCyrFieldId, cyrRequiredError } from
 import { CyrI18n } from '../utils/i18n';
 import { CyrInputColorComponent } from '../input-color/input-color.component';
 import { CyrSelectComponent } from '../select/select.component';
-import { cleanEditorHtml, isSafeEditorUrl } from './text-editor-html';
+import { cleanEditorElement, cleanEditorHtml, isSafeEditorUrl } from './text-editor-html';
 import {
   type TextEditorAlign,
   type TextEditorBlock,
@@ -877,6 +877,15 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
   // --- editor
 
   onEditorInput(event: Event): void {
+    if ((event as InputEvent).inputType === 'insertFromDrop') {
+      // What is dragged into the editor is inserted by the browser, not by the paste handler:
+      // it is cleaned in place, like pasted content.
+      const element = this.editorElement()?.nativeElement;
+      if (element !== undefined) {
+        cleanEditorElement(element);
+        this.removeInsertStyles();
+      }
+    }
     if ((event as InputEvent).inputType === 'insertParagraph') {
       // A new line of a task list copies the attributes of the previous one: it starts unchecked.
       const item = this.liveClosest('li[data-checked]');

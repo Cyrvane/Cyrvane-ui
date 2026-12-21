@@ -327,7 +327,8 @@ export class CyrSidebarNavIconDirective {
 }
 
 /**
- * List of navigation items. Items with url render links; items with items open a submenu.
+ * List of navigation items. Items with url render links; items with items open a submenu, which
+ * may hold submenus of its own.
  * Pass the active item through activeId to mark it as the current page.
  */
 @Component({
@@ -343,25 +344,27 @@ export class CyrSidebarNavIconDirective {
         <cyr-builtin-icon [icon]="item.icon" sizeClass="size-4" class="shrink-0" aria-hidden="true" />
       }
     </ng-template>
-    <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
-      @for (item of visibleItems(); track item.id ?? item.label ?? $index) {
+    <!-- One level of the menu; a submenu draws the next one, so folders can go inside folders. -->
+    <ng-template #level let-items let-depth="depth">
+      @for (item of items; track item.id ?? $index) {
         @let children = visibleChildren(item);
-        @let key = keyOf(item, $index);
+        @let key = keyOf(item, $index, depth);
+        @let sub = depth > 0;
         <li [class]="item.itemClass ?? ''">
           @if (children.length > 0) {
             <button
               type="button"
-              [class]="itemClasses(false, item.disabled)"
+              [class]="itemClasses(hasActiveChild(item) && (iconOnly() || !isOpen(key)), item.disabled, sub)"
               [disabled]="item.disabled"
               [attr.aria-expanded]="isOpen(key)"
               [attr.aria-controls]="submenuId(key)"
-              [attr.aria-label]="iconOnly() ? (item.ariaLabel ?? item.label) : (item.ariaLabel ?? null)"
-              [cyrTooltip]="iconOnly() ? item.label : undefined"
+              [attr.aria-label]="iconOnly() && !sub ? (item.ariaLabel ?? item.label) : (item.ariaLabel ?? null)"
+              [cyrTooltip]="iconOnly() && !sub ? item.label : undefined"
               tooltipPosition="right"
               (click)="toggleSubmenu(key)"
             >
               <ng-container *ngTemplateOutlet="icon; context: { $implicit: item }" />
-              <span [class]="labelClasses()">{{ item.label }}</span>
+              <span [class]="sub ? 'min-w-0 flex-1 truncate text-start' : labelClasses()">{{ item.label }}</span>
               <cyr-builtin-icon
                 icon="chevron-right"
                 sizeClass="size-4"
@@ -371,48 +374,22 @@ export class CyrSidebarNavIconDirective {
             </button>
             @if (isOpen(key) && !iconOnly()) {
               <ul [id]="submenuId(key)" class="m-0 ms-ui-4 flex list-none flex-col gap-0.5 border-s border-sidebar-border py-0.5 ps-ui-2">
-                @for (child of children; track child.id ?? child.label ?? $index) {
-                  <li [class]="child.itemClass ?? ''">
-                    @if (child.url && !child.disabled) {
-                      <a
-                        [href]="child.url"
-                        [attr.target]="child.target ?? null"
-                        [class]="itemClasses(isActive(child), false, true)"
-                        [attr.aria-current]="isActive(child) ? 'page' : null"
-                        [attr.aria-label]="child.ariaLabel ?? null"
-                        (click)="select(child, $event)"
-                      >
-                        <span class="truncate">{{ child.label }}</span>
-                      </a>
-                    } @else {
-                      <button
-                        type="button"
-                        [class]="itemClasses(isActive(child), child.disabled, true)"
-                        [disabled]="child.disabled"
-                        [attr.aria-current]="isActive(child) ? 'page' : null"
-                        [attr.aria-label]="child.ariaLabel ?? null"
-                        (click)="select(child, $event)"
-                      >
-                        <span class="truncate">{{ child.label }}</span>
-                      </button>
-                    }
-                  </li>
-                }
+                <ng-container *ngTemplateOutlet="level; context: { $implicit: children, depth: depth + 1 }" />
               </ul>
             }
           } @else if (item.url && !item.disabled) {
             <a
               [href]="item.url"
               [attr.target]="item.target ?? null"
-              [class]="itemClasses(isActive(item), false)"
+              [class]="itemClasses(isActive(item), false, sub)"
               [attr.aria-current]="isActive(item) ? 'page' : null"
-              [attr.aria-label]="iconOnly() ? (item.ariaLabel ?? item.label) : (item.ariaLabel ?? null)"
-              [cyrTooltip]="iconOnly() ? item.label : undefined"
+              [attr.aria-label]="iconOnly() && !sub ? (item.ariaLabel ?? item.label) : (item.ariaLabel ?? null)"
+              [cyrTooltip]="iconOnly() && !sub ? item.label : undefined"
               tooltipPosition="right"
               (click)="select(item, $event)"
             >
               <ng-container *ngTemplateOutlet="icon; context: { $implicit: item }" />
-              <span [class]="labelClasses()">{{ item.label }}</span>
+              <span [class]="sub ? 'truncate' : labelClasses()">{{ item.label }}</span>
               @if (item.badge) {
                 <span [class]="badgeClasses()">{{ item.badge }}</span>
               }
@@ -420,16 +397,16 @@ export class CyrSidebarNavIconDirective {
           } @else {
             <button
               type="button"
-              [class]="itemClasses(isActive(item), item.disabled)"
+              [class]="itemClasses(isActive(item), item.disabled, sub)"
               [disabled]="item.disabled"
               [attr.aria-current]="isActive(item) ? 'page' : null"
-              [attr.aria-label]="iconOnly() ? (item.ariaLabel ?? item.label) : (item.ariaLabel ?? null)"
-              [cyrTooltip]="iconOnly() ? item.label : undefined"
+              [attr.aria-label]="iconOnly() && !sub ? (item.ariaLabel ?? item.label) : (item.ariaLabel ?? null)"
+              [cyrTooltip]="iconOnly() && !sub ? item.label : undefined"
               tooltipPosition="right"
               (click)="select(item, $event)"
             >
               <ng-container *ngTemplateOutlet="icon; context: { $implicit: item }" />
-              <span [class]="labelClasses()">{{ item.label }}</span>
+              <span [class]="sub ? 'truncate' : labelClasses()">{{ item.label }}</span>
               @if (item.badge) {
                 <span [class]="badgeClasses()">{{ item.badge }}</span>
               }
@@ -437,6 +414,9 @@ export class CyrSidebarNavIconDirective {
           }
         </li>
       }
+    </ng-template>
+    <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
+      <ng-container *ngTemplateOutlet="level; context: { $implicit: visibleItems(), depth: 0 }" />
     </ul>
   `,
   host: { class: 'block' },
@@ -456,16 +436,24 @@ export class CyrSidebarNavComponent {
   protected readonly iconOnly = computed(() => this.sidebar?.iconOnly() ?? false);
   protected readonly visibleItems = computed(() => this.items().filter((item) => item.visible !== false && !item.separator));
 
-  /** Submenus open by the user, plus the ones that contain the active item. */
-  private readonly openKeys = linkedSignal<readonly CyrMenuItem[], ReadonlySet<string>>({
-    source: () => this.visibleItems(),
-    computation: (items, previous) => {
+  /**
+   * Submenus open by the user, plus the ones that contain the active item, at any depth: they open
+   * when the page changes to one of their items too (a link elsewhere on the page, the browser's
+   * back), not only when the items change.
+   */
+  private readonly openKeys = linkedSignal<{ items: readonly CyrMenuItem[]; active: string | undefined }, ReadonlySet<string>>({
+    source: () => ({ items: this.visibleItems(), active: this.activeId() }),
+    computation: ({ items }, previous) => {
       const keys = new Set(previous?.value ?? []);
-      items.forEach((item, index) => {
-        if (this.visibleChildren(item).some((child) => child.id != null && child.id === this.activeId())) {
-          keys.add(this.keyOf(item, index));
-        }
-      });
+      const walk = (list: readonly CyrMenuItem[], depth: number) =>
+        list.forEach((item, index) => {
+          const children = this.visibleChildren(item);
+          if (children.length > 0 && this.hasActiveChild(item)) {
+            keys.add(this.keyOf(item, index, depth));
+            walk(children, depth + 1);
+          }
+        });
+      walk(items, 0);
       return keys;
     },
   });
@@ -474,8 +462,8 @@ export class CyrSidebarNavComponent {
     return (item.items ?? []).filter((child) => child.visible !== false && !child.separator);
   }
 
-  protected keyOf(item: CyrMenuItem, index: number): string {
-    return item.id ?? item.label ?? String(index);
+  protected keyOf(item: CyrMenuItem, index: number, depth = 0): string {
+    return item.id ?? `${depth}-${index}-${item.label ?? ''}`;
   }
 
   protected submenuId(key: string): string {
@@ -484,6 +472,14 @@ export class CyrSidebarNavComponent {
 
   protected isOpen(key: string): boolean {
     return this.openKeys().has(key);
+  }
+
+  /**
+   * The current page is one of its items, at any depth: the parent shows as current while its
+   * submenu is closed or the sidebar shows only icons, so the place is never lost.
+   */
+  protected hasActiveChild(item: CyrMenuItem): boolean {
+    return this.visibleChildren(item).some((child) => this.isActive(child) || this.hasActiveChild(child));
   }
 
   protected isActive(item: CyrMenuItem): boolean {

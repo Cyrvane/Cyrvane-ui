@@ -7,7 +7,8 @@ import {
   provideCyrvaneUi,
   type CyrSpreadsheetData,
 } from '@cyrvane/ui';
-import { CyrWorkbook, type WbFormat, type WbSheet } from '@cyrvane/ui/spreadsheet/spreadsheet-workbook';
+import { CyrWorkbook, parseInput, type WbFormat, type WbSheet } from '@cyrvane/ui/spreadsheet/spreadsheet-workbook';
+import { parseAddress } from '@cyrvane/ui/spreadsheet/spreadsheet-address';
 import { closeParentheses, shiftFormula } from '@cyrvane/ui/spreadsheet/spreadsheet-formula';
 import { workbookToXlsx } from '@cyrvane/ui/spreadsheet/spreadsheet-xlsx';
 import { xlsxToData } from '@cyrvane/ui/spreadsheet/spreadsheet-xlsx-import';
@@ -208,6 +209,61 @@ describe('spreadsheet engine', () => {
     expect(read.columnWidths?.['A']).toBe(180);
     expect(read.merges).toEqual(['A5:B5']);
     expect(read.frozenRows).toBe(1);
+  });
+
+  it('gives an error, and keeps working, when a function lacks its values', () => {
+    const { wb, sheet } = book({ sheets: [{ id: 's', name: 'S', cells: { A1: { formula: '=INT()' }, A2: { value: 4 } } }] });
+    type(wb, sheet, { B1: '=LEFT()', B2: '=IFERROR(ROUND(),7)', B3: '=A2*2' });
+    expect(wb.display(sheet, 0, 0, FORMAT)).toBe('#VALUE!');
+    expect(wb.display(sheet, 0, 1, FORMAT)).toBe('#VALUE!');
+    expect(wb.value(sheet, 1, 1)).toBe(7);
+    expect(wb.value(sheet, 2, 1)).toBe(8);
+  });
+
+  it('ends EDATE on the last day of a shorter month and tells accents apart', () => {
+    const { wb, sheet } = book();
+    type(wb, sheet, { A1: '=EDATE(DATE(2024,1,31),1)=DATE(2024,2,29)', A2: '="María"="Maria"', A3: '="maría"="MARÍA"' });
+    expect(wb.value(sheet, 0, 0)).toBe(true);
+    expect(wb.value(sheet, 1, 0)).toBe(false);
+    expect(wb.value(sheet, 2, 0)).toBe(true);
+  });
+
+  it('refuses references past the last row and column, and ranges too large to read', () => {
+    expect(parseAddress('XFD1048576')).toEqual({ row: 1_048_575, col: 16_383 });
+    expect(parseAddress('XFE1')).toBeNull();
+    expect(parseAddress('A1048577')).toBeNull();
+    const { wb, sheet } = book();
+    type(wb, sheet, { A1: '=SUM(B1:XFD1048576)' });
+    expect(wb.display(sheet, 0, 0, FORMAT)).toBe('#NUM!');
+  });
+
+  it('reads a typed number with the separators of its language only where they are well placed', () => {
+    const es: WbFormat = { locale: 'es-ES', currency: 'EUR' };
+    expect(parseInput('3.14', es).value).toBe(3.14);
+    expect(parseInput('1.234,5', es).value).toBe(1234.5);
+    expect(parseInput('1.234.567', es).value).toBe(1234567);
+    expect(parseInput('1,5', es).value).toBe(1.5);
+    expect(parseInput('25.12.2026', es).format).toBe('date');
+    expect(parseInput('1,234.56', FORMAT).value).toBe(1234.56);
+    expect(parseInput('1,5', FORMAT).value).toBe('1,5');
+  });
+
+  it('keeps a text that looks like a number or a formula when it is edited again', () => {
+    const { wb, sheet } = book({ sheets: [{ id: 's', name: 'S', cells: { A1: { value: '00123' }, A2: { value: '=1+1' }, A3: { value: 5 } } }] });
+    for (const row of [0, 1, 2]) {
+      wb.setFromInput(sheet, row, 0, wb.editText(sheet, row, 0, FORMAT), FORMAT);
+    }
+    expect(wb.cell(sheet, 0, 0)?.value).toBe('00123');
+    expect(wb.cell(sheet, 1, 0)?.value).toBe('=1+1');
+    expect(wb.cell(sheet, 1, 0)?.formula).toBeUndefined();
+    expect(wb.cell(sheet, 2, 0)?.value).toBe(5);
+  });
+
+  it('marks as text, in CSV, what another program would run as a formula', () => {
+    const { wb, sheet } = book({ sheets: [{ id: 's', name: 'S', cells: { A1: { value: '=1+1' }, B1: { value: -5 }, C1: { value: '@name' }, D1: { value: 'plain' } } }] });
+    const range = { top: 0, left: 0, bottom: 0, right: 3 };
+    expect(wb.toDelimited(sheet, range, ',', FORMAT, { escapeFormulas: true })).toBe("'=1+1,-5,'@name,plain");
+    expect(wb.toDelimited(sheet, range, ',', FORMAT)).toBe('=1+1,-5,@name,plain');
   });
 
   it('lists the supported functions', () => {

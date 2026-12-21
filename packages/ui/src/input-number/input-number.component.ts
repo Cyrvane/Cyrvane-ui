@@ -17,6 +17,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { optionalBooleanAttribute, injectCyrFormField, joinCyrIds } from '../utils/form-field';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
@@ -142,7 +143,7 @@ let inputNumberSequence = 0;
           />
 
           @if (endSlots() > 0) {
-            <div class="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-ui-1">
+            <div class="absolute top-1/2 end-2 flex -translate-y-1/2 items-center gap-ui-1">
               @if (hasIconRight()) {
                 <cyr-field-icon class="size-6" [icon]="icon()" [template]="iconTemplate()" />
               }
@@ -183,7 +184,7 @@ let inputNumberSequence = 0;
         }
 
         @if (showButtons() && buttonLayout() === 'stacked') {
-          <div class="flex flex-col self-stretch overflow-hidden rounded-r-md border border-l-0 border-input bg-background">
+          <div class="flex flex-col self-stretch overflow-hidden rounded-e-md border border-s-0 border-input bg-background">
             <button
               type="button"
               tabindex="-1"
@@ -284,6 +285,9 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
   readonly fluid = input<boolean | undefined, unknown>(undefined, { transform: optionalBooleanAttribute });
   readonly variant = input<InputVariant | undefined>(undefined);
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The size it is shown with: its own `size`, or the one of `CyrConfig` (`md` by default). */
+  readonly controlSize = computed<InputSize>(() => this.size() ?? this.cyrConfig.size());
   readonly inputSize = input<number | null | undefined>(undefined);
   /** Native `pattern` attribute. Signal Forms passes its patterns as `RegExp[]`, which it validates itself. */
   readonly pattern = input<string | readonly RegExp[] | null | undefined>(undefined);
@@ -371,7 +375,7 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
   readonly isDisabled = computed(() => this.disabled() || this.formDisabled());
   readonly isReadonly = computed(() => this.readOnly() || this.readonly());
 
-  readonly labelSize = computed(() => resolveFieldLabelSize(this.size()));
+  readonly labelSize = computed(() => resolveFieldLabelSize(this.controlSize()));
 
   readonly floated = computed(() =>
     isLabelFloated(this.labelType(), this.focused(), this.value() !== null),
@@ -586,7 +590,7 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
     if (this.showButtons()) {
       const layout = this.buttonLayout();
       if (layout === 'stacked') {
-        radiusAdjustment = 'rounded-r-none';
+        radiusAdjustment = 'rounded-e-none';
       } else if (layout === 'horizontal') {
         radiusAdjustment = 'rounded-none text-center';
       } else {
@@ -626,14 +630,14 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
 
   readonly horizontalIncrementClasses = computed(() =>
     cn(
-      'inline-flex cursor-pointer items-center justify-center rounded-r-md border border-l-0 border-input bg-background px-ui-3 text-ui text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
+      'inline-flex cursor-pointer items-center justify-center rounded-e-md border border-s-0 border-input bg-background px-ui-3 text-ui text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
       this.incrementButtonClass(),
     ),
   );
 
   readonly horizontalDecrementClasses = computed(() =>
     cn(
-      'inline-flex cursor-pointer items-center justify-center rounded-l-md border border-r-0 border-input bg-background px-ui-3 text-ui text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
+      'inline-flex cursor-pointer items-center justify-center rounded-s-md border border-e-0 border-input bg-background px-ui-3 text-ui text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
       this.decrementButtonClass(),
     ),
   );
@@ -800,13 +804,15 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
     this.onTouched();
   }
 
-  writeValue(value: number | null): void {
-    this.value.set(value);
-    if (value === null) {
+  writeValue(value: number | null | undefined): void {
+    // A form control without a value, or a model not set yet, writes undefined.
+    const next = value ?? null;
+    this.value.set(next);
+    if (next === null) {
       this.draftText.set('');
       return;
     }
-    this.draftText.set(String(value));
+    this.draftText.set(String(next));
   }
 
   registerOnChange(fn: (value: number | null) => void): void {

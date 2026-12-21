@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
+  booleanAttribute,
   DestroyRef,
   ElementRef,
   Injector,
@@ -142,9 +143,20 @@ export class CyrNotificationCenterComponent {
   readonly notifications = model<readonly CyrNotification[]>([]);
   /** Title of the panel. By default, "Notifications". */
   readonly header = input<string | undefined>(undefined);
+  /**
+   * Unread notifications in all, when the list holds only the latest ones (the rest are on the
+   * server). By default, the unread ones of the list.
+   */
+  readonly unreadCount = input<number | undefined>(undefined);
+  /** Close the panel when a notification is opened, as when it takes to another page. */
+  readonly closeOnItemClick = input(false, { transform: booleanAttribute });
   /** A notification was opened. Its read state is already true. */
   readonly itemClick = output<CyrNotification>();
   readonly removed = output<CyrNotification>();
+  /** A notification was marked as read with its button. */
+  readonly markedRead = output<CyrNotification>();
+  /** "Mark all as read" was pressed. */
+  readonly markedAllRead = output<void>();
 
   protected readonly itemTemplate = contentChild<TemplateRef<CyrNotificationContext>>('item');
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
@@ -152,7 +164,7 @@ export class CyrNotificationCenterComponent {
 
   protected readonly panelId = `cyr-notification-center-${++centerSequence}`;
   protected readonly open = signal(false);
-  protected readonly unread = computed(() => this.notifications().filter((item) => !item.read).length);
+  protected readonly unread = computed(() => this.unreadCount() ?? this.notifications().filter((item) => !item.read).length);
   protected readonly triggerLabel = computed(() => cyrFormat(this.texts().notificationCenter.trigger, this.unread()));
   protected readonly actionClasses =
     'inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
@@ -192,10 +204,12 @@ export class CyrNotificationCenterComponent {
 
   markAllRead(): void {
     this.notifications.update((list) => list.map((item) => (item.read ? item : { ...item, read: true })));
+    this.markedAllRead.emit();
   }
 
   markRead(item: CyrNotification): void {
-    this.notifications.update((list) => list.map((entry) => (entry.id === item.id ? { ...entry, read: true } : entry)));
+    this.setRead(item);
+    this.markedRead.emit({ ...item, read: true });
   }
 
   remove(item: CyrNotification): void {
@@ -209,8 +223,15 @@ export class CyrNotificationCenterComponent {
   }
 
   protected openItem(item: CyrNotification): void {
-    this.markRead(item);
+    this.setRead(item);
     this.itemClick.emit({ ...item, read: true });
+    if (this.closeOnItemClick()) {
+      this.close(false);
+    }
+  }
+
+  private setRead(item: CyrNotification): void {
+    this.notifications.update((list) => list.map((entry) => (entry.id === item.id ? { ...entry, read: true } : entry)));
   }
 
   protected relative(date: Date | string | number): string {

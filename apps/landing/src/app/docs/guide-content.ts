@@ -82,6 +82,7 @@ const configuration: readonly GuideSection[] = [
         ['locale', 'locale'],
         ['ripple', 'ripple'],
         ['scrollToInvalid', 'scrollToInvalid'],
+        ['size', 'size'],
       ]),
     ],
   },
@@ -105,6 +106,17 @@ const configuration: readonly GuideSection[] = [
       text('custom'),
       code('html', '<a class="relative rounded-md px-3 py-2" data-cyr-ripple="item" href="/orders">Orders</a>'),
       note('directive'),
+    ],
+  },
+  {
+    id: 'size',
+    blocks: [
+      text('body'),
+      code('ts', "provideCyrvaneUi({ size: 'sm' });"),
+      text('own'),
+      code('html', '<cyr-button label="Save" />\n<!-- Keeps its own size whatever the global one: -->\n<cyr-button label="Save" size="lg" />'),
+      text('runtime'),
+      code('ts', "inject(CyrConfig).configure({ size: 'lg' });"),
     ],
   },
   {

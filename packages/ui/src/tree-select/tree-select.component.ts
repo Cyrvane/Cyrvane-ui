@@ -21,6 +21,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { injectCyrFormField, joinCyrIds, optionalBooleanAttribute } from '../utils/form-field';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
@@ -105,7 +106,7 @@ let treeSelectSequence = 0;
           [attr.aria-invalid]="isInvalid() ? true : null"
           [attr.aria-required]="isRequired() ? true : null"
           [attr.aria-busy]="loading() || null"
-          class="flex min-w-0 flex-1 cursor-pointer items-center bg-transparent text-left outline-none disabled:cursor-not-allowed"
+          class="flex min-w-0 flex-1 cursor-pointer items-center bg-transparent text-start outline-none disabled:cursor-not-allowed"
           [class.self-stretch]="labelType() === 'in'"
           [class.pt-6]="labelType() === 'in'"
           (keydown)="onTriggerKey($event)"
@@ -318,6 +319,9 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
   readonly required = input(false, { transform: booleanAttribute });
   readonly variant = input<InputVariant | undefined>(undefined);
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The size it is shown with: its own `size`, or the one of `CyrConfig` (`md` by default). */
+  readonly controlSize = computed<InputSize>(() => this.size() ?? this.cyrConfig.size());
   readonly fluid = input<boolean | undefined, unknown>(undefined, { transform: optionalBooleanAttribute });
   readonly showClear = input(false, { transform: booleanAttribute });
   readonly loading = input(false, { transform: booleanAttribute });
@@ -482,7 +486,7 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
   readonly visiblePlaceholder = computed(() =>
     resolveVisiblePlaceholder(this.labelType(), this.floated(), this.placeholder() ?? this.texts().common.select),
   );
-  readonly labelSize = computed(() => resolveFieldLabelSize(this.size()));
+  readonly labelSize = computed(() => resolveFieldLabelSize(this.controlSize()));
   readonly shellClass = computed(() =>
     resolveFieldLabelShellClass({
       labelType: this.labelType(),
@@ -515,7 +519,7 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
       triggerExtras = toMinHeight(triggerExtras);
     }
     return cn(
-      'flex w-full cursor-pointer items-center justify-between rounded-md px-ui-3 text-left text-ui text-foreground transition-colors',
+      'flex w-full cursor-pointer items-center justify-between rounded-md px-ui-3 text-start text-ui text-foreground transition-colors',
       isInset
         ? 'border-0 bg-transparent shadow-none'
         : 'border focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/25',
@@ -567,7 +571,7 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
   rowClass(row: TreeRow<TData>): string {
     const selected = this.selectionMode() !== 'checkbox' && this.isSelected(row.node);
     return cn(
-      'flex w-full items-center gap-ui-1.5 rounded-md py-ui-1.5 pr-ui-2 text-left text-ui outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset',
+      'flex w-full items-center gap-ui-1.5 rounded-md py-ui-1.5 pe-ui-2 text-start text-ui outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset',
       selected ? 'bg-primary/10 font-medium text-foreground' : 'hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent',
       row.node.disabled === true ? 'pointer-events-none opacity-50' : 'cursor-pointer',
     );
@@ -829,6 +833,10 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
   }
 
   onFilterKeydown(event: KeyboardEvent): void {
+    // Enter, Escape and the arrows belong to the input method while it composes a character.
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       this.focusRow(this.rows()[0]);

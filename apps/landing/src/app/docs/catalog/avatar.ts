@@ -13,7 +13,7 @@ export const DOC: ComponentDoc = {
     { name: 'alt', type: `string`, defaultValue: `''`, descriptionKey: 'components.avatar.api.alt' },
     { name: 'initials', type: `string`, defaultValue: `''`, descriptionKey: 'components.avatar.api.initials' },
     { name: 'icon', type: `string | undefined`, defaultValue: `undefined`, descriptionKey: 'components.avatar.api.icon' },
-    { name: 'size', type: `'sm' | 'md' | 'lg' | 'xl'`, defaultValue: `'md'`, descriptionKey: 'components.avatar.api.size' },
+    { name: 'size', type: `'sm' | 'md' | 'lg' | 'xl' | '2xl'`, defaultValue: `'md'`, descriptionKey: 'components.avatar.api.size' },
     { name: 'shape', type: `'circle' | 'square'`, defaultValue: `'circle'`, descriptionKey: 'components.avatar.api.shape' },
     { name: 'background', type: `string | undefined`, defaultValue: `undefined`, descriptionKey: 'components.avatar.api.background' },
     { name: 'color', type: `string | undefined`, defaultValue: `undefined`, descriptionKey: 'components.avatar.api.color' },
@@ -54,7 +54,8 @@ export const DOC: ComponentDoc = {
       usageHtml: `<cyr-avatar initials="SM" size="sm" ariaLabel="Small" />
 <cyr-avatar initials="MD" ariaLabel="Medium" />
 <cyr-avatar initials="LG" size="lg" ariaLabel="Large" />
-<cyr-avatar initials="XL" size="xl" ariaLabel="Extra large" />`,
+<cyr-avatar initials="XL" size="xl" ariaLabel="Extra large" />
+<cyr-avatar initials="2XL" size="2xl" ariaLabel="Extra extra large" />`,
       keyboard: [],
     },
     {

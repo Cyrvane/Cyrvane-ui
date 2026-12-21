@@ -20,6 +20,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { CyrConfig } from '../utils/config';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { optionalBooleanAttribute, injectCyrFormField, joinCyrIds, cyrAttributeValue } from '../utils/form-field';
 import { CyrCountryFlagDirective } from '../country-flag/country-flag.directive';
@@ -169,7 +170,7 @@ let selectLayerSequence = 1050;
             [attr.aria-describedby]="resolvedAriaDescribedBy()"
             [attr.aria-invalid]="ariaInvalidAttr()"
             [attr.aria-required]="isRequired() ? true : null"
-            class="flex min-w-0 flex-1 cursor-pointer items-center truncate bg-transparent text-left outline-none disabled:cursor-not-allowed"
+            class="flex min-w-0 flex-1 cursor-pointer items-center truncate bg-transparent text-start outline-none disabled:cursor-not-allowed"
             [class.self-stretch]="isInLabel()"
             [class.pt-6]="isInLabel()"
             (keydown)="onTriggerKeydown($event)"
@@ -267,7 +268,7 @@ let selectLayerSequence = 1050;
                   (input)="onFilterInput($event)"
                   (keydown)="onFilterKeydown($event)"
                 />
-                <span class="pointer-events-none absolute right-2 text-muted-foreground" aria-hidden="true">
+                <span class="pointer-events-none absolute end-2 text-muted-foreground" aria-hidden="true">
                   @if (filterIconTemplate(); as fltIconTpl) {
                     <ng-container *ngTemplateOutlet="fltIconTpl" />
                   } @else {
@@ -407,6 +408,9 @@ export class CyrSelectComponent<TValue = string, TOption = CyrOption>
   readonly fluid = input<boolean | undefined, unknown>(undefined, { transform: optionalBooleanAttribute });
   readonly variant = input<InputVariant | undefined>(undefined);
   readonly size = input<InputSize | undefined>(undefined);
+  private readonly cyrConfig = inject(CyrConfig);
+  /** The size it is shown with: its own `size`, or the one of `CyrConfig` (`md` by default). */
+  readonly controlSize = computed<InputSize>(() => this.size() ?? this.cyrConfig.size());
   readonly inputSize = input<number | null | undefined>(undefined);
   /** Native `pattern` attribute. Signal Forms passes its patterns as `RegExp[]`, which it validates itself. */
   readonly pattern = input<string | readonly RegExp[] | null | undefined>(undefined);
@@ -560,7 +564,7 @@ export class CyrSelectComponent<TValue = string, TOption = CyrOption>
 
   readonly isDisabled = computed(() => this.disabled() || this.formDisabled());
 
-  readonly labelSize = computed(() => resolveFieldLabelSize(this.size()));
+  readonly labelSize = computed(() => resolveFieldLabelSize(this.controlSize()));
 
   readonly floated = computed(() =>
     isLabelFloated(this.labelType(), this.focused() || this.open() || this.loading(), this.hasValue()),
@@ -1370,6 +1374,10 @@ export class CyrSelectComponent<TValue = string, TOption = CyrOption>
   }
 
   onFilterKeydown(event: KeyboardEvent): void {
+    // Enter, Escape and the arrows belong to the input method while it composes a character.
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
     if (event.key === 'Escape' || event.key === 'Enter') {
       event.preventDefault();
       event.stopPropagation();
@@ -1399,6 +1407,10 @@ export class CyrSelectComponent<TValue = string, TOption = CyrOption>
   }
 
   onPanelKeydown(event: KeyboardEvent): void {
+    // Enter, Escape and the arrows belong to the input method while it composes a character.
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -1510,7 +1522,7 @@ export class CyrSelectComponent<TValue = string, TOption = CyrOption>
       disabledClass = 'pointer-events-none opacity-50';
     }
     return cn(
-      'flex w-full items-center justify-between rounded-md px-ui-3 py-ui-2 text-left text-ui transition-colors select-none',
+      'flex w-full items-center justify-between rounded-md px-ui-3 py-ui-2 text-start text-ui transition-colors select-none',
       stateClass,
       disabledClass,
     );
@@ -1563,8 +1575,9 @@ export class CyrSelectComponent<TValue = string, TOption = CyrOption>
     return { options: this.virtualScrollOptions() };
   }
 
-  writeValue(value: TValue | null): void {
-    if (value === null) {
+  writeValue(value: TValue | null | undefined): void {
+    // A form control without a value, or a model not set yet, writes undefined.
+    if (value === null || value === undefined) {
       if (this.multiple()) {
         this.value.set([] as unknown as TValue);
         return;
