@@ -10102,6 +10102,15 @@
       "releases": {
         "title": "Versions",
         "body": "Each version with its changes. The full notes are in `CHANGELOG.md` and the GitHub releases.",
+        "v050": {
+          "title": "0.5.0 · December 21, 2026",
+          "spreadsheet": "Added: the [Spreadsheet](/components/spreadsheet) component, with formulas, several sheets, formats and XLSX and CSV files, and four [blocks](/blocks) built on it.",
+          "locales": "Added: the components' texts in nine more languages, each in its own entry point, such as `@cyrvane/ui/locales/de`.",
+          "inputs": "Added: a global size of the controls with `provideCyrvaneUi({ size })`, `closeGuard` in [Dialog](/components/dialog), `showAt` in [Popover](/components/popover), `update` and `action` in [Toast](/components/toast), `fixedLayout` in [Table](/components/table) and `size=\"2xl\"` in [Avatar](/components/avatar).",
+          "breaking": "Changed (breaking): [Country Flag](/components/country-flag) loads the flags from files of the package, served by your app from `flags/`, instead of another server. The CLI copies them to `public/flags`.",
+          "security": "Security: the CSV exported by [Table](/components/table) and [Spreadsheet](/components/spreadsheet) cannot run formulas, exported SVG is escaped, content dragged into the [Text Editor](/components/text-editor) is cleaned, and the CLI writes only inside the project.",
+          "fixed": "Fixed: popovers and tooltips inside a modal [Dialog](/components/dialog), typing with an input method in the fields with a list, drags the browser cancels, numbers pasted in [Input Number](/components/input-number), codes filled in by the browser in [Input OTP](/components/input-otp), and charts with values that are not numbers."
+        },
         "v041": {
           "title": "0.4.1 · December 17, 2026",
           "fixed": "Fixed: when a [Dialog](/components/dialog) is taller than the screen, only its content scrolls; the header and the footer stay in view."

@@ -551,6 +551,8 @@ const changelog: readonly GuideSection[] = [
     id: 'releases',
     blocks: [
       text('body'),
+      heading('v050.title', 'v0-5-0'),
+      list('v050.spreadsheet', 'v050.locales', 'v050.inputs', 'v050.breaking', 'v050.security', 'v050.fixed'),
       heading('v041.title', 'v0-4-1'),
       list('v041.fixed'),
       heading('v040.title', 'v0-4-0'),

@@ -10102,6 +10102,15 @@
       "releases": {
         "title": "Versiones",
         "body": "Cada versión con sus cambios. Las notas completas están en `CHANGELOG.md` y en los releases de GitHub.",
+        "v050": {
+          "title": "0.5.0 · 21 de diciembre de 2026",
+          "spreadsheet": "Agregado: el componente [Spreadsheet](/components/spreadsheet), con fórmulas, varias hojas, formatos y archivos XLSX y CSV, y cuatro [bloques](/blocks) hechos con él.",
+          "locales": "Agregado: los textos de los componentes en nueve idiomas más, cada uno en su propio punto de entrada, como `@cyrvane/ui/locales/de`.",
+          "inputs": "Agregado: un tamaño global de los controles con `provideCyrvaneUi({ size })`, `closeGuard` en [Dialog](/components/dialog), `showAt` en [Popover](/components/popover), `update` y `action` en [Toast](/components/toast), `fixedLayout` en [Table](/components/table) y `size=\"2xl\"` en [Avatar](/components/avatar).",
+          "breaking": "Cambiado (incompatible): [Country Flag](/components/country-flag) carga las banderas desde archivos del paquete, que su aplicación sirve desde `flags/`, en lugar de otro servidor. El CLI los copia a `public/flags`.",
+          "security": "Seguridad: el CSV que exportan [Table](/components/table) y [Spreadsheet](/components/spreadsheet) no puede ejecutar fórmulas, el SVG exportado se escapa, el contenido arrastrado al [Text Editor](/components/text-editor) se limpia y el CLI escribe solo dentro del proyecto.",
+          "fixed": "Corregido: los popovers y tooltips dentro de un [Dialog](/components/dialog) modal, la escritura con un método de entrada en los campos con lista, los arrastres que el navegador cancela, los números pegados en [Input Number](/components/input-number), los códigos que el navegador completa en [Input OTP](/components/input-otp) y los gráficos con valores que no son números."
+        },
         "v041": {
           "title": "0.4.1 · 17 de diciembre de 2026",
           "fixed": "Corregido: cuando un [Dialog](/components/dialog) es más alto que la pantalla, solo se desplaza su contenido; el título y el pie quedan a la vista."
