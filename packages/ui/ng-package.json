@@ -12,6 +12,7 @@
     "blocks/**/*.ts",
     "blocks/**/*.css",
     "blocks/registry.json",
+    "flags/*.svg",
     "mcp/**/*"
   ],
   "allowedNonPeerDependencies": [

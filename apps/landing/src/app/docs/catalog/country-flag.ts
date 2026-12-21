@@ -50,9 +50,15 @@ export const DOC: ComponentDoc = {
       usageHtml: `<span cyrCountryFlag="mx"></span>`,
       usageTs: `import { CYR_COUNTRY_FLAG_SRC } from '@cyrvane/ui';
 
-// app.config.ts: serve the flags from your own files
+// app.config.ts: read the flags from another folder or server
 providers: [
   { provide: CYR_COUNTRY_FLAG_SRC, useValue: (iso2: string) => \`/assets/flags/\${iso2}.svg\` },
+]
+
+// angular.json, when the package is installed without the CLI: serve its flags
+"assets": [
+  { "glob": "**/*", "input": "public" },
+  { "glob": "*.svg", "input": "node_modules/@cyrvane/ui/flags", "output": "flags" }
 ]`,
       keyboard: [],
     },

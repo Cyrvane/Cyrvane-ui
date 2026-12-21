@@ -6115,7 +6115,7 @@
         },
         "source": {
           "title": "Origen de las imágenes",
-          "description": "Por defecto las imágenes vienen de flagcdn.com. Con el token CYR_COUNTRY_FLAG_SRC se pueden servir desde archivos propios."
+          "description": "Las banderas son archivos SVG del paquete, leídos desde la carpeta flags de la aplicación (flags/ar.svg): ninguna petición sale de su sitio. El CLI las copia a public/flags cuando agrega la directiva o un campo que muestra banderas; con el paquete instalado desde npm, agréguelas a los assets de angular.json. Con el token CYR_COUNTRY_FLAG_SRC se pueden leer desde otra carpeta o servidor."
         }
       },
       "accessibility": {

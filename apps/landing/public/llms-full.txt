@@ -3085,7 +3085,7 @@ Full code with get_example.
 - `formats`: Formats. The same country can be bound with ISO-2 or ISO-3. flagFormat forces the format; otherwise it is detected.
 - `elements`: On other elements. On an img it sets src; on span, i or div it is a background image, so it works inside buttons, inputs or panels.
 - `sizes`: Sizes. By default it is 1em × 0.75em and follows the font size. Use classes to change its size or radius.
-- `source`: Image source. Images come from flagcdn.com by default. Use the CYR_COUNTRY_FLAG_SRC token to serve them from your own files.
+- `source`: Image source. The flags are SVG files of the package, read from the flags folder of the app (flags/ar.svg): no request leaves your site. The CLI copies them to public/flags when it adds the directive or a field that shows flags; with the package installed from npm, add them to the assets of angular.json. Use the CYR_COUNTRY_FLAG_SRC token to read them from another folder or server.
 
 ## Accessibility
 

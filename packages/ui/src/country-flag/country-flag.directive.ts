@@ -5,13 +5,14 @@ import { type CyrCountryCodeFormat, resolveCountryIso2 } from './country-codes';
 export type CyrCountryFlagSrcResolver = (iso2: string) => string;
 
 /**
- * Source of the flag images. Uses flagcdn.com by default; it can point
- * to your own files with a provider:
+ * Source of the flag images. By default they are the files of the package, served by the app from
+ * its `flags` folder (`flags/ar.svg`, relative to the base address of the app). It can point
+ * anywhere else with a provider:
  * `{ provide: CYR_COUNTRY_FLAG_SRC, useValue: (iso2) => \`/assets/flags/${iso2}.svg\` }`.
  */
 export const CYR_COUNTRY_FLAG_SRC = new InjectionToken<CyrCountryFlagSrcResolver>('CYR_COUNTRY_FLAG_SRC', {
   providedIn: 'root',
-  factory: () => (iso2: string) => `https://flagcdn.com/${iso2}.svg`,
+  factory: () => (iso2: string) => `flags/${iso2}.svg`,
 });
 
 /**

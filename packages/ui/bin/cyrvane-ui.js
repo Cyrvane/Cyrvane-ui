@@ -18,6 +18,8 @@ const packageRoot = path.resolve(
 const sourceRoot = path.join(packageRoot, "src");
 const blocksRoot = path.join(packageRoot, "blocks");
 const DEFAULT_BLOCKS_PATH = "src/app/blocks";
+// Where the app serves the flags of country-flag from: flags/ar.svg.
+const FLAGS_PATH = "public/flags";
 
 const command = process.argv[2];
 const commandArgs = process.argv.slice(3);
@@ -154,12 +156,18 @@ async function add(args) {
     await copyComponent(name, destinationRoot, parsed.overwrite);
   }
   await updateBarrel(destinationRoot, ordered);
+  if (ordered.includes("country-flag")) {
+    await copyFlags(projectRoot, parsed.overwrite);
+  }
   for (const name of blocks) {
     await copyBlock(name, blockRegistry.blocks[name], path.join(projectRoot, config.blocksPath), parsed.overwrite);
   }
   await ensureStyleImport(projectRoot, config);
   await writeConfig(projectRoot, config);
   console.log(`Added: ${ordered.join(", ")}`);
+  if (ordered.includes("country-flag")) {
+    console.log(`Flags: ${FLAGS_PATH} (served as flags/<code>.svg)`);
+  }
   for (const name of blocks) {
     const block = blockRegistry.blocks[name];
     const folder = `${config.blocksPath.replaceAll("\\", "/")}/${name}`;
@@ -447,6 +455,17 @@ async function copyBlock(name, block, destinationRoot, overwrite) {
     const target = path.join(destination, file);
     await mkdir(path.dirname(target), { recursive: true });
     await copyFileIfNeeded(path.join(blocksRoot, name, file), target, overwrite);
+  }
+}
+
+/** Copies the flag images to the public folder of the app, where country-flag reads them. */
+async function copyFlags(projectRoot, overwrite) {
+  const destination = path.join(projectRoot, FLAGS_PATH);
+  await mkdir(destination, { recursive: true });
+  for (const entry of await readdir(path.join(packageRoot, "flags"))) {
+    if (entry.endsWith(".svg")) {
+      await copyFileIfNeeded(path.join(packageRoot, "flags", entry), path.join(destination, entry), overwrite);
+    }
   }
 }
 
