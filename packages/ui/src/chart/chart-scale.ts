@@ -40,21 +40,34 @@ export function niceDomain(min: number, max: number, count = 5): { domain: [numb
   const step = niceStep(max - min, count);
   const start = Math.floor(min / step) * step;
   const end = Math.ceil(max / step) * step;
-  const ticks: number[] = [];
   // Rounds away the binary noise of repeated sums (0.1 + 0.2).
-  const digits = Math.max(0, -Math.floor(Math.log10(step)) + 2);
-  for (let value = start; value <= end + step / 2; value += step) {
-    ticks.push(Number(value.toFixed(digits)));
-  }
-  return { domain: [start, end], ticks };
+  return { domain: [start, end], ticks: stepsBetween(start, end + step / 2, step) };
 }
 
 /** Ticks of a domain that is kept as it is (user min and max): round values inside it. */
 export function ticksWithin(min: number, max: number, count = 5): number[] {
+  if (!Number.isFinite(min) || !Number.isFinite(max)) {
+    return [];
+  }
   const step = niceStep(max - min, count);
-  const digits = Math.max(0, -Math.floor(Math.log10(step)) + 2);
+  return stepsBetween(Math.ceil(min / step) * step, max + step / 1e6, step);
+}
+
+/** The most ticks an axis gets, whatever its numbers. */
+const MAX_TICKS = 200;
+
+/**
+ * The values from `start` to `end`, one step apart. Each one comes from its position, not from a
+ * running sum: with very large numbers a sum can stop moving, and the loop would never end.
+ */
+function stepsBetween(start: number, end: number, step: number): number[] {
+  const digits = Math.min(100, Math.max(0, -Math.floor(Math.log10(step)) + 2));
   const ticks: number[] = [];
-  for (let value = Math.ceil(min / step) * step; value <= max + step / 1e6; value += step) {
+  for (let index = 0; index < MAX_TICKS; index++) {
+    const value = start + index * step;
+    if (!(value <= end)) {
+      break;
+    }
     ticks.push(Number(value.toFixed(digits)));
   }
   return ticks;
@@ -95,6 +108,9 @@ export interface CyrTimeTicks {
 
 /** Ticks at round dates (start of a minute, hour, day, month or year) between two times. */
 export function timeTicks(min: number, max: number, count = 6): CyrTimeTicks {
+  if (!Number.isFinite(min) || !Number.isFinite(max)) {
+    return { ticks: [], unit: 'day' };
+  }
   const target = (max - min) / Math.max(1, count);
   const [unit, every] = TIME_STEPS.find(([, , ms]) => ms >= target) ?? ['year', Math.max(1, Math.ceil(target / (365 * DAY))), 0];
   const ticks: number[] = [];

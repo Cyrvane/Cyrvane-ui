@@ -689,6 +689,16 @@ export class CyrFileUploadComponent implements ControlValueAccessor {
       this.progress.set(0);
       this.failUpload(xhr, files);
     });
+    // A request that runs out of time failed; one the app aborted only stops.
+    xhr.addEventListener('timeout', () => {
+      this.uploading.set(false);
+      this.progress.set(0);
+      this.failUpload(xhr, files);
+    });
+    xhr.addEventListener('abort', () => {
+      this.uploading.set(false);
+      this.progress.set(0);
+    });
     xhr.open(this.method().toUpperCase(), url, true);
     const headers = this.headers();
     if (headers !== undefined) {
@@ -743,11 +753,14 @@ export class CyrFileUploadComponent implements ControlValueAccessor {
 
   writeValue(value: readonly File[] | null | undefined): void {
     // A form control without a value, or a model not set yet, writes undefined.
-    if (value === null || value === undefined) {
-      this.files.set([]);
-      return;
+    const next = value ?? [];
+    // The thumbnails of the files that are no longer in the list are released.
+    for (const file of [...this.previews.keys()]) {
+      if (!next.includes(file)) {
+        this.revokePreview(file);
+      }
     }
-    this.files.set(value);
+    this.files.set(next);
   }
 
   registerOnChange(fn: (value: readonly File[]) => void): void {

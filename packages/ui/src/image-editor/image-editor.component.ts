@@ -180,6 +180,7 @@ type Handle = 'move' | 'nw' | 'ne' | 'sw' | 'se';
     class: 'cyr-chrome flex h-[30rem] flex-col overflow-hidden rounded-lg border border-border bg-background',
     '(document:pointermove)': 'onDrag($event)',
     '(document:pointerup)': 'drag = null',
+    '(document:pointercancel)': 'drag = null',
   },
 })
 export class CyrImageEditorComponent {

@@ -27,7 +27,8 @@ export interface CyrCountdownParts {
 
 /** Splits milliseconds into days, hours, minutes and seconds. Negative values give zero. */
 export function cyrCountdownParts(milliseconds: number): CyrCountdownParts {
-  const total = Math.max(0, Math.ceil(milliseconds / 1000));
+  // A moment that is not a date gives zero, not NaN in every part.
+  const total = Number.isFinite(milliseconds) ? Math.max(0, Math.ceil(milliseconds / 1000)) : 0;
   return {
     total,
     days: Math.floor(total / 86400),
@@ -130,6 +131,10 @@ export class CyrCountdownComponent {
         if (this.ready && this.stopTimer === undefined) {
           this.startTimer();
         }
+        return;
+      }
+      // A moment that is not a date has not arrived: nothing finished.
+      if (!Number.isFinite(toTime(this.to()))) {
         return;
       }
       if (!this.notified) {

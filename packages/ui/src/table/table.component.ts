@@ -810,7 +810,20 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
   protected readonly draggedRow = signal<TRow | null>(null);
   protected readonly rowDropTarget = signal<TRow | null>(null);
   protected readonly activeIndex = signal(0);
-  private anchorIndex: number | null = null;
+  /** Row a Shift click selects from. Kept as the row, not its place: sorting or paging moves it. */
+  private anchorRow: TRow | null = null;
+  private get anchorIndex(): number | null {
+    const anchor = this.anchorRow;
+    if (anchor === null) {
+      return null;
+    }
+    const key = this.keyOf(anchor);
+    const index = this.visibleRows().findIndex((row) => this.keyOf(row) === key);
+    return index < 0 ? null : index;
+  }
+  private set anchorIndex(index: number | null) {
+    this.anchorRow = index === null ? null : (this.visibleRows()[index] ?? null);
+  }
   protected readonly rowsFocusable = computed(() => this.focusableRows() ?? this.selectionMode() !== 'none');
 
   /** Average height of the rendered data rows, measured after each render. */
@@ -2181,26 +2194,36 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
   }
 
   private restoreState(key: string): void {
-    let state: CyrTableState | null = null;
+    let saved: unknown = null;
     try {
       const text = this.storage()?.getItem(key);
-      state = text ? (JSON.parse(text) as CyrTableState) : null;
+      saved = text ? JSON.parse(text) : null;
     } catch {
-      state = null;
+      saved = null;
     }
-    if (!state) {
+    if (!isRecord(saved)) {
       return;
     }
-    if (state.sort !== undefined) this.sort.set(state.sort);
-    if (state.sorts) this.sorts.set(state.sorts);
-    if (state.filters) this.filters.set(state.filters);
-    if (state.search !== undefined) this.search.set(state.search);
-    if (state.page) this.page.set(state.page);
-    if (state.pageSize) this.pageSize.set(state.pageSize);
-    if (state.hiddenColumns) this.hiddenColumns.set(state.hiddenColumns);
-    if (state.columnWidths) this.columnWidths.set(state.columnWidths);
-    if (state.columnOrder) this.columnOrder.set(state.columnOrder);
-    if (state.collapsedGroups) this.collapsedGroups.set(state.collapsedGroups);
+    // What is in the storage may be old, or written by something else: each part is taken only
+    // with the shape the table expects, so a broken one cannot leave it empty on every visit.
+    const state = saved as CyrTableState;
+    const isSort = (value: unknown): value is CyrTableSort =>
+      isRecord(value) && typeof value['key'] === 'string' && (value['direction'] === 'asc' || value['direction'] === 'desc');
+    const isTexts = (value: unknown): value is readonly string[] =>
+      Array.isArray(value) && value.every((item) => typeof item === 'string');
+    const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 1;
+    if (state.sort === null || isSort(state.sort)) this.sort.set(state.sort);
+    if (Array.isArray(state.sorts) && state.sorts.every(isSort)) this.sorts.set(state.sorts);
+    if (isRecord(state.filters)) this.filters.set(state.filters);
+    if (typeof state.search === 'string') this.search.set(state.search);
+    if (isCount(state.page)) this.page.set(state.page);
+    if (isCount(state.pageSize)) this.pageSize.set(state.pageSize);
+    if (isTexts(state.hiddenColumns)) this.hiddenColumns.set(state.hiddenColumns);
+    if (isRecord(state.columnWidths) && Object.values(state.columnWidths).every((width) => typeof width === 'string')) {
+      this.columnWidths.set(state.columnWidths);
+    }
+    if (isTexts(state.columnOrder)) this.columnOrder.set(state.columnOrder);
+    if (Array.isArray(state.collapsedGroups)) this.collapsedGroups.set(state.collapsedGroups);
   }
 
   /** Removes the saved state of stateKey; the current view stays as it is. */
@@ -2303,4 +2326,8 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
   private compare(left: unknown, right: unknown, collator: Intl.Collator): number {
     return cyrCompareValues(left, right, collator);
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

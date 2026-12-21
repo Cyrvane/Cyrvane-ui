@@ -66,6 +66,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Math expression: a name that every object has, such as `constructor` or `toString`, is an unknown name instead of an error that stopped the page. The same in the terminal, where a command that fails now prints its error.
 - Avatar: after an image that failed to load, a new `src` is tried; before, it kept the initials.
 - Image editor and PDF viewer: when `src` changes before the last one loads, the one that arrives late no longer replaces the new one; a document still loading when the viewer is removed is closed.
+- Charts: a value that is not a number (`NaN`, `Infinity`) is a gap, like `null`; before, one of them set the scale of the whole chart to 0–1. An axis of time or of numbers without valid values no longer breaks, and the ticks of an axis always end, also with very large numbers (the page could freeze).
+- Slider, knob and image editor: a drag the browser cancels (a scroll on a touch screen, a call coming in) ends there instead of staying stuck to the pointer.
+- File upload: a request that runs out of time or is aborted no longer leaves the component uploading forever, and the thumbnails of the files a form removes are released.
+- Table: a saved state (`stateKey`) that is broken or from another version is ignored part by part instead of leaving the table empty on every visit; a Shift click selects from the row clicked before, also after sorting or changing the page.
+- Dialog and confirm dialog: Tab also reaches editable content, summaries and media inside them.
+- Split button: Escape closes the menu when the focus is still on its button.
+- Mega menu: the arrow keys skip a disabled entry instead of stopping on it.
+- Shortcuts: a combination with Alt on a Mac, or with Shift and a digit, matches the key that was pressed, whatever character it types.
+- Number field: a pasted or typed number is read with the separators of its `locale` (`1.234,56` in Spanish, `1,234.56` in English); with both signs, the last one is the decimal sign.
+- OTP field: the code the browser fills in from a message goes to all the boxes; only its first character was kept.
+- Countdown: a moment that is not a date shows zeros and does not emit `finished`.
 - CLI: `init` and `add` add the `@ui` alias to a `tsconfig.json` written with any spacing or with empty `paths` (they could finish without adding it), accept the Tailwind import with options, and check the files they will change before installing or copying anything, so a failure no longer leaves the project half changed.
 
 ### Security

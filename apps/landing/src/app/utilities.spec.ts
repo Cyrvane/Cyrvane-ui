@@ -270,3 +270,28 @@ describe('glTF loader', () => {
     expect(() => cyrParseGlb(new ArrayBuffer(12))).toThrow();
   });
 });
+
+describe('edge cases of the utilities', () => {
+  it('ends the ticks of an axis whatever its numbers', async () => {
+    const { niceDomain, ticksWithin, timeTicks } = await import('../../../../packages/ui/src/chart/chart-scale');
+    expect(niceDomain(1e16, 1e16 + 2).ticks.length).toBeLessThanOrEqual(200);
+    expect(ticksWithin(0, Infinity)).toEqual([]);
+    expect(timeTicks(Number.NaN, Number.NaN).ticks).toEqual([]);
+    expect(niceDomain(0, 10).ticks).toEqual([0, 2, 4, 6, 8, 10]);
+  });
+
+  it('matches a shortcut with Alt or Shift by the physical key', async () => {
+    const { cyrParseHotkey, cyrMatchesHotkey } = await import('../../../../packages/ui/src/hotkeys/hotkeys');
+    const altK = new KeyboardEvent('keydown', { key: '˚', code: 'KeyK', altKey: true });
+    expect(cyrMatchesHotkey(altK, cyrParseHotkey('alt+k', true))).toBe(true);
+    const shiftOne = new KeyboardEvent('keydown', { key: '!', code: 'Digit1', shiftKey: true });
+    expect(cyrMatchesHotkey(shiftOne, cyrParseHotkey('shift+1', false))).toBe(true);
+    const plainK = new KeyboardEvent('keydown', { key: 'j', code: 'KeyK' });
+    expect(cyrMatchesHotkey(plainK, cyrParseHotkey('k', false))).toBe(false);
+  });
+
+  it('gives zero for a countdown to a moment that is not a date', async () => {
+    const { cyrCountdownParts } = await import('../../../../packages/ui/src/countdown/countdown.component');
+    expect(cyrCountdownParts(Number.NaN)).toEqual({ total: 0, days: 0, hours: 0, minutes: 0, seconds: 0 });
+  });
+});

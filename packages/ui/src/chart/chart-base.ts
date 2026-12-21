@@ -104,7 +104,21 @@ function toDatum(value: CyrChartValue | undefined): CyrChartDatum | null {
   if (value === null || value === undefined) {
     return null;
   }
-  return typeof value === 'number' ? { y: value } : value;
+  // A value that is not a number (NaN, Infinity) is a gap, like null: one of them must not take
+  // the scale of the whole chart with it.
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? { y: value } : null;
+  }
+  const finite = (n: number | null | undefined) => n === null || n === undefined || Number.isFinite(n);
+  if (finite(value.y) && finite(value.low) && finite(value.high)) {
+    return value;
+  }
+  return { ...value, y: finite(value.y) ? value.y : null, low: finite(value.low) ? value.low : undefined, high: finite(value.high) ? value.high : undefined };
+}
+
+/** A range to draw an axis with: without valid values (no data, a date that is not one) it is 0 to 1. */
+function finiteRange(min: number, max: number): [number, number] {
+  return Number.isFinite(min) && Number.isFinite(max) ? [min, max] : [0, 1];
 }
 
 const timeOf = (value: unknown): number =>
@@ -753,8 +767,10 @@ export abstract class CyrChartBase {
     const pad = slot / 2;
     if (xType === 'time') {
       const times = labels.map(timeOf).filter(Number.isFinite);
-      const min = xAxis.min !== undefined ? timeOf(xAxis.min) : Math.min(...times);
-      const max = xAxis.max !== undefined ? timeOf(xAxis.max) : Math.max(...times);
+      const [min, max] = finiteRange(
+        xAxis.min !== undefined ? timeOf(xAxis.min) : Math.min(...times),
+        xAxis.max !== undefined ? timeOf(xAxis.max) : Math.max(...times),
+      );
       const hasBars = visible.some((item) => item.type === 'bar' || item.type === 'waterfall' || item.type === 'candle');
       xScale = linearScale([min, max], hasBars ? [plot.left + pad, plot.right - pad] : [plot.left, plot.right]);
       const ticks = timeTicks(min, max, Math.max(2, Math.floor(plotWidth / 110)));
@@ -762,8 +778,10 @@ export abstract class CyrChartBase {
       xTicks = ticks.ticks.map((tick) => ({ x: xScale!(tick), text: timeTickLabel(tick, ticks.unit, locale), anchor: 'middle' as const }));
     } else if (xType === 'linear') {
       const values = series.flatMap((item) => item.data.map((datum, i) => datum?.x ?? labels[i])).map(timeOf).filter(Number.isFinite);
-      const min = xAxis.min !== undefined ? timeOf(xAxis.min) : Math.min(...values);
-      const max = xAxis.max !== undefined ? timeOf(xAxis.max) : Math.max(...values);
+      const [min, max] = finiteRange(
+        xAxis.min !== undefined ? timeOf(xAxis.min) : Math.min(...values),
+        xAxis.max !== undefined ? timeOf(xAxis.max) : Math.max(...values),
+      );
       const nice = xAxis.min !== undefined || xAxis.max !== undefined ? { domain: [min, max] as [number, number], ticks: ticksWithin(min, max, Math.max(2, Math.floor(plotWidth / 90))) } : niceDomain(min, max, Math.max(2, Math.floor(plotWidth / 90)));
       xScale = linearScale(nice.domain, [plot.left, plot.right]);
       xTicks = nice.ticks.map((tick) => ({ x: xScale!(tick), text: this.format(tick, xAxis.format), anchor: 'middle' as const }));

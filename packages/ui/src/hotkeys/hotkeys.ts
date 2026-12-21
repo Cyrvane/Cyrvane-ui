@@ -79,8 +79,13 @@ export function cyrMatchesHotkey(event: KeyboardEvent, hotkey: ParsedHotkey): bo
   const key = event.key.toLowerCase();
   // A printable symbol, such as ?, already says whether Shift was used.
   const symbol = hotkey.key.length === 1 && !/[a-z0-9]/.test(hotkey.key);
+  // With Alt (on a Mac) or Shift (on a digit) the key types another character, such as ˚ or !:
+  // the letter or digit is then read from the physical key.
+  const typed = /^[a-z0-9]$/.test(hotkey.key) && (event.altKey || event.shiftKey)
+    ? event.code === (/[a-z]/.test(hotkey.key) ? `Key${hotkey.key.toUpperCase()}` : `Digit${hotkey.key}`)
+    : false;
   return (
-    key === hotkey.key &&
+    (key === hotkey.key || typed) &&
     event.ctrlKey === hotkey.ctrl &&
     event.altKey === hotkey.alt &&
     event.metaKey === hotkey.meta &&

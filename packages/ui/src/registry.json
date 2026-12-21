@@ -270,6 +270,7 @@
       "description": "Window over the page for tasks that need attention, with a header, content and footer.",
       "dependencies": [
         "button",
+        "focus-trap",
         "icon"
       ]
     },

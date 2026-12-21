@@ -864,7 +864,20 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
     if (suf !== undefined && suf.length > 0 && cleaned.endsWith(suf)) {
       cleaned = cleaned.slice(0, cleaned.length - suf.length);
     }
-    const normalized = cleaned.replace(/[^\d.,+-]/g, '').replace(',', '.');
+    // Read with the separators of the locale: "1.234,56" in Spanish and "1,234.56" in English.
+    const parts = new Intl.NumberFormat(this.locale()).formatToParts(12345.6);
+    let digits = cleaned.replace(/[^\d.,+-]/g, '');
+    let decimal = parts.find((part) => part.type === 'decimal')?.value === ',' ? ',' : '.';
+    // With both signs, the last one is the decimal sign, whatever the locale: a number copied
+    // from somewhere else ("1,234.56" in a Spanish page) is read as it was written.
+    if (digits.includes('.') && digits.includes(',')) {
+      decimal = digits.lastIndexOf(',') > digits.lastIndexOf('.') ? ',' : '.';
+    }
+    const other = decimal === '.' ? ',' : '.';
+    // The other sign groups the thousands; alone and not before three digits, it was meant as the decimal sign.
+    const lonely = !digits.includes(decimal) && digits.split(other).length === 2 && !/^[+-]?\d{1,3}[.,]\d{3}$/.test(digits);
+    digits = lonely ? digits.replace(other, '.') : digits.split(other).join('').replace(decimal, '.');
+    const normalized = digits;
     if (normalized.length === 0) {
       return null;
     }

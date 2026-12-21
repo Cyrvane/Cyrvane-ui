@@ -21,6 +21,7 @@ import {
 import { CyrButtonComponent } from '../button/button.component';
 import { type ButtonProps } from '../button/button.models';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
+import { cyrTabbableElements } from '../focus-trap/focus-trap.directive';
 import { cyrIsOnBackdrop } from '../utils/backdrop';
 import { cn } from '../utils/cn';
 import { CyrI18n } from '../utils/i18n';
@@ -1070,10 +1071,8 @@ export class CyrDialogComponent {
   }
 
   private focusableElements(container: HTMLElement): HTMLElement[] {
-    const nodes = container.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    );
-    return Array.from(nodes).filter((node) => node.getClientRects().length > 0);
+    // The same list as the focus trap: it also knows editable content, summaries and media.
+    return cyrTabbableElements(container);
   }
 
   // The lock is shared by every dialog and drawer: the page scrolls again when the last one closes,

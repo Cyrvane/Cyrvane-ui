@@ -69,7 +69,7 @@ const MODIFIER_KEYS = new Set(['Control', 'Meta', 'Shift', 'Alt', 'AltGraph']);
               autocapitalize="off"
               autocorrect="off"
               spellcheck="false"
-              maxlength="1"
+              [attr.maxlength]="slotMaxLength(index)"
               [readOnly]="readonly()"
               [required]="isRequired()"
               [disabled]="isDisabled()"
@@ -297,6 +297,11 @@ export class CyrInputOtpComponent implements ControlValueAccessor, AfterViewInit
     return `${baseName}-${index}`;
   }
 
+  /** The first box takes the whole code when the browser fills it in from a message. */
+  slotMaxLength(index: number): number {
+    return index === 0 && !this.mask() ? Math.max(1, this.length()) : 1;
+  }
+
   slotAutocomplete(index: number): string {
     if (index === 0 && !this.mask()) {
       return 'one-time-code';
@@ -372,7 +377,13 @@ export class CyrInputOtpComponent implements ControlValueAccessor, AfterViewInit
     if (!(target instanceof HTMLInputElement)) {
       throw new Error('cyr-input-otp esperaba un HTMLInputElement.');
     }
-    const rawChar = target.value.replace(MASK_CHAR, '').slice(-1);
+    const typed = target.value.replace(MASK_CHAR, '');
+    // Several characters at once that were not typed: the browser filled in the code of a message.
+    if (typed.length > 1 && (event as InputEvent).inputType !== 'insertText') {
+      this.fillFrom(typed, index, event);
+      return;
+    }
+    const rawChar = typed.slice(-1);
     if (!this.accepts(rawChar)) {
       target.value = this.displayChar(index);
       return;
@@ -484,7 +495,12 @@ export class CyrInputOtpComponent implements ControlValueAccessor, AfterViewInit
       return;
     }
     event.preventDefault();
-    let sanitized = pastedText.replace(/\s+/g, '');
+    this.fillFrom(pastedText, startIndex, event);
+  }
+
+  /** Writes a text over the boxes, from one of them on. */
+  private fillFrom(text: string, startIndex: number, event: Event): void {
+    let sanitized = text.replace(/\s+/g, '');
     if (this.integerOnly()) {
       sanitized = sanitized.replace(/\D+/g, '');
     }

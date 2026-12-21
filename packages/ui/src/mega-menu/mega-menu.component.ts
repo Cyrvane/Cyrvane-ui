@@ -260,7 +260,11 @@ export class CyrMegaMenuComponent {
   }
 
   protected onTriggerKeydown(event: KeyboardEvent, index: number): void {
-    const triggers = [...this.element.nativeElement.querySelectorAll<HTMLElement>(':scope nav > ul > li > :is(a, button)')];
+    const triggers = [...this.element.nativeElement.querySelectorAll<HTMLElement>(
+        // A disabled entry cannot take the focus: the arrows skip it.
+        ':scope nav > ul > li > :is(a, button):not(:disabled):not([aria-disabled="true"])',
+      ),
+    ];
     const current = triggers.indexOf(event.currentTarget as HTMLElement);
     const rtl = getComputedStyle(this.element.nativeElement).direction === 'rtl';
     let next = -1;

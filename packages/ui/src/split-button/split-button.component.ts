@@ -430,6 +430,13 @@ export class CyrSplitButtonComponent {
     if (this.isMenuButtonDisabled()) {
       return;
     }
+    // Opened with a click, the focus stays on this button: Escape closes the menu from here too.
+    if (event.key === 'Escape' && this.open()) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.hideMenu(true);
+      return;
+    }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       this.openAndFocus('first');

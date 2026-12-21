@@ -338,11 +338,14 @@ export class CyrSliderComponent implements ControlValueAccessor, AfterViewInit {
     const up = (next: PointerEvent) => {
       target.removeEventListener('pointermove', move);
       target.removeEventListener('pointerup', up);
+      target.removeEventListener('pointercancel', up);
       this.onSlideEnd.emit({ originalEvent: next, value: this.value() });
       this.cvaTouched();
     };
     target.addEventListener('pointermove', move);
     target.addEventListener('pointerup', up);
+    // The browser takes the gesture (a scroll, a call coming in): the drag ends there.
+    target.addEventListener('pointercancel', up);
   }
 
   onKeyDown(event: KeyboardEvent, handle: 'start' | 'end'): void {

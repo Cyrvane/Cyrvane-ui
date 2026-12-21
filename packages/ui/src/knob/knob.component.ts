@@ -247,10 +247,13 @@ export class CyrKnobComponent implements ControlValueAccessor, AfterViewInit {
     const up = () => {
       target.removeEventListener('pointermove', move);
       target.removeEventListener('pointerup', up);
+      target.removeEventListener('pointercancel', up);
       this.cvaTouched();
     };
     target.addEventListener('pointermove', move);
     target.addEventListener('pointerup', up);
+    // The browser takes the gesture (a scroll, a call coming in): the drag ends there.
+    target.addEventListener('pointercancel', up);
   }
 
   onKeyDown(event: KeyboardEvent): void {
