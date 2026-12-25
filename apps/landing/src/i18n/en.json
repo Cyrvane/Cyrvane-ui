@@ -8181,7 +8181,8 @@
       },
       "emitters": {
         "edit": "Emits the edits after each change, undo or redo.",
-        "loadError": "Emits the address of an image that could not be loaded."
+        "loadError": "Emits the address of an image that could not be loaded.",
+        "cropChange": "Emits the crop frame each time it moves or changes size, as fractions of the image, and null when it is applied or cancelled. Use it to show what is inside the frame elsewhere, such as a live preview."
       },
       "methods": {
         "rotate": "Turns the image by 90 degrees.",

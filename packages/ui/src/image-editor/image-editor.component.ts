@@ -203,6 +203,11 @@ export class CyrImageEditorComponent {
   readonly edit = output<CyrImageEditorState>();
   /** Emits when the image cannot be loaded. */
   readonly loadError = output<string>();
+  /**
+   * Emits the crop frame while it is on screen, each time it moves or changes size, as fractions of
+   * the image, and null when it goes (applied or cancelled). To show what is inside it elsewhere.
+   */
+  readonly cropChange = output<CyrImageEditorRect | null>();
 
   protected readonly texts = inject(CyrI18n).texts;
   private readonly document = inject(DOCUMENT);
@@ -257,6 +262,15 @@ export class CyrImageEditorComponent {
   });
 
   constructor() {
+    let framed = false;
+    effect(() => {
+      const rect = this.cropping();
+      // Nothing to tell before the first frame.
+      if (rect !== null || framed) {
+        framed = rect !== null;
+        this.cropChange.emit(rect);
+      }
+    });
     effect(() => {
       const src = this.src();
       untracked(() => this.load(src));

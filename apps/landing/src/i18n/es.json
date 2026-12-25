@@ -8181,7 +8181,8 @@
       },
       "emitters": {
         "edit": "Emite las ediciones después de cada cambio, deshacer o rehacer.",
-        "loadError": "Emite la dirección de una imagen que no se pudo cargar."
+        "loadError": "Emite la dirección de una imagen que no se pudo cargar.",
+        "cropChange": "Emite el marco de recorte cada vez que se mueve o cambia de tamaño, como fracciones de la imagen, y null cuando se aplica o se cancela. Sirve para mostrar en otro lugar lo que queda dentro del marco, como una vista previa en vivo."
       },
       "methods": {
         "rotate": "Gira la imagen 90 grados.",

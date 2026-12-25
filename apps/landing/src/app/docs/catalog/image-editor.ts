@@ -22,6 +22,7 @@ export const DOC: ComponentDoc = {
   emitters: [
     { name: 'edit', parameters: 'CyrImageEditorState', descriptionKey: 'components.image-editor.emitters.edit' },
     { name: 'loadError', parameters: 'string', descriptionKey: 'components.image-editor.emitters.loadError' },
+    { name: 'cropChange', parameters: 'CyrImageEditorRect | null', descriptionKey: 'components.image-editor.emitters.cropChange' },
   ],
   methods: [
     { name: 'rotate', parameters: 'degrees: 90 | -90', descriptionKey: 'components.image-editor.methods.rotate' },
