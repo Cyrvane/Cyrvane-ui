@@ -34,8 +34,12 @@ import {
   CYR_TABLE_TEXT_MATCHES,
   cyrActiveFilters,
   cyrCompareValues,
+  cyrEditorText,
   cyrMatchesFilter,
   cyrNormalizeText,
+  cyrOwnElement,
+  cyrReadTableState,
+  cyrTableHeaderCells,
 } from '../table/table-shared';
 import type {
   CyrTableAlign,
@@ -591,8 +595,12 @@ let nextId = 0;
             (blur)="onEditorBlur(row.node, column)"
             (click)="$event.stopPropagation()"
           >
-            @for (option of editorOptionsOf(column); track option.value) {
-              <option [value]="option.value" [selected]="String(draftOf(row.node, column)) === String(option.value)">{{ option.label }}</option>
+            @let options = editorOptionsOf(column);
+            @if (unlistedValue(row.node, column, options); as value) {
+              <option [value]="value.text" [selected]="draftOf(row.node, column) === value.text">{{ value.text }}</option>
+            }
+            @for (option of options; track option.value) {
+              <option [value]="option.value" [selected]="draftOf(row.node, column) === String(option.value)">{{ option.label }}</option>
             }
           </select>
         } @else {
@@ -601,8 +609,8 @@ let nextId = 0;
             [type]="column.editor === 'number' ? 'number' : 'text'"
             [class]="editorClass"
             [attr.aria-label]="column.header"
-            [value]="draftOf(row.node, column) ?? ''"
-            (input)="setDraft(row.node, column, $any($event.target).value)"
+            [value]="draftOf(row.node, column)"
+            (input)="onEditorInput($event, row.node, column)"
             (keydown)="onEditorKeydown($event, row.node, column)"
             (blur)="onEditorBlur(row.node, column)"
             (click)="$event.stopPropagation()"
@@ -736,7 +744,8 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
   protected readonly draftMatch = signal<CyrTableMatch>('contains');
   private readonly offsets = signal<{ start: Record<string, number>; end: Record<string, number> }>({ start: {}, end: {} });
   private readonly layoutTick = signal(0);
-  private readonly drafts = signal<ReadonlyMap<string, Readonly<Record<string, unknown>>>>(new Map());
+  /** Text typed in the editors of each row being edited, by column key; the untouched ones are not here. */
+  private readonly drafts = signal<ReadonlyMap<string, Readonly<Record<string, string>>>>(new Map());
   private readonly editingCell = signal<{ node: string; key: string } | null>(null);
   protected readonly announcement = signal('');
   protected readonly draggedColumn = signal<string | null>(null);
@@ -783,11 +792,14 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
   /** Nodes that pass the search and filters, following filterScope; ancestors of a match open to show it. */
   private readonly filtered = computed<Filtered<TData>>(() => {
     const query = this.normalize(this.search().trim());
-    const active = cyrActiveFilters(this.filters());
+    const byKey = new Map(this.columns().map((column) => [column.key, column]));
+    const inData = (nodes: readonly CyrTreeTableNode<TData>[], key: string): boolean =>
+      nodes.some((node) => key in (node.data as object) || inData(node.children ?? [], key));
+    // A saved filter can be of a column that no longer exists: it would leave the table empty.
+    const active = cyrActiveFilters(this.filters()).filter(([key]) => byKey.has(key) || inData(this.value(), key));
     if (!query && active.length === 0) {
       return { nodes: this.value(), opened: new Set() };
     }
-    const byKey = new Map(this.columns().map((column) => [column.key, column]));
     const searchKeys = this.searchKeys() ?? this.shownColumns().map((column) => column.key);
     const searchColumns = searchKeys.map((key) => byKey.get(key)).filter((column) => column !== undefined);
     const matches = (node: CyrTreeTableNode<TData>): boolean => {
@@ -851,7 +863,14 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
     return rows;
   });
 
-  protected readonly focusKey = linkedSignal<string | null>(() => this.rows()[0]?.node.key ?? null);
+  /** Row in the tab order. It stays the same while it is shown, whatever changes around it. */
+  protected readonly focusKey = linkedSignal<Row<TData>[], string | null>({
+    source: this.rows,
+    computation: (rows, previous) => {
+      const key = previous?.value ?? null;
+      return key !== null && rows.some((row) => row.node.key === key) ? key : (rows[0]?.node.key ?? null);
+    },
+  });
 
   /** Average height of the rendered rows, measured after each render. */
   protected readonly rowHeight = signal(0);
@@ -908,7 +927,7 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
         return;
       }
       const widths: Record<string, number> = {};
-      for (const cell of this.tableRef().nativeElement.querySelectorAll<HTMLElement>('thead th[data-fixed-key]')) {
+      for (const cell of cyrTableHeaderCells(this.tableRef().nativeElement)) {
         widths[cell.dataset['fixedKey'] ?? ''] = Math.round(cell.getBoundingClientRect().width);
       }
       if (JSON.stringify(widths) !== JSON.stringify(this.measuredWidths())) {
@@ -967,7 +986,7 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
     // Height of the rows, for the loading and empty states and the space of a short last page.
     afterRenderEffect(() => {
       this.rows();
-      const rows = [...this.tableRef().nativeElement.querySelectorAll<HTMLElement>('tbody tr[data-key]')];
+      const rows = [...(this.tableRef().nativeElement.tBodies[0]?.rows ?? [])].filter((row) => row.dataset['key'] !== undefined);
       if (rows.length === 0) {
         return;
       }
@@ -995,7 +1014,7 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
       if (!this.hasFixed()) {
         return;
       }
-      const cells = [...this.tableRef().nativeElement.querySelectorAll<HTMLElement>('thead th[data-fixed-key]')];
+      const cells = cyrTableHeaderCells(this.tableRef().nativeElement);
       const start: Record<string, number> = {};
       const end: Record<string, number> = {};
       let running = 0;
@@ -1037,9 +1056,9 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
     const collator = new Intl.Collator(this.i18n.locale(), { numeric: true, sensitivity: 'base' });
     return [...nodes].sort((a, b) => {
       for (const { column, factor } of resolved) {
-        const result = cyrCompareValues(this.raw(column, a), this.raw(column, b), collator);
+        const result = cyrCompareValues(this.raw(column, a), this.raw(column, b), collator, factor);
         if (result !== 0) {
-          return factor * result;
+          return result;
         }
       }
       return 0;
@@ -1432,7 +1451,14 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
 
   protected toggle(event: Event, node: CyrTreeTableNode<TData>): void {
     event.stopPropagation();
+    // The button is not in the tab order: the keyboard goes on from its row.
+    this.focusKey.set(node.key);
+    this.rowElement(node.key)?.focus({ preventScroll: true });
     this.setExpanded(node, !this.isExpanded(node), event);
+  }
+
+  private rowElement(key: string): HTMLElement | undefined {
+    return cyrOwnElement(this.tableRef().nativeElement, `tr[data-key="${CSS.escape(key)}"]`);
   }
 
   protected onRowClick(event: Event, node: CyrTreeTableNode<TData>): void {
@@ -1448,23 +1474,29 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
       return;
     }
     const select = !this.isSelected(node);
+    const original = this.original(node);
     if (mode === 'single') {
       this.selection.set(select ? [node.key] : []);
     } else if (mode === 'multiple') {
       this.selection.set(select ? [...this.selection(), node.key] : this.selection().filter((key) => key !== node.key));
     } else {
       const keys = new Set(this.selection());
-      for (const key of [node.key, ...this.descendants(this.original(node))]) {
-        if (select) {
-          keys.add(key);
-        } else {
-          keys.delete(key);
+      const visit = (item: CyrTreeTableNode<TData>): void => {
+        // The rows that cannot be selected stay as the app left them.
+        if (item.selectable !== false) {
+          if (select) {
+            keys.add(item.key);
+          } else {
+            keys.delete(item.key);
+          }
         }
-      }
+        item.children?.forEach(visit);
+      };
+      visit(original);
       this.syncAncestors(keys);
       this.selection.set([...keys]);
     }
-    (select ? this.nodeSelect : this.nodeUnselect).emit({ originalEvent: event, node });
+    (select ? this.nodeSelect : this.nodeUnselect).emit({ originalEvent: event, node: original });
   }
 
   /** The node as given in value: a filtered copy may lack some of its children. */
@@ -1486,13 +1518,18 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
     return found ?? node;
   }
 
-  /** A parent is checked exactly when all its children are. */
+  /** A parent is checked exactly when all its descendants that can be selected are. */
   private syncAncestors(keys: Set<string>): void {
-    const visit = (node: CyrTreeTableNode<TData>): boolean => {
-      if (!node.children?.length) {
+    // Whether everything selectable in the branch of a node is checked; null when nothing in it is selectable.
+    const visit = (node: CyrTreeTableNode<TData>): boolean | null => {
+      const branches = (node.children ?? []).map(visit).filter((checked) => checked !== null);
+      const all = branches.length > 0 ? branches.every(Boolean) : null;
+      if (node.selectable === false) {
+        return all;
+      }
+      if (all === null) {
         return keys.has(node.key);
       }
-      const all = node.children.map(visit).every(Boolean);
       if (all) {
         keys.add(node.key);
       } else {
@@ -1505,11 +1542,11 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
 
   protected onKeydown(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
-    if (target.tagName !== 'TR') {
+    if (target.tagName !== 'TR' || target.closest('table') !== this.tableRef().nativeElement) {
       return;
     }
     const rows = this.rows();
-    const index = rows.findIndex((row) => row.node.key === this.focusKey());
+    const index = rows.findIndex((row) => row.node.key === target.dataset['key']);
     const row = rows[index];
     if (!row) {
       return;
@@ -1562,7 +1599,13 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
     if (next !== null && rows[next]) {
       const key = rows[next].node.key;
       this.focusKey.set(key);
-      queueMicrotask(() => this.element.nativeElement.querySelector<HTMLElement>(`tr[data-key="${CSS.escape(key)}"]`)?.focus());
+      const element = this.rowElement(key);
+      if (element) {
+        element.focus();
+      } else {
+        // The row has just opened: it is not drawn yet.
+        afterNextRender(() => this.rowElement(key)?.focus(), { injector: this.injector });
+      }
     }
   }
 
@@ -1579,7 +1622,7 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
   }
 
   private focusLater(selector: string): void {
-    afterNextRender(() => this.element.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+    afterNextRender(() => cyrOwnElement(this.tableRef().nativeElement, selector)?.focus(), { injector: this.injector });
   }
 
   // Editing
@@ -1611,8 +1654,39 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
     return this.editMode() === 'cell' && cell !== null && cell.key === column.key && cell.node === node.key;
   }
 
-  protected draftOf(node: CyrTreeTableNode<TData>, column: CyrTableColumn<TData>): unknown {
-    return this.drafts().get(node.key)?.[column.key];
+  /** Text of the editor of a cell: what was typed in it, or its value. */
+  protected draftOf(node: CyrTreeTableNode<TData>, column: CyrTableColumn<TData>): string {
+    const draft = this.drafts().get(node.key);
+    return draft !== undefined && Object.hasOwn(draft, column.key) ? draft[column.key] : cyrEditorText(this.property(node, column.key));
+  }
+
+  /** The new value of a cell, or null if its editor was not changed. */
+  private edited(node: CyrTreeTableNode<TData>, column: CyrTableColumn<TData>): { value: unknown; previous: unknown } | null {
+    const previous = this.property(node, column.key);
+    const text = this.draftOf(node, column);
+    if (text === cyrEditorText(previous)) {
+      return null;
+    }
+    const value = this.parse(column, text);
+    return value === previous ? null : { value, previous };
+  }
+
+  /** Value of a cell that is not one of the choices of its select, such as an empty one: the select shows it as it is. */
+  protected unlistedValue(
+    node: CyrTreeTableNode<TData>,
+    column: CyrTableColumn<TData>,
+    options: readonly CyrTableFilterOption[],
+  ): { text: string } | null {
+    const text = cyrEditorText(this.property(node, column.key));
+    return options.some((option) => String(option.value) === text) ? null : { text };
+  }
+
+  protected onEditorInput(event: Event, node: CyrTreeTableNode<TData>, column: CyrTableColumn<TData>): void {
+    const field = event.target as HTMLInputElement;
+    // Half a number, such as "-", reads as empty: writing that back would erase what is being typed.
+    if (!field.validity.badInput) {
+      this.setDraft(node, column, field.value);
+    }
   }
 
   protected setDraft(node: CyrTreeTableNode<TData>, column: CyrTableColumn<TData>, value: string): void {
@@ -1640,12 +1714,12 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
   }
 
   /** Value of an editor turned into the type of the column. */
-  private parse(column: CyrTableColumn<TData>, value: unknown): unknown {
+  private parse(column: CyrTableColumn<TData>, value: string): unknown {
     if (column.editor === 'number') {
-      return value === '' || value === null || value === undefined ? null : Number(value);
+      return value === '' ? null : Number(value);
     }
     if (column.editor === 'select') {
-      return this.editorOptionsOf(column).find((option) => String(option.value) === String(value))?.value ?? value;
+      return this.editorOptionsOf(column).find((option) => String(option.value) === value)?.value ?? value;
     }
     return value;
   }
@@ -1656,8 +1730,7 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
     if (!column || !this.cellEditable(column)) {
       return;
     }
-    const value = this.property(node, key);
-    this.drafts.set(new Map([[node.key, { [key]: value === null || value === undefined ? '' : value }]]));
+    this.drafts.set(new Map());
     this.editingCell.set({ node: node.key, key });
     this.focusLater(`${this.cellSelector(node, key)} [data-cell-editor]`);
   }
@@ -1708,11 +1781,10 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
   }
 
   private commitCell(node: CyrTreeTableNode<TData>, column: CyrTableColumn<TData>, refocus = true): void {
-    const value = this.parse(column, this.draftOf(node, column));
-    const previous = this.property(node, column.key);
+    const edited = this.edited(node, column);
     this.closeCell(node, column, refocus);
-    if (value !== previous) {
-      this.cellEdit.emit({ node: this.original(node), key: column.key, value, previous });
+    if (edited !== null) {
+      this.cellEdit.emit({ node: this.original(node), key: column.key, ...edited });
     }
   }
 
@@ -1726,29 +1798,19 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
 
   /** Starts editing a row with editMode row. */
   startRowEdit(node: CyrTreeTableNode<TData>): void {
-    const draft: Record<string, unknown> = {};
-    for (const column of this.columns()) {
-      if (column.editor !== undefined) {
-        const value = this.property(node, column.key);
-        draft[column.key] = value === null || value === undefined ? '' : value;
-      }
-    }
     const next = new Map(this.drafts());
-    next.set(node.key, draft);
+    next.set(node.key, {});
     this.drafts.set(next);
     this.focusLater(`[data-cell^="${CSS.escape(`${node.key}::`)}"] [data-cell-editor]`);
   }
 
   /** Emits the changed values of a row and leaves editing. */
   saveRow(node: CyrTreeTableNode<TData>): void {
-    const draft = this.drafts().get(node.key) ?? {};
     const changes: Record<string, unknown> = {};
     for (const column of this.columns()) {
-      if (column.editor !== undefined && column.key in draft) {
-        const value = this.parse(column, draft[column.key]);
-        if (value !== this.property(node, column.key)) {
-          changes[column.key] = value;
-        }
+      const edited = column.editor === undefined ? null : this.edited(node, column);
+      if (edited !== null) {
+        changes[column.key] = edited.value;
       }
     }
     this.closeRow(node);
@@ -1786,7 +1848,7 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
   }
 
   private headerCell(key: string): HTMLElement | null {
-    return this.tableRef().nativeElement.querySelector<HTMLElement>(`thead th[data-fixed-key="${CSS.escape(key)}"]`);
+    return cyrTableHeaderCells(this.tableRef().nativeElement).find((cell) => cell.dataset['fixedKey'] === key) ?? null;
   }
 
   /** Sets the width of a column, in pixels. */
@@ -1912,16 +1974,13 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
   }
 
   private restoreState(key: string): void {
-    let state: CyrTreeTableState | null = null;
+    let text: string | null | undefined;
     try {
-      const text = this.storage()?.getItem(key);
-      state = text ? (JSON.parse(text) as CyrTreeTableState) : null;
+      text = this.storage()?.getItem(key);
     } catch {
-      state = null;
+      // Storage not available.
     }
-    if (!state) {
-      return;
-    }
+    const state = cyrReadTableState(text);
     if (state.sort !== undefined) this.sort.set(state.sort);
     if (state.sorts) this.sorts.set(state.sorts);
     if (state.filters) this.filters.set(state.filters);

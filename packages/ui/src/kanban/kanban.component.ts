@@ -1,21 +1,26 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   Directive,
   ElementRef,
   Injector,
   TemplateRef,
   afterNextRender,
+  afterRenderEffect,
   booleanAttribute,
   computed,
   contentChild,
+  effect,
   inject,
   input,
   model,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
+import { cyrNextLayer } from '../overlay/overlay';
 import { cyrSolidSeverityClass } from '../utils/classes';
 import { cn } from '../utils/cn';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
@@ -341,9 +346,12 @@ export class CyrKanbanComponent<T = unknown> {
 
   private readonly id = `cyr-kanban-${++kanbanSequence}`;
   protected readonly instructionsId = `${this.id}-help`;
-  /** Where the moving card started, and where it is now, as indexes of the columns. */
-  private readonly from = signal<{ c: number; i: number } | null>(null);
-  private readonly to = signal<{ c: number; i: number } | null>(null);
+  /** The moving card and the place it was taken from. The card is what counts: the columns can change while it moves. */
+  private readonly grabbed = signal<{ item: T; from: CyrKanbanPlace } | null>(null);
+  /** Place the moving card goes to; null until it leaves its place. */
+  private readonly target = signal<CyrKanbanPlace | null>(null);
+  /** Stops following the pointer. */
+  private release: (() => void) | undefined;
   private pointer: {
     id: number;
     startX: number;
@@ -359,6 +367,46 @@ export class CyrKanbanComponent<T = unknown> {
   /** The copy of the card that follows the pointer. */
   private ghost: HTMLElement | null = null;
   protected readonly announcement = signal('');
+
+  /** Where the moving card is in the columns now, as indexes; null when nothing moves or the card is gone. */
+  private readonly from = computed<{ c: number; i: number } | null>(() => {
+    const grabbed = this.grabbed();
+    if (grabbed === null) {
+      return null;
+    }
+    const columns = this.columns();
+    const trackBy = this.trackBy();
+    const key = trackBy(grabbed.item);
+    // Its first place goes first, for a board with the same value twice.
+    const { column, index } = grabbed.from;
+    const first = columns.findIndex((item) => item.id === column);
+    const items = columns[first]?.items ?? [];
+    if (index < items.length && trackBy(items[index]) === key) {
+      return { c: first, i: index };
+    }
+    for (const [c, { items }] of columns.entries()) {
+      const i = items.findIndex((item) => trackBy(item) === key);
+      if (i >= 0) {
+        return { c, i };
+      }
+    }
+    return null;
+  });
+  /** Where the moving card is shown, as indexes. */
+  private readonly to = computed<{ c: number; i: number } | null>(() => {
+    const from = this.from();
+    const target = this.target();
+    if (from === null || target === null) {
+      return from;
+    }
+    const columns = this.columns();
+    const c = columns.findIndex((column) => column.id === target.column);
+    // The column it was over is gone: the card is back at its place.
+    if (c < 0) {
+      return from;
+    }
+    return { c, i: Math.min(target.index, columns[c].items.length - (c === from.c ? 1 : 0)) };
+  });
 
   /** The board as it looks while moving: the card already at its new place. */
   protected readonly shown = computed(() => {
@@ -379,6 +427,31 @@ export class CyrKanbanComponent<T = unknown> {
   );
 
   protected format = cyrFormat;
+
+  constructor() {
+    // The moving card left the board: there is nothing to drop.
+    effect(() => {
+      if (this.grabbed() !== null && this.from() === null) {
+        untracked(() => {
+          this.release?.();
+          this.grabbed.set(null);
+          this.announcement.set('');
+        });
+      }
+    });
+    // Moving an element takes the focus from it, whether the keys or a change of the columns move it.
+    afterRenderEffect(() => {
+      this.shown();
+      const to = this.to();
+      if (to !== null && this.pointer === null) {
+        this.cardElement(to.c, to.i)?.focus();
+      }
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.release?.();
+      this.grabbed.set(null);
+    });
+  }
 
   protected titleId(column: number): string {
     return `${this.id}-column-${column}`;
@@ -449,8 +522,7 @@ export class CyrKanbanComponent<T = unknown> {
       if (picked) {
         this.drop();
       } else {
-        this.from.set({ c: column, i: index });
-        this.to.set({ c: column, i: index });
+        this.grab(this.columns()[column].items[index], column, index);
         this.announce('grabbed');
       }
       return;
@@ -504,12 +576,12 @@ export class CyrKanbanComponent<T = unknown> {
     if (picked) {
       const max = next.c === column ? sizeOf(column) - 1 : sizeOf(next.c);
       next.i = Math.max(0, Math.min(max, next.i));
-      this.to.set(next);
+      this.target.set(this.place(next));
       this.announce('moved');
     } else {
       next.i = Math.max(0, Math.min(sizeOf(next.c) - 1, next.i));
+      this.focusCard(next.c, next.i);
     }
-    this.focusCard(next.c, next.i);
   }
 
   protected onBlur(): void {
@@ -517,7 +589,7 @@ export class CyrKanbanComponent<T = unknown> {
     queueMicrotask(() => {
       const root = this.host.nativeElement;
       if (
-        this.from() !== null &&
+        this.grabbed() !== null &&
         this.pointer === null &&
         !root.contains(root.ownerDocument.activeElement)
       ) {
@@ -553,7 +625,8 @@ export class CyrKanbanComponent<T = unknown> {
   // Pointer -------------------------------------------------------------------
 
   protected onPointerDown(event: PointerEvent, column: number, index: number): void {
-    if (this.disabled() || event.button !== 0) {
+    // Another finger does not take over the drag.
+    if (this.disabled() || event.button !== 0 || (this.pointer !== null && !event.isPrimary)) {
       return;
     }
     const card = event.currentTarget as HTMLElement;
@@ -571,6 +644,11 @@ export class CyrKanbanComponent<T = unknown> {
     if (view === null) {
       return;
     }
+    if (this.pointer !== null) {
+      // The end of the last drag never came, as when the browser opens a dialog over the page.
+      this.release?.();
+      this.grabbed.set(null);
+    }
     const rect = card.getBoundingClientRect();
     this.pointer = {
       id: event.pointerId,
@@ -581,15 +659,21 @@ export class CyrKanbanComponent<T = unknown> {
       offsetY: event.clientY - rect.top,
       card,
     };
-    const move = (e: PointerEvent): void => this.onPointerMove(e, column, index);
-    const stop = (dropped: boolean): void => {
+    // The card under the pointer now: the columns may change before the drag starts.
+    const item = this.shown()[column].items[index];
+    const move = (e: PointerEvent): void => this.onPointerMove(e, item, column, index);
+    this.release = () => {
       view.removeEventListener('pointermove', move);
       view.removeEventListener('pointerup', up);
       view.removeEventListener('pointercancel', cancel);
       view.removeEventListener('keydown', escape, true);
-      const started = this.pointer?.started;
       this.pointer = null;
+      this.release = undefined;
       this.endDrag();
+    };
+    const stop = (dropped: boolean): void => {
+      const started = this.pointer?.started;
+      this.release?.();
       if (started) {
         this.dragEnded = true;
         // The click after a drag, if any, comes right away.
@@ -601,8 +685,16 @@ export class CyrKanbanComponent<T = unknown> {
         this.cancel();
       }
     };
-    const up = (): void => stop(true);
-    const cancel = (): void => stop(false);
+    const up = (e: PointerEvent): void => {
+      if (e.pointerId === event.pointerId) {
+        stop(true);
+      }
+    };
+    const cancel = (e: PointerEvent): void => {
+      if (e.pointerId === event.pointerId) {
+        stop(false);
+      }
+    };
     // Escape while dragging puts the card back.
     const escape = (e: KeyboardEvent): void => {
       if (e.key === 'Escape' && this.pointer?.started) {
@@ -617,7 +709,7 @@ export class CyrKanbanComponent<T = unknown> {
     view.addEventListener('keydown', escape, true);
   }
 
-  private onPointerMove(event: PointerEvent, column: number, index: number): void {
+  private onPointerMove(event: PointerEvent, item: T, column: number, index: number): void {
     const pointer = this.pointer;
     if (pointer === null || event.pointerId !== pointer.id) {
       return;
@@ -629,8 +721,7 @@ export class CyrKanbanComponent<T = unknown> {
       }
       pointer.started = true;
       this.startDrag(pointer.card, event);
-      this.from.set({ c: column, i: index });
-      this.to.set({ c: column, i: index });
+      this.grab(item, column, index);
     }
     event.preventDefault();
     this.placeGhost(event);
@@ -667,8 +758,8 @@ export class CyrKanbanComponent<T = unknown> {
       return event.clientY > rect.top + rect.height / 2;
     }).length;
     const current = this.to();
-    if (current === null || current.c !== c || current.i !== i) {
-      this.to.set({ c, i });
+    if (current !== null && (current.c !== c || current.i !== i)) {
+      this.target.set(this.place({ c, i }));
     }
     this.scrollNear(event.clientX);
   }
@@ -685,13 +776,14 @@ export class CyrKanbanComponent<T = unknown> {
     ghost.className = cn(
       card.className,
       this.host.nativeElement.className,
-      'pointer-events-none fixed z-50 m-0 cursor-grabbing shadow-xl',
+      'pointer-events-none fixed m-0 cursor-grabbing shadow-xl',
     );
     Object.assign(ghost.style, {
       left: '0px',
       top: '0px',
       width: `${rect.width}px`,
       listStyle: 'none',
+      zIndex: String(cyrNextLayer()),
       rotate: this.reducedMotion(doc) ? '0deg' : '2deg',
     });
     doc.body.appendChild(ghost);
@@ -742,6 +834,12 @@ export class CyrKanbanComponent<T = unknown> {
 
   // Shared --------------------------------------------------------------------
 
+  /** Starts moving a card, at the place it is at. */
+  private grab(item: T, column: number, index: number): void {
+    this.target.set(null);
+    this.grabbed.set({ item, from: this.place({ c: column, i: index }) });
+  }
+
   private announce(kind: 'grabbed' | 'moved'): void {
     const to = this.to();
     if (to === null) {
@@ -768,8 +866,7 @@ export class CyrKanbanComponent<T = unknown> {
   private drop(): void {
     const from = this.from();
     const to = this.to();
-    this.from.set(null);
-    this.to.set(null);
+    this.grabbed.set(null);
     if (from === null || to === null) {
       return;
     }
@@ -795,12 +892,11 @@ export class CyrKanbanComponent<T = unknown> {
 
   private cancel(): void {
     const from = this.from();
+    this.grabbed.set(null);
     if (from === null) {
       return;
     }
     const column = this.columns()[from.c];
-    this.from.set(null);
-    this.to.set(null);
     this.announcement.set(
       cyrFormat(
         this.texts().kanban.cancelled,
@@ -814,12 +910,12 @@ export class CyrKanbanComponent<T = unknown> {
 
   /** Focuses a card once the board shows it: a card that changes column is a new element. */
   private focusCard(column: number, index: number): void {
-    afterNextRender(
-      () =>
-        this.host.nativeElement
-          .querySelector<HTMLElement>(`li[data-kanban-item="${column}:${index}"]`)
-          ?.focus(),
-      { injector: this.injector },
+    afterNextRender(() => this.cardElement(column, index)?.focus(), { injector: this.injector });
+  }
+
+  private cardElement(column: number, index: number): HTMLElement | null {
+    return this.host.nativeElement.querySelector<HTMLElement>(
+      `li[data-kanban-item="${column}:${index}"]`,
     );
   }
 }

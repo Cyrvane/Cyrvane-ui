@@ -295,7 +295,12 @@ export class CyrTreeComponent {
   }
 
   protected onRowClick(event: Event, node: CyrTreeNode): void {
-    this.focusKey(node.key);
+    if ((event.target as HTMLElement).closest('button, a, input, textarea, select, [contenteditable]')) {
+      // A control inside the node keeps the focus it just took.
+      this.current.set(node.key);
+    } else {
+      this.focusKey(node.key);
+    }
     if (node.disabled) {
       return;
     }
@@ -343,8 +348,9 @@ export class CyrTreeComponent {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    const item = (event.target as HTMLElement).closest<HTMLElement>('[role="treeitem"]');
-    const key = item?.getAttribute('data-key');
+    // Only the keys pressed on a node: a control inside its template has its own.
+    const item = event.target as HTMLElement;
+    const key = item.getAttribute('role') === 'treeitem' ? item.getAttribute('data-key') : null;
     const visible = this.visible();
     const index = visible.findIndex((entry) => entry.node.key === key);
     const entry = visible[index];
@@ -352,8 +358,13 @@ export class CyrTreeComponent {
       return;
     }
     const node = entry.node;
+    const typed = event.key.length === 1 && /\S/.test(event.key);
     if (event.altKey && this.dragDrop() && this.moveWithKeyboard(event, entry)) {
       event.preventDefault();
+      return;
+    }
+    // A shortcut of the browser or the app, such as Ctrl+F, is not a letter to look for.
+    if (typed && (event.ctrlKey || event.metaKey || event.altKey)) {
       return;
     }
     const rtl = getComputedStyle(this.tree().nativeElement).direction === 'rtl';
@@ -401,7 +412,7 @@ export class CyrTreeComponent {
         entry.siblings.forEach((sibling) => this.toggle(event, sibling, true));
         break;
       default:
-        if (event.key.length === 1 && /\S/.test(event.key)) {
+        if (typed) {
           const ordered = [...visible.slice(index + 1), ...visible.slice(0, index + 1)];
           next = ordered.find((candidate) => candidate.node.label.toLowerCase().startsWith(event.key.toLowerCase()))?.node.key;
           if (next === undefined) {
@@ -487,7 +498,8 @@ export class CyrTreeComponent {
       default:
         return false;
     }
-    if (target && this.move(event, entry.node.key, target.key, target.position)) {
+    // A disabled node stays in its place, as when dragging.
+    if (target && !entry.node.disabled && this.move(event, entry.node.key, target.key, target.position)) {
       const key = entry.node.key;
       afterNextRender(() => this.focusKey(key), { injector: this.injector });
     }

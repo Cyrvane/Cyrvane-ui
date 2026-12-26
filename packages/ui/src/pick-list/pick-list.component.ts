@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { type BuiltinIconKind } from '../icon/icon.models';
+import { cyrNextLayer } from '../overlay/overlay';
 import { cn } from '../utils/cn';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import { type CyrOption } from '../utils/models';
@@ -165,7 +166,7 @@ interface DropState {
                 [attr.data-index]="i"
                 [attr.data-focused]="isFocused(side, i)"
                 [class]="optionClass(side, item, i)"
-                (pointerdown)="onPointerDown(side, item, i, $event)"
+                (pointerdown)="onPointerDown(side, item, $event)"
                 (click)="onOptionClick(side, item, i, $event)"
                 (dblclick)="onOptionDoubleClick(side, item)"
               >
@@ -281,7 +282,8 @@ export class CyrPickListComponent<T = CyrOption> {
   private readonly filters = signal<Record<CyrPickListSide, string>>({ source: '', target: '' });
   private readonly focusIndex = signal<Record<CyrPickListSide, number>>({ source: -1, target: -1 });
   protected readonly focusedList = signal<CyrPickListSide | null>(null);
-  private readonly anchor: Record<CyrPickListSide, number> = { source: -1, target: -1 };
+  /** Item of each list a Shift click selects from. Kept as the item, not its place: moving or filtering changes it. */
+  private readonly anchor: Partial<Record<CyrPickListSide, { item: T }>> = {};
   protected readonly announcement = signal('');
 
   protected readonly drag = signal<DragState<T> | null>(null);
@@ -553,12 +555,13 @@ export class CyrPickListComponent<T = CyrOption> {
       return;
     }
     this.focusIndex.update((current) => ({ ...current, [side]: index }));
-    if (event.shiftKey && this.anchor[side] >= 0) {
-      this.selectRange(side, this.anchor[side], index, event.ctrlKey || event.metaKey);
+    const anchor = this.anchorIndex(side);
+    if (event.shiftKey && anchor >= 0) {
+      this.selectRange(side, anchor, index, event.ctrlKey || event.metaKey);
       return;
     }
     this.toggle(side, item);
-    this.anchor[side] = index;
+    this.anchor[side] = { item };
     this.clearOther(side);
   }
 
@@ -619,7 +622,7 @@ export class CyrPickListComponent<T = CyrOption> {
           const item = visible[next];
           if (item !== undefined && !this.isItemDisabled(item)) {
             this.toggle(side, item);
-            this.anchor[side] = next;
+            this.anchor[side] = { item };
           }
         }
         break;
@@ -637,14 +640,15 @@ export class CyrPickListComponent<T = CyrOption> {
       case 'Enter':
       case ' ': {
         event.preventDefault();
-        if (event.key === ' ' && event.shiftKey && this.anchor[side] >= 0) {
-          this.selectRange(side, this.anchor[side], current, true);
+        const anchor = this.anchorIndex(side);
+        if (event.key === ' ' && event.shiftKey && anchor >= 0) {
+          this.selectRange(side, anchor, current, true);
           break;
         }
         const item = visible[current];
         if (item !== undefined && !this.isItemDisabled(item)) {
           this.toggle(side, item);
-          this.anchor[side] = current;
+          this.anchor[side] = { item };
         }
         break;
       }
@@ -664,7 +668,7 @@ export class CyrPickListComponent<T = CyrOption> {
 
   private endDrag: (() => void) | undefined;
 
-  onPointerDown(side: CyrPickListSide, item: T, index: number, event: PointerEvent): void {
+  onPointerDown(side: CyrPickListSide, item: T, event: PointerEvent): void {
     if (!this.dragEnabled() || event.button !== 0 || !event.isPrimary || this.isItemDisabled(item)) {
       return;
     }
@@ -693,7 +697,7 @@ export class CyrPickListComponent<T = CyrOption> {
           : [item];
         if (!this.isSelected(side, item)) {
           this.setSelection(side, [item]);
-          this.anchor[side] = index;
+          this.anchor[side] = { item };
           this.clearOther(side);
         }
         this.drag.set({ from: side, items: dragged });
@@ -728,6 +732,9 @@ export class CyrPickListComponent<T = CyrOption> {
 
     const onKey = (key: KeyboardEvent): void => {
       if (key.key === 'Escape' && ghost !== null) {
+        // The key is for the drag: a dialog that holds the lists does not close too.
+        key.preventDefault();
+        key.stopPropagation();
         finish();
         this.drag.set(null);
         this.drop.set(null);
@@ -757,8 +764,9 @@ export class CyrPickListComponent<T = CyrOption> {
     ghost.removeAttribute('id');
     ghost.setAttribute('aria-hidden', 'true');
     ghost.className = cn(
-      'cyr-chrome pointer-events-none fixed top-0 left-0 z-[1100] flex items-center gap-ui-2 rounded-md border border-border bg-popover px-ui-3 py-ui-2 text-ui text-popover-foreground shadow-lg',
+      'cyr-chrome pointer-events-none fixed top-0 left-0 flex items-center gap-ui-2 rounded-md border border-border bg-popover px-ui-3 py-ui-2 text-ui text-popover-foreground shadow-lg',
     );
+    ghost.style.zIndex = String(cyrNextLayer());
     ghost.style.width = `${rect.width}px`;
     ghost.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0)`;
     if (count > 1) {
@@ -810,7 +818,13 @@ export class CyrPickListComponent<T = CyrOption> {
     if (drag === null || drop === null) {
       return;
     }
-    const keys = new Set(drag.items.map((item) => this.keyOf(item)));
+    // The lists can change during the drag: only the items that are still there move.
+    const dragged = new Set(drag.items.map((item) => this.keyOf(item)));
+    const items = this.list(drag.from).filter((item) => dragged.has(this.keyOf(item)));
+    if (items.length === 0) {
+      return;
+    }
+    const keys = new Set(items.map((item) => this.keyOf(item)));
     const visible = this.visible(drop.side);
     const destination = this.list(drop.side);
     // Item the dragged ones go before, skipping the dragged ones themselves.
@@ -827,14 +841,14 @@ export class CyrPickListComponent<T = CyrOption> {
     if (insertAt < 0) {
       insertAt = remaining.length;
     }
-    const next = [...remaining.slice(0, insertAt), ...drag.items, ...remaining.slice(insertAt)];
+    const next = [...remaining.slice(0, insertAt), ...items, ...remaining.slice(insertAt)];
 
     if (drag.from === drop.side) {
       if (next.every((item, i) => item === destination[i])) {
         return;
       }
       this.setList(drop.side, next);
-      this.reordered.emit({ items: drag.items, side: drop.side });
+      this.reordered.emit({ items, side: drop.side });
       this.announce(this.texts().pickList.reordered);
       return;
     }
@@ -842,9 +856,9 @@ export class CyrPickListComponent<T = CyrOption> {
     this.setList(drag.from, origin);
     this.setList(drop.side, next);
     this.setSelection(drag.from, []);
-    this.setSelection(drop.side, drag.items);
-    this.moved.emit({ items: drag.items, from: drag.from, to: drop.side });
-    this.announce(cyrFormat(this.texts().pickList.moved, drag.items.length));
+    this.setSelection(drop.side, items);
+    this.moved.emit({ items, from: drag.from, to: drop.side });
+    this.announce(cyrFormat(this.texts().pickList.moved, items.length));
   }
 
   // State changes.
@@ -898,6 +912,16 @@ export class CyrPickListComponent<T = CyrOption> {
       return { ...current, [side]: next };
     });
     this.selectionChange.emit({ items: this.selectedItems(side), side });
+  }
+
+  /** Where the item a Shift click selects from is in the visible list, or -1. */
+  private anchorIndex(side: CyrPickListSide): number {
+    const anchor = this.anchor[side];
+    if (anchor === undefined) {
+      return -1;
+    }
+    const key = this.keyOf(anchor.item);
+    return this.visible(side).findIndex((item) => this.keyOf(item) === key);
   }
 
   private selectRange(side: CyrPickListSide, from: number, to: number, keep: boolean): void {

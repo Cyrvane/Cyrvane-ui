@@ -2,7 +2,9 @@ import {
   Component,
   Directive,
   ElementRef,
+  Injector,
   TemplateRef,
+  afterNextRender,
   booleanAttribute,
   computed,
   contentChild,
@@ -154,6 +156,7 @@ export class CyrOrganizationChartComponent {
   protected readonly texts = inject(CyrI18n).texts;
   protected readonly nodeTemplate = contentChild(CyrOrganizationChartNodeDirective);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   protected readonly id = `cyr-org-chart-${nextId++}`;
 
   protected readonly roots = computed<readonly CyrOrganizationChartNode[]>(() => {
@@ -217,7 +220,21 @@ export class CyrOrganizationChartComponent {
 
   protected toggle(event: Event, node: CyrOrganizationChartNode): void {
     event.stopPropagation();
+    // The button is not in the tab order: the keyboard goes on from its node.
+    this.focusNode(node.key, { preventScroll: true });
     this.setExpanded(node, !this.isExpanded(node), event);
+  }
+
+  private focusNode(key: string, options?: FocusOptions): void {
+    this.focusKey.set(key);
+    const box = () => this.element.nativeElement.querySelector<HTMLElement>(`[id="${this.id}-${key}"]`);
+    const element = box();
+    if (element) {
+      element.focus(options);
+    } else {
+      // Its branch has just opened: it is not drawn yet.
+      afterNextRender(() => box()?.focus(options), { injector: this.injector });
+    }
   }
 
   protected onNodeClick(event: Event, node: CyrOrganizationChartNode): void {
@@ -257,7 +274,9 @@ export class CyrOrganizationChartComponent {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    const key = this.focusKey();
+    // Only the keys pressed on a node: a control inside its template has its own.
+    const item = event.target as HTMLElement;
+    const key = item.getAttribute('role') === 'treeitem' ? item.getAttribute('data-key') : null;
     const found = key ? this.find(key) : null;
     if (!found) {
       return;
@@ -307,9 +326,7 @@ export class CyrOrganizationChartComponent {
     }
     event.preventDefault();
     if (target) {
-      this.focusKey.set(target.key);
-      const id = `${this.id}-${target.key}`;
-      queueMicrotask(() => this.element.nativeElement.querySelector<HTMLElement>(`[id="${id}"]`)?.focus());
+      this.focusNode(target.key);
     }
   }
 }

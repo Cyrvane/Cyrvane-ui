@@ -154,4 +154,57 @@ describe('cyr-pick-list', () => {
     fixture.detectChanges();
     expect(root.textContent).toContain('Sin resultados');
   });
+
+  it('Shift and a click select from the item clicked before, wherever it is now', async () => {
+    const { fixture, options, button } = await setup();
+    const selected = () => options(0).filter((o) => o.getAttribute('aria-selected') === 'true').map((o) => o.textContent?.trim());
+    const click = (index: number, init: MouseEventInit = {}) => {
+      options(0)[index]?.dispatchEvent(new MouseEvent('click', { bubbles: true, ...init }));
+      fixture.detectChanges();
+    };
+    click(0);
+    button('Mover al final').click();
+    fixture.detectChanges();
+    click(2, { shiftKey: true });
+    expect(selected()).toEqual(['Delta', 'Alpha']);
+  });
+
+  it('Shift and a click select only that item when the one clicked before is no longer there', async () => {
+    const { fixture, options, button, key } = await setup();
+    const selected = () => options(0).filter((o) => o.getAttribute('aria-selected') === 'true').map((o) => o.textContent?.trim());
+    options(0)[1]?.click();
+    fixture.detectChanges();
+    button('Mover a la lista de destino').click();
+    fixture.detectChanges();
+    options(0)[2]?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    fixture.detectChanges();
+    expect(selected()).toEqual(['Delta']);
+    key(0, 'Home');
+    key(0, ' ', { shiftKey: true });
+    expect(selected()).toEqual(['Alpha', 'Gamma', 'Delta']);
+  });
+
+  it('a drag moves only the items that are still in the list', async () => {
+    const { fixture, host, root, options } = await setup();
+    const panel = root.querySelector('[data-pick-list-side="target"]') as HTMLElement;
+    const original = document.elementFromPoint;
+    document.elementFromPoint = () => panel;
+    try {
+      const pointer = (target: EventTarget, type: string, x: number) =>
+        target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, clientX: x, clientY: 5 }));
+      options(0)[0]?.click();
+      options(0)[1]?.click();
+      fixture.detectChanges();
+      pointer(options(0)[0] as HTMLElement, 'pointerdown', 0);
+      pointer(window, 'pointermove', 50);
+      host.source.update((items) => items.filter((item) => item.value !== 'alpha'));
+      fixture.detectChanges();
+      pointer(window, 'pointerup', 60);
+      fixture.detectChanges();
+    } finally {
+      document.elementFromPoint = original;
+    }
+    expect(host.source().map((o) => o.label)).toEqual(['Gamma', 'Delta']);
+    expect(host.target().map((o) => o.label).sort()).toEqual(['Beta', 'Omega']);
+  });
 });

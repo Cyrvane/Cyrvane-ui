@@ -52,6 +52,19 @@ export function cyrVirtualRange(
   };
 }
 
+/** Whether two items have the same data: a list that is loaded again brings copies of its items. */
+function sameData(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true;
+  }
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    // Items that refer to each other have no text to compare.
+    return true;
+  }
+}
+
 /**
  * Scroll container that renders only the items in view, for lists of thousands of rows.
  * Every item takes the same `itemSize` in pixels along the scroll direction.
@@ -130,8 +143,13 @@ export class CyrVirtualScrollerComponent<T = unknown> {
   private readonly size = signal(0);
   protected readonly vertical = computed(() => this.orientation() === 'vertical');
   protected readonly total = computed(() => this.items().length * this.itemSize());
-  protected readonly range = computed(() =>
-    cyrVirtualRange(this.scroll(), this.size(), this.itemSize(), this.items().length, this.buffer()),
+  protected readonly range = computed(
+    () => {
+      // A list that got shorter leaves the scroll position past its end until the browser corrects it.
+      const scroll = Math.min(this.scroll(), Math.max(0, this.total() - this.size()));
+      return cyrVirtualRange(scroll, this.size(), this.itemSize(), this.items().length, this.buffer());
+    },
+    { equal: (a, b) => a.start === b.start && a.end === b.end },
   );
   protected readonly visible = computed(() => {
     const { start, end } = this.range();
@@ -151,7 +169,8 @@ export class CyrVirtualScrollerComponent<T = unknown> {
   );
   protected readonly itemClasses = computed(() => cn('box-border overflow-hidden', this.vertical() ? '' : 'h-full shrink-0', this.itemClass()));
 
-  private lastEndCount = -1;
+  /** The end of the list that endReached was last emitted for: its length and its last item. */
+  private lastEnd: { count: number; item: T } | null = null;
 
   constructor() {
     afterNextRender(() => {
@@ -167,16 +186,30 @@ export class CyrVirtualScrollerComponent<T = unknown> {
     });
     effect(() => {
       const range = this.range();
-      const count = this.items().length;
-      untracked(() => {
-        this.rangeChange.emit(range);
-        // Fire once per length of the list, so loading more does not repeat it.
-        if (count > 0 && range.end >= count - this.threshold() && this.size() > 0 && this.lastEndCount !== count) {
-          this.lastEndCount = count;
-          this.endReached.emit();
-        }
-      });
+      this.items();
+      untracked(() => this.rangeChange.emit(range));
     });
+    const measured = computed(() => this.size() > 0);
+    effect(() => {
+      const items = this.items();
+      const count = items.length;
+      if (!measured() || count === 0 || this.range().end < count - this.threshold()) {
+        return;
+      }
+      // Fire once per end of the list, so loading more does not repeat it and another list does.
+      const item = items[count - 1];
+      if (this.lastEnd?.count !== count || !this.sameItem(this.lastEnd.item, item, count - 1)) {
+        this.lastEnd = { count, item };
+        untracked(() => this.endReached.emit());
+      }
+    });
+  }
+
+  private sameItem(a: T, b: T, index: number): boolean {
+    const trackBy = this.trackBy();
+    const key = trackBy(b, index);
+    // Tracked by index, as by default, every item has the same key at that place: their data tells them apart.
+    return trackBy(a, index) === key && (key !== index || sameData(a, b));
   }
 
   private readonly destroyRef = inject(DestroyRef);

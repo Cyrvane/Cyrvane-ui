@@ -112,7 +112,7 @@ let nextId = 0;
               (dragstart)="onDragStart($event, entry.index)"
               (dragover)="onDragOver($event, entry.index)"
               (drop)="onDrop($event, entry.index)"
-              (dragend)="dragFrom.set(null); dropAt.set(null)"
+              (dragend)="dragged.set(null); dropAt.set(null)"
             >
               @if (itemTemplate(); as custom) {
                 <ng-container
@@ -169,10 +169,25 @@ export class CyrOrderListComponent<T = unknown> {
   protected readonly id = `cyr-order-list-${nextId++}`;
   protected readonly query = signal('');
   protected readonly activeIndex = signal<number | null>(null);
-  protected readonly dragFrom = signal<number | null>(null);
+  /** Item being dragged and the index it was taken from. The item is what counts: the list can change meanwhile. */
+  protected readonly dragged = signal<{ item: T; index: number } | null>(null);
+  private readonly dragFrom = computed(() => {
+    const dragged = this.dragged();
+    if (dragged === null) {
+      return null;
+    }
+    const value = this.value();
+    // Its first place goes first, for a list with the same value twice.
+    if (dragged.index < value.length && this.same(value[dragged.index], dragged.item)) {
+      return dragged.index;
+    }
+    const index = value.findIndex((item) => this.same(item, dragged.item));
+    return index < 0 ? null : index;
+  });
   protected readonly dropAt = signal<number | null>(null);
   protected readonly announcement = signal('');
-  private anchor: number | null = null;
+  /** Item a Shift click selects from. Kept as the item, not its place: moving or filtering changes it. */
+  private anchor: { item: T } | null = null;
 
   protected readonly actions = [
     { key: 'moveTop', icon: 'chevrons-up', direction: -1 },
@@ -214,23 +229,27 @@ export class CyrOrderListComponent<T = unknown> {
     return String(item ?? '');
   }
 
-  private same(a: T, b: T): boolean {
+  /** What identifies an item: its dataKey, or the item itself. */
+  private keyOf(item: T): unknown {
     const key = this.dataKey();
-    if (key && a !== null && b !== null && typeof a === 'object' && typeof b === 'object') {
-      return (a as Record<string, unknown>)[key] === (b as Record<string, unknown>)[key];
-    }
-    return a === b;
+    return key && item !== null && typeof item === 'object' ? (item as Record<string, unknown>)[key] : item;
   }
+
+  private same(a: T, b: T): boolean {
+    return this.keyOf(a) === this.keyOf(b);
+  }
+
+  private readonly selectedKeys = computed(() => new Set(this.selection().map((item) => this.keyOf(item))));
 
   protected isSelected(item: T): boolean {
-    return this.selection().some((chosen) => this.same(chosen, item));
+    return this.selectedKeys().has(this.keyOf(item));
   }
 
-  private selectedIndexes(): number[] {
-    return this.value()
+  private readonly selectedIndexes = computed(() =>
+    this.value()
       .map((item, index) => (this.isSelected(item) ? index : -1))
-      .filter((index) => index >= 0);
-  }
+      .filter((index) => index >= 0),
+  );
 
   protected canMove(direction: number): boolean {
     if (this.query()) {
@@ -309,9 +328,12 @@ export class CyrOrderListComponent<T = unknown> {
   protected onOptionClick(event: MouseEvent, index: number): void {
     const item = this.value()[index];
     this.activeIndex.set(index);
-    if (event.shiftKey && this.anchor !== null) {
-      const [from, to] = [Math.min(this.anchor, index), Math.max(this.anchor, index)];
-      this.selection.set(this.value().slice(from, to + 1));
+    const shown = this.shown();
+    const anchor = this.anchor;
+    const from = anchor === null ? -1 : shown.findIndex((entry) => this.same(entry.item, anchor.item));
+    if (event.shiftKey && from >= 0) {
+      const to = shown.findIndex((entry) => entry.index === index);
+      this.selection.set(shown.slice(Math.min(from, to), Math.max(from, to) + 1).map((entry) => entry.item));
       return;
     }
     if (event.ctrlKey || event.metaKey) {
@@ -319,7 +341,7 @@ export class CyrOrderListComponent<T = unknown> {
     } else {
       this.selection.set(this.isSelected(item) && this.selection().length === 1 ? [] : [item]);
     }
-    this.anchor = index;
+    this.anchor = { item };
   }
 
   private toggle(item: T): void {
@@ -360,7 +382,7 @@ export class CyrOrderListComponent<T = unknown> {
         event.preventDefault();
         if (position >= 0) {
           this.toggle(shown[position].item);
-          this.anchor = shown[position].index;
+          this.anchor = { item: shown[position].item };
         }
         return;
       case 'a':
@@ -390,7 +412,7 @@ export class CyrOrderListComponent<T = unknown> {
   }
 
   protected onDragStart(event: DragEvent, index: number): void {
-    this.dragFrom.set(index);
+    this.dragged.set({ item: this.value()[index], index });
     event.dataTransfer?.setData('text/plain', String(index));
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = 'move';
@@ -407,7 +429,7 @@ export class CyrOrderListComponent<T = unknown> {
 
   protected onDrop(event: DragEvent, index: number): void {
     const from = this.dragFrom();
-    this.dragFrom.set(null);
+    this.dragged.set(null);
     this.dropAt.set(null);
     if (from === null || from === index) {
       return;

@@ -67,9 +67,14 @@ import {
   CYR_TABLE_MATCH_TEXT,
   CYR_TABLE_NUMBER_MATCHES,
   CYR_TABLE_TEXT_MATCHES,
+  cyrActiveFilters,
   cyrCompareValues,
+  cyrEditorText,
   cyrMatchesFilter,
   cyrNormalizeText,
+  cyrOwnElement,
+  cyrReadTableState,
+  cyrTableHeaderCells,
 } from './table-shared';
 
 const alignClass: Record<CyrTableAlign, string> = {
@@ -475,8 +480,12 @@ let nextId = 0;
                           (blur)="onEditorBlur(row, column)"
                           (click)="$event.stopPropagation()"
                         >
-                          @for (option of editorOptionsOf(column); track option.value) {
-                            <option [value]="option.value" [selected]="String(draftOf(row, column)) === String(option.value)">{{ option.label }}</option>
+                          @let options = editorOptionsOf(column);
+                          @if (unlistedValue(row, column, options); as value) {
+                            <option [value]="value.text" [selected]="draftOf(row, column) === value.text">{{ value.text }}</option>
+                          }
+                          @for (option of options; track option.value) {
+                            <option [value]="option.value" [selected]="draftOf(row, column) === String(option.value)">{{ option.label }}</option>
                           }
                         </select>
                       } @else {
@@ -485,8 +494,8 @@ let nextId = 0;
                           [type]="column.editor === 'number' ? 'number' : 'text'"
                           [class]="editorClass"
                           [attr.aria-label]="column.header"
-                          [value]="draftOf(row, column) ?? ''"
-                          (input)="setDraft(row, column, $any($event.target).value)"
+                          [value]="draftOf(row, column)"
+                          (input)="onEditorInput($event, row, column)"
                           (keydown)="onEditorKeydown($event, row, column)"
                           (blur)="onEditorBlur(row, column)"
                           (click)="$event.stopPropagation()"
@@ -802,7 +811,8 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
   });
   private readonly scrollTop = signal(0);
   private readonly viewportHeight = signal(0);
-  private readonly drafts = signal<ReadonlyMap<unknown, Readonly<Record<string, unknown>>>>(new Map());
+  /** Text typed in the editors of each row being edited, by column key; the untouched ones are not here. */
+  private readonly drafts = signal<ReadonlyMap<unknown, Readonly<Record<string, string>>>>(new Map());
   private readonly editingCell = signal<{ row: unknown; key: string } | null>(null);
   protected readonly announcement = signal('');
   protected readonly draggedColumn = signal<string | null>(null);
@@ -924,7 +934,8 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
       return rows;
     }
     const columns = new Map(this.columns().map((column) => [column.key, column]));
-    const active = Object.entries(this.filters()).filter(([, filter]) => filter && filter.value !== null && filter.value !== '');
+    // A saved filter can be of a column that no longer exists: it would leave the table empty.
+    const active = cyrActiveFilters(this.filters()).filter(([key]) => columns.has(key) || rows.some((row) => key in row));
     const term = this.normalize(this.search().trim());
     const searchKeys = this.searchKeys() ?? this.shownColumns().map((column) => column.key);
     if (active.length === 0 && term === '') {
@@ -964,9 +975,9 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
     const collator = new Intl.Collator(this.i18n.locale(), { numeric: true, sensitivity: 'base' });
     return [...rows].sort((left, right) => {
       for (const { column, factor } of resolved) {
-        const result = this.compare(this.rawValue(left, column), this.rawValue(right, column), collator);
+        const result = cyrCompareValues(this.rawValue(left, column), this.rawValue(right, column), collator, factor);
         if (result !== 0) {
-          return factor * result;
+          return result;
         }
       }
       return 0;
@@ -1049,6 +1060,12 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
     return items;
   });
 
+  /** Positions, in the current list, of the rows that are drawn or can scroll into view: not the ones of collapsed groups. */
+  private readonly reachableRows = computed(() => this.items().flatMap((item) => (item.row === undefined ? [] : [item.index])));
+
+  /** Position of the row in the tab order: the last one with the focus, or the nearest one if its group is collapsed. */
+  private readonly tabStop = computed(() => this.nearestRow(this.activeIndex()));
+
   /** Draws only the rows in view: needs a row height, a scroll height and no expandable rows. */
   readonly virtualActive = computed(() => !!this.virtualRowHeight() && !!this.scrollHeight() && !this.expansionTemplate());
 
@@ -1056,7 +1073,9 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
     const items = this.items();
     const height = this.virtualRowHeight() ?? 1;
     const viewport = this.viewportHeight() || 600;
-    const start = Math.max(0, Math.floor(this.scrollTop() / height) - VIRTUAL_BUFFER);
+    // A list that got shorter leaves the scroll position past its end until the browser corrects it.
+    const last = Math.max(0, items.length - Math.ceil(viewport / height));
+    const start = Math.max(0, Math.min(Math.floor(this.scrollTop() / height), last) - VIRTUAL_BUFFER);
     const end = Math.min(items.length, Math.ceil((this.scrollTop() + viewport) / height) + VIRTUAL_BUFFER);
     return { start, end, top: start * height, bottom: Math.max(0, items.length - end) * height };
   });
@@ -1114,7 +1133,7 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
         return;
       }
       const widths: Record<string, number> = {};
-      for (const cell of this.tableRef().nativeElement.querySelectorAll<HTMLElement>('thead th[data-fixed-key]')) {
+      for (const cell of cyrTableHeaderCells(this.tableRef().nativeElement)) {
         widths[cell.dataset['fixedKey'] ?? ''] = Math.round(cell.getBoundingClientRect().width);
       }
       if (JSON.stringify(widths) !== JSON.stringify(this.measuredWidths())) {
@@ -1206,7 +1225,7 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
     // Height of the data rows, for the loading and empty states and the space of a short last page.
     afterRenderEffect(() => {
       this.visibleRows();
-      const rows = [...this.tableRef().nativeElement.querySelectorAll<HTMLElement>('tbody tr[data-row-index]')];
+      const rows = this.rowElements();
       if (rows.length === 0) {
         return;
       }
@@ -1223,7 +1242,7 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
       if (!this.hasFixed()) {
         return;
       }
-      const cells = [...this.tableRef().nativeElement.querySelectorAll<HTMLElement>('thead th[data-fixed-key]')];
+      const cells = cyrTableHeaderCells(this.tableRef().nativeElement);
       const start: Record<string, number> = {};
       const end: Record<string, number> = {};
       let running = 0;
@@ -1605,7 +1624,16 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
       scroller.scrollTop = Math.max(0, position) * (this.virtualRowHeight() ?? 0);
       return;
     }
-    scroller.querySelectorAll('tbody tr')[index]?.scrollIntoView({ block: 'nearest' });
+    this.rowElement(index)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** The data rows of this table that are drawn, without the ones of a table inside them. */
+  private rowElements(): HTMLElement[] {
+    return [...(this.tableRef().nativeElement.tBodies[0]?.rows ?? [])].filter((row) => row.dataset['rowIndex'] !== undefined);
+  }
+
+  private rowElement(index: number): HTMLElement | undefined {
+    return this.rowElements().find((row) => row.dataset['rowIndex'] === String(index));
   }
 
   // Grouping
@@ -1678,8 +1706,35 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
     return this.editMode() === 'cell' && cell !== null && cell.key === column.key && cell.row === this.keyOf(row);
   }
 
-  protected draftOf(row: TRow, column: CyrTableColumn<TRow>): unknown {
-    return this.drafts().get(this.keyOf(row))?.[column.key];
+  /** Text of the editor of a cell: what was typed in it, or its value. */
+  protected draftOf(row: TRow, column: CyrTableColumn<TRow>): string {
+    const draft = this.drafts().get(this.keyOf(row));
+    return draft !== undefined && Object.hasOwn(draft, column.key) ? draft[column.key] : cyrEditorText(this.property(row, column.key));
+  }
+
+  /** The new value of a cell, or null if its editor was not changed. */
+  private edited(row: TRow, column: CyrTableColumn<TRow>): { value: unknown; previous: unknown } | null {
+    const previous = this.property(row, column.key);
+    const text = this.draftOf(row, column);
+    if (text === cyrEditorText(previous)) {
+      return null;
+    }
+    const value = this.parse(column, text);
+    return value === previous ? null : { value, previous };
+  }
+
+  /** Value of a cell that is not one of the choices of its select, such as an empty one: the select shows it as it is. */
+  protected unlistedValue(row: TRow, column: CyrTableColumn<TRow>, options: readonly CyrTableFilterOption[]): { text: string } | null {
+    const text = cyrEditorText(this.property(row, column.key));
+    return options.some((option) => String(option.value) === text) ? null : { text };
+  }
+
+  protected onEditorInput(event: Event, row: TRow, column: CyrTableColumn<TRow>): void {
+    const field = event.target as HTMLInputElement;
+    // Half a number, such as "-", reads as empty: writing that back would erase what is being typed.
+    if (!field.validity.badInput) {
+      this.setDraft(row, column, field.value);
+    }
   }
 
   protected setDraft(row: TRow, column: CyrTableColumn<TRow>, value: string): void {
@@ -1702,18 +1757,18 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
   }
 
   /** Value of an editor turned into the type of the column. */
-  private parse(column: CyrTableColumn<TRow>, value: unknown): unknown {
+  private parse(column: CyrTableColumn<TRow>, value: string): unknown {
     if (column.editor === 'number') {
-      return value === '' || value === null || value === undefined ? null : Number(value);
+      return value === '' ? null : Number(value);
     }
     if (column.editor === 'select') {
-      return this.editorOptionsOf(column).find((option) => String(option.value) === String(value))?.value ?? value;
+      return this.editorOptionsOf(column).find((option) => String(option.value) === value)?.value ?? value;
     }
     return value;
   }
 
   private focusLater(selector: string): void {
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+    afterNextRender(() => cyrOwnElement(this.tableRef().nativeElement, selector)?.focus(), { injector: this.injector });
   }
 
   private cellSelector(row: TRow, key: string): string {
@@ -1726,10 +1781,8 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
     if (!column || !this.cellEditable(column)) {
       return;
     }
-    const rowKey = this.keyOf(row);
-    const value = this.property(row, key);
-    this.drafts.set(new Map([[rowKey, { [key]: value === null || value === undefined ? '' : value }]]));
-    this.editingCell.set({ row: rowKey, key });
+    this.drafts.set(new Map());
+    this.editingCell.set({ row: this.keyOf(row), key });
     this.focusLater(`${this.cellSelector(row, key)} [data-cell-editor]`);
   }
 
@@ -1778,11 +1831,10 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
   }
 
   private commitCell(row: TRow, column: CyrTableColumn<TRow>, refocus = true): void {
-    const value = this.parse(column, this.draftOf(row, column));
-    const previous = this.property(row, column.key);
+    const edited = this.edited(row, column);
     this.closeCell(row, column, refocus);
-    if (value !== previous) {
-      this.cellEdit.emit({ row, key: column.key, value, previous });
+    if (edited !== null) {
+      this.cellEdit.emit({ row, key: column.key, ...edited });
     }
   }
 
@@ -1796,29 +1848,19 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
 
   /** Starts editing a row with editMode row. */
   startRowEdit(row: TRow): void {
-    const draft: Record<string, unknown> = {};
-    for (const column of this.columns()) {
-      if (column.editor !== undefined) {
-        const value = this.property(row, column.key);
-        draft[column.key] = value === null || value === undefined ? '' : value;
-      }
-    }
     const next = new Map(this.drafts());
-    next.set(this.keyOf(row), draft);
+    next.set(this.keyOf(row), {});
     this.drafts.set(next);
     this.focusLater(`[data-cell^="${CSS.escape(`${this.rowId(row)}::`)}"] [data-cell-editor]`);
   }
 
   /** Emits the changed values of a row and leaves editing. */
   saveRow(row: TRow): void {
-    const draft = this.drafts().get(this.keyOf(row)) ?? {};
     const changes: Record<string, unknown> = {};
     for (const column of this.columns()) {
-      if (column.editor !== undefined && column.key in draft) {
-        const value = this.parse(column, draft[column.key]);
-        if (value !== this.property(row, column.key)) {
-          changes[column.key] = value;
-        }
+      const edited = column.editor === undefined ? null : this.edited(row, column);
+      if (edited !== null) {
+        changes[column.key] = edited.value;
       }
     }
     this.closeRow(row);
@@ -1899,7 +1941,7 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
   }
 
   private headerCell(key: string): HTMLElement | null {
-    return this.tableRef().nativeElement.querySelector<HTMLElement>(`thead th[data-fixed-key="${CSS.escape(key)}"]`);
+    return cyrTableHeaderCells(this.tableRef().nativeElement).find((cell) => cell.dataset['fixedKey'] === key) ?? null;
   }
 
   /** Sets the width of a column, in pixels. */
@@ -2082,26 +2124,29 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
     if (!this.rowsFocusable()) {
       return null;
     }
-    const active = Math.min(this.activeIndex(), Math.max(0, this.visibleRows().length - 1));
-    return index === active ? 0 : -1;
+    return index === this.tabStop() ? 0 : -1;
   }
 
-  /** Moves the focus to a row of the current list (0-based). */
+  /** The row at a position or, if its group is collapsed, the next one that is not, or else the last one; null without rows. */
+  private nearestRow(index: number): number | null {
+    const rows = this.reachableRows();
+    return rows.find((row) => row >= index) ?? rows[rows.length - 1] ?? null;
+  }
+
+  /** Moves the focus to a row of the current list (0-based). In a collapsed group, to the nearest row out of it. */
   focusRow(index: number): void {
-    const count = this.visibleRows().length;
-    if (count === 0) {
+    const target = this.nearestRow(index);
+    if (target === null) {
       return;
     }
-    const target = Math.min(Math.max(0, index), count - 1);
     this.activeIndex.set(target);
-    const selector = `tbody tr[data-row-index="${target}"]`;
-    const element = this.tableRef().nativeElement.querySelector<HTMLElement>(selector);
+    const element = this.rowElement(target);
     if (element) {
       element.focus();
       return;
     }
     this.scrollToRow(target);
-    afterNextRender(() => this.tableRef().nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+    afterNextRender(() => this.rowElement(target)?.focus(), { injector: this.injector });
   }
 
   /** Adds the rows between two positions of the current list to the selection. */
@@ -2124,20 +2169,21 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
     }
     const multiple = this.selectionMode() === 'multiple';
     const mod = event.ctrlKey || event.metaKey;
-    const last = this.visibleRows().length - 1;
-    let target: number | null = null;
+    const rows = this.reachableRows();
+    const position = rows.indexOf(index);
+    let target = index;
     switch (event.key) {
       case 'ArrowDown':
-        target = index + 1;
+        target = rows[position + 1] ?? index;
         break;
       case 'ArrowUp':
-        target = index - 1;
+        target = rows[position - 1] ?? index;
         break;
       case 'Home':
-        target = 0;
+        target = rows[0] ?? index;
         break;
       case 'End':
-        target = last;
+        target = rows[rows.length - 1] ?? index;
         break;
       case ' ':
         event.preventDefault();
@@ -2163,7 +2209,6 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
         return;
     }
     event.preventDefault();
-    target = Math.min(Math.max(0, target), last);
     if (event.shiftKey && multiple && (mod || event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       this.selectRange(this.anchorIndex ?? index, target);
     }
@@ -2194,36 +2239,23 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
   }
 
   private restoreState(key: string): void {
-    let saved: unknown = null;
+    let text: string | null | undefined;
     try {
-      const text = this.storage()?.getItem(key);
-      saved = text ? JSON.parse(text) : null;
+      text = this.storage()?.getItem(key);
     } catch {
-      saved = null;
+      // Storage not available.
     }
-    if (!isRecord(saved)) {
-      return;
-    }
-    // What is in the storage may be old, or written by something else: each part is taken only
-    // with the shape the table expects, so a broken one cannot leave it empty on every visit.
-    const state = saved as CyrTableState;
-    const isSort = (value: unknown): value is CyrTableSort =>
-      isRecord(value) && typeof value['key'] === 'string' && (value['direction'] === 'asc' || value['direction'] === 'desc');
-    const isTexts = (value: unknown): value is readonly string[] =>
-      Array.isArray(value) && value.every((item) => typeof item === 'string');
-    const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 1;
-    if (state.sort === null || isSort(state.sort)) this.sort.set(state.sort);
-    if (Array.isArray(state.sorts) && state.sorts.every(isSort)) this.sorts.set(state.sorts);
-    if (isRecord(state.filters)) this.filters.set(state.filters);
-    if (typeof state.search === 'string') this.search.set(state.search);
-    if (isCount(state.page)) this.page.set(state.page);
-    if (isCount(state.pageSize)) this.pageSize.set(state.pageSize);
-    if (isTexts(state.hiddenColumns)) this.hiddenColumns.set(state.hiddenColumns);
-    if (isRecord(state.columnWidths) && Object.values(state.columnWidths).every((width) => typeof width === 'string')) {
-      this.columnWidths.set(state.columnWidths);
-    }
-    if (isTexts(state.columnOrder)) this.columnOrder.set(state.columnOrder);
-    if (Array.isArray(state.collapsedGroups)) this.collapsedGroups.set(state.collapsedGroups);
+    const state = cyrReadTableState(text);
+    if (state.sort !== undefined) this.sort.set(state.sort);
+    if (state.sorts) this.sorts.set(state.sorts);
+    if (state.filters) this.filters.set(state.filters);
+    if (state.search !== undefined) this.search.set(state.search);
+    if (state.page) this.page.set(state.page);
+    if (state.pageSize) this.pageSize.set(state.pageSize);
+    if (state.hiddenColumns) this.hiddenColumns.set(state.hiddenColumns);
+    if (state.columnWidths) this.columnWidths.set(state.columnWidths);
+    if (state.columnOrder) this.columnOrder.set(state.columnOrder);
+    if (state.collapsedGroups) this.collapsedGroups.set(state.collapsedGroups);
   }
 
   /** Removes the saved state of stateKey; the current view stays as it is. */
@@ -2322,12 +2354,4 @@ export class CyrTableComponent<TRow extends object = Record<string, unknown>> {
   private matches(raw: unknown, filter: CyrTableFilter, type: CyrTableColumn['filter']): boolean {
     return cyrMatchesFilter(raw, filter, type, (value) => this.normalize(value));
   }
-
-  private compare(left: unknown, right: unknown, collator: Intl.Collator): number {
-    return cyrCompareValues(left, right, collator);
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
