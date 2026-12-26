@@ -22,6 +22,7 @@ import { routes } from './app.routes';
 import { TranslocoHttpLoader } from './core/i18n/transloco-loader';
 import { ComponentPrefetch } from './core/prefetch/component-prefetch';
 import { SeoService } from './core/seo/seo.service';
+import { readStored, writeStored } from './core/storage';
 
 const LANG_STORAGE_KEY = 'cyrvane-lang';
 const LANGS = ['en', 'es'];
@@ -74,7 +75,7 @@ export const appConfig: ApplicationConfig = {
       const document = inject(DOCUMENT);
       const browser = isPlatformBrowser(inject(PLATFORM_ID));
       if (browser) {
-        const stored = localStorage.getItem(LANG_STORAGE_KEY);
+        const stored = readStored(LANG_STORAGE_KEY);
         if (stored !== null && LANGS.includes(stored)) {
           transloco.setActiveLang(stored);
         }
@@ -82,7 +83,7 @@ export const appConfig: ApplicationConfig = {
       const subscription = transloco.langChanges$.subscribe((lang) => {
         document.documentElement.lang = lang;
         if (browser) {
-          localStorage.setItem(LANG_STORAGE_KEY, lang);
+          writeStored(LANG_STORAGE_KEY, lang);
         }
         if (lang === 'en') {
           ui.use(CYR_TEXTS_EN, 'en-US');

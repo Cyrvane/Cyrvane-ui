@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, afterNextRender, inject, signal } from '@angular/core';
 import { CyrConfig, CyrRipple, type CyrStyle, cyrStyles } from '@cyrvane/ui';
+import { readStoredObject, writeStored } from '../storage';
 
 interface ThemeConfigStorage {
   primary: string;
@@ -97,19 +98,18 @@ export class ThemeConfigService {
       }
       vars[key] = value;
     }
-    localStorage.setItem(this.varsStorageKey, JSON.stringify(vars));
+    writeStored(this.varsStorageKey, JSON.stringify(vars));
   }
 
   private restore(): void {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
-    const stored = localStorage.getItem(this.storageKey);
-    if (stored === null) {
+    const config = readStoredObject<ThemeConfigStorage>(this.storageKey);
+    if (config === null) {
       this.persist();
       return;
     }
-    const config = JSON.parse(stored) as ThemeConfigStorage;
     if (this.isPrimaryId(config.primary)) {
       this.primary.set(config.primary);
     }
@@ -126,7 +126,7 @@ export class ThemeConfigService {
     this.persist();
   }
 
-  private isPrimaryId(value: string): boolean {
+  private isPrimaryId(value: string | undefined): value is string {
     return (
       value === 'noir' ||
       value === 'emerald' ||
@@ -149,7 +149,7 @@ export class ThemeConfigService {
     );
   }
 
-  private isSurfaceId(value: string): boolean {
+  private isSurfaceId(value: string | undefined): value is string {
     return (
       value === 'frost' ||
       value === 'zinc' ||
@@ -173,7 +173,7 @@ export class ThemeConfigService {
       style: this.style(),
       ripple: this.ripple(),
     };
-    localStorage.setItem(this.storageKey, JSON.stringify(config));
+    writeStored(this.storageKey, JSON.stringify(config));
   }
 
   private applyRipple(): void {
@@ -181,7 +181,7 @@ export class ThemeConfigService {
     this.cyrConfig.configure({ ripple: this.ripple() });
   }
 
-  private isCyrStyle(value: string): value is CyrStyle {
+  private isCyrStyle(value: string | undefined): value is CyrStyle {
     for (const style of cyrStyles) {
       if (style === value) {
         return true;

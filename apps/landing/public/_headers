@@ -1,3 +1,9 @@
+# Every page: the declared type of a file is the one used, other sites only learn the origin, and only
+# this site can put a page in a frame (the preview of the blocks does).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'self'
 # Cloudflare static assets: files with a content hash in the name never change, so browsers keep them a year.
 /chunk-*
   Cache-Control: public, max-age=31536000, immutable

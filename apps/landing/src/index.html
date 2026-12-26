@@ -17,23 +17,28 @@
     <script>
       (function () {
         var root = document.documentElement;
-        var stored = localStorage.getItem('cyrvane-color-scheme');
+        // Null when the browser blocks the storage or what it holds cannot be read.
+        function read(key, parse) {
+          try {
+            var value = localStorage.getItem(key);
+            return parse && value !== null ? JSON.parse(value) : value;
+          } catch (error) {
+            return null;
+          }
+        }
+        var stored = read('cyrvane-color-scheme');
         // Light ("future white") is the default; dark only when the visitor chose it.
         if (stored === 'dark') {
           root.classList.add('dark');
         }
-        var vars = localStorage.getItem('cyrvane-theme-vars');
-        if (vars !== null) {
-          var parsed = JSON.parse(vars);
-          for (var key in parsed) {
-            if (Object.prototype.hasOwnProperty.call(parsed, key)) {
-              root.style.setProperty(key, parsed[key]);
-            }
+        var vars = read('cyrvane-theme-vars', true);
+        for (var key in vars) {
+          if (Object.prototype.hasOwnProperty.call(vars, key)) {
+            root.style.setProperty(key, vars[key]);
           }
         }
-        var config = localStorage.getItem('cyrvane-theme-config');
-        if (config !== null) {
-          var theme = JSON.parse(config);
+        var theme = read('cyrvane-theme-config', true);
+        if (theme !== null) {
           var styles = ['steel', 'clay', 'basalt', 'carbon', 'pearl', 'concrete', 'linen'];
           if (styles.indexOf(theme.style) !== -1) {
             root.classList.add('cyr-' + theme.style);

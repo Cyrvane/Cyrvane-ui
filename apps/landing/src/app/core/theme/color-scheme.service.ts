@@ -1,5 +1,6 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, afterNextRender, inject, signal } from '@angular/core';
+import { readStored, writeStored } from '../storage';
 
 export type ColorScheme = 'light' | 'dark';
 
@@ -20,13 +21,13 @@ export class ColorSchemeService {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
-    localStorage.setItem(this.storageKey, scheme);
+    writeStored(this.storageKey, scheme);
     this.apply(scheme);
   }
 
   /** Light ("future white") is the brand default; dark only when the visitor chose it. */
   private restore(): void {
-    this.apply(localStorage.getItem(this.storageKey) === 'dark' ? 'dark' : 'light');
+    this.apply(readStored(this.storageKey) === 'dark' ? 'dark' : 'light');
   }
 
   private apply(scheme: ColorScheme): void {
