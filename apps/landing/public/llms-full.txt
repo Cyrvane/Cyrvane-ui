@@ -4001,8 +4001,8 @@ Payload of uploadHandler.
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `files` | `readonly File[]` | Files to upload. |
-| `complete` | `() => void` | Moves the files to the uploaded list. |
+| `files` | `readonly File[]` | Files to upload. Each file is given once; the Upload button or upload() gives them again when none is new, to retry. |
+| `complete` | `() => void` | Moves the files to the uploaded list, except the ones removed from the queue meanwhile. |
 
 ## FileUploadEvent
 
@@ -6003,7 +6003,7 @@ import { CyrKeyFilterDirective } from '@cyrvane/ui';
 
 | Name | Parameters | Description |
 | --- | --- | --- |
-| `ngModelChange` | `value: string` | Emitted with the filtered value after each input. |
+| `onFilteredInput` | `value: string` | Emitted with the filtered text after each input. |
 
 ## Examples
 
@@ -16185,7 +16185,7 @@ Block of Application / Auth. Selector: `<app-passkey-setup-block>`. Page: /block
 npx @cyrvane/ui add passkey-setup
 ```
 
-The CLI copies the block to src/app/blocks/passkey-setup (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, input-text, message, progress-spinner, text.
+The CLI copies the block to src/app/blocks/passkey-setup (or --blocks-path) and the components it uses to the components folder, imported as @ui: button, confirm-dialog, input-text, message, progress-spinner, text.
 
 Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 
@@ -16194,11 +16194,13 @@ Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 ### passkey-setup.block.ts
 
 ```ts
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormField, form, maxLength, required, submit } from '@angular/forms/signals';
 import { LucideCheck, LucideFingerprint, LucideKeyRound, LucideLaptop, LucidePlus, LucideTrash2 } from '@lucide/angular';
 import {
+  ConfirmationService,
   CyrButtonComponent,
+  CyrConfirmDialogComponent,
   CyrInputTextComponent,
   CyrLinkDirective,
   CyrMessageComponent,
@@ -16210,6 +16212,8 @@ interface Passkey {
   name: string;
   created: string;
 }
+
+const KEY = 'passkey-setup';
 
 /** Waits like the device would while the person confirms. */
 function wait(ms: number): Promise<void> {
@@ -16227,6 +16231,7 @@ function wait(ms: number): Promise<void> {
     LucidePlus,
     LucideTrash2,
     CyrButtonComponent,
+    CyrConfirmDialogComponent,
     CyrInputTextComponent,
     CyrLinkDirective,
     CyrMessageComponent,
@@ -16303,9 +16308,14 @@ function wait(ms: number): Promise<void> {
         }
       }
     </div>
+
+    <cyr-confirm-dialog [key]="key" />
   `,
 })
 export class PasskeySetupBlock {
+  private readonly confirmation = inject(ConfirmationService);
+
+  readonly key = KEY;
   readonly step = signal<'start' | 'waiting' | 'naming'>('start');
   readonly passkeys = signal<readonly Passkey[]>([]);
   readonly cancelled = signal(false);
@@ -16342,8 +16352,8 @@ export class PasskeySetupBlock {
   save(event: Event): void {
     event.preventDefault();
     void submit(this.naming, async () => {
-      await wait(500);
       const name = this.model().name.trim();
+      await wait(500);
       this.passkeys.update((list) => [...list, { id: this.nextId++, name, created: 'just now' }]);
       this.announcement.set(`The passkey ${name} was saved.`);
       this.step.set('start');
@@ -16352,8 +16362,18 @@ export class PasskeySetupBlock {
   }
 
   remove(passkey: Passkey): void {
-    this.passkeys.update((list) => list.filter((item) => item.id !== passkey.id));
-    this.announcement.set(`The passkey ${passkey.name} was removed.`);
+    this.confirmation.confirm({
+      key: KEY,
+      header: `Remove ${passkey.name}?`,
+      message: 'You can no longer sign in with it. Remove it from the device too, so it does not keep offering it.',
+      acceptLabel: 'Remove',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+      accept: () => {
+        this.passkeys.update((list) => list.filter((item) => item.id !== passkey.id));
+        this.announcement.set(`The passkey ${passkey.name} was removed.`);
+      },
+    });
   }
 
   finish(): void {
@@ -16633,7 +16653,7 @@ Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 ### verify-email.block.ts
 
 ```ts
-import { Component, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { FormField, email, form, required, submit } from '@angular/forms/signals';
 import { LucideCircleCheck, LucideMail, LucidePencil } from '@lucide/angular';
 import {
@@ -16686,14 +16706,14 @@ function wait(ms: number): Promise<void> {
           <form class="mt-6 grid gap-3 text-start" novalidate (submit)="change($event)">
             <cyr-input-text label="New email" type="email" autocomplete="email" fluid [formField]="changeForm.email" />
             <div class="grid grid-cols-2 gap-2">
-              <cyr-button variant="ghost" fluid (onClick)="editing.set(false)">Cancel</cyr-button>
-              <cyr-button type="submit" fluid [loading]="changeForm().submitting()">Save and send</cyr-button>
+              <cyr-button variant="ghost" fluid [disabled]="busy()" (onClick)="editing.set(false)">Cancel</cyr-button>
+              <cyr-button type="submit" fluid [disabled]="busy()" [loading]="changeForm().submitting()">Save and send</cyr-button>
             </div>
           </form>
         } @else {
           <div class="mt-6 flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-start">
             <span class="min-w-0 truncate text-sm font-medium">{{ address() }}</span>
-            <cyr-button variant="ghost" size="sm" (onClick)="edit()">
+            <cyr-button variant="ghost" size="sm" [disabled]="busy()" (onClick)="edit()">
               <svg lucidePencil size="14" /> Change
             </cyr-button>
           </div>
@@ -16706,13 +16726,13 @@ function wait(ms: number): Promise<void> {
         </div>
 
         <div class="mt-6 grid gap-2">
-          <cyr-button fluid [loading]="checking()" (onClick)="check()">I have verified it</cyr-button>
+          <cyr-button fluid [disabled]="busy()" [loading]="checking()" (onClick)="check()">I have verified it</cyr-button>
           @if (resendAt(); as at) {
             <p class="text-sm text-muted-foreground">
               Send it again in <cyr-countdown variant="inline" [to]="at" (finished)="resendAt.set(null)" />.
             </p>
           } @else {
-            <cyr-button variant="outline" fluid [loading]="resending()" (onClick)="resend()">Send the email again</cyr-button>
+            <cyr-button variant="outline" fluid [disabled]="busy()" [loading]="resending()" (onClick)="resend()">Send the email again</cyr-button>
           }
         </div>
       }
@@ -16729,6 +16749,8 @@ export class VerifyEmailBlock {
   readonly editing = signal(false);
   readonly checking = signal(false);
   readonly resending = signal(false);
+  /** One request at a time: an answer about an address never lands on another one. */
+  readonly busy = computed(() => this.checking() || this.resending() || this.changeForm().submitting());
   readonly pending = signal(false);
   readonly verified = signal(false);
   readonly resendAt = signal<Date | null>(this.later());
@@ -16742,9 +16764,11 @@ export class VerifyEmailBlock {
 
   change(event: Event): void {
     event.preventDefault();
+    if (this.busy()) return;
     void submit(this.changeForm, async () => {
+      const address = this.changeModel().email;
       await wait(700);
-      this.address.set(this.changeModel().email);
+      this.address.set(address);
       this.editing.set(false);
       this.pending.set(false);
       this.checks = 0;
@@ -16754,6 +16778,7 @@ export class VerifyEmailBlock {
   }
 
   async check(): Promise<void> {
+    if (this.busy()) return;
     this.checking.set(true);
     await wait(700);
     this.checking.set(false);
@@ -16766,6 +16791,7 @@ export class VerifyEmailBlock {
   }
 
   async resend(): Promise<void> {
+    if (this.busy()) return;
     this.resending.set(true);
     await wait(700);
     this.resending.set(false);
@@ -17695,10 +17721,13 @@ export class SettingsProfileBlock {
   protected save(event?: Event): void {
     event?.preventDefault();
     void submit(this.profileForm, async () => {
+      // What is on the screen now; a change made while it is saved stays unsaved.
+      const profile = { ...this.model() };
+      const photo = this.photo();
       this.saving.set(true);
       await wait(800);
-      this.savedProfile.set({ ...this.model() });
-      this.savedPhoto.set(this.photo());
+      this.savedProfile.set(profile);
+      this.savedPhoto.set(photo);
       this.saving.set(false);
       this.saved.set(true);
       setTimeout(() => this.saved.set(false), 2500);
@@ -17709,10 +17738,11 @@ export class SettingsProfileBlock {
   protected sendEmailLink(event: Event): void {
     event.preventDefault();
     void submit(this.emailForm, async () => {
+      const { email } = this.emailModel();
       this.sending.set(true);
       await wait(700);
       this.sending.set(false);
-      this.pendingEmail.set(this.emailModel().email);
+      this.pendingEmail.set(email);
       this.emailModel.set({ email: '' });
       this.changingEmail.set(false);
       return undefined;
@@ -17903,7 +17933,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
               <p class="mt-0.5 text-sm text-muted-foreground">{{ phone() ? 'Codes sent to ' + phone() + '. Backup method.' : 'A backup for when you do not have the app.' }}</p>
             </div>
             @if (phone()) {
-              <cyr-button variant="ghost" (pressed)="phone.set('')">Remove</cyr-button>
+              <cyr-button variant="ghost" (pressed)="removePhone()">Remove</cyr-button>
             } @else {
               <cyr-button variant="outline" (pressed)="addingPhone.set(true)">Add phone</cyr-button>
             }
@@ -18087,11 +18117,12 @@ export class SettingsSecurityBlock {
   protected savePassword(event: Event): void {
     event.preventDefault();
     void submit(this.passwordForm, async () => {
+      const { current } = this.passwords();
       this.savingPassword.set(true);
       this.wrongPassword.set(false);
       await wait(800);
       this.savingPassword.set(false);
-      if (this.passwords().current === 'wrong') {
+      if (current === 'wrong') {
         this.wrongPassword.set(true);
         return undefined;
       }
@@ -18115,6 +18146,20 @@ export class SettingsSecurityBlock {
       rejectLabel: 'Cancel',
       acceptButtonClass: DESTRUCTIVE,
       accept: () => this.appOn.set(false),
+    });
+  }
+
+  protected removePhone(): void {
+    this.confirmation.confirm({
+      key: KEY,
+      header: 'Remove text messages?',
+      message: this.appOn()
+        ? 'You can no longer get a code by text when you do not have the app.'
+        : 'Your account is protected only by the password until you set up a method again.',
+      acceptLabel: 'Remove',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: DESTRUCTIVE,
+      accept: () => this.phone.set(''),
     });
   }
 
@@ -18542,9 +18587,11 @@ export class SettingsNotificationsBlock {
   }
 
   protected async save(): Promise<void> {
+    // What is on the screen now; a change made while it is saved stays unsaved.
+    const prefs = clone(this.prefs());
     this.saving.set(true);
     await wait(700);
-    this.savedPrefs.set(clone(this.prefs()));
+    this.savedPrefs.set(prefs);
     this.saving.set(false);
     this.saved.set(true);
     setTimeout(() => this.saved.set(false), 2500);
@@ -18724,7 +18771,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
               </p>
               <p class="mt-1 text-sm text-muted-foreground">
                 @if (plan().price) {
-                  {{ money(seatPrice(plan(), cycle())) }} per member each month · {{ seatsUsed }} members · next charge {{ money(charge(plan(), cycle())) }} on {{ cycle() === 'annual' ? 'Jan 1, 2027' : 'Jan 1' }}
+                  {{ money(seatPrice(plan(), cycle())) }} per member each month · {{ seatsUsed }} members · next charge {{ money(charge(plan(), cycle())) }} on {{ nextCharge() }}
                 } @else {
                   No charges. Upgrade when you need more members or storage.
                 }
@@ -18805,10 +18852,10 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       </section>
     </div>
 
-    <cyr-dialog width="56rem" header="Change plan" [(visible)]="choosing">
+    <cyr-dialog width="56rem" header="Change plan" [closeButtonProps]="{ disabled: switching() }" [closeOnEscape]="!switching()" [dismissableMask]="!switching()" [(visible)]="choosing">
       <div class="grid gap-5">
         <div class="flex flex-wrap items-center gap-3">
-          <cyr-select-button ariaLabel="Billing" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="cycles" [(value)]="draftCycle" />
+          <cyr-select-button ariaLabel="Billing" [disabled]="switching()" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="cycles" [(value)]="draftCycle" />
           <span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">Save 20% yearly</span>
         </div>
         <div class="grid gap-4 md:grid-cols-3" role="radiogroup" aria-label="Plans">
@@ -18816,7 +18863,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
             @let current = option.id === planId() && draftCycle() === cycle();
             @let blocked = seatsUsed > option.seats;
             <div class="rounded-lg border p-4 transition-colors" [class.border-primary]="draftPlan() === option.id" [class.ring-1]="draftPlan() === option.id" [class.ring-primary]="draftPlan() === option.id" [class.border-border]="draftPlan() !== option.id">
-              <cyr-radio-button class="w-full" name="plan" [value]="option.id" [disabled]="blocked" [(modelValue)]="draftPlan">
+              <cyr-radio-button class="w-full" name="plan" [value]="option.id" [disabled]="blocked || switching()" [(modelValue)]="draftPlan">
                 <span class="flex flex-1 items-center justify-between gap-2 font-semibold">{{ option.name }}
                   @if (current) { <cyr-badge size="sm" severity="secondary" value="Current" /> }
                 </span>
@@ -18837,7 +18884,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
         <div class="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-muted p-4">
           <p class="text-sm">{{ preview() }}</p>
           <div class="flex gap-2">
-            <cyr-button variant="ghost" (pressed)="choosing.set(false)">Cancel</cyr-button>
+            <cyr-button variant="ghost" [disabled]="switching()" (pressed)="choosing.set(false)">Cancel</cyr-button>
             <cyr-button [disabled]="draftPlan() === planId() && draftCycle() === cycle()" [loading]="switching()" (pressed)="switchPlan()">Confirm change</cyr-button>
           </div>
         </div>
@@ -18897,6 +18944,7 @@ export class SettingsBillingBlock {
   protected readonly draftPlan = signal<PlanId>('pro');
   protected readonly draftCycle = signal<Cycle>('monthly');
   protected readonly switching = signal(false);
+  protected readonly nextCharge = signal('Jan 1');
 
   protected readonly cards = signal<readonly Card[]>(CARDS);
   protected readonly defaultCard = signal(1);
@@ -18952,11 +19000,16 @@ export class SettingsBillingBlock {
   }
 
   protected async switchPlan(): Promise<void> {
+    if (this.switching()) return;
+    // What was confirmed, whatever changes while the payment is on its way.
+    const plan = this.draftPlan();
+    const cycle = this.draftCycle();
     this.switching.set(true);
     await wait(900);
     this.switching.set(false);
-    this.planId.set(this.draftPlan());
-    this.cycle.set(this.draftCycle());
+    this.planId.set(plan);
+    this.cycle.set(cycle);
+    this.nextCharge.set(cycle === 'annual' ? 'Dec 15, 2027' : 'Jan 15');
     this.choosing.set(false);
     this.notify('Plan changed', `You are on ${this.plan().name} now.`);
   }
@@ -18976,10 +19029,10 @@ export class SettingsBillingBlock {
   protected saveCard(event: Event): void {
     event.preventDefault();
     void submit(this.cardForm, async () => {
+      const { number, expiry } = this.card();
       this.savingCard.set(true);
       await wait(900);
       this.savingCard.set(false);
-      const { number, expiry } = this.card();
       const id = Date.now();
       this.cards.update((list) => [...list, { id, brand: number.startsWith('5') ? 'Mastercard' : 'Visa', last4: number.replace(/\D/g, '').slice(-4), expiry }]);
       this.card.set({ number: '', expiry: '', cvc: '' });
@@ -18990,11 +19043,11 @@ export class SettingsBillingBlock {
   }
 
   protected async retry(invoice: Invoice): Promise<void> {
+    const declined = this.defaultCard() === 1 && !this.cards().some((card) => card.id !== 1);
     this.retrying.set(true);
     await wait(1100);
     this.retrying.set(false);
-    const fallback = this.cards().find((card) => card.id !== 1);
-    if (this.defaultCard() === 1 && !fallback) {
+    if (declined) {
       this.toasts.show({ key: KEY, title: 'Declined again', description: 'Add another card and retry.', severity: 'danger', life: 5000 });
       return;
     }
@@ -19236,7 +19289,7 @@ function secureRandom(length: number, alphabet = 'abcdefghijkmnpqrstuvwxyzABCDEF
                   @if (member.role === 'Owner') {
                     <span class="w-36 px-3 text-sm text-muted-foreground">Owner</span>
                   } @else {
-                    <cyr-select class="w-36" [ariaLabel]="'Role of ' + member.name" [options]="roles" [value]="member.role" (valueChange)="setRole(member, $event)" />
+                    <cyr-select class="w-36" [ariaLabel]="'Role of ' + member.name" [options]="roles" [optionDisabled]="member.role === 'Guest' ? withoutSeat : undefined" tooltipPosition="top" [tooltip]="member.role === 'Guest' && seatsLeft() < 1 ? 'No seats left. Remove a member or add seats in Billing.' : undefined" [value]="member.role" (valueChange)="setRole(member, $event)" />
                   }
                   <cyr-button variant="ghost" [disabled]="member.role === 'Owner'" [ariaLabel]="'Remove ' + member.name" (pressed)="remove(member)">Remove</cyr-button>
                 </div>
@@ -19302,10 +19355,12 @@ export class SettingsTeamBlock {
       this.invites().filter((pending) => pending.role !== 'Guest' && !pending.expired).length,
   );
   protected readonly seatsLeft = computed(() => SEATS - this.seatsUsed());
+  /** Whether a role takes a seat and none is left, so a guest cannot change to it. */
+  protected readonly withoutSeat = (role: Role) => role !== 'Guest' && this.seatsLeft() < 1;
 
   protected invite(event: Event): void {
     event.preventDefault();
-    const list = this.emails().map((value) => value.trim().toLowerCase());
+    const list = [...new Set(this.emails().map((value) => value.trim().toLowerCase()))];
     const wrong = list.filter((value) => !EMAIL.test(value));
     const taken = list.filter((value) => this.members().some((member) => member.email === value) || this.invites().some((pending) => pending.email === value));
     if (wrong.length) {
@@ -19327,6 +19382,7 @@ export class SettingsTeamBlock {
   }
 
   protected setRole(member: Member, role: Role): void {
+    if (member.role === 'Guest' && !this.hasSeat(role)) return;
     this.members.update((list) => list.map((item) => (item.id === member.id ? { ...item, role } : item)));
     this.notify('Role changed', `${member.name} is ${role === 'Admin' ? 'an' : 'a'} ${role.toLowerCase()} now.`);
   }
@@ -19344,6 +19400,8 @@ export class SettingsTeamBlock {
   }
 
   protected resend(pending: Invite): void {
+    // An expired invitation gave its seat back.
+    if (pending.expired && !this.hasSeat(pending.role)) return;
     this.invites.update((list) => list.map((item) => (item.id === pending.id ? { ...item, sent: 'Sent just now', expired: false } : item)));
     this.notify('Invitation sent again', `The new link for ${pending.email} works for 7 days.`);
   }
@@ -19362,6 +19420,12 @@ export class SettingsTeamBlock {
       rejectLabel: 'Cancel',
       accept: () => this.token.set(secureRandom(8)),
     });
+  }
+
+  private hasSeat(role: Role): boolean {
+    if (!this.withoutSeat(role)) return true;
+    this.toasts.show({ key: KEY, title: 'No seats left', description: 'Remove a member or add seats in Billing.', severity: 'danger', life: 5000 });
+    return false;
   }
 
   private notify(title: string, description: string): void {
@@ -19658,7 +19722,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       </section>
     </div>
 
-    <cyr-dialog width="30rem" [header]="createdKey() ? 'Copy your new key' : 'Create an API key'" [closable]="!createdKey()" [closeOnEscape]="!createdKey()" [dismissableMask]="!createdKey()" [(visible)]="creating">
+    <cyr-dialog width="30rem" [header]="createdKey() ? 'Copy your new key' : 'Create an API key'" [closable]="!createdKey()" [closeButtonProps]="{ disabled: saving() }" [closeOnEscape]="!saving() && !createdKey()" [dismissableMask]="!saving() && !createdKey()" [(visible)]="creating">
       @if (createdKey(); as secret) {
         <div class="grid gap-4">
           <cyr-alert severity="warn" header="This is the only time you see it" description="Store it in your server's secrets. If you lose it, revoke it and create another." />
@@ -19681,7 +19745,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
           </div>
           <cyr-select label="Expires in" [options]="expiry" [formField]="keyForm.expires" />
           <div class="flex justify-end gap-2">
-            <cyr-button variant="ghost" (pressed)="creating.set(false)">Cancel</cyr-button>
+            <cyr-button variant="ghost" [disabled]="saving()" (pressed)="creating.set(false)">Cancel</cyr-button>
             <cyr-button type="submit" [loading]="saving()">Create key</cyr-button>
           </div>
         </form>
@@ -19755,22 +19819,26 @@ export class SettingsApiBlock {
   private sequence = 100;
 
   protected openCreate(): void {
-    this.createdKey.set('');
-    this.savedKey.set(false);
-    this.keyDraft.set({ name: '', access: 'Read only', expires: '90 days' });
+    // A key on its way, or one that was not saved yet, is shown again before starting another.
+    if (!this.saving() && !this.createdKey()) {
+      this.savedKey.set(false);
+      this.keyDraft.set({ name: '', access: 'Read only', expires: '90 days' });
+    }
     this.creating.set(true);
   }
 
   protected create(event: Event): void {
     event.preventDefault();
     void submit(this.keyForm, async () => {
+      const { name, access, expires } = this.keyDraft();
       this.saving.set(true);
       await wait(700);
       this.saving.set(false);
       const secret = `sk_live_${randomKey()}`;
-      const { name, access, expires } = this.keyDraft();
       this.keys.update((list) => [{ id: ++this.sequence, name, access, prefix: secret.slice(0, 12), created: 'Today', used: 'Never', expires: expires === 'Never' ? 'Never' : `In ${expires}` }, ...list]);
       this.createdKey.set(secret);
+      // It is shown only once, so it is always shown.
+      this.creating.set(true);
       return undefined;
     });
   }
@@ -20280,6 +20348,8 @@ export class DataModelerBlock {
   protected readonly tables = signal<readonly CyrDiagramNode[]>(TABLES);
   protected readonly relations = signal<readonly CyrDiagramEdge[]>(RELATIONS);
   protected readonly shown = signal('all');
+  /** Number of the last table added: it only grows, so the name of a deleted table is not used again. */
+  private sequence = TABLES.length;
   protected readonly views: readonly View[] = [
     { id: 'all', label: 'Full schema', tables: null },
     { id: 'visits', label: 'Visits', tables: ['patients', 'doctors', 'appointments'] },
@@ -20311,14 +20381,14 @@ export class DataModelerBlock {
   /** Adds an empty table to the right of the others; join it from the port of a column. */
   protected addTable(): void {
     const tables = this.tables();
-    const name = `table_${tables.length + 1}`;
+    const name = `table_${++this.sequence}`;
     const columns: Column[] = [
       { name: 'id', type: 'uuid', key: 'PK' },
       { name: 'name', type: 'text' },
       { name: 'created_at', type: 'timestamp' },
     ];
     this.columns.update((all) => ({ ...all, [name]: columns }));
-    this.tables.set([...tables, table(name, Math.max(...tables.map((item) => item.x)) + 360, 0, columns)]);
+    this.tables.set([...tables, table(name, Math.max(-360, ...tables.map((item) => item.x)) + 360, 0, columns)]);
     this.shown.set('all');
   }
 
@@ -20326,6 +20396,7 @@ export class DataModelerBlock {
     this.columns.set(COLUMNS);
     this.tables.set(TABLES);
     this.relations.set(RELATIONS);
+    this.sequence = TABLES.length;
     this.shown.set('all');
     this.diagram().clearHistory();
     this.diagram().fitView();
@@ -20874,7 +20945,7 @@ Block of Application / Kanban. Selector: `<app-kanban-tasks-block>`. Page: /bloc
 npx @cyrvane/ui add kanban-tasks
 ```
 
-The CLI copies the block to src/app/blocks/kanban-tasks (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, checkbox, datepicker, dialog, input-text, kanban, menu, progress-bar, select, textarea.
+The CLI copies the block to src/app/blocks/kanban-tasks (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, button, checkbox, confirm-dialog, datepicker, dialog, input-text, kanban, menu, progress-bar, select, textarea.
 
 Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 
@@ -20904,9 +20975,11 @@ import {
   LucideX,
 } from '@lucide/angular';
 import {
+  ConfirmationService,
   CyrAvatarComponent,
   CyrButtonComponent,
   CyrCheckboxComponent,
+  CyrConfirmDialogComponent,
   CyrDatepickerComponent,
   CyrDialogComponent,
   CyrInputTextComponent,
@@ -21024,6 +21097,7 @@ function steps(...items: [string, boolean][]): Step[] {
     CyrAvatarComponent,
     CyrButtonComponent,
     CyrCheckboxComponent,
+    CyrConfirmDialogComponent,
     CyrDatepickerComponent,
     CyrDialogComponent,
     CyrInputTextComponent,
@@ -21360,9 +21434,12 @@ function steps(...items: [string, boolean][]): Step[] {
         </div>
       }
     </cyr-dialog>
+
+    <cyr-confirm-dialog key="kanban-tasks" />
   `,
 })
 export class KanbanTasksBlock {
+  private readonly confirmation = inject(ConfirmationService);
   private readonly injector = inject(Injector);
   private readonly listMenu = viewChild.required<CyrMenuComponent>('listMenu');
 
@@ -21762,14 +21839,25 @@ export class KanbanTasksBlock {
   remove(): void {
     const card = this.selected();
     if (!card) return;
-    this.columns.update((columns) =>
-      columns.map((column) => ({
-        ...column,
-        items: column.items.filter((item) => item.id !== card.id),
-      })),
-    );
-    this.detailsOpen.set(false);
-    this.status.set(`${card.title} deleted.`);
+    this.confirmation.confirm({
+      key: 'kanban-tasks',
+      header: 'Delete this card?',
+      message: `“${card.title}” and its comments are deleted for good.`,
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonClass:
+        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+      accept: () => {
+        this.columns.update((columns) =>
+          columns.map((column) => ({
+            ...column,
+            items: column.items.filter((item) => item.id !== card.id),
+          })),
+        );
+        this.detailsOpen.set(false);
+        this.status.set(`${card.title} deleted.`);
+      },
+    });
   }
 
   // Display helpers --------------------------------------------------------------
@@ -24243,12 +24331,12 @@ function budget(): CyrSpreadsheetData {
   const last = FIRST + CATEGORIES.length - 1;
   const total = last + 1;
   const cells: Record<string, CyrSpreadsheetCell> = {
-    A1: { value: 'Category', style: head },
-    B1: { value: 'Monthly budget', style: { ...head, align: 'right' } },
-    I1: { value: 'Spent', style: { ...head, align: 'right' } },
-    J1: { value: 'Budget to date', style: { ...head, align: 'right' } },
-    K1: { value: 'Left', style: { ...head, align: 'right' } },
-    L1: { value: 'Used', style: { ...head, align: 'right' } },
+    A1: { value: 'Category', style: head, readonly: true },
+    B1: { value: 'Monthly budget', style: { ...head, align: 'right' }, readonly: true },
+    I1: { value: 'Spent', style: { ...head, align: 'right' }, readonly: true },
+    J1: { value: 'Budget to date', style: { ...head, align: 'right' }, readonly: true },
+    K1: { value: 'Left', style: { ...head, align: 'right' }, readonly: true },
+    L1: { value: 'Used', style: { ...head, align: 'right' }, readonly: true },
     [`A${total}`]: { value: 'Total', style: { bold: true, borders: { top: true } }, readonly: true },
   };
   MONTHS.forEach((month, i) => (cells[`${COLUMNS[i]}1`] = { value: month, style: { ...head, align: 'right' } }));
@@ -24289,6 +24377,32 @@ interface Summary {
   spent: number;
   left: number;
   over: string[];
+}
+
+interface Line {
+  category: string;
+  budget: number;
+  spent: number;
+}
+
+/**
+ * The lines of the sheet as they are now, each column found by its title. Inserting, deleting, sorting and
+ * undoing move rows and columns, so the place of a row never tells which category it is.
+ */
+function lines(data: CyrSpreadsheetData): Line[] {
+  const cells = data.sheets[0].cells;
+  const places = Object.keys(cells).map((address) => ({ address, column: address.replace(/\d+/, ''), row: Number(address.replace(/\D+/, '')) }));
+  const titles = places.find((place) => cells[place.address].value === 'Category')?.row;
+  const columns = new Map(places.filter((place) => place.row === titles).map((place) => [cells[place.address].value, place.column]));
+  const value = (title: string, row: number) => cells[`${columns.get(title)}${row}`]?.value;
+  const number = (title: string, row: number) => {
+    const amount = value(title, row);
+    return typeof amount === 'number' ? amount : 0;
+  };
+  return [...new Set(places.map((place) => place.row))]
+    .sort((a, b) => a - b)
+    .filter((row) => row !== titles)
+    .map((row) => ({ category: String(value('Category', row) ?? ''), budget: number('Budget to date', row), spent: number('Spent', row) }));
 }
 
 /**
@@ -24345,17 +24459,13 @@ export class SpreadsheetBudgetBlock {
   private readonly current = signal<CyrSpreadsheetData>(this.data);
 
   protected readonly summary = computed<Summary>(() => {
-    const cells = this.current().sheets[0].cells;
-    const number = (address: string) => {
-      const value = cells[address]?.value;
-      return typeof value === 'number' ? value : 0;
+    const all = lines(this.current());
+    const categories = all.filter((line) => line.category !== 'Total');
+    const { budget, spent } = all.find((line) => line.category === 'Total') ?? {
+      budget: categories.reduce((sum, line) => sum + line.budget, 0),
+      spent: categories.reduce((sum, line) => sum + line.spent, 0),
     };
-    const total = FIRST + CATEGORIES.length;
-    const over: string[] = [];
-    for (let row = FIRST; row < total; row++) {
-      if (number(`I${row}`) > number(`J${row}`)) over.push(String(cells[`A${row}`]?.value ?? ''));
-    }
-    return { budget: number(`J${total}`), spent: number(`I${total}`), left: number(`K${total}`), over };
+    return { budget, spent, left: budget - spent, over: categories.filter((line) => line.spent > line.budget).map((line) => line.category) };
   });
 
   constructor() {
@@ -24732,8 +24842,9 @@ function week(start: Date): CyrSpreadsheetData {
         name: `Week of ${dayFormat.format(start)}`,
         frozenRows: 1,
         frozenColumns: 2,
-        columnWidths: { A: 130, B: 160, C: 80, D: 72, E: 72, F: 72, G: 72, H: 72, I: 72, J: 72, K: 80 },
-        filterRange: `A1:C${last}`,
+        columnWidths: { A: 130, B: 160, C: 88, D: 88, E: 88, F: 88, G: 88, H: 88, I: 88, J: 88, K: 88 },
+        // Every column, so sorting from a filter moves the hours with their person.
+        filterRange: `A1:K${last}`,
         cells,
         conditionalFormats: [
           { range: `D${FIRST}:J${last}`, rule: { type: 'greater', value: 10, style: { background: 'rgb(239 68 68 / 0.16)' } } },
@@ -24742,6 +24853,35 @@ function week(start: Date): CyrSpreadsheetData {
       },
     ],
   };
+}
+
+interface Entry {
+  person: string;
+  billable: boolean;
+  hours: number;
+  weekend: number;
+}
+
+/**
+ * The entries as the sheet holds them now, each column found by its title. Sorting, inserting, deleting and
+ * undoing move rows and columns, so the place of a row never tells whose hours it has.
+ */
+function entries(data: CyrSpreadsheetData): Entry[] {
+  const cells = data.sheets[0].cells;
+  const places = Object.keys(cells).map((address) => ({ address, column: address.replace(/\d+/, ''), row: Number(address.replace(/\D+/, '')) }));
+  const titles = places.find((place) => cells[place.address].value === 'Person')?.row;
+  // The day columns are titled with the day and the date, such as "Mon 14".
+  const columns = new Map(places.filter((place) => place.row === titles).map((place) => [String(cells[place.address].value).split(' ')[0], place.column]));
+  const text = (title: string, row: number) => String(cells[`${columns.get(title)}${row}`]?.value ?? '');
+  const sum = (days: readonly string[], row: number) =>
+    days.reduce((total, day) => {
+      const value = cells[`${columns.get(day)}${row}`]?.value;
+      return total + (typeof value === 'number' ? value : 0);
+    }, 0);
+  return [...new Set(places.map((place) => place.row))]
+    .sort((a, b) => a - b)
+    .filter((row) => row !== titles && text('Person', row) !== 'Total')
+    .map((row) => ({ person: text('Person', row), billable: text('Billable', row) === 'Yes', hours: sum(DAYS, row), weekend: sum(DAYS.slice(5), row) }));
 }
 
 /**
@@ -24835,25 +24975,16 @@ export class SpreadsheetTimesheetBlock {
   });
 
   protected readonly stats = computed(() => {
-    const data = this.saved() ?? this.data();
-    const cells = data.sheets[0].cells;
-    const value = (address: string) => {
-      const v = cells[address]?.value;
-      return typeof v === 'number' ? v : 0;
-    };
     let total = 0;
     let billable = 0;
     let weekend = 0;
     const people = new Map<string, number>();
-    ENTRIES.forEach((_, i) => {
-      const row = FIRST + i;
-      const sum = COLUMNS.reduce((acc, column) => acc + value(`${column}${row}`), 0);
-      total += sum;
-      weekend += value(`I${row}`) + value(`J${row}`);
-      if (cells[`C${row}`]?.value === 'Yes') billable += sum;
-      const person = String(cells[`A${row}`]?.value ?? '');
-      people.set(person, (people.get(person) ?? 0) + sum);
-    });
+    for (const entry of entries(this.saved() ?? this.data())) {
+      total += entry.hours;
+      weekend += entry.weekend;
+      if (entry.billable) billable += entry.hours;
+      if (entry.person) people.set(entry.person, (people.get(entry.person) ?? 0) + entry.hours);
+    }
     return {
       total,
       weekend,
@@ -24888,6 +25019,8 @@ export class SpreadsheetTimesheetBlock {
   }
 
   protected submit(): void {
+    // `dataChange` comes a moment after an edit; the week is submitted with the hours on screen.
+    this.saved.set(this.sheet().getData());
     const over = this.stats().over;
     this.submitted.set(true);
     this.toasts.show({
@@ -25022,7 +25155,7 @@ function catalog(products: readonly Product[]): CyrSpreadsheetData {
     cells[`E${row}`] = { value: product.price, style: money, readonly: true };
     cells[`F${row}`] = { formula: `=E${row}`, style: { ...money, bold: true }, validation: { type: 'number', min: 0.01, message: 'A price is an amount above zero.' } };
     cells[`G${row}`] = { formula: `=IF(E${row}=0,0,F${row}/E${row}-1)`, style: { format: 'percent', decimals: 1 }, readonly: true };
-    cells[`H${row}`] = { formula: `=IF(F${row}=0,0,(F${row}-D${row})/F${row})`, style: { format: 'percent', decimals: 1 }, readonly: true };
+    cells[`H${row}`] = { formula: `=IF(F${row}<=0,0,(F${row}-D${row})/F${row})`, style: { format: 'percent', decimals: 1 }, readonly: true };
   });
   return {
     sheets: [
@@ -25031,8 +25164,9 @@ function catalog(products: readonly Product[]): CyrSpreadsheetData {
         name: 'Prices',
         frozenRows: 1,
         frozenColumns: 2,
-        columnWidths: { A: 96, B: 200, C: 124, D: 84, E: 112, F: 100, G: 80, H: 80 },
-        filterRange: `A1:C${last}`,
+        columnWidths: { A: 96, B: 200, C: 124, D: 84, E: 132, F: 108, G: 88, H: 88 },
+        // Every column, so sorting from a filter moves whole products.
+        filterRange: `A1:H${last}`,
         cells,
         conditionalFormats: [
           { range: `H${FIRST}:H${last}`, rule: { type: 'less', value: MIN_MARGIN, style: { color: 'var(--color-destructive)', bold: true } } },
@@ -25046,11 +25180,45 @@ function catalog(products: readonly Product[]): CyrSpreadsheetData {
 interface Change {
   sku: string;
   name: string;
-  row: number;
   current: number;
   next: number;
   change: number;
   margin: number;
+}
+
+/** A row of the sheet that holds a product, with the addresses of its prices. */
+interface Row {
+  product: Product;
+  /** Address of the current price. */
+  current: string;
+  /** Address of the new price. */
+  next: string;
+  /** The new price, rounded to cents; null when the cell is empty or is not a number. */
+  price: number | null;
+}
+
+/**
+ * The products of the sheet, found by the SKU written in their row. Sorting, inserting, deleting, pasting and
+ * undoing move rows and columns, so the place of a row never tells which product it is.
+ */
+function productRows(data: CyrSpreadsheetData, products: readonly Product[]): Row[] {
+  const cells = data.sheets[0].cells;
+  const places = Object.keys(cells).map((address) => ({ address, column: address.replace(/\d+/, ''), row: Number(address.replace(/\D+/, '')) }));
+  const titles = places.find((place) => cells[place.address].value === 'SKU')?.row;
+  const columns = new Map(places.filter((place) => place.row === titles).map((place) => [cells[place.address].value, place.column]));
+  const [sku, name, current, next] = ['SKU', 'Product', 'Current price', 'New price'].map((title) => columns.get(title));
+  if (!sku || !name || !current || !next) return [];
+  const bySku = new Map(products.map((product) => [product.sku, product]));
+  return places
+    .filter((place) => place.column === sku)
+    .sort((a, b) => a.row - b.row)
+    .flatMap(({ address, row }) => {
+      const product = bySku.get(String(cells[address].value));
+      // A row left with the name or the price of another product, as when only some columns are sorted, belongs to neither.
+      if (!product || cells[`${name}${row}`]?.value !== product.name || cells[`${current}${row}`]?.value !== product.price) return [];
+      const price = cells[`${next}${row}`]?.value;
+      return [{ product, current: `${current}${row}`, next: `${next}${row}`, price: typeof price === 'number' ? Math.round(price * 100) / 100 : null }];
+    });
 }
 
 /**
@@ -25125,12 +25293,15 @@ interface Change {
         @if (lowMargin().length) {
           <span class="font-medium text-destructive">{{ lowMargin().length }} would sell below a {{ minMargin }} margin.</span>
         }
+        @if (invalid()) {
+          <span class="font-medium text-destructive" role="alert">A price is an amount above zero.</span>
+        }
       </p>
       <cyr-table #table class="mt-4 block" caption="Price changes" size="sm" minWidth="36rem" [columns]="columns" [rows]="changes()" [scrollHeight]="'20rem'" />
       <ng-template #footer>
         <div class="flex justify-end gap-2">
           <cyr-button text (pressed)="reviewing.set(false)">Keep editing</cyr-button>
-          <cyr-button (pressed)="save()">Save {{ changes().length }} {{ changes().length === 1 ? 'price' : 'prices' }}</cyr-button>
+          <cyr-button [disabled]="!changes().length || invalid()" (pressed)="save()">Save {{ changes().length }} {{ changes().length === 1 ? 'price' : 'prices' }}</cyr-button>
         </div>
       </ng-template>
     </cyr-dialog>
@@ -25172,24 +25343,24 @@ export class SpreadsheetPriceEditorBlock {
     { key: 'margin', header: 'Margin', align: 'right', value: (row) => (row.margin < MIN_MARGIN ? `${percent.format(row.margin).replace('+', '')} (low)` : percent.format(row.margin).replace('+', '')) },
   ];
 
-  /** Rows whose new price differs from the current one. */
-  protected readonly changes = computed<Change[]>(() => {
+  private readonly rows = computed(() => {
     const data = this.current();
-    if (!data) return [];
-    const cells = data.sheets[0].cells;
-    const number = (address: string) => {
-      const value = cells[address]?.value;
-      return typeof value === 'number' ? value : 0;
-    };
-    const list: Change[] = [];
-    this.products().forEach((product, i) => {
-      const row = FIRST + i;
-      const next = number(`F${row}`);
-      if (Math.abs(next - product.price) < 0.005) return;
-      list.push({ sku: product.sku, name: product.name, row, current: product.price, next, change: product.price ? next / product.price - 1 : 0, margin: next ? (next - product.cost) / next : 0 });
-    });
-    return list;
+    return data ? productRows(data, this.products()) : [];
   });
+
+  /** Products whose new price differs from the current one, once each: a pasted copy of a row is the same product. */
+  protected readonly changes = computed<Change[]>(() => {
+    const list = new Map<string, Change>();
+    for (const { product, price: next } of this.rows()) {
+      // An emptied cell keeps the current price.
+      if (next === null || Math.abs(next - product.price) < 0.005) continue;
+      list.set(product.sku, { sku: product.sku, name: product.name, current: product.price, next, change: product.price ? next / product.price - 1 : 0, margin: next > 0 ? (next - product.cost) / next : 0 });
+    }
+    return [...list.values()];
+  });
+
+  /** A formula typed by hand can end at zero or below, which the check of the cell does not see. */
+  protected readonly invalid = computed(() => this.changes().some((change) => change.next < 0.005));
 
   protected readonly lowMargin = computed(() => this.changes().filter((change) => change.margin < MIN_MARGIN));
 
@@ -25199,7 +25370,12 @@ export class SpreadsheetPriceEditorBlock {
   });
 
   constructor() {
-    afterNextRender(() => this.current.set(this.sheet().getData()));
+    afterNextRender(() => this.refresh());
+  }
+
+  /** Reads the sheet now: `dataChange` comes a moment after an edit. */
+  private refresh(): void {
+    this.current.set(this.sheet().getData());
   }
 
   /** Writes the bulk change into the new price column as formulas based on the current price. */
@@ -25207,37 +25383,42 @@ export class SpreadsheetPriceEditorBlock {
     event.preventDefault();
     const amount = this.amount();
     if (!amount) return;
-    const sheet = this.sheet();
-    let count = 0;
-    this.products().forEach((product, i) => {
-      if (this.category() !== 'All categories' && product.category !== this.category()) return;
-      const row = FIRST + i;
-      const base = this.kind() === 'percent' ? `E${row}*(1+${amount / 100})` : `E${row}+${amount}`;
-      const formula =
-        this.rounding() === 'ninety-nine' ? `=MAX(0.99,ROUNDUP(${base},0)-0.01)` : this.rounding() === 'whole' ? `=MAX(1,ROUND(${base},0))` : `=ROUND(${base},2)`;
-      sheet.setCell(`F${row}`, formula);
-      count++;
-    });
-    this.current.set(sheet.getData());
+    this.refresh();
+    const rows = this.rows().filter(({ product }) => this.category() === 'All categories' || product.category === this.category());
+    for (const row of rows) this.sheet().setCell(row.next, this.formula(row.current, amount));
+    this.refresh();
     const scope = this.category() === 'All categories' ? 'all categories' : this.category();
-    this.status.set(`New prices written for ${count} products in ${scope}.`);
+    this.status.set(`New prices written for ${rows.length} products in ${scope}.`);
+  }
+
+  /** The new price from the address of the current one. Rounding never turns a cut into a rise, or a rise into a cut. */
+  private formula(price: string, amount: number): string {
+    const base = this.kind() === 'percent' ? `${price}*(1+${amount / 100})` : `${price}+${amount}`;
+    if (this.rounding() === 'none') return `=MAX(0.01,ROUND(${base},2))`;
+    // A price that ends in .99 is a whole number less a cent: the cent goes in before rounding and out after.
+    const [add, take] = this.rounding() === 'ninety-nine' ? ['+0.01', '-0.01'] : ['', ''];
+    const nearest = `ROUND(${base}${add},0)`;
+    return amount > 0 ? `=MAX(${nearest},ROUNDUP(${price}${add},0))${take}` : `=MAX(1,MIN(${nearest},ROUNDDOWN(${price}${add},0)))${take}`;
   }
 
   protected discard(): void {
-    const sheet = this.sheet();
-    for (const change of this.changes()) sheet.setCell(`F${change.row}`, `=E${change.row}`);
-    this.current.set(sheet.getData());
+    this.refresh();
+    for (const row of this.rows()) {
+      if (row.price !== row.product.price) this.sheet().setCell(row.next, `=${row.current}`);
+    }
+    this.refresh();
     this.status.set('New prices discarded.');
   }
 
   /** The new prices become the current ones and the sheet starts again from them. */
   protected save(): void {
+    if (!this.changes().length || this.invalid()) return;
     const changes = new Map(this.changes().map((change) => [change.sku, change.next]));
     const count = changes.size;
     this.reviewing.set(false);
     this.products.update((products) => products.map((product) => (changes.has(product.sku) ? { ...product, price: changes.get(product.sku)! } : product)));
     this.current.set(null);
-    afterNextRender(() => this.current.set(this.sheet().getData()), { injector: this.injector });
+    afterNextRender(() => this.refresh(), { injector: this.injector });
     this.toasts.show({ key: KEY, title: 'Prices saved', description: `${count} ${count === 1 ? 'price was' : 'prices were'} updated in the catalog.`, severity: 'success', life: 4000 });
   }
 
@@ -26279,7 +26460,7 @@ Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 ### rich-text-contract.block.ts
 
 ```ts
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormField, form, required, submit } from '@angular/forms/signals';
 import {
@@ -26336,20 +26517,57 @@ const AGREEMENT = `<p>This agreement is made between <strong>Northwind Labs</str
 <h3>5. Liability</h3>
 <p>Neither party is liable for indirect or consequential damages. The total liability of each party is limited to the fees paid in the <del data-suggestion="c5" data-author="Owen Hart" data-time="Tue 14:33">three</del><ins data-suggestion="c5" data-author="Owen Hart" data-time="Tue 14:33">twelve</ins> months before the claim.</p>`;
 
-const CHANGE = /<(ins|del)\b([^>]*)>([\s\S]*?)<\/\1>/g;
+const CHANGE = 'ins[data-suggestion], del[data-suggestion]';
+const PARAGRAPH = 'p, h1, h2, h3, li, blockquote, pre, div';
 
-const attr = (attributes: string, name: string): string =>
-  new RegExp(`${name}="([^"]*)"`).exec(attributes)?.[1] ?? '';
-const plain = (html: string): string => stripTags(html).replace(/&nbsp;/g, ' ');
+const plain = (node: Node): string => (node.textContent ?? '').replace(/\u00a0/g, ' ');
 
-/** Keeps one side of the changes: accepting drops the deletions and keeps the insertions, rejecting the opposite. */
-function resolve(html: string, keep: 'ins' | 'del', id?: string): string {
-  return html.replace(CHANGE, (match, tag: string, attributes: string, inner: string) => {
-    if (id !== undefined && attr(attributes, 'data-suggestion') !== id) {
-      return match;
+/** Text of a deletion as it reads now, without what the changes inside it already delete. */
+function deletedText(node: Node): string {
+  const copy = node.cloneNode(true) as Element | DocumentFragment;
+  Array.from(copy.querySelectorAll('del')).forEach((inner) => inner.remove());
+  return plain(copy) || plain(node);
+}
+
+/** Whether nothing is left of an element: no text, and no list items or line breaks. */
+function isEmpty(element: Element): boolean {
+  return element.matches('ul, ol')
+    ? element.children.length === 0
+    : !element.textContent && !element.matches('br, hr') && !element.querySelector('br, hr');
+}
+
+/** Removes an element, and the paragraph, the list or the change that is left empty around it. */
+function drop(element: Element): void {
+  const parent = element.parentElement;
+  element.remove();
+  if (parent !== null && isEmpty(parent)) {
+    drop(parent);
+  }
+}
+
+/** Cuts a selection where its paragraphs end, so that marking it never splits or joins them. */
+function byParagraph(root: HTMLElement, selection: Range): Range[] {
+  const parts: Range[] = [];
+  let paragraph: Element | null = null;
+  const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const text = texts.currentNode as Text;
+    const parent = text.parentElement!;
+    const start = text === selection.startContainer ? selection.startOffset : 0;
+    const end = text === selection.endContainer ? selection.endOffset : text.length;
+    const betweenParagraphs = !text.data.trim() && (parent === root || parent.matches('ul, ol'));
+    if (start >= end || betweenParagraphs || !selection.intersectsNode(text)) {
+      continue;
     }
-    return tag === keep ? inner : '';
-  });
+    if (parts.length === 0 || parent.closest(PARAGRAPH) !== paragraph) {
+      paragraph = parent.closest(PARAGRAPH);
+      const part = document.createRange();
+      part.setStart(text, start);
+      parts.push(part);
+    }
+    parts[parts.length - 1].setEnd(text, end);
+  }
+  return parts;
 }
 
 /**
@@ -26602,6 +26820,7 @@ export class RichTextContractBlock {
   private readonly confirmation = inject(ConfirmationService);
   private readonly toasts = inject(CyrToastService);
   private readonly editor = viewChild.required(CyrTextEditorComponent);
+  private readonly document = inject(DOCUMENT);
 
   readonly toolbar = [
     ['undo', 'redo'],
@@ -26618,6 +26837,8 @@ export class RichTextContractBlock {
   readonly drawerOpen = signal(false);
   readonly replacing = signal(false);
   readonly pendingText = signal('');
+  /** The last selection in the agreement: the browser clears it when the focus goes to the toolbar or the dialog. */
+  private selection: Range | null = null;
   private sequence = 1;
 
   readonly model = signal({ text: '' });
@@ -26628,44 +26849,57 @@ export class RichTextContractBlock {
   readonly shown = computed(() => {
     const view = this.view();
     return view === 'Final'
-      ? resolve(this.html(), 'ins')
+      ? this.resolve('ins')
       : view === 'Original'
-        ? resolve(this.html(), 'del')
+        ? this.resolve('del')
         : this.html();
   });
 
   readonly changes = computed<readonly Change[]>(() => {
-    const byId = new Map<string, Change>();
-    for (const [, tag, attributes, inner] of this.html().matchAll(CHANGE)) {
-      const id = attr(attributes, 'data-suggestion');
+    const byId = new Map<string, Change & { paragraph: Element | null }>();
+    for (const mark of Array.from(this.parse(this.html()).content.querySelectorAll(CHANGE))) {
+      if (!mark.textContent) {
+        continue;
+      }
+      const id = mark.getAttribute('data-suggestion')!;
+      const paragraph = mark.closest(PARAGRAPH);
       const change = byId.get(id) ?? {
         id,
-        author: attr(attributes, 'data-author') || 'You',
-        time: attr(attributes, 'data-time'),
+        author: mark.getAttribute('data-author') || 'You',
+        time: mark.getAttribute('data-time') ?? '',
         kind: 'insert' as Kind,
         removed: '',
         added: '',
+        paragraph,
       };
-      if (tag === 'del') {
-        change.removed = plain(inner).trim();
+      // A change can be in several pieces: other changes cut it, or it goes over several paragraphs.
+      const space = paragraph === change.paragraph ? '' : ' ';
+      if (mark.localName === 'del') {
+        change.removed += space + deletedText(mark);
       } else {
-        change.added = plain(inner).trim();
+        change.added += space + plain(mark);
       }
       change.kind =
         change.removed && change.added ? 'replace' : change.removed ? 'delete' : 'insert';
+      change.paragraph = paragraph;
       byId.set(id, change);
     }
-    return [...byId.values()];
+    return [...byId.values()].map(({ paragraph, ...change }) => ({
+      ...change,
+      removed: change.removed.trim(),
+      added: change.added.trim(),
+    }));
   });
 
   readonly exportItems = [
     {
       label: 'Copy the final text',
-      command: () => this.copy(plain(resolve(this.html(), 'ins')), 'Final text copied'),
+      command: () => this.copy(plain(this.parse(this.resolve('ins')).content), 'Final text copied'),
     },
     {
       label: 'Copy the original text',
-      command: () => this.copy(plain(resolve(this.html(), 'del')), 'Original text copied'),
+      command: () =>
+        this.copy(plain(this.parse(this.resolve('del')).content), 'Original text copied'),
     },
     {
       label: 'Copy as redline HTML',
@@ -26705,6 +26939,7 @@ export class RichTextContractBlock {
   }
 
   selectionChanged(): void {
+    this.keepSelection();
     this.hasSelection.set(this.editor().selectedText().trim().length > 0);
   }
 
@@ -26734,7 +26969,7 @@ export class RichTextContractBlock {
   decide(id: string, decision: 'accept' | 'reject'): void {
     const list = this.changes();
     const index = list.findIndex((change) => change.id === id);
-    this.html.update((html) => resolve(html, decision === 'accept' ? 'ins' : 'del', id));
+    this.html.set(this.resolve(decision === 'accept' ? 'ins' : 'del', id));
     const remaining = this.changes();
     this.activeId.set(remaining[Math.min(index, remaining.length - 1)]?.id ?? null);
     this.toasts.show({
@@ -26754,7 +26989,7 @@ export class RichTextContractBlock {
       acceptLabel: decision === 'accept' ? 'Accept all' : 'Reject all',
       rejectLabel: 'Cancel',
       accept: () => {
-        this.html.update((html) => resolve(html, decision === 'accept' ? 'ins' : 'del'));
+        this.html.set(this.resolve(decision === 'accept' ? 'ins' : 'del'));
         this.activeId.set(null);
         this.drawerOpen.set(false);
         this.toasts.show({
@@ -26767,15 +27002,23 @@ export class RichTextContractBlock {
   }
 
   suggestDeletion(): void {
+    this.keepSelection();
     const id = this.nextId();
-    if (this.editor().wrapSelection('del', this.marks(id))) {
+    if (this.markDeleted(id).length > 0) {
+      this.editor().syncContent();
       this.activeId.set(id);
       this.hasSelection.set(false);
     }
   }
 
   startReplacement(): void {
-    this.pendingText.set(this.editor().selectedText().trim());
+    this.keepSelection();
+    this.pendingText.set(
+      this.selectedParts()
+        .map((part) => deletedText(part.cloneContents()))
+        .join(' ')
+        .trim(),
+    );
     this.model.set({ text: '' });
     this.draft().reset();
     this.replacing.set(true);
@@ -26785,32 +27028,100 @@ export class RichTextContractBlock {
     event.preventDefault();
     void submit(this.draft, async () => {
       const id = this.nextId();
-      const editor = this.editor();
-      if (!editor.wrapSelection('del', this.marks(id))) {
-        this.replacing.set(false);
+      const [deleted] = this.markDeleted(id);
+      this.replacing.set(false);
+      if (deleted === undefined) {
         return;
       }
-      // The new text goes right after the deleted one. The dialog keeps the focus, so it is added to the
-      // content directly instead of through the editor's commands.
-      const deleted = editor.contentElement()?.querySelector(`del[data-suggestion="${id}"]`);
-      if (deleted) {
-        const inserted = document.createElement('ins');
-        for (const [name, value] of Object.entries(this.marks(id))) {
-          inserted.setAttribute(name, value);
-        }
-        inserted.textContent = this.model().text;
-        deleted.after(inserted);
-        editor.syncContent();
-      }
-      this.replacing.set(false);
+      const inserted = this.mark('ins', id);
+      inserted.textContent = this.model().text;
+      deleted.after(inserted);
+      this.takeOut(inserted);
+      this.editor().syncContent();
       this.hasSelection.set(false);
       this.activeId.set(id);
     });
   }
 
-  private marks(id: string): Record<string, string> {
+  // The changes are elements of the text, and one can hold others or cross them. They are read and
+  // resolved as a tree, and written in the content directly: the dialog has the focus of the editor.
+
+  /** Used while rendering too, so it works on the server. */
+  private parse(html: string): HTMLTemplateElement {
+    const template = this.document.createElement('template');
+    template.innerHTML = html;
+    return template;
+  }
+
+  /** Keeps one side of the changes: accepting drops the deletions and keeps the insertions, rejecting the opposite. */
+  private resolve(keep: 'ins' | 'del', id?: string): string {
+    const template = this.parse(this.html());
+    for (const mark of template.content.querySelectorAll(CHANGE)) {
+      if (id !== undefined && mark.getAttribute('data-suggestion') !== id) {
+        continue;
+      }
+      if (mark.localName === keep) {
+        mark.replaceWith(...mark.childNodes);
+      } else {
+        drop(mark);
+      }
+    }
+    return template.innerHTML;
+  }
+
+  private keepSelection(): void {
+    const selection = document.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    if (range !== null && this.editor().contentElement()?.contains(range.startContainer)) {
+      this.selection = range.cloneRange();
+    }
+  }
+
+  private selectedParts(): Range[] {
+    const root = this.editor().contentElement();
+    return root === null || this.selection === null ? [] : byParagraph(root, this.selection);
+  }
+
+  private mark(tag: 'ins' | 'del', id: string): HTMLElement {
+    const mark = document.createElement(tag);
     const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    return { 'data-suggestion': id, 'data-author': 'You', 'data-time': `Today ${time}` };
+    mark.setAttribute('data-suggestion', id);
+    mark.setAttribute('data-author', 'You');
+    mark.setAttribute('data-time', `Today ${time}`);
+    return mark;
+  }
+
+  /** Marks the selected text as deleted, with one mark for each paragraph. */
+  private markDeleted(id: string): HTMLElement[] {
+    return this.selectedParts().map((part) => {
+      const mark = this.mark('del', id);
+      mark.append(part.extractContents());
+      part.insertNode(mark);
+      // Cutting another change at its edge leaves an empty half.
+      for (const half of [mark.previousElementSibling, mark.nextElementSibling]) {
+        if (half !== null && isEmpty(half)) {
+          half.remove();
+        }
+      }
+      return mark;
+    });
+  }
+
+  /** Takes new text out of the changes it was written in, so each one is accepted or rejected apart. */
+  private takeOut(inserted: HTMLElement): void {
+    const outer = inserted.parentElement?.closest(CHANGE);
+    if (!outer) {
+      return;
+    }
+    const rest = document.createRange();
+    rest.setStartAfter(inserted);
+    rest.setEndAfter(outer);
+    const half = rest.extractContents().firstElementChild!;
+    outer.after(inserted);
+    if (!isEmpty(half)) {
+      inserted.after(half);
+    }
+    this.takeOut(inserted);
   }
 
   private nextId(): string {
@@ -26833,22 +27144,6 @@ export class RichTextContractBlock {
         .forEach((element) => element.setAttribute('data-active', ''));
     }
   }
-}
-
-/** Text of an HTML string: everything between < and > is dropped, character by character. */
-function stripTags(html: string): string {
-  let text = '';
-  let inTag = false;
-  for (const char of html) {
-    if (char === '<') {
-      inTag = true;
-    } else if (char === '>' && inTag) {
-      inTag = false;
-    } else if (!inTag) {
-      text += char;
-    }
-  }
-  return text;
 }
 ```
 
@@ -26875,6 +27170,7 @@ Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 ### rich-text-comments.block.ts
 
 ```ts
+import { DOCUMENT } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -26931,6 +27227,12 @@ interface Thread {
   replies: readonly Reply[];
 }
 
+/** Where a resolved comment was, counted in characters of the text. */
+interface Place {
+  from: number;
+  to: number;
+}
+
 const SPEC = `<p>Support teams answer the same customer from three tools. The shared inbox puts every conversation in one place, with an owner and a state.</p>
 <h3>Scope</h3>
 <p>The first release covers email and chat. <mark data-comment="t1">Phone calls stay out of scope</mark> until the telephony contract is renewed.</p>
@@ -26947,6 +27249,25 @@ const STATUS_DOT: Record<Status, string> = {
 };
 
 let replySequence = 100;
+
+/** Where a place is after an edit of the text: it moves with what is after the edit. */
+function moved({ from, to }: Place, before: string, after: string): Place {
+  const shorter = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < shorter && before[start] === after[start]) {
+    start++;
+  }
+  let same = 0;
+  while (same < shorter - start && before.at(-1 - same) === after.at(-1 - same)) {
+    same++;
+  }
+  const end = before.length - same;
+  const newEnd = after.length - same;
+  return {
+    from: from >= end ? from + newEnd - end : from <= start ? from : newEnd,
+    to: to <= start ? to : to >= end ? to + newEnd - end : start,
+  };
+}
 
 const now = (): string => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -27159,6 +27480,7 @@ const now = (): string => new Date().toLocaleTimeString([], { hour: '2-digit', m
 export class RichTextCommentsBlock {
   private readonly toasts = inject(CyrToastService);
   private readonly editor = viewChild.required(CyrTextEditorComponent);
+  private readonly document = inject(DOCUMENT);
   private readonly timers: ReturnType<typeof setTimeout>[] = [];
 
   readonly toolbar = [
@@ -27182,6 +27504,9 @@ export class RichTextCommentsBlock {
   readonly announcement = signal('');
   readonly replyText = signal<Record<string, string>>({});
   private sequence = 3;
+  /** Places of the resolved comments in `text`. They follow the edits, so an undo keeps what was written since. */
+  private readonly places = new Map<string, Place>();
+  private text = '';
 
   readonly people = signal<readonly Person[]>([
     { name: 'Ana Ortiz', initials: 'AO', status: 'Editing', section: 1 },
@@ -27237,7 +27562,10 @@ export class RichTextCommentsBlock {
     effect(() => {
       const id = this.activeId();
       this.content();
-      untracked(() => queueMicrotask(() => this.markActive(id)));
+      untracked(() => {
+        this.followPlaces();
+        queueMicrotask(() => this.markActive(id));
+      });
     });
     inject(DestroyRef).onDestroy(() => this.timers.forEach((timer) => clearTimeout(timer)));
   }
@@ -27347,27 +27675,97 @@ export class RichTextCommentsBlock {
   }
 
   resolve(id: string): void {
-    const before = { content: this.content(), threads: this.threads() };
-    this.content.update((html) =>
-      html.replace(new RegExp(`<mark data-comment="${id}"[^>]*>([\\s\\S]*?)</mark>`), '$1'),
-    );
-    this.threads.update((threads) =>
-      threads.map((thread) => (thread.id === id ? { ...thread, resolved: true } : thread)),
-    );
+    this.unmark(id);
+    this.setResolved(id, true);
     this.activeId.set(null);
     this.toasts.show({
       key: 'rich-text-comments',
       title: 'Comment resolved',
-      data: before,
+      data: id,
       life: 6000,
     });
   }
 
-  undoResolve(snapshot: unknown): void {
-    const { content, threads } = snapshot as { content: string; threads: readonly Thread[] };
-    this.content.set(content);
-    this.threads.set(threads);
+  undoResolve(id: string): void {
+    this.markAgain(id);
+    this.setResolved(id, false);
     this.filter.set('Open');
+  }
+
+  private setResolved(id: string, resolved: boolean): void {
+    this.threads.update((threads) =>
+      threads.map((thread) => (thread.id === id ? { ...thread, resolved } : thread)),
+    );
+  }
+
+  /** Takes the mark of a comment out of the text, which can hold or cross other marks, and keeps its place. */
+  private unmark(id: string): void {
+    this.followPlaces();
+    const template = this.parse(this.content());
+    const marks = template.content.querySelectorAll(`mark[data-comment="${id}"]`);
+    if (marks.length === 0) {
+      return;
+    }
+    const range = document.createRange();
+    range.setStart(template.content, 0);
+    range.setEndBefore(marks[0]);
+    const from = range.toString().length;
+    range.setEndAfter(marks[marks.length - 1]);
+    this.places.set(id, { from, to: range.toString().length });
+    this.text = template.content.textContent ?? '';
+    marks.forEach((mark) => mark.replaceWith(...mark.childNodes));
+    this.content.set(template.innerHTML);
+  }
+
+  /** Marks the text of a comment again, one piece of text at a time so that no other element is cut. */
+  private markAgain(id: string): void {
+    this.followPlaces();
+    const place = this.places.get(id);
+    if (place === undefined) {
+      return;
+    }
+    this.places.delete(id);
+    const template = this.parse(this.content());
+    const texts = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+    const pieces: Text[] = [];
+    let at = 0;
+    while (texts.nextNode()) {
+      const text = texts.currentNode as Text;
+      const start = Math.max(0, place.from - at);
+      const end = Math.min(text.length, place.to - at);
+      at += text.length;
+      const betweenParagraphs =
+        !text.data.trim() && !text.parentElement?.closest('p, h1, h2, h3, li');
+      if (start < end && !betweenParagraphs) {
+        text.splitText(end);
+        pieces.push(text.splitText(start));
+        texts.currentNode = pieces[pieces.length - 1].nextSibling!;
+      }
+    }
+    for (const piece of pieces) {
+      const mark = document.createElement('mark');
+      mark.setAttribute('data-comment', id);
+      piece.replaceWith(mark);
+      mark.append(piece);
+    }
+    this.content.set(template.innerHTML);
+  }
+
+  private followPlaces(): void {
+    if (this.places.size === 0) {
+      return;
+    }
+    const text = this.parse(this.content()).content.textContent ?? '';
+    for (const [id, place] of this.places) {
+      this.places.set(id, moved(place, this.text, text));
+    }
+    this.text = text;
+  }
+
+  private parse(html: string): HTMLTemplateElement {
+    const template = this.document.createElement('template');
+    template.innerHTML = html;
+    return template;
   }
 
   /** Scripted activity of the teammates; a real app receives these events from its sync service. */
@@ -27456,7 +27854,9 @@ export class RichTextCommentsBlock {
       ?.querySelectorAll('[data-active]')
       .forEach((element) => element.removeAttribute('data-active'));
     if (id !== null) {
-      root?.querySelector(`mark[data-comment="${id}"]`)?.setAttribute('data-active', '');
+      root
+        ?.querySelectorAll(`mark[data-comment="${id}"]`)
+        .forEach((mark) => mark.setAttribute('data-active', ''));
     }
   }
 }
@@ -27528,6 +27928,13 @@ interface Suggestion {
   id: string;
   was: string;
   now: string;
+}
+
+/** A passage changed by a decision: where it is in the content, how long it is and what it was before. */
+interface Passage {
+  at: number;
+  length: number;
+  was: string;
 }
 
 interface Finding {
@@ -27621,13 +28028,19 @@ const idOf = (attributes: string): string =>
   /data-suggestion="([^"]*)"/.exec(attributes)?.[1] ?? '';
 const plain = (html: string): string => stripTags(html).replace(/&nbsp;/g, ' ');
 
-/** Applies a replacement to the text between tags, never inside a tag. */
+/** Applies a replacement to the text between tags, never inside a tag or in a suggestion to review. */
 function replaceText(html: string, find: string, make: (match: string) => string): string {
   let done = false;
+  let suggested = 0;
   return html
     .split(/(<[^>]+>)/)
     .map((part) => {
-      if (done || part.startsWith('<') || !part.includes(find)) {
+      if (/^<(ins|del)\b/.test(part)) {
+        suggested++;
+      } else if (/^<\/(ins|del)>/.test(part)) {
+        suggested--;
+      }
+      if (done || suggested > 0 || part.startsWith('<') || !part.includes(find)) {
         return part;
       }
       done = true;
@@ -27637,13 +28050,27 @@ function replaceText(html: string, find: string, make: (match: string) => string
 }
 
 /** Keeps one side of a suggestion and removes the blocks that end up empty. */
-function settle(html: string, keep: 'ins' | 'del', id?: string): string {
+function settle(html: string, keep: 'ins' | 'del', id: string): string {
   return html
     .replace(SUGGESTION, (match, tag: string, attributes: string, inner: string) =>
-      id !== undefined && idOf(attributes) !== id ? match : tag === keep ? inner : '',
+      idOf(attributes) !== id ? match : tag === keep ? inner : '',
     )
     .replace(/<(li|p|h3)\b[^>]*><\/\1>/g, '')
     .replace(/<ul data-type="task"><\/ul>/g, '');
+}
+
+/** The part of a text that an edit changed: the characters before `start` and the last `end` ones are the same. */
+function difference(before: string, after: string): { start: number; end: number } {
+  const shorter = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < shorter && before[start] === after[start]) {
+    start++;
+  }
+  let end = 0;
+  while (end < shorter - start && before.at(-1 - end) === after.at(-1 - end)) {
+    end++;
+  }
+  return { start, end };
 }
 
 /**
@@ -27808,10 +28235,14 @@ function settle(html: string, keep: 'ins' | 'del', id?: string): string {
               >
             </div>
           </div>
-        } @else if (history().length > 0 && !running()) {
+        } @else if (total() > 0 && !running()) {
           <div class="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
             <p class="flex-1">Every suggestion is reviewed.</p>
-            <cyr-button size="sm" variant="ghost" (click)="undo()"
+            <cyr-button
+              size="sm"
+              variant="ghost"
+              [disabled]="history().length === 0"
+              (click)="undo()"
               ><svg lucideUndo2 size="14" /> Undo the last decision</cyr-button
             >
           </div>
@@ -27862,7 +28293,10 @@ export class RichTextAssistantBlock {
   readonly reply = signal('');
   readonly running = signal(false);
   readonly steps = signal<readonly Step[]>([]);
-  readonly history = signal<readonly string[]>([]);
+  /** Decisions that can be undone. They follow the edits made after them, so undoing one keeps those. */
+  readonly history = signal<readonly (readonly Passage[])[]>([]);
+  /** The content the places in the history belong to. */
+  private tracked = '';
   readonly findings = signal<readonly Finding[]>([]);
   readonly findingsTitle = signal('');
   readonly announcement = signal('');
@@ -27892,7 +28326,10 @@ export class RichTextAssistantBlock {
     effect(() => {
       const id = this.currentId();
       this.content();
-      untracked(() => queueMicrotask(() => this.markActive(id)));
+      untracked(() => {
+        this.follow();
+        queueMicrotask(() => this.markActive(id));
+      });
     });
     inject(DestroyRef).onDestroy(() => this.clearTimers());
   }
@@ -27955,25 +28392,84 @@ export class RichTextAssistantBlock {
     if (current === null) {
       return;
     }
-    this.history.update((history) => [...history, this.content()]);
-    this.content.update((html) => settle(html, keep, current.id));
+    this.review(keep, [current.id]);
     this.announcement.set(keep === 'ins' ? 'Accepted' : 'Rejected');
   }
 
   settleAll(keep: 'ins' | 'del'): void {
-    this.history.update((history) => [...history, this.content()]);
-    this.content.update((html) => settle(html, keep));
+    this.review(
+      keep,
+      this.suggestions().map((suggestion) => suggestion.id),
+    );
     this.announcement.set(keep === 'ins' ? 'All suggestions accepted' : 'All suggestions rejected');
   }
 
   undo(): void {
-    const history = this.history();
-    if (history.length === 0) {
+    this.follow();
+    let decision = this.history().at(-1);
+    if (decision === undefined) {
       return;
     }
-    this.content.set(history[history.length - 1]);
-    this.history.set(history.slice(0, -1));
+    while (decision.length > 0) {
+      const { at, length, was } = decision[decision.length - 1];
+      this.keepLast(decision.slice(0, -1));
+      this.write(this.tracked.slice(0, at) + was + this.tracked.slice(at + length));
+      decision = this.history().at(-1)!;
+    }
+    this.history.update((history) => history.slice(0, -1));
     this.announcement.set('Last decision undone');
+  }
+
+  private review(keep: 'ins' | 'del', ids: readonly string[]): void {
+    this.follow();
+    this.history.update((history) => [...history, []]);
+    for (const id of ids) {
+      const passage = this.write(settle(this.tracked, keep, id));
+      this.keepLast([...this.history().at(-1)!, passage]);
+    }
+  }
+
+  private keepLast(decision: readonly Passage[]): void {
+    this.history.update((history) => [...history.slice(0, -1), decision]);
+  }
+
+  /** Moves the history with the edits made in the document, without the decisions whose own text they changed. */
+  private follow(): void {
+    // The outline of the current suggestion is not part of the document.
+    const html = this.content().replaceAll(' data-active=""', '');
+    if (html !== this.tracked) {
+      this.track(html);
+      this.history.update((history) => history.filter((decision) => decision.length > 0));
+    }
+  }
+
+  private write(html: string): Passage {
+    const passage = this.track(html);
+    this.content.set(html);
+    return passage;
+  }
+
+  /** Moves the history to a new version of the content and returns what changed in it. */
+  private track(html: string): Passage {
+    const before = this.tracked;
+    const { start, end } = difference(before, html);
+    this.history.update((history) =>
+      history.map((decision) =>
+        decision
+          .filter(({ at, length }) => at + length <= start || at >= before.length - end)
+          .map((passage) =>
+            passage.at + passage.length <= start
+              ? passage
+              : { ...passage, at: passage.at + html.length - before.length },
+          ),
+      ),
+    );
+    this.tracked = html;
+    return {
+      at: start,
+      length: html.length - end - start,
+      was: before.slice(start, before.length - end),
+    };
   }
 
   /** Selects the phrase in the document. */
@@ -28005,18 +28501,14 @@ export class RichTextAssistantBlock {
   private finish(task: Task): void {
     this.running.set(false);
     this.history.set([]);
+    this.total.set(this.suggestions().length);
     let html = this.content();
-    let count = 0;
     const suggest = (pairs: readonly [string, string][]): void => {
       for (const [find, better] of pairs) {
-        const next = replaceText(html, find, () => {
+        html = replaceText(html, find, () => {
           const id = `a${this.sequence++}`;
           return `<del data-suggestion="${id}" ${AUTHOR}>${find}</del><ins data-suggestion="${id}" ${AUTHOR}>${better}</ins>`;
         });
-        if (next !== html) {
-          html = next;
-          count++;
-        }
       }
     };
     switch (task.id) {
@@ -28027,19 +28519,23 @@ export class RichTextAssistantBlock {
         suggest(TIGHTEN);
         break;
       case 'summary': {
+        if (plain(html).includes(SUMMARY)) {
+          break;
+        }
         const id = `a${this.sequence++}`;
         html = `<p><ins data-suggestion="${id}" ${AUTHOR}>${SUMMARY}</ins></p>` + html;
-        count = 1;
         break;
       }
       case 'checklist': {
+        if (plain(html).includes(CHECKLIST[0])) {
+          break;
+        }
         const id = `a${this.sequence++}`;
         const items = CHECKLIST.map(
           (item) =>
             `<li data-checked="false"><ins data-suggestion="${id}" ${AUTHOR}>${item}</ins></li>`,
         ).join('');
         html += `<h3><ins data-suggestion="${id}" ${AUTHOR}>Checklist</ins></h3><ul data-type="task">${items}</ul>`;
-        count = 1;
         break;
       }
       case 'questions': {
@@ -28067,7 +28563,8 @@ export class RichTextAssistantBlock {
         return;
     }
     this.content.set(html);
-    this.total.set(this.suggestions().length);
+    const count = this.suggestions().length;
+    this.total.set(count);
     const message =
       count === 0
         ? 'Nothing to change for this task.'
@@ -28211,7 +28708,11 @@ const SEVERITY: Record<State, 'secondary' | 'info' | 'warn' | 'success' | 'dange
 };
 
 const money = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const cents = (value: number) => Math.round(value * 100) / 100;
 const open = (invoice: Invoice) => ['Sent', 'Partial', 'Overdue'].includes(invoice.state);
+/** Late and with something left to pay, whether or not part of it was paid. */
+const overdue = (invoice: Invoice) => open(invoice) && invoice.due < 0;
+const balance = (invoice: Invoice) => cents(invoice.total - invoice.paid);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -28294,9 +28795,9 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       <cyr-input-text class="min-w-0 flex-1 sm:max-w-xs sm:flex-none" icon="search" placeholder="Customer or number" ariaLabel="Search invoices" [(value)]="query" />
     </div>
 
-    @if (selection().length) {
+    @if (selected().length) {
       <div class="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-muted px-4 py-2" role="region" aria-label="Selection">
-        <span class="text-sm font-medium">{{ selection().length }} selected</span>
+        <span class="text-sm font-medium">{{ selected().length }} selected</span>
         <cyr-button size="sm" variant="outline" [disabled]="!selectionOverdue().length" (pressed)="remind(selectionOverdue())">
           <svg lucideSend size="14" aria-hidden="true" />Remind {{ selectionOverdue().length }} overdue
         </cyr-button>
@@ -28313,7 +28814,8 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       emptyMessage="No invoices match. Try another filter."
       [columns]="columns"
       [rows]="visible()"
-      [(selection)]="selection"
+      [selection]="selected()"
+      (selectionChange)="selection.set($event)"
     >
       <ng-template cyrTableCell="id" [cyrTableCellOf]="table" let-invoice>
         <span class="font-mono text-sm font-medium">{{ invoice.id }}</span>
@@ -28329,7 +28831,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       <ng-template cyrTableCell="total" [cyrTableCellOf]="table" let-invoice>
         <span class="block tabular-nums">{{ money(invoice.total) }}</span>
         @if (invoice.state === 'Partial') {
-          <span class="block text-xs text-muted-foreground tabular-nums">{{ money(invoice.total - invoice.paid) }} left</span>
+          <span class="block text-xs text-muted-foreground tabular-nums">{{ money(balance(invoice)) }} left</span>
         }
       </ng-template>
       <ng-template cyrTableCell="state" [cyrTableCellOf]="table" let-invoice>
@@ -28337,7 +28839,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       </ng-template>
       <ng-template cyrTableCell="actions" [cyrTableCellOf]="table" let-invoice>
         <span class="flex justify-end">
-          <cyr-button size="icon" variant="ghost" ariaHaspopup="menu" [ariaLabel]="'Actions for ' + invoice.id" (pressed)="openMenu($event, invoice)">
+          <cyr-button size="icon" variant="ghost" ariaHaspopup="menu" [ariaLabel]="'Actions for ' + invoice.id" (pressed)="$event.stopPropagation(); openMenu($event, invoice)">
             <svg lucideEllipsis size="16" />
           </cyr-button>
         </span>
@@ -28358,7 +28860,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
           </div>
           <dl class="grid grid-cols-3 gap-3 rounded-lg bg-muted p-4 text-sm">
             <div><dt class="text-muted-foreground">Amount</dt><dd class="mt-0.5 font-semibold tabular-nums">{{ money(invoice.total) }}</dd></div>
-            <div><dt class="text-muted-foreground">Balance</dt><dd class="mt-0.5 font-semibold tabular-nums">{{ money(invoice.total - invoice.paid) }}</dd></div>
+            <div><dt class="text-muted-foreground">Balance</dt><dd class="mt-0.5 font-semibold tabular-nums">{{ money(balance(invoice)) }}</dd></div>
             <div><dt class="text-muted-foreground">Due</dt><dd class="mt-0.5 font-semibold">{{ dueDate(invoice) }}</dd></div>
           </dl>
           <div class="flex flex-wrap gap-2">
@@ -28392,7 +28894,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     <cyr-dialog width="28rem" [header]="'Record a payment for ' + (paying()?.id ?? '')" [(visible)]="recording">
       @if (paying(); as invoice) {
         <form class="grid gap-4" novalidate (submit)="record($event)">
-          <p class="text-sm text-muted-foreground">{{ invoice.customer }} owes {{ money(invoice.total - invoice.paid) }} of {{ money(invoice.total) }}.</p>
+          <p class="text-sm text-muted-foreground">{{ invoice.customer }} owes {{ money(balance(invoice)) }} of {{ money(invoice.total) }}.</p>
           <cyr-input-number label="Amount" mode="currency" currency="USD" locale="en-US" helpText="Less than the balance records a partial payment." [formField]="paymentForm.amount" />
           <cyr-datepicker label="Received on" [formField]="paymentForm.date" />
           <cyr-select label="Method" [options]="methods" [formField]="paymentForm.method" />
@@ -28429,6 +28931,7 @@ export class InvoiceListBlock {
 
   protected readonly invoices = signal<readonly Invoice[]>(INVOICES);
   protected readonly open = open;
+  protected readonly balance = balance;
   protected readonly detailOpen = signal(false);
   private readonly detailId = signal('');
   protected readonly detail = computed(() => this.invoices().find((invoice) => invoice.id === this.detailId()) ?? null);
@@ -28441,11 +28944,16 @@ export class InvoiceListBlock {
       { label: 'Over 60 days', test: (due: number) => due < -60, color: '#dc2626' },
     ];
     const unpaid = this.invoices().filter(open);
-    return buckets.map((bucket) => ({ label: bucket.label, color: bucket.color, value: Math.round(unpaid.filter((invoice) => bucket.test(invoice.due)).reduce((sum, invoice) => sum + invoice.total - invoice.paid, 0)) }));
+    return buckets.map((bucket) => ({ label: bucket.label, color: bucket.color, value: cents(unpaid.filter((invoice) => bucket.test(invoice.due)).reduce((sum, invoice) => sum + balance(invoice), 0)) }));
   });
   protected readonly filter = signal<Filter>('All');
   protected readonly query = signal('');
   protected readonly selection = signal<readonly Invoice[]>([]);
+  /** The selected invoices as they are now: a payment or a deletion after selecting them counts. */
+  protected readonly selected = computed(() => {
+    const ids = new Set(this.selection().map((invoice) => invoice.id));
+    return this.invoices().filter((invoice) => ids.has(invoice.id));
+  });
   protected readonly menuInvoice = signal<Invoice | null>(null);
   protected readonly paying = signal<Invoice | null>(null);
   protected readonly recording = signal(false);
@@ -28455,7 +28963,7 @@ export class InvoiceListBlock {
     min(path.amount, 0.01, { message: 'Enter an amount above zero.' });
     validate(path.amount, ({ value }) => {
       const invoice = this.paying();
-      return invoice && (value() ?? 0) > invoice.total - invoice.paid + 0.001 ? { kind: 'over', message: 'More than the balance. Record the rest as a credit.' } : undefined;
+      return invoice && (value() ?? 0) > balance(invoice) + 0.001 ? { kind: 'over', message: 'More than the balance. Record the rest as a credit.' } : undefined;
     });
     required(path.date, { message: 'Choose the date.' });
   });
@@ -28474,17 +28982,17 @@ export class InvoiceListBlock {
   protected readonly stats = computed(() => {
     const list = this.invoices();
     const unpaid = list.filter(open);
-    const overdue = list.filter((invoice) => invoice.state === 'Overdue');
+    const late = list.filter(overdue);
     return {
-      outstanding: unpaid.reduce((sum, invoice) => sum + invoice.total - invoice.paid, 0),
+      outstanding: cents(unpaid.reduce((sum, invoice) => sum + balance(invoice), 0)),
       openCount: unpaid.length,
-      overdue: overdue.reduce((sum, invoice) => sum + invoice.total - invoice.paid, 0),
-      overdueCount: overdue.length,
-      collected: list.reduce((sum, invoice) => sum + invoice.paid, 0),
+      overdue: cents(late.reduce((sum, invoice) => sum + balance(invoice), 0)),
+      overdueCount: late.length,
+      collected: cents(list.reduce((sum, invoice) => sum + invoice.paid, 0)),
     };
   });
 
-  protected readonly selectionOverdue = computed(() => this.selection().filter((invoice) => invoice.state === 'Overdue'));
+  protected readonly selectionOverdue = computed(() => this.selected().filter(overdue));
 
   protected readonly rowItems = computed(() => {
     const invoice = this.menuInvoice();
@@ -28493,7 +29001,7 @@ export class InvoiceListBlock {
     }
     return [
       { label: 'Send', visible: invoice.state === 'Draft', command: () => this.send(invoice) },
-      { label: 'Send a reminder', icon: 'bell', visible: invoice.state === 'Overdue', command: () => this.remind([invoice]) },
+      { label: 'Send a reminder', icon: 'bell', visible: overdue(invoice), command: () => this.remind([invoice]) },
       { label: 'Record a payment', visible: open(invoice), command: () => this.openPayment(invoice) },
       { label: 'Download PDF', icon: 'download', visible: invoice.state !== 'Draft', command: () => this.done('Download started', `${invoice.id}.pdf`) },
       { label: 'Duplicate', icon: 'copy', command: () => this.duplicate(invoice) },
@@ -28525,7 +29033,7 @@ export class InvoiceListBlock {
   }
 
   protected dueClass(invoice: Invoice): string {
-    if (invoice.state === 'Overdue') {
+    if (overdue(invoice)) {
       return 'text-red-700 dark:text-red-400';
     }
     if (open(invoice) && invoice.due <= 3) {
@@ -28549,7 +29057,7 @@ export class InvoiceListBlock {
     if (invoice.paid > 0 && invoice.paid < invoice.total) steps.push({ title: 'Partial payment', detail: money(invoice.paid) + ' by bank transfer', tone: 'bg-green-600' });
     if (invoice.state === 'Paid') steps.push({ title: 'Paid in full', detail: money(invoice.total) + ' by bank transfer', tone: 'bg-green-600' });
     if (invoice.state === 'Void') steps.push({ title: 'Voided', detail: 'The customer was told.', tone: 'bg-destructive' });
-    if (invoice.state === 'Overdue') steps.push({ title: 'Overdue', detail: -invoice.due + ' days late', tone: 'bg-destructive' });
+    if (overdue(invoice)) steps.push({ title: 'Overdue', detail: -invoice.due + ' days late', tone: 'bg-destructive' });
     return steps;
   }
 
@@ -28560,7 +29068,7 @@ export class InvoiceListBlock {
 
   protected openPayment(invoice: Invoice): void {
     this.paying.set(invoice);
-    this.payment.set({ amount: invoice.total - invoice.paid, date: TODAY, method: 'Bank transfer' });
+    this.payment.set({ amount: balance(invoice), date: TODAY, method: 'Bank transfer' });
     this.recording.set(true);
   }
 
@@ -28568,8 +29076,8 @@ export class InvoiceListBlock {
     event.preventDefault();
     void submit(this.paymentForm, async () => {
       const invoice = this.paying()!;
-      const paid = invoice.paid + (this.payment().amount ?? 0);
-      const state: State = paid >= invoice.total - 0.001 ? 'Paid' : 'Partial';
+      const paid = cents(invoice.paid + (this.payment().amount ?? 0));
+      const state: State = paid >= invoice.total ? 'Paid' : 'Partial';
       this.update(invoice.id, { paid, state });
       this.recording.set(false);
       this.done(state === 'Paid' ? `${invoice.id} is paid` : 'Partial payment recorded', state === 'Paid' ? 'A receipt went to the customer.' : `${money(invoice.total - paid)} left to collect.`);
@@ -28593,7 +29101,7 @@ export class InvoiceListBlock {
 
   protected duplicate(invoice: Invoice): void {
     const next = Math.max(...this.invoices().map((item) => Number(item.id.slice(4)))) + 1;
-    this.invoices.update((list) => [{ ...invoice, id: `INV-${next}`, issued: 'Dec 15', due: 30, paid: 0, state: 'Draft', reminded: undefined }, ...list]);
+    this.invoices.update((list) => [{ ...invoice, id: `INV-${next}`, issued: 'Dec 15', due: 30, paid: 0, state: 'Draft', reminded: undefined, viewed: undefined }, ...list]);
     this.done('Draft created', `INV-${next} copies the items of ${invoice.id}.`);
   }
 
@@ -28620,7 +29128,7 @@ export class InvoiceListBlock {
       case 'Unpaid':
         return open(invoice);
       case 'Overdue':
-        return invoice.state === 'Overdue';
+        return overdue(invoice);
       case 'Paid':
         return invoice.state === 'Paid';
       default:
@@ -28727,6 +29235,8 @@ const TERMS = [
 const ISSUED = new Date(2026, 11, 15);
 
 const money = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Rounds to cents. The inner step drops the noise of binary fractions: 1.5 × 95.55 is 143.325 and rounds up. */
+const cents = (value: number) => Math.round(Number((value * 100).toPrecision(12))) / 100;
 const date = (value: Date) => value.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 /**
@@ -28965,7 +29475,7 @@ export class InvoiceEditorBlock {
   protected readonly attachPdf = signal(true);
   protected readonly copyMe = signal(false);
   protected readonly savedItems = SAVED.map((item) => ({ label: `${item.description} · ${money(item.price)}`, command: () => this.addSaved(item) }));
-  protected readonly savedAt = signal('');
+  private readonly saved = signal({ draft: '', at: '' });
   private sequence = 3;
 
   protected readonly lines = signal<readonly Line[]>([
@@ -28988,21 +29498,41 @@ export class InvoiceEditorBlock {
   });
   protected readonly filledLines = computed(() => this.lines().filter((line) => line.description || line.price));
 
+  /** Each printed amount is rounded to cents before it is added, so the invoice adds up as it reads. */
   protected readonly totals = computed(() => {
     const lines = this.lines();
-    const subtotal = lines.reduce((sum, line) => sum + this.amount(line), 0);
+    const subtotal = cents(lines.reduce((sum, line) => sum + this.amount(line), 0));
     const raw = this.discount() ?? 0;
-    const discount = Math.min(subtotal, this.discountKind() === '%' ? (subtotal * raw) / 100 : raw);
+    const discount = Math.min(subtotal, cents(this.discountKind() === '%' ? (subtotal * raw) / 100 : raw));
     const share = subtotal ? 1 - discount / subtotal : 0;
     const taxable = lines.filter((line) => line.taxed).reduce((sum, line) => sum + this.amount(line), 0) * share;
-    const tax = Math.round(taxable * TAX_RATE * 100) / 100;
-    return { subtotal, discount, tax, total: subtotal - discount + tax };
+    const tax = cents(taxable * TAX_RATE);
+    return { subtotal, discount, tax, total: cents(subtotal - discount + tax) };
   });
+
+  /** Everything a save stores. The button says Saved only while this is what was saved. */
+  private readonly draft = computed(() =>
+    JSON.stringify([
+      this.customerId(),
+      this.number(),
+      this.po(),
+      this.issued(),
+      this.termDays(),
+      this.lines(),
+      this.discountKind(),
+      this.discount(),
+      this.notes(),
+      this.payByBank(),
+      this.payByCard(),
+      this.partial(),
+    ]),
+  );
+  protected readonly savedAt = computed(() => (this.saved().draft === this.draft() ? this.saved().at : ''));
 
   protected readonly canSend = computed(() => !!this.customer() && this.totals().total > 0);
 
   protected amount(line: Line): number {
-    return (line.quantity ?? 0) * (line.price ?? 0);
+    return cents((line.quantity ?? 0) * (line.price ?? 0));
   }
 
   protected chooseCustomer(id: string): void {
@@ -29015,7 +29545,6 @@ export class InvoiceEditorBlock {
 
   protected patch(id: number, change: Partial<Line>): void {
     this.lines.update((list) => list.map((line) => (line.id === id ? { ...line, ...change } : line)));
-    this.savedAt.set('');
   }
 
   protected addLine(): void {
@@ -29029,10 +29558,12 @@ export class InvoiceEditorBlock {
   }
 
   protected async saveDraft(): Promise<void> {
+    // Read before the wait: what is typed while it saves is not saved yet.
+    const draft = this.draft();
     this.saving.set(true);
     await new Promise((resolve) => setTimeout(resolve, 600));
     this.saving.set(false);
-    this.savedAt.set(new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }));
+    this.saved.set({ draft, at: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) });
   }
 
   protected openSend(): void {
@@ -29176,12 +29707,16 @@ const NO_MILK = ['7501', '7503'];
 
 const money = (value: number) => `$${value.toFixed(2)}`;
 const round = (value: number) => Math.round(value * 100) / 100;
+const paid = (tenders: readonly Tender[]) => round(tenders.reduce((sum, tender) => sum + tender.amount, 0));
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * A point of sale for a counter with a touch screen: products by category or by scanning a code, large
  * tiles with stock, a ticket with quantities and a discount per line, sales put on hold and resumed,
  * payment split between cash, card and gift card with quick cash amounts and the change, the receipt,
- * and closing the register with the counted cash against the expected.
+ * and closing the register with the counted cash against the expected. A sale is charged once: its
+ * payments stay with it when the dialog closes, and the ticket is locked until it is paid or they are
+ * given back.
  */
 @Component({
   selector: 'app-pos-block',
@@ -29214,7 +29749,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
             <h2 id="pos-products" class="text-xl font-semibold">Register 1</h2>
             <p class="text-sm text-muted-foreground">Cashier: Avery · opened 7:02 AM · {{ sales() }} sales</p>
           </div>
-          <cyr-button variant="outline" (pressed)="openClose()">Close register</cyr-button>
+          <cyr-button variant="outline" [disabled]="locked()" (pressed)="openClose()">Close register</cyr-button>
         </div>
 
         <form class="mt-4 flex items-end gap-2" novalidate (submit)="scan($event)">
@@ -29228,7 +29763,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
           @for (product of shown(); track product.code) {
             @let left = product.stock - inTicket(product.code);
             <li>
-              <cyr-button variant="outline" [fluid]="true" buttonClass="!h-full !min-h-28 !flex-col !items-start !justify-between !gap-0.5 !p-3 !text-left" [disabled]="left <= 0" (pressed)="add(product)">
+              <cyr-button variant="outline" [fluid]="true" buttonClass="!h-full !min-h-28 !flex-col !items-start !justify-between !gap-0.5 !p-3 !text-left" [disabled]="left <= 0 || locked()" (pressed)="add(product)">
                 <span class="mb-2 block h-1.5 w-10 rounded-full" [style.background]="tones[product.category]" aria-hidden="true"></span>
                 <span class="block w-full truncate text-base font-medium">{{ product.name }}</span>
                 <span class="block text-xs font-normal text-muted-foreground">{{ made.includes(product.category) ? 'Size and milk' : product.category }}</span>
@@ -29253,9 +29788,9 @@ const round = (value: number) => Math.round(value * 100) / 100;
           <h3 id="pos-ticket" class="font-semibold">Sale #{{ 1001 + sales() }}</h3>
           <div class="flex gap-1">
             @if (held().length) {
-              <cyr-button size="sm" variant="ghost" (pressed)="resume()">Resume ({{ held().length }})</cyr-button>
+              <cyr-button size="sm" variant="ghost" [disabled]="locked()" (pressed)="resume()">Resume ({{ held().length }})</cyr-button>
             }
-            <cyr-button size="sm" variant="ghost" [disabled]="!lines().length" (pressed)="hold()"><svg lucidePause size="14" aria-hidden="true" />Hold</cyr-button>
+            <cyr-button size="sm" variant="ghost" [disabled]="!lines().length || locked()" (pressed)="hold()"><svg lucidePause size="14" aria-hidden="true" />Hold</cyr-button>
           </div>
         </div>
 
@@ -29290,13 +29825,13 @@ const round = (value: number) => Math.round(value * 100) / 100;
               </div>
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-1">
-                  <cyr-button size="icon" variant="outline" [ariaLabel]="'One less ' + product.name" (pressed)="step(line.key, -1)"><svg lucideMinus size="16" /></cyr-button>
+                  <cyr-button size="icon" variant="outline" [disabled]="locked()" [ariaLabel]="'One less ' + product.name" (pressed)="step(line.key, -1)"><svg lucideMinus size="16" /></cyr-button>
                   <span class="w-8 text-center font-medium tabular-nums" [attr.aria-label]="'Quantity ' + line.quantity">{{ line.quantity }}</span>
-                  <cyr-button size="icon" variant="outline" [disabled]="inTicket(line.code) >= product.stock" [ariaLabel]="'One more ' + product.name" (pressed)="step(line.key, 1)"><svg lucidePlus size="16" /></cyr-button>
+                  <cyr-button size="icon" variant="outline" [disabled]="inTicket(line.code) >= product.stock || locked()" [ariaLabel]="'One more ' + product.name" (pressed)="step(line.key, 1)"><svg lucidePlus size="16" /></cyr-button>
                 </div>
                 <div class="flex gap-1">
-                  <cyr-button size="sm" variant="ghost" [ariaPressed]="line.off > 0" (pressed)="toggleOff(line.key)">{{ line.off ? 'Remove 10%' : '10% off' }}</cyr-button>
-                  <cyr-button size="icon" variant="ghost" [ariaLabel]="'Remove ' + product.name" (pressed)="removeLine(line.key)"><svg lucideTrash2 size="16" /></cyr-button>
+                  <cyr-button size="sm" variant="ghost" [disabled]="locked()" [ariaPressed]="line.off > 0" (pressed)="toggleOff(line.key)">{{ line.off ? 'Remove 10%' : '10% off' }}</cyr-button>
+                  <cyr-button size="icon" variant="ghost" [disabled]="locked()" [ariaLabel]="'Remove ' + product.name" (pressed)="removeLine(line.key)"><svg lucideTrash2 size="16" /></cyr-button>
                 </div>
               </div>
             </li>
@@ -29312,15 +29847,21 @@ const round = (value: number) => Math.round(value * 100) / 100;
           }
           <dt class="text-muted-foreground">Tax 8.25%</dt><dd class="text-right">{{ money(totals().tax) }}</dd>
           <dt class="pt-1 text-base font-semibold">Total</dt><dd class="pt-1 text-right text-base font-semibold">{{ money(totals().total) }}</dd>
+          @if (tenders().length) {
+            @for (tender of tenders(); track $index) {
+              <dt class="text-muted-foreground">{{ tender.method }}</dt><dd class="text-right">−{{ money(tender.amount) }}</dd>
+            }
+            <dt class="font-medium">Left to pay</dt><dd class="text-right font-medium">{{ money(remaining()) }}</dd>
+          }
         </dl>
         <div class="grid grid-cols-[auto_1fr] gap-2 p-4 pt-0">
-          <cyr-button size="lg" variant="ghost" [disabled]="!lines().length" ariaLabel="Clear the sale" (pressed)="lines.set([])"><svg lucideX size="18" /></cyr-button>
-          <cyr-button size="lg" [fluid]="true" [disabled]="!lines().length" (pressed)="openPay()">Charge {{ money(totals().total) }}</cyr-button>
+          <cyr-button size="lg" variant="ghost" [disabled]="!lines().length || locked()" ariaLabel="Clear the sale" (pressed)="lines.set([])"><svg lucideX size="18" /></cyr-button>
+          <cyr-button size="lg" [fluid]="true" [disabled]="!lines().length" (pressed)="openPay()">Charge {{ money(remaining()) }}</cyr-button>
         </div>
       </aside>
     </div>
 
-    <cyr-dialog width="34rem" [header]="receipt() ? 'Sale complete' : 'Charge ' + money(totals().total)" [(visible)]="paying" (onHide)="finish()">
+    <cyr-dialog width="34rem" [header]="receipt() ? 'Sale complete' : 'Charge ' + money(totals().total)" [closeGuard]="canClose" [(visible)]="paying" (onHide)="receipt.set(null)">
       @if (receipt(); as done) {
         <div class="grid justify-items-center gap-4 text-center">
           <svg lucideCircleCheck size="48" class="text-green-600 dark:text-green-400" aria-hidden="true" />
@@ -29344,7 +29885,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
         <div class="grid gap-4">
           <div class="grid grid-cols-3 gap-2" role="group" aria-label="Payment method">
             @for (option of methods; track option) {
-              <cyr-button size="lg" [variant]="method() === option ? 'primary' : 'outline'" [ariaPressed]="method() === option" buttonClass="!h-16 !flex-col !gap-1" (pressed)="chooseMethod(option)">
+              <cyr-button size="lg" [fluid]="true" [variant]="method() === option ? 'primary' : 'outline'" [ariaPressed]="method() === option" [disabled]="processing()" buttonClass="!h-16 !flex-col !gap-1 !px-2" (pressed)="chooseMethod(option)">
                 @switch (option) {
                   @case ('Cash') { <svg lucideBanknote size="20" aria-hidden="true" /> }
                   @case ('Card') { <svg lucideCreditCard size="20" aria-hidden="true" /> }
@@ -29355,11 +29896,11 @@ const round = (value: number) => Math.round(value * 100) / 100;
             }
           </div>
 
-          <cyr-input-number label="Amount" mode="currency" currency="USD" locale="en-US" [min]="0" [helpText]="method() === 'Cash' ? 'More than the balance gives change.' : 'Up to the balance. Pay the rest another way.'" [(value)]="amount" />
+          <cyr-input-number label="Amount" mode="currency" currency="USD" locale="en-US" [min]="0" [disabled]="processing()" [helpText]="method() === 'Cash' ? 'More than the balance gives change.' : 'Up to the balance. Pay the rest another way.'" [(value)]="amount" />
           @if (method() === 'Cash') {
             <div class="grid grid-cols-4 gap-2" role="group" aria-label="Quick amounts">
               @for (quick of quickCash(); track quick) {
-                <cyr-button variant="secondary" (pressed)="amount.set(quick)">{{ quick === remaining() ? 'Exact' : money(quick) }}</cyr-button>
+                <cyr-button variant="secondary" [disabled]="processing()" (pressed)="amount.set(quick)">{{ quick === remaining() ? 'Exact' : money(quick) }}</cyr-button>
               }
             </div>
           }
@@ -29367,7 +29908,13 @@ const round = (value: number) => Math.round(value * 100) / 100;
           @if (tenders().length) {
             <ul class="grid gap-1 rounded-lg bg-muted p-3 text-sm">
               @for (tender of tenders(); track $index) {
-                <li class="flex justify-between"><span>{{ tender.method }}</span><span class="tabular-nums">{{ money(tender.amount) }}</span></li>
+                <li class="flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-1">
+                    {{ tender.method }}
+                    <cyr-button size="icon" variant="ghost" buttonClass="!size-7" [disabled]="processing()" [ariaLabel]="'Give back the ' + tender.method.toLowerCase() + ' payment of ' + money(tender.amount)" (pressed)="giveBack($index)"><svg lucideX size="14" /></cyr-button>
+                  </span>
+                  <span class="tabular-nums">{{ money(tender.amount) }}</span>
+                </li>
               }
               <li class="flex justify-between border-t border-border pt-1 font-medium"><span>Left to pay</span><span class="tabular-nums">{{ money(remaining()) }}</span></li>
             </ul>
@@ -29478,6 +30025,9 @@ export class PosBlock {
   protected readonly amount = signal<number | null>(null);
   protected readonly tenders = signal<readonly Tender[]>([]);
   protected readonly processing = signal(false);
+  /** The ticket cannot change once money was taken for it, or while it is being taken. */
+  protected readonly locked = computed(() => this.processing() || this.tenders().length > 0);
+  protected readonly canClose = () => !this.processing();
   protected readonly payError = signal('');
   protected readonly receipt = signal<{ total: number; change: number; methods: string; number: number; orderType: string; stamps: number | null } | null>(null);
   protected readonly cashTaken = signal(412.75);
@@ -29507,7 +30057,7 @@ export class PosBlock {
     return { subtotal, discount, tax, total: round(subtotal - discount + tax) };
   });
 
-  protected readonly remaining = computed(() => round(this.totals().total - this.tenders().reduce((sum, tender) => sum + tender.amount, 0)));
+  protected readonly remaining = computed(() => round(this.totals().total - paid(this.tenders())));
   protected readonly quickCash = computed(() => {
     const left = this.remaining();
     const ups = [5, 10, 20, 50, 100].map((note) => Math.ceil(left / note) * note).filter((value) => value > left);
@@ -29529,6 +30079,10 @@ export class PosBlock {
   }
 
   protected add(product: Product): void {
+    if (this.locked()) {
+      this.scanError.set('Finish the payment or give it back to change this sale.');
+      return;
+    }
     if (this.inTicket(product.code) >= product.stock) {
       this.scanError.set(`No more ${product.name} in stock.`);
       return;
@@ -29623,57 +30177,77 @@ export class PosBlock {
     this.held.set(rest);
   }
 
+  /** Opens the payment, or goes on with it: what was already taken stays with the sale. */
   protected openPay(): void {
-    this.tenders.set([]);
-    this.receipt.set(null);
-    this.method.set('Cash');
-    this.amount.set(this.totals().total);
-    this.payError.set('');
+    this.scanError.set('');
+    this.chooseMethod('Cash');
     this.paying.set(true);
   }
 
   protected chooseMethod(method: Method): void {
+    if (this.processing()) {
+      return;
+    }
     this.method.set(method);
     this.amount.set(this.remaining());
     this.payError.set('');
   }
 
   protected async takeTender(): Promise<void> {
+    // Read before the wait, so what is recorded is what was on screen when the button was pressed.
+    const lines = this.lines();
+    const total = this.totals().total;
+    const method = this.method();
     const left = this.remaining();
-    const value = round(this.amount() ?? 0);
-    if (this.method() !== 'Cash' && value > left) {
-      this.payError.set(`A ${this.method().toLowerCase()} can pay up to the ${money(left)} left.`);
+    const amount = round(this.amount() ?? 0);
+    if (this.processing() || !lines.length || amount <= 0) {
+      return;
+    }
+    if (method !== 'Cash' && amount > left) {
+      this.payError.set(`A ${method.toLowerCase()} can pay up to the ${money(left)} left.`);
       return;
     }
     this.payError.set('');
-    if (this.method() !== 'Cash') {
-      this.processing.set(true);
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      this.processing.set(false);
+    this.processing.set(true);
+    // The card terminal takes a while. The drawer opens at once, but a double press must not take the cash twice.
+    await wait(method === 'Cash' ? 400 : 1200);
+    this.processing.set(false);
+    const tenders = [...this.tenders(), { method, amount }];
+    if (paid(tenders) < total) {
+      this.tenders.set(tenders);
+      this.amount.set(round(total - paid(tenders)));
+      return;
     }
-    this.tenders.update((list) => [...list, { method: this.method(), amount: value }]);
-    const after = this.remaining();
-    if (after <= 0) {
-      const cash = this.tenders().filter((tender) => tender.method === 'Cash').reduce((sum, tender) => sum + tender.amount, 0);
-      const change = round(-after);
-      this.cashTaken.update((total) => round(total + cash - change));
-      this.otherTaken.update((total) => round(total + this.totals().total - (cash - change)));
-      this.sales.update((count) => count + 1);
-      const who = this.customer();
-      const stamps = who ? Math.min(10, who.stamps + this.lines().filter((line) => MADE.includes(this.byCode(line.code).category)).reduce((sum, line) => sum + line.quantity, 0)) : null;
-      this.receipt.set({ total: this.totals().total, change, methods: [...new Set(this.tenders().map((tender) => tender.method))].join(' and '), number: 1000 + this.sales(), orderType: this.orderType(), stamps });
-    } else {
-      this.amount.set(after);
-    }
+    this.complete(lines, total, tenders);
   }
 
-  protected finish(): void {
-    if (this.receipt()) {
-      this.lines.set([]);
-      this.receipt.set(null);
-      this.customer.set(null);
-      this.orderType.set('For here');
+  /** Records the sale, shows its receipt and leaves the ticket empty for the next one. */
+  private complete(lines: readonly Line[], total: number, tenders: readonly Tender[]): void {
+    const change = round(paid(tenders) - total);
+    const cash = round(paid(tenders.filter((tender) => tender.method === 'Cash')) - change);
+    this.cashTaken.update((taken) => round(taken + cash));
+    this.otherTaken.update((taken) => round(taken + total - cash));
+    this.sales.update((count) => count + 1);
+    const who = this.customer();
+    const stamps = who ? Math.min(10, who.stamps + lines.filter((line) => MADE.includes(this.byCode(line.code).category)).reduce((sum, line) => sum + line.quantity, 0)) : null;
+    this.receipt.set({ total, change, methods: [...new Set(tenders.map((tender) => tender.method))].join(' and '), number: 1000 + this.sales(), orderType: this.orderType(), stamps });
+    this.lines.set([]);
+    this.tenders.set([]);
+    this.customer.set(null);
+    this.orderType.set('For here');
+    this.paying.set(true);
+  }
+
+  /** Undoes a payment of a sale that is not finished. Call the terminal here to void a card. */
+  protected giveBack(index: number): void {
+    const tender = this.tenders()[index];
+    if (this.processing() || !tender) {
+      return;
     }
+    this.tenders.update((list) => list.filter((_, i) => i !== index));
+    this.amount.set(this.remaining());
+    this.payError.set('');
+    this.notify('Payment given back', tender.method === 'Cash' ? `Return ${money(tender.amount)} in cash.` : `${money(tender.amount)} goes back to the ${tender.method.toLowerCase()}.`);
   }
 
   protected openClose(): void {
@@ -29715,7 +30289,7 @@ Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 ### product-editor.block.ts
 
 ```ts
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { LucideArrowLeft, LucideArrowRight, LucideCircleAlert, LucideImagePlus, LucideStar, LucideTrash2 } from '@lucide/angular';
 import {
   CyrBadgeComponent,
@@ -29766,7 +30340,7 @@ const slug = (value: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-const code = (value: string) => value.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase();
+const code = (value: string) => value.normalize('NFD').replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase();
 
 /**
  * A product editor for a catalog: title with the web address it creates, description, photos to add,
@@ -30016,6 +30590,26 @@ export class ProductEditorBlock {
 
   protected readonly handle = computed(() => this.customHandle() || slug(this.title()));
 
+  /**
+   * The code of each color, never repeated: "Dark blue" is DAR and "Dark green" is DAR2. A color keeps its code
+   * when others come and go, and the code of a removed color is not given to another.
+   */
+  private readonly colorCodes = linkedSignal<string[], ReadonlyMap<string, string>>({
+    source: this.colors,
+    computation: (colors, previous) => {
+      const codes = new Map(previous?.value);
+      for (const color of colors) {
+        if (codes.has(color)) continue;
+        const base = code(color) || 'COL';
+        const used = new Set(codes.values());
+        let next = base;
+        for (let n = 2; used.has(next); n++) next = `${base}${n}`;
+        codes.set(color, next);
+      }
+      return codes;
+    },
+  });
+
   protected readonly variants = computed<Variant[]>(() => {
     const sizes = this.sizes().length ? this.sizes() : [''];
     const colors = this.colors().length ? this.colors() : [''];
@@ -30029,7 +30623,7 @@ export class ProductEditorBlock {
         const edit = this.edits()[key] ?? {};
         return {
           key,
-          sku: [prefix, code(color), size].filter(Boolean).join('-'),
+          sku: [prefix, this.colorCodes().get(color), size].filter(Boolean).join('-'),
           price: edit.price ?? null,
           stock: edit.stock ?? WAREHOUSES.map(() => 0),
         };
@@ -30525,7 +31119,7 @@ Block of Application / Back Office. Selector: `<app-support-inbox-block>`. Page:
 npx @cyrvane/ui add support-inbox
 ```
 
-The CLI copies the block to src/app/blocks/support-inbox (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, badge, button, input-text, menu, select, select-button, textarea, toast.
+The CLI copies the block to src/app/blocks/support-inbox (or --blocks-path) and the components it uses to the components folder, imported as @ui: avatar, badge, button, confirm-dialog, input-text, menu, select, select-button, textarea, toast.
 
 Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 
@@ -30537,9 +31131,11 @@ Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { LucideArrowLeft, LucideLock, LucideMail, LucideMessageCircle, LucidePaperclip, LucideZap } from '@lucide/angular';
 import {
+  ConfirmationService,
   CyrAvatarComponent,
   CyrBadgeComponent,
   CyrButtonComponent,
+  CyrConfirmDialogComponent,
   CyrInputTextComponent,
   CyrMenuComponent,
   CyrSelectButtonComponent,
@@ -30572,6 +31168,7 @@ interface Conversation {
   viewer?: string;
   /** Payments of the customer, shown when the conversation is about billing. */
   payments?: readonly { date: string; amount: string; state: string; flag?: boolean }[];
+  refunded?: boolean;
 }
 
 interface Message {
@@ -30584,6 +31181,7 @@ interface Message {
 }
 
 const KEY = 'support-inbox';
+const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
 const ME = 'Avery Chen';
 const AGENTS = ['Unassigned', 'Avery Chen', 'Jordan Blake', 'Priya Nair'];
 
@@ -30675,6 +31273,7 @@ const initials = (name: string) => name.split(' ').map((part) => part[0]).join('
     CyrAvatarComponent,
     CyrBadgeComponent,
     CyrButtonComponent,
+    CyrConfirmDialogComponent,
     CyrInputTextComponent,
     CyrMenuComponent,
     CyrSelectButtonComponent,
@@ -30797,7 +31396,7 @@ const initials = (name: string) => name.split(' ').map((part) => part[0]).join('
                 </li>
               }
             </ul>
-            <cyr-button class="mt-2" size="sm" variant="outline" [disabled]="refunded()" (pressed)="refund()">{{ refunded() ? 'Refunded $120.00' : 'Refund $120.00' }}</cyr-button>
+            <cyr-button class="mt-2" size="sm" variant="outline" [disabled]="convo.refunded" (pressed)="refund(convo)">{{ convo.refunded ? 'Refunded $120.00' : 'Refund $120.00' }}</cyr-button>
           }
           <h4 class="mt-6 font-medium">Recent</h4>
           <ul class="mt-2 grid gap-2 text-muted-foreground">
@@ -30812,10 +31411,12 @@ const initials = (name: string) => name.split(' ').map((part) => part[0]).join('
     </div>
 
     <cyr-menu #macroMenu popup ariaLabel="Saved replies" [items]="macroItems" />
+    <cyr-confirm-dialog [key]="key" />
     <cyr-toast [key]="key" />
   `,
 })
 export class SupportInboxBlock {
+  private readonly confirmation = inject(ConfirmationService);
   private readonly toasts = inject(CyrToastService);
   private readonly injector = inject(Injector);
   private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
@@ -30833,7 +31434,6 @@ export class SupportInboxBlock {
   protected readonly openId = signal<number | null>(typeof window !== 'undefined' && window.innerWidth < 768 ? null : 1);
   protected readonly mode = signal('Reply');
   protected readonly draft = signal('');
-  protected readonly refunded = signal(false);
   protected readonly after = signal('Send and solve');
   private sequence = 100;
 
@@ -30913,9 +31513,19 @@ export class SupportInboxBlock {
     }
   }
 
-  protected refund(): void {
-    this.refunded.set(true);
-    this.toasts.show({ key: KEY, title: 'Refund issued', description: '$120.00 back to the card ending 4242. It takes 5 to 10 business days.', severity: 'success', life: 4000 });
+  protected refund(convo: Conversation): void {
+    this.confirmation.confirm({
+      key: KEY,
+      header: `Refund $120.00 to ${convo.customer}?`,
+      message: 'It goes back to the card ending 4242. This cannot be undone.',
+      acceptLabel: 'Refund $120.00',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: DESTRUCTIVE,
+      accept: () => {
+        this.update(convo.id, { refunded: true });
+        this.toasts.show({ key: KEY, title: 'Refund issued', description: '$120.00 back to the card ending 4242. It takes 5 to 10 business days.', severity: 'success', life: 4000 });
+      },
+    });
   }
 
   private update(id: number, change: Partial<Conversation>): void {
@@ -30947,7 +31557,7 @@ Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 ### approvals.block.ts
 
 ```ts
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { LucideArrowLeft, LucideCheck, LucideCircleAlert, LucideClock, LucideX } from '@lucide/angular';
 import {
   CyrAttachmentComponent,
@@ -31000,6 +31610,8 @@ interface Request {
 
 const KEY = 'approvals';
 const ME = 'Avery Chen';
+/** Longer than the wait between the two clicks of a double click. */
+const PAUSE = 600;
 
 const REQUESTS: Request[] = [
   {
@@ -31108,7 +31720,7 @@ const initials = (name: string) => name.split(' ').map((part) => part[0]).join('
             <cyr-button class="lg:hidden" size="icon" variant="ghost" ariaLabel="Back to the list" (pressed)="mobileDetail.set(false)"><svg lucideArrowLeft size="18" /></cyr-button>
             <div class="min-w-0 flex-1">
               <p class="text-sm text-muted-foreground">{{ request.kind }} #{{ request.id }} · {{ request.category }}</p>
-              <h3 class="text-xl font-semibold">{{ request.title }}</h3>
+              <h3 #title class="text-xl font-semibold outline-none" tabindex="-1">{{ request.title }}</h3>
               <p class="mt-1 flex items-center gap-2 text-sm text-muted-foreground"><cyr-avatar size="sm" [initials]="initials(request.requester)" />{{ request.requester }}, {{ request.team }} · {{ request.submitted }}</p>
             </div>
             <div class="text-right">
@@ -31201,9 +31813,9 @@ const initials = (name: string) => name.split(' ').map((part) => part[0]).join('
 
           @if (myTurn()) {
             <div class="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-border bg-background p-4">
-              <cyr-button variant="ghost" (pressed)="openDecision('Rejected')">Reject</cyr-button>
-              <cyr-button variant="outline" (pressed)="openDecision('Changes requested')">Request changes</cyr-button>
-              <cyr-button (pressed)="approve()"><svg lucideCheck size="16" aria-hidden="true" />Approve{{ request.amount > 10000 ? ' and send to CFO' : '' }}</cyr-button>
+              <cyr-button variant="ghost" [disabled]="justDecided()" (pressed)="openDecision('Rejected')">Reject</cyr-button>
+              <cyr-button variant="outline" [disabled]="justDecided()" (pressed)="openDecision('Changes requested')">Request changes</cyr-button>
+              <cyr-button [disabled]="justDecided()" (pressed)="approve()"><svg lucideCheck size="16" aria-hidden="true" />Approve{{ request.amount > 10000 ? ' and send to CFO' : '' }}</cyr-button>
             </div>
           }
         </article>
@@ -31226,6 +31838,8 @@ const initials = (name: string) => name.split(' ').map((part) => part[0]).join('
 })
 export class ApprovalsBlock {
   private readonly toasts = inject(CyrToastService);
+  private readonly injector = inject(Injector);
+  private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
   protected readonly key = KEY;
   protected readonly me = ME;
@@ -31242,6 +31856,9 @@ export class ApprovalsBlock {
   protected readonly deciding = signal<State>('Rejected');
   protected readonly reason = signal('');
   protected readonly reasonError = signal(false);
+  /** On for a moment after a decision: the next request takes the place of this one, under the same pointer. */
+  protected readonly justDecided = signal(false);
+  private decidingId = 0;
   private sequence = 100;
 
   protected readonly waiting = computed(() => this.requests().filter((request) => this.isMine(request)));
@@ -31292,7 +31909,8 @@ export class ApprovalsBlock {
   }
 
   protected approve(): void {
-    const request = this.selected()!;
+    const request = this.selected();
+    if (!request || !this.canDecide(request)) return;
     let next = false;
     const steps = request.steps.map((step) => {
       if (step.state === 'current') return { ...step, state: 'done' as StepState, when: 'Just now' };
@@ -31308,6 +31926,7 @@ export class ApprovalsBlock {
   }
 
   protected openDecision(state: State): void {
+    this.decidingId = this.selectedId();
     this.deciding.set(state);
     this.reason.set('');
     this.reasonError.set(false);
@@ -31320,7 +31939,8 @@ export class ApprovalsBlock {
       this.reasonError.set(true);
       return;
     }
-    const request = this.selected()!;
+    const request = this.requests().find((item) => item.id === this.decidingId);
+    if (!request || !this.canDecide(request)) return;
     const rejected = this.deciding() === 'Rejected';
     const steps = request.steps.map((step) => (step.state === 'current' ? { ...step, state: (rejected ? 'rejected' : 'waiting') as StepState, when: 'Just now' } : step));
     this.update(request.id, {
@@ -31344,7 +31964,16 @@ export class ApprovalsBlock {
     const next = this.waiting()[0];
     if (next && this.view() !== 'All') {
       this.selectedId.set(next.id);
+      this.draft.set('');
     }
+    this.justDecided.set(true);
+    setTimeout(() => this.justDecided.set(false), PAUSE);
+    // The buttons are off or gone: the focus goes to the request that is now on the screen.
+    afterNextRender(() => this.title()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private canDecide(request: Request): boolean {
+    return !this.justDecided() && this.isMine(request);
   }
 
   private isMine(request: Request): boolean {
@@ -31788,7 +32417,7 @@ Block of Application / Scheduling. Selector: `<app-calendar-week-block>`. Page: 
 npx @cyrvane/ui add calendar-week
 ```
 
-The CLI copies the block to src/app/blocks/calendar-week (or --blocks-path) and the components it uses to the components folder, imported as @ui: badge, button, calendar, checkbox, datepicker, dialog, input-number, input-text, menu, popover, select, textarea, toast.
+The CLI copies the block to src/app/blocks/calendar-week (or --blocks-path) and the components it uses to the components folder, imported as @ui: badge, button, calendar, checkbox, confirm-dialog, datepicker, dialog, input-number, input-text, menu, popover, select, textarea, toast.
 
 Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 
@@ -31800,10 +32429,12 @@ Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { LucideBell, LucideClock, LucideEllipsisVertical, LucideMail, LucidePencil, LucidePlus, LucideRepeat, LucideStethoscope, LucideTrash2, LucideUser, LucideX } from '@lucide/angular';
 import {
+  ConfirmationService,
   CyrBadgeComponent,
   CyrButtonComponent,
   CyrCalendarComponent,
   CyrCheckboxComponent,
+  CyrConfirmDialogComponent,
   CyrDatepickerComponent,
   CyrDialogComponent,
   CyrInputNumberComponent,
@@ -31861,6 +32492,7 @@ interface Editor {
 type Appointment = CyrCalendarEvent<Visit>;
 
 const KEY = 'calendar-week';
+const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
 const DRAFT = 'draft';
 const LAST_END = 1140;
 
@@ -31883,6 +32515,14 @@ const ORDINALS = ['first', 'second', 'third', 'fourth', 'last'];
 const clock = (minute: number) => `${Math.floor(minute / 60) % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${minute < 720 ? 'AM' : 'PM'}`;
 const minuteOf = (date: Date) => date.getHours() * 60 + date.getMinutes();
 const at = (day: Date, minute: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minute);
+/** The same weekday some months later, as the second Tuesday or the last Friday; a fifth one is the last. */
+const sameWeekday = (date: Date, months: number) => {
+  const first = new Date(date.getFullYear(), date.getMonth() + months, 1, 0, minuteOf(date));
+  const day = 1 + ((date.getDay() - first.getDay() + 7) % 7) + Math.floor((date.getDate() - 1) / 7) * 7;
+  const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  first.setDate(day > lastDay ? day - 7 : day);
+  return first;
+};
 const overlaps = (a: { start: Date; end: Date }, b: { start: Date; end: Date }) => a.start < b.end && b.start < a.end;
 const defaultReminders = (): Reminder[] => [{ id: 1, method: 'Text', amount: 1, unit: 'days' }];
 
@@ -31935,6 +32575,7 @@ const seed = (): Appointment[] => {
     CyrButtonComponent,
     CyrCalendarComponent,
     CyrCheckboxComponent,
+    CyrConfirmDialogComponent,
     CyrDatepickerComponent,
     CyrDialogComponent,
     CyrInputNumberComponent,
@@ -32094,10 +32735,12 @@ const seed = (): Appointment[] => {
       </form>
     </cyr-dialog>
 
+    <cyr-confirm-dialog [key]="key" />
     <cyr-toast [key]="key" />
   `,
 })
 export class CalendarWeekBlock {
+  private readonly confirmation = inject(ConfirmationService);
   private readonly toasts = inject(CyrToastService);
   private readonly createCard = viewChild.required<CyrPopoverComponent>('createCard');
   private readonly viewCard = viewChild.required<CyrPopoverComponent>('viewCard');
@@ -32288,14 +32931,27 @@ export class CalendarWeekBlock {
 
   protected remove(visit: Appointment): void {
     this.viewCard().hide();
-    this.removeById(visit.id);
+    // The card is gone, so the focus goes back to the visit in the calendar.
+    this.removeById(visit.id, document.querySelector<HTMLElement>(`[data-event="${visit.id}"]`));
   }
 
-  protected removeById(id: string | number): void {
+  protected removeById(id: string | number, target?: HTMLElement | null): void {
     const visit = this.events().find((event) => event.id === id);
-    this.events.update((list) => list.filter((event) => event.id !== id));
-    this.editing.set(false);
-    if (visit) this.notify('Appointment deleted', `${visit.title} gets a text with a link to book again.`, 'info');
+    if (!visit) return;
+    this.confirmation.confirm({
+      key: KEY,
+      target: target ?? undefined,
+      header: 'Delete this appointment?',
+      message: `${visit.title}, ${this.when(visit)}. The patient gets a text with a link to book again.`,
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: DESTRUCTIVE,
+      accept: () => {
+        this.events.update((list) => list.filter((event) => event.id !== id));
+        this.editing.set(false);
+        this.notify('Appointment deleted', `${visit.title} gets a text with a link to book again.`, 'info');
+      },
+    });
   }
 
   private duplicate(visit: Appointment): void {
@@ -32359,9 +33015,12 @@ export class CalendarWeekBlock {
     const starts = [range.start];
     if (value.repeat !== 'none') {
       for (let i = 1; i < 6; i++) {
+        if (value.repeat === 'monthly') {
+          starts.push(sameWeekday(range.start, i));
+          continue;
+        }
         const next = new Date(range.start);
-        if (value.repeat === 'monthly') next.setMonth(next.getMonth() + i);
-        else next.setDate(next.getDate() + i * (value.repeat === 'weekly' ? 7 : 14));
+        next.setDate(next.getDate() + i * (value.repeat === 'weekly' ? 7 : 14));
         starts.push(next);
       }
     }
@@ -32881,16 +33540,34 @@ const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
 const TIMES = Array.from({ length: 48 }, (_, i) => i * 30);
 const clock = (minute: number) => `${Math.floor(minute / 60) % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${minute < 720 || minute === 1440 ? 'AM' : 'PM'}`;
 
-const year = new Date().getFullYear() + (new Date().getMonth() === 11 && new Date().getDate() > 25 ? 1 : 0);
-const HOLIDAYS: Holiday[] = [
-  { id: 'christmas', name: 'Christmas Day', date: new Date(year, 11, 25) },
-  { id: 'new-year', name: 'New Year’s Day', date: new Date(year + 1, 0, 1) },
-  { id: 'mlk', name: 'Martin Luther King Jr. Day', date: new Date(year + 1, 0, 19) },
-  { id: 'presidents', name: 'Presidents’ Day', date: new Date(year + 1, 1, 16) },
-  { id: 'memorial', name: 'Memorial Day', date: new Date(year + 1, 4, 25) },
-];
+const MONDAY = 1;
 
-const INITIAL: Schedule = {
+/** The next time a day of the year comes, today included. */
+const next = (dayOf: (year: number) => Date): Date => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const date = dayOf(today.getFullYear());
+  return date < today ? dayOf(today.getFullYear() + 1) : date;
+};
+
+/** A weekday of a month: the first one is 1, and 5 is the last one in every month. */
+const nth = (year: number, month: number, weekday: number, count: number): Date => {
+  const first = new Date(year, month, 1);
+  const day = 1 + ((weekday - first.getDay() + 7) % 7) + (count - 1) * 7;
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  return new Date(year, month, day > lastDay ? day - 7 : day);
+};
+
+const upcomingHolidays = (): Holiday[] =>
+  [
+    { id: 'christmas', name: 'Christmas Day', date: next((year) => new Date(year, 11, 25)) },
+    { id: 'new-year', name: 'New Year’s Day', date: next((year) => new Date(year, 0, 1)) },
+    { id: 'mlk', name: 'Martin Luther King Jr. Day', date: next((year) => nth(year, 0, MONDAY, 3)) },
+    { id: 'presidents', name: 'Presidents’ Day', date: next((year) => nth(year, 1, MONDAY, 3)) },
+    { id: 'memorial', name: 'Memorial Day', date: next((year) => nth(year, 4, MONDAY, 5)) },
+  ].sort((a, b) => a.date.getTime() - b.date.getTime());
+
+const initial = (): Schedule => ({
   week: [
     [{ from: 540, to: 780 }, { from: 840, to: 1080 }],
     [{ from: 540, to: 780 }, { from: 840, to: 1080 }],
@@ -32901,15 +33578,15 @@ const INITIAL: Schedule = {
     [],
   ],
   exceptions: [
-    { id: 1, date: new Date(year, 11, 24), closed: false, range: { from: 540, to: 780 }, note: 'Christmas Eve, mornings only' },
-    { id: 2, date: new Date(year, 11, 31), closed: true, range: { from: 540, to: 1020 }, note: 'Team day' },
+    { id: 1, date: next((year) => new Date(year, 11, 24)), closed: false, range: { from: 540, to: 780 }, note: 'Christmas Eve, mornings only' },
+    { id: 2, date: next((year) => new Date(year, 11, 31)), closed: true, range: { from: 540, to: 1020 }, note: 'Team day' },
   ],
   holidays: true,
   skipHolidays: [],
   notice: '4 hours',
   advance: '60 days',
   buffer: '10 minutes',
-};
+});
 
 const clone = (value: Schedule): Schedule => ({
   ...value,
@@ -32994,6 +33671,7 @@ const same = (a: Schedule, b: Schedule) =>
         <div class="grid gap-3">
           <ul class="divide-y divide-border rounded-lg border border-border">
             @for (item of sortedExceptions(); track item.id) {
+              @let error = exceptionError(item);
               <li class="flex flex-wrap items-center gap-3 p-4">
                 <div class="min-w-0 flex-1 basis-56">
                   <p class="font-medium">{{ longDate(item.date) }}</p>
@@ -33002,11 +33680,14 @@ const same = (a: Schedule, b: Schedule) =>
                 <cyr-select-button size="sm" [ariaLabel]="'Hours on ' + longDate(item.date)" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="exceptionKinds" [value]="item.closed" (valueChange)="patchException(item.id, { closed: $event })" />
                 @if (!item.closed) {
                   <div class="flex items-center gap-2">
-                    <cyr-select class="w-32" size="sm" [ariaLabel]="'Start, ' + longDate(item.date)" optionLabel="label" optionValue="value" [options]="times" [value]="item.range.from" (valueChange)="patchException(item.id, { range: { from: $event, to: item.range.to } })" />
-                    <cyr-select class="w-32" size="sm" [ariaLabel]="'End, ' + longDate(item.date)" optionLabel="label" optionValue="value" [options]="endTimes" [value]="item.range.to" (valueChange)="patchException(item.id, { range: { from: item.range.from, to: $event } })" />
+                    <cyr-select class="w-32" size="sm" [ariaLabel]="'Start, ' + longDate(item.date)" optionLabel="label" optionValue="value" [options]="times" [invalid]="!!error" [value]="item.range.from" (valueChange)="patchException(item.id, { range: { from: $event, to: item.range.to } })" />
+                    <cyr-select class="w-32" size="sm" [ariaLabel]="'End, ' + longDate(item.date)" optionLabel="label" optionValue="value" [options]="endTimes" [invalid]="!!error" [value]="item.range.to" (valueChange)="patchException(item.id, { range: { from: item.range.from, to: $event } })" />
                   </div>
                 }
                 <cyr-button size="icon" variant="ghost" [ariaLabel]="'Remove the exception on ' + longDate(item.date)" (pressed)="removeException(item.id)"><svg lucideTrash2 size="16" /></cyr-button>
+                @if (error) {
+                  <p class="w-full text-sm text-destructive" role="alert">{{ error }}</p>
+                }
               </li>
             } @empty {
               <li class="p-4 text-sm text-muted-foreground">No exceptions.</li>
@@ -33089,7 +33770,7 @@ const same = (a: Schedule, b: Schedule) =>
 })
 export class AvailabilityBlock {
   protected readonly days = DAYS;
-  protected readonly holidays = HOLIDAYS;
+  protected readonly holidays = upcomingHolidays();
   protected readonly clock = clock;
   protected readonly times = TIMES.map((value) => ({ value, label: clock(value) }));
   protected readonly endTimes = [...TIMES.slice(1), 1440].map((value) => ({ value, label: value === 1440 ? 'Midnight' : clock(value) }));
@@ -33102,8 +33783,8 @@ export class AvailabilityBlock {
   protected readonly buffers = ['None', '5 minutes', '10 minutes', '15 minutes', '30 minutes'];
   protected readonly today = new Date();
 
-  private readonly savedSchedule = signal(clone(INITIAL));
-  protected readonly schedule = signal(clone(INITIAL));
+  private readonly savedSchedule = signal(initial());
+  protected readonly schedule = signal(clone(this.savedSchedule()));
   protected readonly newDate = signal<Date | null>(null);
   protected readonly dateError = signal('');
   protected readonly saving = signal(false);
@@ -33111,7 +33792,9 @@ export class AvailabilityBlock {
   private sequence = 10;
 
   protected readonly dirty = computed(() => !same(this.schedule(), this.savedSchedule()));
-  protected readonly hasErrors = computed(() => this.schedule().week.some((ranges, d) => ranges.some((_, r) => this.rangeError(d, r))));
+  protected readonly hasErrors = computed(
+    () => this.schedule().week.some((ranges, d) => ranges.some((_, r) => this.rangeError(d, r))) || this.schedule().exceptions.some((item) => this.exceptionError(item)),
+  );
   protected readonly sortedExceptions = computed(() => [...this.schedule().exceptions].sort((a, b) => a.date.getTime() - b.date.getTime()));
   protected readonly weeklyHours = computed(() => {
     const minutes = this.schedule().week.flat().reduce((sum, range) => sum + Math.max(0, range.to - range.from), 0);
@@ -33124,7 +33807,7 @@ export class AvailabilityBlock {
     return Array.from({ length: 7 }, (_, i) => {
       const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
       const exception = this.schedule().exceptions.find((item) => item.date.toDateString() === date.toDateString());
-      const holiday = this.schedule().holidays && HOLIDAYS.find((item) => item.date.toDateString() === date.toDateString() && !this.schedule().skipHolidays.includes(item.id));
+      const holiday = this.schedule().holidays && this.holidays.find((item) => item.date.toDateString() === date.toDateString() && !this.schedule().skipHolidays.includes(item.id));
       if (exception) {
         return { date, closed: exception.closed, text: exception.closed ? `Closed · ${exception.note || 'exception'}` : `${clock(exception.range.from)} – ${clock(exception.range.to)} · exception` };
       }
@@ -33142,6 +33825,10 @@ export class AvailabilityBlock {
     if (range.to <= range.from) return 'The end must be after the start.';
     const clash = ranges.findIndex((other, i) => i !== index && range.from < other.to && other.from < range.to);
     return clash >= 0 && clash < index ? `Overlaps range ${clash + 1}.` : '';
+  }
+
+  protected exceptionError(item: Exception): string {
+    return !item.closed && item.range.to <= item.range.from ? 'The end must be after the start.' : '';
   }
 
   protected setOpen(day: number, open: boolean): void {
@@ -33202,9 +33889,11 @@ export class AvailabilityBlock {
   }
 
   protected async save(): Promise<void> {
+    // What is on the screen now; a change made while it is saved stays unsaved.
+    const schedule = clone(this.schedule());
     this.saving.set(true);
     await new Promise((resolve) => setTimeout(resolve, 700));
-    this.savedSchedule.set(clone(this.schedule()));
+    this.savedSchedule.set(schedule);
     this.saving.set(false);
     this.saved.set(true);
     setTimeout(() => this.saved.set(false), 2500);
@@ -35673,6 +36362,7 @@ const levelOf = (product: Product): Level =>
             fluid
             showButtons
             helpText="Negative to take units out."
+            [maxFractionDigits]="0"
             [formField]="draft.change"
           />
         </div>
@@ -35837,17 +36527,24 @@ export class DataTableInventoryBlock {
   }
 
   edited(event: CyrTableCellEditEvent<Product>): void {
-    const value = Number(event.value);
-    if (!Number.isFinite(value) || value < 0) {
+    const key = event.key as 'price' | Lowercase<Warehouse>;
+    const value = event.value;
+    // An emptied cell comes as null: it is a mistake to correct, not a zero. Stock is counted in whole units.
+    if (
+      typeof value !== 'number' ||
+      !Number.isFinite(value) ||
+      value < 0 ||
+      (key !== 'price' && !Number.isInteger(value))
+    ) {
       this.toasts.show({
         key: 'data-table-inventory',
-        title: 'Use a number of zero or more',
+        title:
+          key === 'price' ? 'Use a number of zero or more' : 'Use a whole number of zero or more',
         severity: 'danger',
         life: 3000,
       });
       return;
     }
-    const key = event.key as 'price' | Lowercase<Warehouse>;
     this.products.update((products) =>
       products.map((product) =>
         product.sku === event.row.sku ? { ...product, [key]: value } : product,
@@ -36397,10 +37094,12 @@ export class DataTableUsersBlock {
     event.preventDefault();
     void submit(this.draft, async () => {
       const { emails, role } = this.model();
-      const invited = emails.map((email) => ({
+      // The same address written in another case is one invitation.
+      const addresses = [...new Set(emails.map((email) => email.toLowerCase()))];
+      const invited = addresses.map((email) => ({
         id: this.sequence++,
         name: email.split('@')[0].replace(/^\w/, (letter) => letter.toUpperCase()),
-        email: email.toLowerCase(),
+        email,
         role: role as Role,
         state: 'Invited' as State,
         lastSeen: null,
@@ -37935,6 +38634,12 @@ interface Conversation {
   pairs: Pair[];
 }
 
+/** A message and the chat it belongs to, so an answer reaches it whatever chat is open. */
+interface Turn {
+  chatId: number;
+  pairId: number;
+}
+
 const MODELS = [
   { id: 'Acme 4 Fast', hint: 'Quick answers for everyday questions' },
   { id: 'Acme 4', hint: 'Best for most tasks' },
@@ -38455,9 +39160,10 @@ export class AiChatBlock {
   protected readonly reporting = signal(false);
   protected readonly picked = signal<string[]>([]);
   protected readonly reportText = signal('');
-  private stopped = false;
+  /** The answer being written; the steps of any other one end as soon as they see it changed. */
+  private active: Turn | null = null;
+  private recognition: SpeechLike | null = null;
   private sequence = 1000;
-  private alive = true;
   private follow = true;
 
   protected readonly busy = computed(() => this.status() !== 'ready');
@@ -38507,7 +39213,8 @@ export class AiChatBlock {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
-      this.alive = false;
+      this.active = null;
+      this.recognition?.stop();
       if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
     });
   }
@@ -38526,14 +39233,14 @@ export class AiChatBlock {
   // Sidebar
 
   protected newChat(): void {
-    if (this.busy()) this.stop();
+    this.stop();
     this.currentId.set(null);
     this.drawer.set(false);
     afterNextRender(() => this.composer()?.focus(), { injector: this.injector });
   }
 
   protected open(id: number): void {
-    if (this.busy()) this.stop();
+    if (id !== this.currentId()) this.stop();
     this.temporary.set(false);
     this.currentId.set(id);
     this.drawer.set(false);
@@ -38541,6 +39248,7 @@ export class AiChatBlock {
   }
 
   protected toggleTemporary(): void {
+    this.stop();
     this.temporary.set(!this.temporary());
     this.currentId.set(null);
   }
@@ -38573,6 +39281,7 @@ export class AiChatBlock {
       rejectLabel: 'Cancel',
       acceptButtonClass: 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
       accept: () => {
+        if (this.active?.chatId === chat.id) this.stop();
         this.conversations.update((list) => list.filter((item) => item.id !== chat.id));
         if (this.currentId() === chat.id) this.currentId.set(null);
       },
@@ -38593,7 +39302,7 @@ export class AiChatBlock {
   protected rate(pair: Pair, feedback: 'good' | 'bad'): void {
     const reply = this.activeReply(pair);
     const next = reply.feedback === feedback ? undefined : feedback;
-    this.patchReply(pair.id, { feedback: next });
+    this.patchReply({ chatId: this.currentId()!, pairId: pair.id }, { feedback: next });
     if (next === 'bad') {
       this.picked.set([]);
       this.reportText.set('');
@@ -38635,16 +39344,26 @@ export class AiChatBlock {
       this.toasts.show({ key: 'ai-chat', title: 'Dictation is not available', description: 'This browser cannot turn speech into text.', severity: 'info', life: 3000 });
       return;
     }
-    if (this.listening()) {
-      this.listening.set(false);
+    if (this.recognition) {
+      // Turns the microphone off; what was said until now still reaches the draft.
+      this.recognition.stop();
+      this.endDictation();
       return;
     }
     const recognition = new Recognition();
     recognition.lang = 'en-US';
     recognition.onresult = (event) => this.draft.set((this.draft() + ' ' + event.results[0][0].transcript).trim());
-    recognition.onend = () => this.listening.set(false);
+    recognition.onend = () => {
+      if (this.recognition === recognition) this.endDictation();
+    };
+    this.recognition = recognition;
     this.listening.set(true);
     recognition.start();
+  }
+
+  private endDictation(): void {
+    this.recognition = null;
+    this.listening.set(false);
   }
 
   // Messages
@@ -38669,7 +39388,7 @@ export class AiChatBlock {
     const pair: Pair = { id: ++this.sequence, active: 0, versions: [{ ask: { text: question, files }, replies: [], active: 0, tail: [] }] };
     this.updatePairs(id, (pairs) => [...pairs, pair]);
     this.follow = true;
-    await this.run(pair.id, question, 'normal', this.model());
+    await this.answer({ chatId: id, pairId: pair.id }, question, 'normal', this.model());
   }
 
   protected startEdit(pair: Pair): void {
@@ -38681,14 +39400,17 @@ export class AiChatBlock {
     event.preventDefault();
     const text = this.editText().trim();
     if (!text) return;
+    this.stop();
     this.editing.set(null);
-    this.updatePairs(this.currentId()!, (pairs) => {
+    const chatId = this.currentId()!;
+    this.updatePairs(chatId, (pairs) => {
       const index = pairs.findIndex((item) => item.id === pair.id);
-      const versions = pair.versions.map((v, i) => (i === pair.active ? { ...v, tail: pairs.slice(index + 1) } : v));
-      const next: Pair = { ...pair, versions: [...versions, { ask: { text, files: pair.versions[pair.active].ask.files }, replies: [], active: 0, tail: [] }], active: versions.length };
+      const live = pairs[index];
+      const versions = live.versions.map((v, i) => (i === live.active ? { ...v, tail: pairs.slice(index + 1) } : v));
+      const next: Pair = { ...live, versions: [...versions, { ask: { text, files: live.versions[live.active].ask.files }, replies: [], active: 0, tail: [] }], active: versions.length };
       return [...pairs.slice(0, index), next];
     });
-    await this.run(pair.id, text, 'normal', this.model());
+    await this.answer({ chatId, pairId: pair.id }, text, 'normal', this.model());
   }
 
   protected page(pair: Pair, kind: string, index: number): void {
@@ -38706,7 +39428,7 @@ export class AiChatBlock {
   }
 
   protected goReply(pair: Pair, index: number): void {
-    this.updatePair(pair.id, (live) => ({ ...live, versions: live.versions.map((v, i) => (i === live.active ? { ...v, active: index } : v)) }));
+    this.updatePair({ chatId: this.currentId()!, pairId: pair.id }, (live) => ({ ...live, versions: live.versions.map((v, i) => (i === live.active ? { ...v, active: index } : v)) }));
   }
 
   protected openRegen(event: Event, pair: Pair): void {
@@ -38715,66 +39437,61 @@ export class AiChatBlock {
   }
 
   protected async regenerate(pair: Pair, variant: 'normal' | 'shorter' | 'longer', model = this.model()): Promise<void> {
-    const live = this.findPair(pair.id)!;
-    await this.run(pair.id, live.versions[live.active].ask.text, variant, model);
+    if (this.busy()) return;
+    await this.answer({ chatId: this.currentId()!, pairId: pair.id }, pair.versions[pair.active].ask.text, variant, model);
   }
 
   protected async continueReply(pair: Pair): Promise<void> {
-    const reply = this.activeReply(this.findPair(pair.id)!);
-    this.patchReply(pair.id, { status: 'streaming' });
-    this.status.set('streaming');
-    this.stopped = false;
-    await this.stream(pair.id, reply.shown, this.total(reply));
+    if (this.busy()) return;
+    const reply = this.activeReply(pair);
+    await this.stream({ chatId: this.currentId()!, pairId: pair.id }, reply.shown, this.total(reply));
   }
 
+  /** Stops the answer at once, so its chat and any other one can go on; a search that did not finish is dropped. */
   protected stop(): void {
-    this.stopped = true;
+    const turn = this.active;
+    if (!turn) return;
+    this.active = null;
+    this.patchReply(turn, (reply) => ({ status: 'stopped', tools: reply.tools.filter((tool) => tool.state === 'output-available') }));
+    this.status.set('ready');
   }
 
-  private async run(pairId: number, question: string, variant: 'normal' | 'shorter' | 'longer', model: string): Promise<void> {
-    this.stopped = false;
+  private async answer(turn: Turn, question: string, variant: 'normal' | 'shorter' | 'longer', model: string): Promise<void> {
+    this.active = turn;
     const body = compose(question, model, this.web(), this.think(), variant);
     const reply: Reply = { ...body, reasoning: '', tools: [], status: 'thinking', shown: 0 };
-    this.updatePair(pairId, (pair) => ({
+    this.updatePair(turn, (pair) => ({
       ...pair,
       versions: pair.versions.map((v, i) => (i === pair.active ? { ...v, replies: [...v.replies, reply], active: v.replies.length } : v)),
     }));
     this.status.set('submitted');
     this.toEnd(false);
     for (const word of body.reasoning.split(' ').filter(Boolean)) {
-      if (!this.alive || this.stopped) break;
       await wait(18);
-      this.patchReply(pairId, { reasoning: (this.activeReply(this.findPair(pairId)!).reasoning + ' ' + word).trim() });
+      if (this.active !== turn) return;
+      this.patchReply(turn, (live) => ({ reasoning: `${live.reasoning} ${word}`.trim() }));
     }
     for (const tool of body.tools) {
-      if (this.stopped) break;
-      this.patchReply(pairId, { tools: [...this.activeReply(this.findPair(pairId)!).tools, { ...tool, state: 'input-available', output: undefined }] });
+      this.patchReply(turn, (live) => ({ tools: [...live.tools, { ...tool, state: 'input-available', output: undefined }] }));
       await wait(1200);
-      this.patchReply(pairId, { tools: this.activeReply(this.findPair(pairId)!).tools.map((item) => (item.name === tool.name ? tool : item)) });
+      if (this.active !== turn) return;
+      this.patchReply(turn, (live) => ({ tools: live.tools.map((item) => (item.name === tool.name ? tool : item)) }));
     }
-    if (this.stopped) {
-      this.patchReply(pairId, { status: 'stopped' });
-      this.status.set('ready');
-      return;
-    }
-    this.patchReply(pairId, { status: 'streaming' });
-    this.status.set('streaming');
-    await this.stream(pairId, 0, this.total(reply));
+    await this.stream(turn, 0, this.total(reply));
   }
 
-  private async stream(pairId: number, from: number, total: number): Promise<void> {
+  private async stream(turn: Turn, from: number, total: number): Promise<void> {
+    this.active = turn;
+    this.patchReply(turn, { status: 'streaming' });
+    this.status.set('streaming');
     for (let shown = from + 1; shown <= total; shown++) {
-      if (!this.alive) return;
-      if (this.stopped) {
-        this.patchReply(pairId, { status: 'stopped' });
-        this.status.set('ready');
-        return;
-      }
       await wait(22);
-      this.patchReply(pairId, { shown });
+      if (this.active !== turn) return;
+      this.patchReply(turn, { shown });
       if (this.follow) this.toEnd(false);
     }
-    this.patchReply(pairId, { status: 'done', shown: total });
+    this.active = null;
+    this.patchReply(turn, { status: 'done', shown: total });
     this.status.set('ready');
   }
 
@@ -38852,10 +39569,6 @@ export class AiChatBlock {
 
   // State helpers
 
-  private findPair(id: number): Pair | undefined {
-    return this.current()?.pairs.find((pair) => pair.id === id);
-  }
-
   private activeReply(pair: Pair): Reply {
     const version = pair.versions[pair.active];
     return version.replies[version.active];
@@ -38869,14 +39582,14 @@ export class AiChatBlock {
     this.conversations.update((list) => list.map((chat) => (chat.id === chatId ? { ...chat, pairs: change(chat.pairs) } : chat)));
   }
 
-  private updatePair(pairId: number, change: (pair: Pair) => Pair): void {
-    this.updatePairs(this.currentId()!, (pairs) => pairs.map((pair) => (pair.id === pairId ? change(pair) : pair)));
+  private updatePair({ chatId, pairId }: Turn, change: (pair: Pair) => Pair): void {
+    this.updatePairs(chatId, (pairs) => pairs.map((pair) => (pair.id === pairId ? change(pair) : pair)));
   }
 
-  private patchReply(pairId: number, change: Partial<Reply>): void {
-    this.updatePair(pairId, (pair) => ({
+  private patchReply(turn: Turn, change: Partial<Reply> | ((reply: Reply) => Partial<Reply>)): void {
+    this.updatePair(turn, (pair) => ({
       ...pair,
-      versions: pair.versions.map((v, i) => (i === pair.active ? { ...v, replies: v.replies.map((r, j) => (j === v.active ? { ...r, ...change } : r)) } : v)),
+      versions: pair.versions.map((v, i) => (i === pair.active ? { ...v, replies: v.replies.map((r, j) => (j === v.active ? { ...r, ...(typeof change === 'function' ? change(r) : change) } : r)) } : v)),
     }));
   }
 }
@@ -38887,6 +39600,7 @@ interface SpeechLike {
   onresult: (event: { results: { 0: { 0: { transcript: string } } } }) => void;
   onend: () => void;
   start(): void;
+  stop(): void;
 }
 ```
 
@@ -41070,7 +41784,7 @@ Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 ### product-list.block.ts
 
 ```ts
-import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { LucideChevronDown, LucideHeart, LucideSlidersHorizontal } from '@lucide/angular';
 import {
   CyrBreadcrumbComponent,
@@ -41482,8 +42196,11 @@ export class ProductListBlock {
   protected readonly limit = signal(PAGE);
   protected readonly openFacet = signal<Facet>('category');
   protected readonly selected = signal<Record<Facet, string[]>>({ category: [], size: [], color: [], brand: [], price: [] });
-  /** Colorway shown on each card. */
-  private readonly colors = signal<Record<string, string>>({});
+  /** Colorway picked on each card, until the filters change. */
+  private readonly colors = linkedSignal<unknown, Record<string, string>>({
+    source: () => [this.selected(), this.inStock()],
+    computation: () => ({}),
+  });
   protected readonly wished = signal(new Set<string>());
   protected readonly notifyFor = signal<{ product: Product; color: Colorway } | null>(null);
   protected readonly notifySize = signal('');
@@ -41533,11 +42250,20 @@ export class ProductListBlock {
     return (
       has('category', (v) => product.category === v) &&
       has('brand', (v) => product.brand === v) &&
-      has('color', (v) => product.colorways.some((c) => c.name === v)) &&
-      has('size', (v) => product.colorways.some((c) => (c.stock[v] ?? 0) > 0)) &&
       has('price', (v) => PRICE_BANDS.find((b) => b.id === v)!.test(product.price)) &&
       (!this.onSale() || product.was !== undefined) &&
-      (!this.inStock() || product.colorways.some((c) => units(c) > 0))
+      this.matchingColors(product, skip).length > 0
+    );
+  }
+
+  /** The colorways that pass the color, size and stock filters at once: stock of one color does not count for another. */
+  private matchingColors(product: Product, skip?: Facet): Colorway[] {
+    const { color, size } = this.selected();
+    return product.colorways.filter(
+      (c) =>
+        (skip === 'color' || !color.length || color.includes(c.name)) &&
+        (skip === 'size' || !size.length || size.some((v) => (c.stock[v] ?? 0) > 0)) &&
+        (!this.inStock() || units(c) > 0),
     );
   }
 
@@ -41548,8 +42274,8 @@ export class ProductListBlock {
     return {
       category: list('category', [...new Set(CATALOG.map((p) => p.category))].sort()).map((o) => ({ ...o, count: count('category', (p) => p.category === o.value) })),
       brand: list('brand', [...new Set(CATALOG.map((p) => p.brand))].sort()).map((o) => ({ ...o, count: count('brand', (p) => p.brand === o.value) })),
-      color: list('color', Object.keys(HEX)).map((o) => ({ ...o, count: count('color', (p) => p.colorways.some((c) => c.name === o.value)) })),
-      size: list('size', sizes).map((o) => ({ ...o, count: count('size', (p) => p.colorways.some((c) => (c.stock[o.value] ?? 0) > 0)) })),
+      color: list('color', Object.keys(HEX)).map((o) => ({ ...o, count: count('color', (p) => this.matchingColors(p, 'color').some((c) => c.name === o.value)) })),
+      size: list('size', sizes).map((o) => ({ ...o, count: count('size', (p) => this.matchingColors(p, 'size').some((c) => (c.stock[o.value] ?? 0) > 0)) })),
       price: PRICE_BANDS.map((b) => ({ value: b.id, label: b.label, count: count('price', (p) => b.test(p.price)) })),
     } satisfies Record<Facet, { value: string; label: string; count: number }[]>;
   });
@@ -41597,15 +42323,10 @@ export class ProductListBlock {
     this.inStock.set(false);
   }
 
-  /** The colorway a card shows: the one picked on it, else the first color that matches the color filter. */
+  /** The colorway a card shows: the one picked on it, else the first one that passes the filters. */
   protected colorOf(product: Product): Colorway {
     const picked = this.colors()[product.id];
-    const filter = this.selected().color;
-    return (
-      product.colorways.find((c) => c.name === picked) ??
-      product.colorways.find((c) => filter.includes(c.name)) ??
-      product.colorways[0]
-    );
+    return product.colorways.find((c) => c.name === picked) ?? this.matchingColors(product)[0] ?? product.colorways[0];
   }
 
   protected pick(product: Product, color: string): void {
@@ -41681,7 +42402,7 @@ Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 ### product-list-sidebar.block.ts
 
 ```ts
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { LucideHeart, LucideSlidersHorizontal } from '@lucide/angular';
 import {
@@ -42118,12 +42839,16 @@ export class ProductListSidebarBlock {
   protected readonly sort = signal('featured');
   protected readonly onSale = signal(false);
   protected readonly inStock = signal(false);
-  protected readonly pageIndex = signal(1);
+  /** Goes back to the first page when a filter or the sort changes the results. */
+  protected readonly pageIndex = linkedSignal<unknown, number>({ source: () => this.results(), computation: () => 1 });
   private readonly resultsTop = viewChild.required<ElementRef<HTMLElement>>('resultsTop');
   protected readonly drawer = signal(false);
   protected readonly selected = signal<Record<Facet, string[]>>({ category: [], size: [], color: [], brand: [], price: [] });
-  /** Colorway shown on each card. */
-  private readonly colors = signal<Record<string, string>>({});
+  /** Colorway picked on each card, until the filters change. */
+  private readonly colors = linkedSignal<unknown, Record<string, string>>({
+    source: () => [this.selected(), this.inStock()],
+    computation: () => ({}),
+  });
   protected readonly wished = signal(new Set<string>());
   protected readonly notifyFor = signal<{ product: Product; color: Colorway } | null>(null);
   protected readonly notifySize = signal('');
@@ -42138,11 +42863,20 @@ export class ProductListSidebarBlock {
     return (
       has('category', (v) => product.category === v) &&
       has('brand', (v) => product.brand === v) &&
-      has('color', (v) => product.colorways.some((c) => c.name === v)) &&
-      has('size', (v) => product.colorways.some((c) => (c.stock[v] ?? 0) > 0)) &&
       has('price', (v) => PRICE_BANDS.find((b) => b.id === v)!.test(product.price)) &&
       (!this.onSale() || product.was !== undefined) &&
-      (!this.inStock() || product.colorways.some((c) => units(c) > 0))
+      this.matchingColors(product, skip).length > 0
+    );
+  }
+
+  /** The colorways that pass the color, size and stock filters at once: stock of one color does not count for another. */
+  private matchingColors(product: Product, skip?: Facet): Colorway[] {
+    const { color, size } = this.selected();
+    return product.colorways.filter(
+      (c) =>
+        (skip === 'color' || !color.length || color.includes(c.name)) &&
+        (skip === 'size' || !size.length || size.some((v) => (c.stock[v] ?? 0) > 0)) &&
+        (!this.inStock() || units(c) > 0),
     );
   }
 
@@ -42153,8 +42887,8 @@ export class ProductListSidebarBlock {
     return {
       category: list('category', [...new Set(CATALOG.map((p) => p.category))].sort()).map((o) => ({ ...o, count: count('category', (p) => p.category === o.value) })),
       brand: list('brand', [...new Set(CATALOG.map((p) => p.brand))].sort()).map((o) => ({ ...o, count: count('brand', (p) => p.brand === o.value) })),
-      color: list('color', Object.keys(HEX)).map((o) => ({ ...o, count: count('color', (p) => p.colorways.some((c) => c.name === o.value)) })),
-      size: list('size', sizes).map((o) => ({ ...o, count: count('size', (p) => p.colorways.some((c) => (c.stock[o.value] ?? 0) > 0)) })),
+      color: list('color', Object.keys(HEX)).map((o) => ({ ...o, count: count('color', (p) => this.matchingColors(p, 'color').some((c) => c.name === o.value)) })),
+      size: list('size', sizes).map((o) => ({ ...o, count: count('size', (p) => this.matchingColors(p, 'size').some((c) => (c.stock[o.value] ?? 0) > 0)) })),
       price: PRICE_BANDS.map((b) => ({ value: b.id, label: b.label, count: count('price', (p) => b.test(p.price)) })),
     } satisfies Record<Facet, { value: string; label: string; count: number }[]>;
   });
@@ -42203,7 +42937,6 @@ export class ProductListSidebarBlock {
 
   protected toggle(facet: Facet, value: string): void {
     this.selected.update((s) => ({ ...s, [facet]: s[facet].includes(value) ? s[facet].filter((v) => v !== value) : [...s[facet], value] }));
-    this.pageIndex.set(1);
   }
 
   protected clearFacet(facet: Facet): void {
@@ -42211,21 +42944,15 @@ export class ProductListSidebarBlock {
   }
 
   protected clearAll(): void {
-    this.pageIndex.set(1);
     this.selected.set({ category: [], size: [], color: [], brand: [], price: [] });
     this.onSale.set(false);
     this.inStock.set(false);
   }
 
-  /** The colorway a card shows: the one picked on it, else the first color that matches the color filter. */
+  /** The colorway a card shows: the one picked on it, else the first one that passes the filters. */
   protected colorOf(product: Product): Colorway {
     const picked = this.colors()[product.id];
-    const filter = this.selected().color;
-    return (
-      product.colorways.find((c) => c.name === picked) ??
-      product.colorways.find((c) => filter.includes(c.name)) ??
-      product.colorways[0]
-    );
+    return product.colorways.find((c) => c.name === picked) ?? this.matchingColors(product)[0] ?? product.colorways[0];
   }
 
   protected pick(product: Product, color: string): void {
@@ -43698,10 +44425,15 @@ const SUGGESTIONS: Suggestion[] = [
             </cyr-radio-group>
 
             @if (coupon(); as applied) {
-              <div class="flex items-center justify-between gap-2 rounded-md bg-green-50 px-3 py-2 text-sm dark:bg-green-950/40" role="status">
-                <span class="flex items-center gap-2 text-green-800 dark:text-green-300">
+              @let short = shortOf(applied);
+              <div class="flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm" [class]="short ? 'bg-amber-50 dark:bg-amber-950/40' : 'bg-green-50 dark:bg-green-950/40'" role="status">
+                <span class="flex items-center gap-2" [class]="short ? 'text-amber-800 dark:text-amber-300' : 'text-green-800 dark:text-green-300'">
                   <svg lucideTag size="14" aria-hidden="true"></svg>
-                  <span><span class="font-semibold">{{ applied }}</span> · {{ coupons[applied].label }}</span>
+                  @if (short) {
+                    <span>{{ short }}</span>
+                  } @else {
+                    <span><span class="font-semibold">{{ applied }}</span> · {{ coupons[applied].label }}</span>
+                  }
                 </span>
                 <cyr-button buttonClass="!h-auto !px-0 !py-0" size="sm" variant="link" label="Remove" [ariaLabel]="'Remove coupon ' + applied" (click)="coupon.set('')" />
               </div>
@@ -43804,9 +44536,10 @@ export class CartPageBlock {
 
   protected readonly count = computed(() => this.lines().reduce((sum, l) => sum + l.quantity, 0));
   protected readonly subtotal = computed(() => this.lines().reduce((sum, l) => sum + l.price * l.quantity, 0));
+  /** The coupon stays on the bag below its minimum, and counts again once the bag is back over it. */
   protected readonly savings = computed(() => {
     const rule = COUPONS[this.coupon()];
-    return rule ? Math.round(this.subtotal() * rule.off * 100) / 100 : 0;
+    return rule && !this.shortOf(this.coupon()) ? Math.round(this.subtotal() * rule.off * 100) / 100 : 0;
   });
   protected readonly missing = computed(() => Math.max(0, FREE_SHIPPING - (this.subtotal() - this.savings())));
   protected readonly freeProgress = computed(() => Math.min(100, ((this.subtotal() - this.savings()) / FREE_SHIPPING) * 100));
@@ -43821,6 +44554,12 @@ export class CartPageBlock {
       return 0;
     }
     return option.id === 'standard' && this.missing() === 0 ? 0 : option.price;
+  }
+
+  /** What is missing to use a coupon, or an empty text when the bag reaches its minimum. */
+  protected shortOf(code: string): string {
+    const missing = (COUPONS[code].min ?? 0) - this.subtotal();
+    return missing > 0 ? `Add ${this.fmt(missing)} more to use ${code}.` : '';
   }
 
   protected image(hex: string): string {
@@ -43842,12 +44581,19 @@ export class CartPageBlock {
 
   protected saveForLater(line: Line): void {
     this.lines.update((lines) => lines.filter((l) => l.id !== line.id));
-    this.saved.update((saved) => [...saved, line]);
+    this.saved.update((saved) => this.merge(saved, line));
   }
 
   protected moveToBag(line: Line): void {
     this.saved.update((saved) => saved.filter((l) => l.id !== line.id));
-    this.lines.update((lines) => [...lines, line]);
+    this.lines.update((lines) => this.merge(lines, line));
+  }
+
+  /** Adds a line, or its units to the line already there: a product never takes two lines. */
+  private merge(lines: Line[], line: Line): Line[] {
+    return lines.some((l) => l.id === line.id)
+      ? lines.map((l) => (l.id === line.id ? { ...l, quantity: Math.min(l.stock, l.quantity + line.quantity) } : l))
+      : [...lines, line];
   }
 
   protected setZip(event: Event): void {
@@ -43863,22 +44609,18 @@ export class CartPageBlock {
       this.couponError.set('This code does not exist or has expired.');
       return;
     }
-    if (rule.min && this.subtotal() < rule.min) {
-      this.couponError.set(`Add ${this.fmt(rule.min - this.subtotal())} more to use ${code}.`);
+    this.couponError.set(this.shortOf(code));
+    if (this.couponError()) {
       return;
     }
-    this.couponError.set('');
     this.coupon.set(code);
     this.code.set('');
   }
 
   protected addSuggestion(item: Suggestion): void {
-    this.lines.update((lines) => {
-      const found = lines.find((l) => l.id === item.id);
-      return found
-        ? lines.map((l) => (l === found ? { ...l, quantity: l.quantity + 1 } : l))
-        : [...lines, { id: item.id, name: item.name, brand: item.brand, color: 'Default', hex: item.hex, size: 'One size', sizes: ['One size'], price: item.price, addedAt: item.price, quantity: 1, stock: 20 }];
-    });
+    this.lines.update((lines) =>
+      this.merge(lines, { id: item.id, name: item.name, brand: item.brand, color: 'Default', hex: item.hex, size: 'One size', sizes: ['One size'], price: item.price, addedAt: item.price, quantity: 1, stock: 20 }),
+    );
     this.toasts.show({ key: 'cart-page', title: `${item.name} added to your bag`, severity: 'success', life: 3000 });
   }
 
@@ -43918,7 +44660,7 @@ Extra packages, installed by the CLI: @lucide/angular@^1.73.0.
 
 ```ts
 import { Component, computed, signal } from '@angular/core';
-import { FormField, email, form, required, submit, validate } from '@angular/forms/signals';
+import { FormField, email, form, readonly, required, submit, validate } from '@angular/forms/signals';
 import { LucideCircleAlert, LucideCircleCheck, LucideLock, LucidePackage, LucidePencil, LucideStore, LucideTag, LucideTrash2, LucideTruck } from '@lucide/angular';
 import {
   CyrButtonComponent,
@@ -43967,6 +44709,17 @@ interface Line {
   price: number;
   quantity: number;
   hex: string;
+}
+
+/** What was ordered, as it was when the payment started. */
+interface Order {
+  number: string;
+  lines: Line[];
+  total: number;
+  contact: Contact;
+  address: Address;
+  mode: 'ship' | 'pickup';
+  delivery: string;
 }
 
 const STATES = ['California', 'New York', 'Oregon', 'Texas', 'Washington'];
@@ -44034,32 +44787,32 @@ function photo(hex: string): string {
       </span>
     </header>
 
-    @if (order(); as number) {
+    @if (order(); as placed) {
       <!-- Confirmation -->
       <div class="mx-auto flex w-full max-w-2xl flex-col gap-6 py-10">
         <div class="flex flex-col items-center gap-2 text-center" role="status">
           <svg lucideCircleCheck size="48" class="text-green-600" aria-hidden="true"></svg>
-          <h2 class="text-2xl font-semibold tracking-tight">Thanks, {{ address().first }}. Your order is placed.</h2>
-          <p class="text-muted-foreground">Order <span class="font-medium text-foreground">{{ number }}</span> · receipt sent to {{ contact().email }}</p>
+          <h2 class="text-2xl font-semibold tracking-tight">Thanks, {{ placed.address.first }}. Your order is placed.</h2>
+          <p class="text-muted-foreground">Order <span class="font-medium text-foreground">{{ placed.number }}</span> · receipt sent to {{ placed.contact.email }}</p>
         </div>
         <ol class="grid gap-3 rounded-lg border border-border p-4 text-sm sm:grid-cols-3">
           <li class="flex flex-col gap-1">
             <span class="font-medium">1. Confirmed</span>
-            <span class="text-muted-foreground">Payment of {{ fmt(total()) }} approved.</span>
+            <span class="text-muted-foreground">Payment of {{ fmt(placed.total) }} approved.</span>
           </li>
           <li class="flex flex-col gap-1">
-            <span class="font-medium">2. {{ mode() === 'ship' ? 'Ships' : 'Ready' }}</span>
-            <span class="text-muted-foreground">{{ mode() === 'ship' ? 'We email the tracking link today.' : 'We text you when it is ready.' }}</span>
+            <span class="font-medium">2. {{ placed.mode === 'ship' ? 'Ships' : 'Ready' }}</span>
+            <span class="text-muted-foreground">{{ placed.mode === 'ship' ? 'We email the tracking link today.' : 'We text you when it is ready.' }}</span>
           </li>
           <li class="flex flex-col gap-1">
-            <span class="font-medium">3. {{ mode() === 'ship' ? 'Arrives' : 'Pick up' }}</span>
-            <span class="text-muted-foreground">{{ deliveryText() }}</span>
+            <span class="font-medium">3. {{ placed.mode === 'ship' ? 'Arrives' : 'Pick up' }}</span>
+            <span class="text-muted-foreground">{{ placed.delivery }}</span>
           </li>
         </ol>
         @if (!accountMade()) {
           <form novalidate class="flex flex-col gap-3 rounded-lg bg-muted/50 p-4" (submit)="makeAccount($event)">
             <p class="font-medium">Save your details for next time</p>
-            <p class="text-sm text-muted-foreground">Create an account with {{ contact().email }} to track this order and check out faster.</p>
+            <p class="text-sm text-muted-foreground">Create an account with {{ placed.contact.email }} to track this order and check out faster.</p>
             <div class="flex flex-wrap items-end gap-2">
               <cyr-input-password class="min-w-56 flex-1" label="Password" autocomplete="new-password" [(value)]="password" />
               <cyr-button type="submit" label="Create account" [disabled]="password().length < 8" />
@@ -44081,7 +44834,7 @@ function photo(hex: string): string {
                 Contact
               </h3>
               @if (done().has('contact') && open() !== 'contact') {
-                <cyr-button size="sm" variant="link" ariaLabel="Edit contact" (click)="open.set('contact')"><svg lucidePencil size="14" aria-hidden="true"></svg>Edit</cyr-button>
+                <cyr-button size="sm" variant="link" ariaLabel="Edit contact" [disabled]="placing()" (click)="open.set('contact')"><svg lucidePencil size="14" aria-hidden="true"></svg>Edit</cyr-button>
               }
             </div>
             @if (open() === 'contact') {
@@ -44104,7 +44857,7 @@ function photo(hex: string): string {
                 Delivery
               </h3>
               @if (done().has('delivery') && open() !== 'delivery') {
-                <cyr-button size="sm" variant="link" ariaLabel="Edit delivery" (click)="open.set('delivery')"><svg lucidePencil size="14" aria-hidden="true"></svg>Edit</cyr-button>
+                <cyr-button size="sm" variant="link" ariaLabel="Edit delivery" [disabled]="placing()" (click)="open.set('delivery')"><svg lucidePencil size="14" aria-hidden="true"></svg>Edit</cyr-button>
               }
             </div>
             @if (open() === 'delivery') {
@@ -44186,7 +44939,7 @@ function photo(hex: string): string {
                     </div>
                   </div>
                 }
-                <cyr-radio-group label="Pay with" [(value)]="method">
+                <cyr-radio-group label="Pay with" [disabled]="placing()" [(value)]="method">
                   <cyr-radio-button option="card">Credit or debit card</cyr-radio-button>
                   <cyr-radio-button option="later">4 interest-free payments of {{ fmt(total() / 4) }}</cyr-radio-button>
                 </cyr-radio-group>
@@ -44206,7 +44959,7 @@ function photo(hex: string): string {
                     <cyr-input-text class="sm:col-span-2" label="Name on card" autocomplete="cc-name" [formField]="cardForm.holder" />
                   </div>
                   @if (mode() === 'ship') {
-                    <cyr-checkbox label="Billing address is the same as shipping" [(value)]="billingSame" />
+                    <cyr-checkbox label="Billing address is the same as shipping" [disabled]="placing()" [(value)]="billingSame" />
                   }
                 } @else {
                   <p class="rounded-md bg-muted/60 p-3 text-sm">
@@ -44250,10 +45003,11 @@ function photo(hex: string): string {
                       buttonLayout="horizontal"
                       [min]="1"
                       [max]="10"
+                      [disabled]="placing()"
                       [value]="line.quantity"
                       (valueChange)="setQuantity(line.id, $event)"
                     />
-                    <cyr-button size="sm" variant="ghost" [ariaLabel]="'Remove ' + line.name" [disabled]="lines().length === 1" (click)="remove(line.id)">
+                    <cyr-button size="sm" variant="ghost" [ariaLabel]="'Remove ' + line.name" [disabled]="lines().length === 1 || placing()" (click)="remove(line.id)">
                       <svg lucideTrash2 size="14" aria-hidden="true"></svg>
                     </cyr-button>
                   </div>
@@ -44265,13 +45019,13 @@ function photo(hex: string): string {
           @if (coupon()) {
             <p class="flex items-center justify-between text-sm" role="status">
               <span class="flex items-center gap-2 text-green-800 dark:text-green-300"><svg lucideTag size="14" aria-hidden="true"></svg>{{ coupon() }} · 10% off</span>
-              <cyr-button buttonClass="!h-auto !px-0 !py-0" size="sm" variant="link" label="Remove" (click)="coupon.set('')" />
+              <cyr-button buttonClass="!h-auto !px-0 !py-0" size="sm" variant="link" label="Remove" [disabled]="placing()" (click)="coupon.set('')" />
             </p>
           } @else {
             <form novalidate (submit)="applyCode($event)">
               <div class="flex items-end gap-2">
-                <cyr-input-text class="flex-1" label="Promo code" placeholder="WELCOME10" [invalid]="codeError() !== ''" [(value)]="code" />
-                <cyr-button type="submit" variant="outline" label="Apply" />
+                <cyr-input-text class="flex-1" label="Promo code" placeholder="WELCOME10" [invalid]="codeError() !== ''" [disabled]="placing()" [(value)]="code" />
+                <cyr-button type="submit" variant="outline" label="Apply" [disabled]="placing()" />
               </div>
               @if (codeError()) {
                 <p class="mt-1.5 text-sm text-destructive" role="alert">{{ codeError() }}</p>
@@ -44316,7 +45070,9 @@ export class CheckoutBlock {
   ];
 
   protected readonly open = signal<Section>('contact');
-  protected readonly done = signal(new Set<Section>());
+  /** Sections closed with their button. One counts as done only while its fields stay valid. */
+  private readonly confirmed = signal(new Set<Section>());
+  protected readonly done = computed(() => new Set([...this.confirmed()].filter((section) => this.isValid(section))));
   protected readonly mode = signal<'ship' | 'pickup'>('ship');
   protected readonly speed = signal('standard');
   protected readonly store = signal('downtown');
@@ -44324,7 +45080,7 @@ export class CheckoutBlock {
   protected readonly billingSame = signal(true);
   protected readonly placing = signal(false);
   protected readonly declined = signal(false);
-  protected readonly order = signal<string | null>(null);
+  protected readonly order = signal<Order | null>(null);
   protected readonly password = signal('');
   protected readonly accountMade = signal(false);
   protected readonly code = signal('');
@@ -44357,6 +45113,7 @@ export class CheckoutBlock {
 
   protected readonly card = signal<Card>({ number: '', expiry: '', cvc: '', holder: '' });
   protected readonly cardForm = form(this.card, (path) => {
+    readonly(path, { when: () => this.placing() });
     const paying = () => this.method() === 'card';
     validate(path.number, ({ value }) => (!paying() || value().replace(/\D/g, '').length === 16 ? undefined : { kind: 'number', message: 'Enter the 16 digits of the card.' }));
     validate(path.expiry, ({ value }) => {
@@ -44423,7 +45180,7 @@ export class CheckoutBlock {
   protected next(event: Event, section: 'contact' | 'delivery'): void {
     event.preventDefault();
     const finish = async () => {
-      this.done.update((set) => new Set(set).add(section));
+      this.confirmed.update((set) => new Set(set).add(section));
       const order: Section[] = ['contact', 'delivery', 'payment'];
       this.open.set(order.find((s) => s !== section && !this.done().has(s)) ?? 'payment');
       return undefined;
@@ -44431,25 +45188,51 @@ export class CheckoutBlock {
     void (section === 'contact' ? submit(this.contactForm, finish) : submit(this.addressForm, finish));
   }
 
-  protected place(event: Event): void {
-    event.preventDefault();
-    const pay = async () => {
-      this.placing.set(true);
-      this.declined.set(false);
-      await wait(1200);
-      this.placing.set(false);
-      if (this.method() === 'card' && this.card().number.replace(/\D/g, '').endsWith(DECLINED)) {
-        this.declined.set(true);
-        return undefined;
-      }
-      this.order.set(`NL-${48210 + this.count()}`);
-      return undefined;
-    };
-    if (this.method() === 'card') {
-      void submit(this.cardForm, pay);
-    } else {
-      void pay();
+  /** Whether the fields of a section can be ordered with, however the section was left. */
+  private isValid(section: Section): boolean {
+    switch (section) {
+      case 'contact':
+        return this.contactForm().valid();
+      case 'delivery':
+        return this.addressForm().valid() && (this.mode() === 'ship' ? SPEEDS.some((s) => s.id === this.speed()) : STORES.some((s) => s.id === this.store()));
+      default:
+        return this.method() === 'later' || this.cardForm().valid();
     }
+  }
+
+  protected async place(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.placing()) {
+      return;
+    }
+    // Every section is checked again, not only the one on screen. The first with a problem opens with its errors.
+    const fields = { contact: this.contactForm, delivery: this.addressForm, payment: this.cardForm };
+    const wrong = (['contact', 'delivery', 'payment'] as const).find((section) => !this.isValid(section));
+    if (wrong) {
+      this.open.set(wrong);
+      fields[wrong]().markAsTouched();
+      return;
+    }
+    // The order is fixed before the wait: what is charged is the total that was on the button.
+    const card = this.method() === 'card' ? this.card().number.replace(/\D/g, '') : '';
+    const order: Order = {
+      number: `NL-${48210 + this.count()}`,
+      lines: this.lines(),
+      total: this.total(),
+      contact: this.contact(),
+      address: this.address(),
+      mode: this.mode(),
+      delivery: this.deliveryText(),
+    };
+    this.placing.set(true);
+    this.declined.set(false);
+    await wait(1200);
+    this.placing.set(false);
+    if (card.endsWith(DECLINED)) {
+      this.declined.set(true);
+      return;
+    }
+    this.order.set(order);
   }
 
   protected setQuantity(id: string, quantity: number | null): void {
@@ -44479,7 +45262,7 @@ export class CheckoutBlock {
   protected restart(): void {
     this.order.set(null);
     this.declined.set(false);
-    this.done.set(new Set());
+    this.confirmed.set(new Set());
     this.open.set('contact');
     this.card.set({ number: '', expiry: '', cvc: '', holder: '' });
   }
@@ -44536,6 +45319,8 @@ interface Item {
   variant: string;
   price: number;
   quantity: number;
+  /** Taken off the line when it was bought, for all its units. */
+  discount?: number;
   hex: string;
   finalSale?: boolean;
 }
@@ -44560,6 +45345,8 @@ interface Shipment {
 
 interface ReturnLine {
   item: Item;
+  /** Units that go back. */
+  quantity: number;
   reason: string;
 }
 
@@ -44582,7 +45369,14 @@ const RESOLUTIONS = [
   { id: 'exchange', label: 'Exchange for another size', detail: 'We ship the new size when the return is scanned' },
 ];
 const RETURN_BY = 'Jan 14, 2027';
+const TAX_RATE = 0.0825;
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const cents = (value: number) => Math.round(value * 100) / 100;
+
+/** What was charged for a line before tax. */
+const net = (item: Item) => cents(item.price * item.quantity - (item.discount ?? 0));
+/** What was charged for a line with its tax. The order is the sum of its lines, so returning all of it gives back exactly what was paid. */
+const charged = (item: Item) => cents(net(item) + cents(net(item) * TAX_RATE));
 
 /** A plain placeholder; replace it with a product photo. */
 function photo(hex: string): string {
@@ -44600,7 +45394,7 @@ const SHIPMENTS: Shipment[] = [
     eta: 'Delivered Mon, Dec 14 at 2:41 pm · Left at front door',
     items: [
       { id: 'i1', name: 'Chore jacket in organic canvas', variant: 'Navy · M', price: 159, quantity: 1, hex: '#1f3352' },
-      { id: 'i2', name: 'Heavyweight tee', variant: 'Ecru · M', price: 29, quantity: 2, hex: '#e8dfcc' },
+      { id: 'i2', name: 'Heavyweight tee', variant: 'Ecru · M', price: 29, quantity: 2, discount: 5.8, hex: '#e8dfcc' },
     ],
     scans: [
       { when: 'Dec 14, 2:41 pm', status: 'Delivered', place: 'Portland, OR · Front door' },
@@ -44726,20 +45520,20 @@ const SHIPMENTS: Shipment[] = [
 
             <ul class="flex flex-col gap-3 p-4">
               @for (item of shipment.items; track item.id) {
-                @let returned = inReturn(item.id);
                 <li class="flex items-center gap-3">
                   <img class="h-20 w-16 shrink-0 rounded object-cover" [src]="image(item.hex)" alt="" />
                   <div class="min-w-0 flex-1 text-sm">
                     <p class="font-medium">{{ item.name }}</p>
                     <p class="text-muted-foreground">{{ item.variant }} · Qty {{ item.quantity }} · {{ fmt(item.price * item.quantity) }}</p>
-                    @if (returned) {
-                      <p class="mt-0.5 text-xs font-medium text-primary">In return {{ returned }}</p>
-                    } @else if (item.finalSale) {
+                    @for (part of inReturns(item); track part.id) {
+                      <p class="mt-0.5 text-xs font-medium text-primary">In return {{ part.id }}{{ item.quantity > 1 ? ' · Qty ' + part.quantity : '' }}</p>
+                    }
+                    @if (item.finalSale) {
                       <p class="mt-0.5 text-xs text-muted-foreground">Final sale, cannot be returned</p>
-                    } @else if (shipment.status === 'Delivered') {
-                      <p class="mt-0.5 text-xs text-muted-foreground">Return by {{ returnBy }}</p>
-                    } @else {
+                    } @else if (shipment.status !== 'Delivered') {
                       <p class="mt-0.5 text-xs text-muted-foreground">Returnable once delivered</p>
+                    } @else if (unitsLeft(item) > 0) {
+                      <p class="mt-0.5 text-xs text-muted-foreground">Return by {{ returnBy }}</p>
                     }
                   </div>
                 </li>
@@ -44797,7 +45591,7 @@ const SHIPMENTS: Shipment[] = [
             </div>
           }
           @if (returnable().length) {
-            <p class="mt-3 text-sm text-muted-foreground">{{ returnable().length }} {{ returnable().length === 1 ? 'item' : 'items' }} can go back until {{ returnBy }}. Returns are free.</p>
+            <p class="mt-3 text-sm text-muted-foreground">{{ returnableUnits() }} {{ returnableUnits() === 1 ? 'item' : 'items' }} can go back until {{ returnBy }}. Returns are free.</p>
             <cyr-button class="mt-3" [fluid]="true" label="Start a return" ariaHaspopup="dialog" (click)="openReturn()" />
           } @else if (!returns().length) {
             <p class="mt-3 text-sm text-muted-foreground">Nothing can be returned yet.</p>
@@ -44817,10 +45611,14 @@ const SHIPMENTS: Shipment[] = [
           <dl class="mt-2 grid grid-cols-[1fr_auto] gap-y-1">
             <dt class="text-muted-foreground">Items</dt>
             <dd class="text-right tabular-nums">{{ fmt(itemsTotal) }}</dd>
+            @if (discountTotal > 0) {
+              <dt class="text-muted-foreground">Discount</dt>
+              <dd class="text-right tabular-nums">-{{ fmt(discountTotal) }}</dd>
+            }
             <dt class="text-muted-foreground">Shipping</dt>
             <dd class="text-right"><span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">Free</span></dd>
             <dt class="text-muted-foreground">Tax</dt>
-            <dd class="text-right tabular-nums">{{ fmt(orderTotal - itemsTotal) }}</dd>
+            <dd class="text-right tabular-nums">{{ fmt(orderTotal - itemsTotal + discountTotal) }}</dd>
             <dt class="font-medium">Charged to card ending 4242</dt>
             <dd class="text-right font-medium tabular-nums">{{ fmt(orderTotal) }}</dd>
           </dl>
@@ -44858,11 +45656,16 @@ const SHIPMENTS: Shipment[] = [
                 <img class="h-14 w-11 rounded object-cover" [src]="image(item.hex)" alt="" />
                 <div class="min-w-0 flex-1 text-sm">
                   <p class="font-medium">{{ item.name }}</p>
-                  <p class="text-muted-foreground">{{ item.variant }} · {{ fmt(item.price) }}</p>
+                  <p class="text-muted-foreground">{{ item.variant }} · Qty {{ unitsLeft(item) }} · {{ fmt(refundOf(item, unitsLeft(item))) }}</p>
                 </div>
               </div>
               @if (picked) {
-                <cyr-select class="mt-3" label="Reason" placeholder="Choose a reason" [options]="reasons" [value]="reason()[item.id] ?? ''" (valueChange)="setReason(item.id, $event)" />
+                <div class="mt-3 flex gap-3">
+                  @if (unitsLeft(item) > 1) {
+                    <cyr-select class="w-24 shrink-0" label="Quantity" [options]="quantities(item)" [value]="'' + quantityOf(item)" (valueChange)="setQuantity(item.id, $event)" />
+                  }
+                  <cyr-select class="min-w-0 flex-1" label="Reason" placeholder="Choose a reason" [options]="reasons" [value]="reason()[item.id] ?? ''" (valueChange)="setReason(item.id, $event)" />
+                </div>
               }
             </div>
           }
@@ -44909,7 +45712,8 @@ export class OrderTrackingBlock {
   protected readonly days = ['Wed 16', 'Thu 17', 'Fri 18', 'Sat 19'];
   protected readonly itemsTotal = SHIPMENTS.flatMap((s) => s.items).reduce((sum, i) => sum + i.price * i.quantity, 0);
   protected readonly itemCount = SHIPMENTS.flatMap((s) => s.items).reduce((sum, i) => sum + i.quantity, 0);
-  protected readonly orderTotal = Math.round(this.itemsTotal * 1.0825 * 100) / 100;
+  protected readonly discountTotal = cents(SHIPMENTS.flatMap((s) => s.items).reduce((sum, i) => sum + (i.discount ?? 0), 0));
+  protected readonly orderTotal = cents(SHIPMENTS.flatMap((s) => s.items).reduce((sum, i) => sum + charged(i), 0));
 
   protected readonly rescheduleOpen = signal(false);
   protected readonly rescheduled = signal('');
@@ -44919,24 +45723,28 @@ export class OrderTrackingBlock {
 
   protected readonly returnOpen = signal(false);
   protected readonly chosen = signal(new Set<string>());
+  private readonly quantity = signal<Record<string, number>>({});
   protected readonly reason = signal<Record<string, string>>({});
   protected readonly resolution = signal('refund');
   protected readonly method = signal('dropoff');
   protected readonly returnError = signal('');
   protected readonly returns = signal<ReturnCase[]>([]);
 
-  /** Delivered items that are not final sale and not already in a return. */
+  /** Delivered items that are not final sale, with units that are not in a return yet. */
   protected readonly returnable = computed(() =>
     SHIPMENTS.filter((s) => s.status === 'Delivered')
       .flatMap((s) => s.items)
-      .filter((i) => !i.finalSale && !this.inReturn(i.id)),
+      .filter((i) => !i.finalSale && this.unitsLeft(i) > 0),
   );
+  protected readonly returnableUnits = computed(() => this.returnable().reduce((sum, i) => sum + this.unitsLeft(i), 0));
 
   protected readonly refundPreview = computed(() => {
-    const amount = this.returnable()
-      .filter((i) => this.chosen().has(i.id))
-      .reduce((sum, i) => sum + i.price, 0);
-    return this.resolution() === 'credit' ? amount * 1.1 : amount;
+    const amount = cents(
+      this.returnable()
+        .filter((i) => this.chosen().has(i.id))
+        .reduce((sum, i) => sum + this.refundOf(i, this.quantityOf(i)), 0),
+    );
+    return this.resolution() === 'credit' ? cents(amount * 1.1) : amount;
   });
 
   protected severity(shipment: Shipment): CyrBadgeSeverity {
@@ -44952,12 +45760,36 @@ export class OrderTrackingBlock {
     return shipment.status === 'Delivery attempted' ? { halo: 'bg-amber-500/30', dot: 'bg-amber-500' } : { halo: 'bg-primary/20', dot: 'bg-primary' };
   }
 
-  protected inReturn(id: string): string | null {
-    return this.returns().find((c) => c.lines.some((l) => l.item.id === id))?.id ?? null;
+  /** The returns an item is in, with the units of each. */
+  protected inReturns(item: Item): { id: string; quantity: number }[] {
+    return this.returns().flatMap((c) => c.lines.filter((l) => l.item.id === item.id).map((l) => ({ id: c.id, quantity: l.quantity })));
+  }
+
+  protected unitsLeft(item: Item): number {
+    return item.quantity - this.inReturns(item).reduce((sum, part) => sum + part.quantity, 0);
+  }
+
+  /**
+   * What the next units of an item give back: their share of what was charged, with its discount and tax.
+   * It is worked out over the units returned so far, so the cents of every return add up to the line.
+   */
+  protected refundOf(item: Item, units: number): number {
+    const returned = item.quantity - this.unitsLeft(item);
+    const share = (count: number) => cents((charged(item) * count) / item.quantity);
+    return cents(share(returned + units) - share(returned));
+  }
+
+  /** Units of a chosen item that go back: all that are left, unless fewer are picked. */
+  protected quantityOf(item: Item): number {
+    return Math.min(this.quantity()[item.id] ?? item.quantity, this.unitsLeft(item));
+  }
+
+  protected quantities(item: Item): string[] {
+    return Array.from({ length: this.unitsLeft(item) }, (_, i) => String(i + 1));
   }
 
   protected caseItems(item: ReturnCase): string {
-    return item.lines.map((l) => `${l.item.name} (${l.reason.toLowerCase()})`).join(', ');
+    return item.lines.map((l) => `${l.item.name}${l.quantity > 1 ? ` × ${l.quantity}` : ''} (${l.reason.toLowerCase()})`).join(', ');
   }
 
   protected image(hex: string): string {
@@ -44985,6 +45817,7 @@ export class OrderTrackingBlock {
 
   protected openReturn(): void {
     this.chosen.set(new Set());
+    this.quantity.set({});
     this.reason.set({});
     this.returnError.set('');
     this.returnOpen.set(true);
@@ -45002,12 +45835,20 @@ export class OrderTrackingBlock {
     });
   }
 
+  protected setQuantity(id: string, quantity: string): void {
+    this.quantity.update((all) => ({ ...all, [id]: Number(quantity) }));
+  }
+
   protected setReason(id: string, reason: string): void {
     this.reason.update((all) => ({ ...all, [id]: reason }));
   }
 
   protected sendReturn(event: Event): void {
     event.preventDefault();
+    // A second press while the dialog closes must not return the units that are left.
+    if (!this.returnOpen()) {
+      return;
+    }
     const items = this.returnable().filter((i) => this.chosen().has(i.id));
     if (!items.length) {
       this.returnError.set('Choose at least one item.');
@@ -45022,7 +45863,7 @@ export class OrderTrackingBlock {
       ...all,
       {
         id: `R-${3120 + all.length}`,
-        lines: items.map((item) => ({ item, reason: this.reason()[item.id] })),
+        lines: items.map((item) => ({ item, quantity: this.quantityOf(item), reason: this.reason()[item.id] })),
         resolution,
         method: this.method(),
         amount: this.refundPreview(),

@@ -9,6 +9,75 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Image editor: `cropChange` gives the crop frame each time it moves or changes size, and null when it is applied or cancelled, to show what is inside it elsewhere, such as a live preview.
+- Overlay: `cyrLinkOverlay` and `cyrOverlayContains` say which panel was opened from inside another, and `cyrNextLayer` gives the next `z-index`, one sequence for every floating panel of the library.
+- PDF viewer: the engine gets an `AbortSignal` as the second argument of `load`, to stop reading a document that is no longer needed. Existing engines keep working.
+
+### Changed
+
+- Key filter: its output `ngModelChange` is now `onFilteredInput`. With the old name it took the place of the output of `ngModel`: a number arrived as text, `updateOn` was ignored and, with strict templates, `[(ngModel)]` next to `cyrKeyFilter` did not compile. **Breaking:** an app that listened to `(ngModelChange)` on a field without `ngModel` has to use the new name.
+- Confirm dialog and confirm popup: every `confirm()` gets one answer, given after it has closed. One that is replaced, closed with `close()` or `visible`, or destroyed calls `reject` with `CANCEL`; before, it never answered.
+- Dialog, drawer, confirm dialog, command menu and popover: they do not close with an Escape that their content already used (`preventDefault`), such as the one that cancels the edit of a cell. Only the one on top closes.
+- Toast: while a modal dialog is open the toasts show inside it, where their action can be pressed.
+- Autocomplete: the text of the field follows the value, also with `[(value)]` and when the options arrive later. With `forceSelection`, a typed text that is the name of an option chooses it, in any case.
+- Date picker: with `showTime`, a date typed without its time reaches the value when the field is left or with Enter. Months and years are chosen as a whole, and the arrows of the time go round inside the day.
+- Input mask: the value ends at the last typed character; the empty positions of the mask are only shown.
+- Input number: the number being edited uses the decimal sign of its language (`1,23`), also with `[format]="false"`.
+- Input OTP: with an empty box in the middle, the value holds only the typed characters.
+- Calendar: on touch screens a tap chooses a slot or opens an event, a long press drags, and a swipe scrolls. Timed events longer than a day show in each of their days, and those outside `startHour` and `endHour` are left out of the time grid.
+- Table and tree table: empty cells and values that cannot be ordered go last in both directions. Accepting a cell or a row without changes emits nothing.
+- Tree table and tree select: nodes with `selectable: false` are never selected through their parent, and disabled ones stay as they were.
+- Virtual scroller: `rangeChange` is not repeated for the same range, and `endReached` fires again for another list of the same length.
+- File upload: with `customUpload` each file is handed over once; the Upload button or `upload()` hands them over again to retry. In a plain HTML form the native input holds the queued files.
+- PDF viewer: a `blob:` address is read and given an address of its own (a page with a content security policy needs `connect-src blob:`), and another document opens at page 1 unless `page` was set.
+- Table of contents: the links hold the path and the query of the page, not only `#id`.
+- Carousel: `padding.start` and `padding.end` follow the reading direction.
+- Charts: the entries hidden in the legend stay hidden after new data, texts with only a date (`2026-01-05`) are local days, notes outside the plot are not drawn, and heatmap, radar and polar scales end at the largest value instead of at 1 or more.
+- Spreadsheet: `filters` in `dataChange` holds the values without format (`10`, not `$10.00`), so a saved filter works in any language and currency; the ones saved by 0.5.0 are converted when they load. Pasted cells keep the allowed values and the read-only mark of where they land, and the ones that break a rule are skipped. Sorting, merging and deleting rows are refused when they would change read-only cells.
+- Blocks: the point of sale, the checkout, the returns, the contract, the chat, the settings and the spreadsheets were corrected (see Fixed). Copy again the ones you use.
+
+### Security
+
+- Text editor: HTML made to hide part of itself (a form with fields named as the members of an element) went through the cleaning and could run a script when it was loaded as the value or pasted, and stayed in the value. **If you copied this component with the CLI, copy it again.**
+- PDF viewer: a file that was not a PDF, such as an HTML page with the name of one, could run in the origin of the app with `native` or through "Open in a new tab". Every file is now opened as a PDF, whatever type it claims. **If you copied this component with the CLI, copy it again.**
+- Spreadsheet: a small XLSX file or a saved workbook with extreme numbers, a pattern with many wildcards or a very long or nested formula could freeze the page or break the workbook. The numbers of a file have limits, patterns are matched in one pass, and a formula over 8,192 characters or 256 levels gives `#ERROR!`.
+- Spreadsheet: the colors and the alignment of a cell are applied as single properties, so a saved workbook cannot add styles or make requests to another server.
+- 3D viewer: a model whose nodes form a loop, point to missing ones or claim impossible sizes shows the error state or loads what is valid, instead of freezing the page.
+- Table and spreadsheet: exporting a CSV with a long text of spaces after a sign took seconds.
+
+### Fixed
+
+- Every field: when the `FormControl` or the form group is replaced (another record is loaded), the fields show the errors and the required mark of the new one.
+- Input number: in languages with a decimal comma, typing in a field with decimals multiplied the number by a thousand (1.23, then 5, gave 1235). `1e5`, the typographic minus and repeated group signs are read as written.
+- Date picker: deleting a digit in the middle of a date moved the others and gave another date; a typed time was lost; pasting `2026-12-25` gave another year; `timeSeparator` was not read back; and a disabled inline calendar could be changed.
+- Autocomplete: leaving the field without typing, with `forceSelection` and no suggestions, emptied the value. A delayed search no longer opens the panel after leaving the field.
+- Select with `editable`: a text that is the value of another option can be typed, and leaving the field does not change a numeric value.
+- Select, multi select, tree select, cascade select and date picker: leaving the field from its panel marks it as touched. The arrow closes an open panel. Tab from the filter goes on to the next field.
+- Cascade select: it could be emptied while disabled. Input tags: pasting added tags while read-only. Radio button and checkbox: loose ones that share a control stay in step.
+- Floating panels: they open in the right place in a dialog with any `position`; a menu, a select or a confirmation opened from a popover works; and a panel opens over the one it was opened from.
+- Dialog, drawer and confirm dialog: cancelling the file picker of a field inside them closed them; `closeGuard` and `closeOnEscape` hold when Escape is repeated; one opened right after another closed stays open; and the focus goes back when they are removed from the page.
+- Escape with an open list, calendar, menu, gallery or image preview closes that one, not the dialog that holds it. Enter and Escape are left to the input method in more fields.
+- Confirm dialog: `confirm()` called from `accept` or `reject` shows the second confirmation.
+- Menubar and mega menu: they open with a tap and go on with the keyboard after the mouse. Focus trap: two active ones no longer call each other forever. Hotkeys: they work with Cyrillic, Arabic and French keyboards.
+- Toast: in Safari, closing one with the keyboard stopped the timers of the others.
+- Spreadsheet: copying one formula to several cells (Ctrl+D, Ctrl+R, paste, Ctrl+Enter) gave the same reference in all of them. Amounts such as 361733.09 no longer show extra decimals. Opening and accepting a cell never changes it, in any language. A cut follows the rows inserted meanwhile, and the rows hidden by a filter are left alone. `readonly` stops sorting, undo and redo. A pending `dataChange` is sent when the component is destroyed.
+- Spreadsheet: `VLOOKUP`, `MATCH`, `XLOOKUP`, `INDEX`, `IFERROR`, `WEEKDAY` and `SUBSTITUTE` give the result of other spreadsheet programs in more cases; the references follow inserted rows and renamed sheets; and only the formulas that depend on a change are computed (2,000 lookups: from 6 seconds for each edit to a few milliseconds).
+- Spreadsheet, XLSX files: dates with a language mark, files that count from 1904, functions with a prefix and cells without an address are read; sheet names stay unique and match the formulas when saving.
+- Table: a virtual table scrolled down showed "No results" for seconds after filtering; a table inside an expanded row broke the fixed columns and the keyboard of the outer one; the keyboard skips collapsed groups; and a broken saved state no longer leaves it empty.
+- Tree table: after expanding a row, the keyboard acted on another one. Sortable list: the arrow keys move the item.
+- Sortable list, kanban, order list and pick list: when the data changes during a drag, the item that was picked moves, or none.
+- Order list: moving thousands of selected items is fast. Tree: a disabled node cannot be dragged, and the fields inside a node receive the keys.
+- Charts: one invalid number or date no longer breaks the whole chart. A donut with one slice of almost everything keeps its hole. The area of the right axis is filled from its own base.
+- Diagram: drawing and moving a diagram of 70 nodes that are not aligned went from seconds to milliseconds. Arranging twice, or deleting a node while it moves, keeps the undo history right. A second finger no longer blocks it.
+- 3D viewer and 3D charts: changing `src` while a model loads shows the last one, mirrored parts are drawn, and the WebGL context is given back when they are removed.
+- Calendar: dragging an event that ends at midnight or the next day keeps its length, and every day can be reached with the keyboard.
+- Table of contents: a click changed the address to the home page. Carousel, tabs and resizable panels follow right-to-left pages.
+- Image editor and color picker: they can be dragged on touch screens; a new image starts without the crop of the one before; and the keyboard keeps the proportion.
+- Video: it goes on after changing `src`, and live streams and the sound of the native controls are right. Gallery and carousel: they no longer go blank when the list gets shorter. PDF viewer: files that fail to load give back their worker.
+- File upload: `required` no longer blocks a plain HTML form with files queued. Signature pad: it no longer shows a signature that the value does not have. Stack trace: the message is kept when it holds an `@`.
+- Point of sale block: a sale is charged once whatever is done while the payment runs. Checkout block: an order needs a valid address and is charged the total that was shown. Order tracking block: a refund counts the quantity, the discount and the tax.
+- Spreadsheet blocks: prices and hours stay with their record after sorting or deleting rows. Contract block: suggestions that overlap are accepted and rejected without breaking the text. Chat block: changing the chat while it answers, and stopping the dictation, work.
+- Blocks with destructive actions (delete an appointment or a card, refund, remove a passkey or the text messages) ask first, as the others do.
+- CLI: on Windows the packages are installed with their version range, and a name that does not exist is always reported as such. MCP server: `list_blocks` with a category counts the blocks it lists.
 
 ## [0.5.0] - 2026-12-21
 

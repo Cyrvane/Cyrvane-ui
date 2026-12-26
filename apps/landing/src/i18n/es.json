@@ -2621,8 +2621,8 @@
         },
         "handlerEvent": {
           "description": "Datos de uploadHandler.",
-          "files": "Archivos a subir.",
-          "complete": "Pasa los archivos a la lista de subidos."
+          "files": "Archivos a subir. Cada archivo se entrega una vez; el botón Subir o upload() los entrega de nuevo cuando no hay ninguno nuevo, para reintentar.",
+          "complete": "Pasa los archivos a la lista de subidos, excepto los que se quitaron de la cola mientras tanto."
         },
         "uploadEvent": {
           "description": "Datos de onUpload.",
@@ -10066,6 +10066,7 @@
         "title": "Compatibilidad con Angular",
         "body": "Cada versión declara las versiones de Angular que soporta en `peerDependencies`:",
         "rows": {
+          "v05": "22.2 o posterior",
           "v04": "22.2 o posterior",
           "v03": "22.2 o posterior",
           "v02": "22.2 o posterior",

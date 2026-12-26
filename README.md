@@ -156,7 +156,7 @@ It needs Node.js 22 or later and works offline once installed. The site also pub
 
 | Cyrvane UI | Angular | Tailwind CSS |
 | ---------- | ------- | ------------ |
-| 0.1.x      | 22.2+   | 4.1+         |
+| 0.5.x      | 22.2+   | 4.1+         |
 
 The library is in **0.x**: the API may still change between minor versions.
 
