@@ -321,6 +321,8 @@ interface DepthTarget {
 const MAX_TEXTURE_PIXELS = 24 * 4096 * 4096;
 /** Images read and decoded at the same time. */
 const IMAGES_AT_ONCE = 6;
+/** Images that arrive within this time are drawn together: each frame draws the whole model again. */
+const IMAGES_FRAME_MS = 100;
 
 const SHADOW_SIZE = 2048;
 const TOP_SIZE = 512;
@@ -507,6 +509,20 @@ export class CyrGltfRenderer {
       files.set(source, formats.set(srgb, [...(formats.get(srgb) ?? []), index]));
     }
 
+    // Masked materials cut holes in the shadows, which are only drawn again for their images.
+    const masks = new Set(
+      model.materials.flatMap(({ alphaMode, baseColorTexture }) => (alphaMode === 'MASK' && baseColorTexture ? [baseColorTexture.image] : [])),
+    );
+    let waiting = false;
+    const show = (): void => {
+      if (waiting) return;
+      waiting = true;
+      setTimeout(() => {
+        waiting = false;
+        if (this.model === model) onTexture();
+      }, IMAGES_FRAME_MS);
+    };
+
     let room = MAX_TEXTURE_PIXELS;
     let unmeasured: Promise<void> = Promise.resolve();
     const load = async (source: Blob | string, formats: ReadonlyMap<boolean, number[]>): Promise<void> => {
@@ -530,11 +546,12 @@ export class CyrGltfRenderer {
           room -= more;
           for (const [srgb, indices] of formats) {
             const texture = this.createTexture(bitmap, srgb);
-            for (const index of indices) this.textures[index] = texture;
+            for (const index of indices) {
+              this.textures[index] = texture;
+              if (masks.has(index)) this.depthKey = '';
+            }
           }
-          // Masked materials cut holes in the shadows once their image is here.
-          this.depthKey = '';
-          onTexture();
+          show();
         }
         bitmap.close();
       };
