@@ -18,7 +18,11 @@ export class CyrKeyFilterDirective {
   readonly cyrKeyFilter = input<KeyFilterValue>(null);
   readonly pattern = input<KeyFilterValue>(null);
   readonly validateOnly = input(false, { transform: booleanAttribute });
-  readonly ngModelChange = output<string>();
+  /**
+   * The text of the field after each input, already filtered. It is not called `ngModelChange`: with
+   * that name it took the place of the output of `ngModel`, and a number arrived as text.
+   */
+  readonly onFilteredInput = output<string>();
 
   private readonly rules: Record<KeyFilterPattern, KeyFilterRule> = {
     pint: { character: /\d/, value: /^\d+$/ },
@@ -42,7 +46,7 @@ export class CyrKeyFilterDirective {
     if (rule === null) {
       return;
     }
-    if (rule.character.test(event.key)) {
+    if (this.matches(rule.character, event.key)) {
       return;
     }
     event.preventDefault();
@@ -56,20 +60,20 @@ export class CyrKeyFilterDirective {
     const rule = this.resolvedRule();
     if (rule !== null && target.value.length > 0) {
       if (this.validateOnly()) {
-        if (!rule.value.test(target.value)) {
+        if (!this.matches(rule.value, target.value)) {
           this.replaceValue(target, this.stripToPattern(target.value, rule.value));
           return;
         }
       } else {
         // Pasted or dropped text does not go through keydown: disallowed characters are removed.
-        const filtered = [...target.value].filter((char) => rule.character.test(char)).join('');
+        const filtered = [...target.value].filter((char) => this.matches(rule.character, char)).join('');
         if (filtered !== target.value) {
           this.replaceValue(target, filtered);
           return;
         }
       }
     }
-    this.ngModelChange.emit(target.value);
+    this.onFilteredInput.emit(target.value);
   }
 
   /**
@@ -105,10 +109,16 @@ export class CyrKeyFilterDirective {
 
   private stripToPattern(text: string, expression: RegExp): string {
     let next = text;
-    while (next.length > 0 && !expression.test(next)) {
+    while (next.length > 0 && !this.matches(expression, next)) {
       next = next.slice(0, -1);
     }
     return next;
+  }
+
+  /** An expression with the `g` or `y` flag remembers where it stopped: each text is read from its start. */
+  private matches(expression: RegExp, text: string): boolean {
+    expression.lastIndex = 0;
+    return expression.test(text);
   }
 
   private isNavigationKey(event: KeyboardEvent): boolean {

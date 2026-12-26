@@ -5390,7 +5390,7 @@
         "anyKey": "Is ignored when it does not match the pattern."
       },
       "emitters": {
-        "ngModelChange": "Emitted with the filtered value after each input."
+        "onFilteredInput": "Emitted with the filtered text after each input."
       }
     },
     "knob": {

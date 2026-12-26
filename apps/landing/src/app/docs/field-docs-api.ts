@@ -958,7 +958,7 @@ export const keyFilterApi: ComponentApiProp[] = [
 ];
 
 export const keyFilterEmitters: ComponentApiEmitter[] = [
-  { name: 'ngModelChange', parameters: 'value: string', descriptionKey: 'components.key-filter.emitters.ngModelChange' },
+  { name: 'onFilteredInput', parameters: 'value: string', descriptionKey: 'components.key-filter.emitters.onFilteredInput' },
 ];
 
 // ---------------------------------------------------------------------------

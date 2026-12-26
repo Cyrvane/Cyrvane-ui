@@ -5390,7 +5390,7 @@
         "anyKey": "Se ignora cuando no coincide con el patrón."
       },
       "emitters": {
-        "ngModelChange": "Se emite con el valor filtrado después de cada entrada."
+        "onFilteredInput": "Se emite con el texto filtrado después de cada entrada."
       }
     },
     "knob": {
