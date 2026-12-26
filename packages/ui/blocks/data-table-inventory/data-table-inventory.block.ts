@@ -356,6 +356,7 @@ const levelOf = (product: Product): Level =>
             fluid
             showButtons
             helpText="Negative to take units out."
+            [maxFractionDigits]="0"
             [formField]="draft.change"
           />
         </div>
@@ -520,17 +521,24 @@ export class DataTableInventoryBlock {
   }
 
   edited(event: CyrTableCellEditEvent<Product>): void {
-    const value = Number(event.value);
-    if (!Number.isFinite(value) || value < 0) {
+    const key = event.key as 'price' | Lowercase<Warehouse>;
+    const value = event.value;
+    // An emptied cell comes as null: it is a mistake to correct, not a zero. Stock is counted in whole units.
+    if (
+      typeof value !== 'number' ||
+      !Number.isFinite(value) ||
+      value < 0 ||
+      (key !== 'price' && !Number.isInteger(value))
+    ) {
       this.toasts.show({
         key: 'data-table-inventory',
-        title: 'Use a number of zero or more',
+        title:
+          key === 'price' ? 'Use a number of zero or more' : 'Use a whole number of zero or more',
         severity: 'danger',
         life: 3000,
       });
       return;
     }
-    const key = event.key as 'price' | Lowercase<Warehouse>;
     this.products.update((products) =>
       products.map((product) =>
         product.sku === event.row.sku ? { ...product, [key]: value } : product,

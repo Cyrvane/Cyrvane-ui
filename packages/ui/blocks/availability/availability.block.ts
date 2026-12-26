@@ -42,16 +42,34 @@ const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
 const TIMES = Array.from({ length: 48 }, (_, i) => i * 30);
 const clock = (minute: number) => `${Math.floor(minute / 60) % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${minute < 720 || minute === 1440 ? 'AM' : 'PM'}`;
 
-const year = new Date().getFullYear() + (new Date().getMonth() === 11 && new Date().getDate() > 25 ? 1 : 0);
-const HOLIDAYS: Holiday[] = [
-  { id: 'christmas', name: 'Christmas Day', date: new Date(year, 11, 25) },
-  { id: 'new-year', name: 'New Year’s Day', date: new Date(year + 1, 0, 1) },
-  { id: 'mlk', name: 'Martin Luther King Jr. Day', date: new Date(year + 1, 0, 19) },
-  { id: 'presidents', name: 'Presidents’ Day', date: new Date(year + 1, 1, 16) },
-  { id: 'memorial', name: 'Memorial Day', date: new Date(year + 1, 4, 25) },
-];
+const MONDAY = 1;
 
-const INITIAL: Schedule = {
+/** The next time a day of the year comes, today included. */
+const next = (dayOf: (year: number) => Date): Date => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const date = dayOf(today.getFullYear());
+  return date < today ? dayOf(today.getFullYear() + 1) : date;
+};
+
+/** A weekday of a month: the first one is 1, and 5 is the last one in every month. */
+const nth = (year: number, month: number, weekday: number, count: number): Date => {
+  const first = new Date(year, month, 1);
+  const day = 1 + ((weekday - first.getDay() + 7) % 7) + (count - 1) * 7;
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  return new Date(year, month, day > lastDay ? day - 7 : day);
+};
+
+const upcomingHolidays = (): Holiday[] =>
+  [
+    { id: 'christmas', name: 'Christmas Day', date: next((year) => new Date(year, 11, 25)) },
+    { id: 'new-year', name: 'New Year’s Day', date: next((year) => new Date(year, 0, 1)) },
+    { id: 'mlk', name: 'Martin Luther King Jr. Day', date: next((year) => nth(year, 0, MONDAY, 3)) },
+    { id: 'presidents', name: 'Presidents’ Day', date: next((year) => nth(year, 1, MONDAY, 3)) },
+    { id: 'memorial', name: 'Memorial Day', date: next((year) => nth(year, 4, MONDAY, 5)) },
+  ].sort((a, b) => a.date.getTime() - b.date.getTime());
+
+const initial = (): Schedule => ({
   week: [
     [{ from: 540, to: 780 }, { from: 840, to: 1080 }],
     [{ from: 540, to: 780 }, { from: 840, to: 1080 }],
@@ -62,15 +80,15 @@ const INITIAL: Schedule = {
     [],
   ],
   exceptions: [
-    { id: 1, date: new Date(year, 11, 24), closed: false, range: { from: 540, to: 780 }, note: 'Christmas Eve, mornings only' },
-    { id: 2, date: new Date(year, 11, 31), closed: true, range: { from: 540, to: 1020 }, note: 'Team day' },
+    { id: 1, date: next((year) => new Date(year, 11, 24)), closed: false, range: { from: 540, to: 780 }, note: 'Christmas Eve, mornings only' },
+    { id: 2, date: next((year) => new Date(year, 11, 31)), closed: true, range: { from: 540, to: 1020 }, note: 'Team day' },
   ],
   holidays: true,
   skipHolidays: [],
   notice: '4 hours',
   advance: '60 days',
   buffer: '10 minutes',
-};
+});
 
 const clone = (value: Schedule): Schedule => ({
   ...value,
@@ -155,6 +173,7 @@ const same = (a: Schedule, b: Schedule) =>
         <div class="grid gap-3">
           <ul class="divide-y divide-border rounded-lg border border-border">
             @for (item of sortedExceptions(); track item.id) {
+              @let error = exceptionError(item);
               <li class="flex flex-wrap items-center gap-3 p-4">
                 <div class="min-w-0 flex-1 basis-56">
                   <p class="font-medium">{{ longDate(item.date) }}</p>
@@ -163,11 +182,14 @@ const same = (a: Schedule, b: Schedule) =>
                 <cyr-select-button size="sm" [ariaLabel]="'Hours on ' + longDate(item.date)" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="exceptionKinds" [value]="item.closed" (valueChange)="patchException(item.id, { closed: $event })" />
                 @if (!item.closed) {
                   <div class="flex items-center gap-2">
-                    <cyr-select class="w-32" size="sm" [ariaLabel]="'Start, ' + longDate(item.date)" optionLabel="label" optionValue="value" [options]="times" [value]="item.range.from" (valueChange)="patchException(item.id, { range: { from: $event, to: item.range.to } })" />
-                    <cyr-select class="w-32" size="sm" [ariaLabel]="'End, ' + longDate(item.date)" optionLabel="label" optionValue="value" [options]="endTimes" [value]="item.range.to" (valueChange)="patchException(item.id, { range: { from: item.range.from, to: $event } })" />
+                    <cyr-select class="w-32" size="sm" [ariaLabel]="'Start, ' + longDate(item.date)" optionLabel="label" optionValue="value" [options]="times" [invalid]="!!error" [value]="item.range.from" (valueChange)="patchException(item.id, { range: { from: $event, to: item.range.to } })" />
+                    <cyr-select class="w-32" size="sm" [ariaLabel]="'End, ' + longDate(item.date)" optionLabel="label" optionValue="value" [options]="endTimes" [invalid]="!!error" [value]="item.range.to" (valueChange)="patchException(item.id, { range: { from: item.range.from, to: $event } })" />
                   </div>
                 }
                 <cyr-button size="icon" variant="ghost" [ariaLabel]="'Remove the exception on ' + longDate(item.date)" (pressed)="removeException(item.id)"><svg lucideTrash2 size="16" /></cyr-button>
+                @if (error) {
+                  <p class="w-full text-sm text-destructive" role="alert">{{ error }}</p>
+                }
               </li>
             } @empty {
               <li class="p-4 text-sm text-muted-foreground">No exceptions.</li>
@@ -250,7 +272,7 @@ const same = (a: Schedule, b: Schedule) =>
 })
 export class AvailabilityBlock {
   protected readonly days = DAYS;
-  protected readonly holidays = HOLIDAYS;
+  protected readonly holidays = upcomingHolidays();
   protected readonly clock = clock;
   protected readonly times = TIMES.map((value) => ({ value, label: clock(value) }));
   protected readonly endTimes = [...TIMES.slice(1), 1440].map((value) => ({ value, label: value === 1440 ? 'Midnight' : clock(value) }));
@@ -263,8 +285,8 @@ export class AvailabilityBlock {
   protected readonly buffers = ['None', '5 minutes', '10 minutes', '15 minutes', '30 minutes'];
   protected readonly today = new Date();
 
-  private readonly savedSchedule = signal(clone(INITIAL));
-  protected readonly schedule = signal(clone(INITIAL));
+  private readonly savedSchedule = signal(initial());
+  protected readonly schedule = signal(clone(this.savedSchedule()));
   protected readonly newDate = signal<Date | null>(null);
   protected readonly dateError = signal('');
   protected readonly saving = signal(false);
@@ -272,7 +294,9 @@ export class AvailabilityBlock {
   private sequence = 10;
 
   protected readonly dirty = computed(() => !same(this.schedule(), this.savedSchedule()));
-  protected readonly hasErrors = computed(() => this.schedule().week.some((ranges, d) => ranges.some((_, r) => this.rangeError(d, r))));
+  protected readonly hasErrors = computed(
+    () => this.schedule().week.some((ranges, d) => ranges.some((_, r) => this.rangeError(d, r))) || this.schedule().exceptions.some((item) => this.exceptionError(item)),
+  );
   protected readonly sortedExceptions = computed(() => [...this.schedule().exceptions].sort((a, b) => a.date.getTime() - b.date.getTime()));
   protected readonly weeklyHours = computed(() => {
     const minutes = this.schedule().week.flat().reduce((sum, range) => sum + Math.max(0, range.to - range.from), 0);
@@ -285,7 +309,7 @@ export class AvailabilityBlock {
     return Array.from({ length: 7 }, (_, i) => {
       const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
       const exception = this.schedule().exceptions.find((item) => item.date.toDateString() === date.toDateString());
-      const holiday = this.schedule().holidays && HOLIDAYS.find((item) => item.date.toDateString() === date.toDateString() && !this.schedule().skipHolidays.includes(item.id));
+      const holiday = this.schedule().holidays && this.holidays.find((item) => item.date.toDateString() === date.toDateString() && !this.schedule().skipHolidays.includes(item.id));
       if (exception) {
         return { date, closed: exception.closed, text: exception.closed ? `Closed · ${exception.note || 'exception'}` : `${clock(exception.range.from)} – ${clock(exception.range.to)} · exception` };
       }
@@ -303,6 +327,10 @@ export class AvailabilityBlock {
     if (range.to <= range.from) return 'The end must be after the start.';
     const clash = ranges.findIndex((other, i) => i !== index && range.from < other.to && other.from < range.to);
     return clash >= 0 && clash < index ? `Overlaps range ${clash + 1}.` : '';
+  }
+
+  protected exceptionError(item: Exception): string {
+    return !item.closed && item.range.to <= item.range.from ? 'The end must be after the start.' : '';
   }
 
   protected setOpen(day: number, open: boolean): void {
@@ -363,9 +391,11 @@ export class AvailabilityBlock {
   }
 
   protected async save(): Promise<void> {
+    // What is on the screen now; a change made while it is saved stays unsaved.
+    const schedule = clone(this.schedule());
     this.saving.set(true);
     await new Promise((resolve) => setTimeout(resolve, 700));
-    this.savedSchedule.set(clone(this.schedule()));
+    this.savedSchedule.set(schedule);
     this.saving.set(false);
     this.saved.set(true);
     setTimeout(() => this.saved.set(false), 2500);

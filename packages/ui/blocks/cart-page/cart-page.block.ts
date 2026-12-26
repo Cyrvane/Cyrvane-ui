@@ -284,10 +284,15 @@ const SUGGESTIONS: Suggestion[] = [
             </cyr-radio-group>
 
             @if (coupon(); as applied) {
-              <div class="flex items-center justify-between gap-2 rounded-md bg-green-50 px-3 py-2 text-sm dark:bg-green-950/40" role="status">
-                <span class="flex items-center gap-2 text-green-800 dark:text-green-300">
+              @let short = shortOf(applied);
+              <div class="flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm" [class]="short ? 'bg-amber-50 dark:bg-amber-950/40' : 'bg-green-50 dark:bg-green-950/40'" role="status">
+                <span class="flex items-center gap-2" [class]="short ? 'text-amber-800 dark:text-amber-300' : 'text-green-800 dark:text-green-300'">
                   <svg lucideTag size="14" aria-hidden="true"></svg>
-                  <span><span class="font-semibold">{{ applied }}</span> · {{ coupons[applied].label }}</span>
+                  @if (short) {
+                    <span>{{ short }}</span>
+                  } @else {
+                    <span><span class="font-semibold">{{ applied }}</span> · {{ coupons[applied].label }}</span>
+                  }
                 </span>
                 <cyr-button buttonClass="!h-auto !px-0 !py-0" size="sm" variant="link" label="Remove" [ariaLabel]="'Remove coupon ' + applied" (click)="coupon.set('')" />
               </div>
@@ -390,9 +395,10 @@ export class CartPageBlock {
 
   protected readonly count = computed(() => this.lines().reduce((sum, l) => sum + l.quantity, 0));
   protected readonly subtotal = computed(() => this.lines().reduce((sum, l) => sum + l.price * l.quantity, 0));
+  /** The coupon stays on the bag below its minimum, and counts again once the bag is back over it. */
   protected readonly savings = computed(() => {
     const rule = COUPONS[this.coupon()];
-    return rule ? Math.round(this.subtotal() * rule.off * 100) / 100 : 0;
+    return rule && !this.shortOf(this.coupon()) ? Math.round(this.subtotal() * rule.off * 100) / 100 : 0;
   });
   protected readonly missing = computed(() => Math.max(0, FREE_SHIPPING - (this.subtotal() - this.savings())));
   protected readonly freeProgress = computed(() => Math.min(100, ((this.subtotal() - this.savings()) / FREE_SHIPPING) * 100));
@@ -407,6 +413,12 @@ export class CartPageBlock {
       return 0;
     }
     return option.id === 'standard' && this.missing() === 0 ? 0 : option.price;
+  }
+
+  /** What is missing to use a coupon, or an empty text when the bag reaches its minimum. */
+  protected shortOf(code: string): string {
+    const missing = (COUPONS[code].min ?? 0) - this.subtotal();
+    return missing > 0 ? `Add ${this.fmt(missing)} more to use ${code}.` : '';
   }
 
   protected image(hex: string): string {
@@ -428,12 +440,19 @@ export class CartPageBlock {
 
   protected saveForLater(line: Line): void {
     this.lines.update((lines) => lines.filter((l) => l.id !== line.id));
-    this.saved.update((saved) => [...saved, line]);
+    this.saved.update((saved) => this.merge(saved, line));
   }
 
   protected moveToBag(line: Line): void {
     this.saved.update((saved) => saved.filter((l) => l.id !== line.id));
-    this.lines.update((lines) => [...lines, line]);
+    this.lines.update((lines) => this.merge(lines, line));
+  }
+
+  /** Adds a line, or its units to the line already there: a product never takes two lines. */
+  private merge(lines: Line[], line: Line): Line[] {
+    return lines.some((l) => l.id === line.id)
+      ? lines.map((l) => (l.id === line.id ? { ...l, quantity: Math.min(l.stock, l.quantity + line.quantity) } : l))
+      : [...lines, line];
   }
 
   protected setZip(event: Event): void {
@@ -449,22 +468,18 @@ export class CartPageBlock {
       this.couponError.set('This code does not exist or has expired.');
       return;
     }
-    if (rule.min && this.subtotal() < rule.min) {
-      this.couponError.set(`Add ${this.fmt(rule.min - this.subtotal())} more to use ${code}.`);
+    this.couponError.set(this.shortOf(code));
+    if (this.couponError()) {
       return;
     }
-    this.couponError.set('');
     this.coupon.set(code);
     this.code.set('');
   }
 
   protected addSuggestion(item: Suggestion): void {
-    this.lines.update((lines) => {
-      const found = lines.find((l) => l.id === item.id);
-      return found
-        ? lines.map((l) => (l === found ? { ...l, quantity: l.quantity + 1 } : l))
-        : [...lines, { id: item.id, name: item.name, brand: item.brand, color: 'Default', hex: item.hex, size: 'One size', sizes: ['One size'], price: item.price, addedAt: item.price, quantity: 1, stock: 20 }];
-    });
+    this.lines.update((lines) =>
+      this.merge(lines, { id: item.id, name: item.name, brand: item.brand, color: 'Default', hex: item.hex, size: 'One size', sizes: ['One size'], price: item.price, addedAt: item.price, quantity: 1, stock: 20 }),
+    );
     this.toasts.show({ key: 'cart-page', title: `${item.name} added to your bag`, severity: 'success', life: 3000 });
   }
 

@@ -25,6 +25,8 @@ interface Item {
   variant: string;
   price: number;
   quantity: number;
+  /** Taken off the line when it was bought, for all its units. */
+  discount?: number;
   hex: string;
   finalSale?: boolean;
 }
@@ -49,6 +51,8 @@ interface Shipment {
 
 interface ReturnLine {
   item: Item;
+  /** Units that go back. */
+  quantity: number;
   reason: string;
 }
 
@@ -71,7 +75,14 @@ const RESOLUTIONS = [
   { id: 'exchange', label: 'Exchange for another size', detail: 'We ship the new size when the return is scanned' },
 ];
 const RETURN_BY = 'Jan 14, 2027';
+const TAX_RATE = 0.0825;
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const cents = (value: number) => Math.round(value * 100) / 100;
+
+/** What was charged for a line before tax. */
+const net = (item: Item) => cents(item.price * item.quantity - (item.discount ?? 0));
+/** What was charged for a line with its tax. The order is the sum of its lines, so returning all of it gives back exactly what was paid. */
+const charged = (item: Item) => cents(net(item) + cents(net(item) * TAX_RATE));
 
 /** A plain placeholder; replace it with a product photo. */
 function photo(hex: string): string {
@@ -89,7 +100,7 @@ const SHIPMENTS: Shipment[] = [
     eta: 'Delivered Mon, Dec 14 at 2:41 pm · Left at front door',
     items: [
       { id: 'i1', name: 'Chore jacket in organic canvas', variant: 'Navy · M', price: 159, quantity: 1, hex: '#1f3352' },
-      { id: 'i2', name: 'Heavyweight tee', variant: 'Ecru · M', price: 29, quantity: 2, hex: '#e8dfcc' },
+      { id: 'i2', name: 'Heavyweight tee', variant: 'Ecru · M', price: 29, quantity: 2, discount: 5.8, hex: '#e8dfcc' },
     ],
     scans: [
       { when: 'Dec 14, 2:41 pm', status: 'Delivered', place: 'Portland, OR · Front door' },
@@ -215,20 +226,20 @@ const SHIPMENTS: Shipment[] = [
 
             <ul class="flex flex-col gap-3 p-4">
               @for (item of shipment.items; track item.id) {
-                @let returned = inReturn(item.id);
                 <li class="flex items-center gap-3">
                   <img class="h-20 w-16 shrink-0 rounded object-cover" [src]="image(item.hex)" alt="" />
                   <div class="min-w-0 flex-1 text-sm">
                     <p class="font-medium">{{ item.name }}</p>
                     <p class="text-muted-foreground">{{ item.variant }} · Qty {{ item.quantity }} · {{ fmt(item.price * item.quantity) }}</p>
-                    @if (returned) {
-                      <p class="mt-0.5 text-xs font-medium text-primary">In return {{ returned }}</p>
-                    } @else if (item.finalSale) {
+                    @for (part of inReturns(item); track part.id) {
+                      <p class="mt-0.5 text-xs font-medium text-primary">In return {{ part.id }}{{ item.quantity > 1 ? ' · Qty ' + part.quantity : '' }}</p>
+                    }
+                    @if (item.finalSale) {
                       <p class="mt-0.5 text-xs text-muted-foreground">Final sale, cannot be returned</p>
-                    } @else if (shipment.status === 'Delivered') {
-                      <p class="mt-0.5 text-xs text-muted-foreground">Return by {{ returnBy }}</p>
-                    } @else {
+                    } @else if (shipment.status !== 'Delivered') {
                       <p class="mt-0.5 text-xs text-muted-foreground">Returnable once delivered</p>
+                    } @else if (unitsLeft(item) > 0) {
+                      <p class="mt-0.5 text-xs text-muted-foreground">Return by {{ returnBy }}</p>
                     }
                   </div>
                 </li>
@@ -286,7 +297,7 @@ const SHIPMENTS: Shipment[] = [
             </div>
           }
           @if (returnable().length) {
-            <p class="mt-3 text-sm text-muted-foreground">{{ returnable().length }} {{ returnable().length === 1 ? 'item' : 'items' }} can go back until {{ returnBy }}. Returns are free.</p>
+            <p class="mt-3 text-sm text-muted-foreground">{{ returnableUnits() }} {{ returnableUnits() === 1 ? 'item' : 'items' }} can go back until {{ returnBy }}. Returns are free.</p>
             <cyr-button class="mt-3" [fluid]="true" label="Start a return" ariaHaspopup="dialog" (click)="openReturn()" />
           } @else if (!returns().length) {
             <p class="mt-3 text-sm text-muted-foreground">Nothing can be returned yet.</p>
@@ -306,10 +317,14 @@ const SHIPMENTS: Shipment[] = [
           <dl class="mt-2 grid grid-cols-[1fr_auto] gap-y-1">
             <dt class="text-muted-foreground">Items</dt>
             <dd class="text-right tabular-nums">{{ fmt(itemsTotal) }}</dd>
+            @if (discountTotal > 0) {
+              <dt class="text-muted-foreground">Discount</dt>
+              <dd class="text-right tabular-nums">-{{ fmt(discountTotal) }}</dd>
+            }
             <dt class="text-muted-foreground">Shipping</dt>
             <dd class="text-right"><span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">Free</span></dd>
             <dt class="text-muted-foreground">Tax</dt>
-            <dd class="text-right tabular-nums">{{ fmt(orderTotal - itemsTotal) }}</dd>
+            <dd class="text-right tabular-nums">{{ fmt(orderTotal - itemsTotal + discountTotal) }}</dd>
             <dt class="font-medium">Charged to card ending 4242</dt>
             <dd class="text-right font-medium tabular-nums">{{ fmt(orderTotal) }}</dd>
           </dl>
@@ -347,11 +362,16 @@ const SHIPMENTS: Shipment[] = [
                 <img class="h-14 w-11 rounded object-cover" [src]="image(item.hex)" alt="" />
                 <div class="min-w-0 flex-1 text-sm">
                   <p class="font-medium">{{ item.name }}</p>
-                  <p class="text-muted-foreground">{{ item.variant }} · {{ fmt(item.price) }}</p>
+                  <p class="text-muted-foreground">{{ item.variant }} · Qty {{ unitsLeft(item) }} · {{ fmt(refundOf(item, unitsLeft(item))) }}</p>
                 </div>
               </div>
               @if (picked) {
-                <cyr-select class="mt-3" label="Reason" placeholder="Choose a reason" [options]="reasons" [value]="reason()[item.id] ?? ''" (valueChange)="setReason(item.id, $event)" />
+                <div class="mt-3 flex gap-3">
+                  @if (unitsLeft(item) > 1) {
+                    <cyr-select class="w-24 shrink-0" label="Quantity" [options]="quantities(item)" [value]="'' + quantityOf(item)" (valueChange)="setQuantity(item.id, $event)" />
+                  }
+                  <cyr-select class="min-w-0 flex-1" label="Reason" placeholder="Choose a reason" [options]="reasons" [value]="reason()[item.id] ?? ''" (valueChange)="setReason(item.id, $event)" />
+                </div>
               }
             </div>
           }
@@ -398,7 +418,8 @@ export class OrderTrackingBlock {
   protected readonly days = ['Wed 16', 'Thu 17', 'Fri 18', 'Sat 19'];
   protected readonly itemsTotal = SHIPMENTS.flatMap((s) => s.items).reduce((sum, i) => sum + i.price * i.quantity, 0);
   protected readonly itemCount = SHIPMENTS.flatMap((s) => s.items).reduce((sum, i) => sum + i.quantity, 0);
-  protected readonly orderTotal = Math.round(this.itemsTotal * 1.0825 * 100) / 100;
+  protected readonly discountTotal = cents(SHIPMENTS.flatMap((s) => s.items).reduce((sum, i) => sum + (i.discount ?? 0), 0));
+  protected readonly orderTotal = cents(SHIPMENTS.flatMap((s) => s.items).reduce((sum, i) => sum + charged(i), 0));
 
   protected readonly rescheduleOpen = signal(false);
   protected readonly rescheduled = signal('');
@@ -408,24 +429,28 @@ export class OrderTrackingBlock {
 
   protected readonly returnOpen = signal(false);
   protected readonly chosen = signal(new Set<string>());
+  private readonly quantity = signal<Record<string, number>>({});
   protected readonly reason = signal<Record<string, string>>({});
   protected readonly resolution = signal('refund');
   protected readonly method = signal('dropoff');
   protected readonly returnError = signal('');
   protected readonly returns = signal<ReturnCase[]>([]);
 
-  /** Delivered items that are not final sale and not already in a return. */
+  /** Delivered items that are not final sale, with units that are not in a return yet. */
   protected readonly returnable = computed(() =>
     SHIPMENTS.filter((s) => s.status === 'Delivered')
       .flatMap((s) => s.items)
-      .filter((i) => !i.finalSale && !this.inReturn(i.id)),
+      .filter((i) => !i.finalSale && this.unitsLeft(i) > 0),
   );
+  protected readonly returnableUnits = computed(() => this.returnable().reduce((sum, i) => sum + this.unitsLeft(i), 0));
 
   protected readonly refundPreview = computed(() => {
-    const amount = this.returnable()
-      .filter((i) => this.chosen().has(i.id))
-      .reduce((sum, i) => sum + i.price, 0);
-    return this.resolution() === 'credit' ? amount * 1.1 : amount;
+    const amount = cents(
+      this.returnable()
+        .filter((i) => this.chosen().has(i.id))
+        .reduce((sum, i) => sum + this.refundOf(i, this.quantityOf(i)), 0),
+    );
+    return this.resolution() === 'credit' ? cents(amount * 1.1) : amount;
   });
 
   protected severity(shipment: Shipment): CyrBadgeSeverity {
@@ -441,12 +466,36 @@ export class OrderTrackingBlock {
     return shipment.status === 'Delivery attempted' ? { halo: 'bg-amber-500/30', dot: 'bg-amber-500' } : { halo: 'bg-primary/20', dot: 'bg-primary' };
   }
 
-  protected inReturn(id: string): string | null {
-    return this.returns().find((c) => c.lines.some((l) => l.item.id === id))?.id ?? null;
+  /** The returns an item is in, with the units of each. */
+  protected inReturns(item: Item): { id: string; quantity: number }[] {
+    return this.returns().flatMap((c) => c.lines.filter((l) => l.item.id === item.id).map((l) => ({ id: c.id, quantity: l.quantity })));
+  }
+
+  protected unitsLeft(item: Item): number {
+    return item.quantity - this.inReturns(item).reduce((sum, part) => sum + part.quantity, 0);
+  }
+
+  /**
+   * What the next units of an item give back: their share of what was charged, with its discount and tax.
+   * It is worked out over the units returned so far, so the cents of every return add up to the line.
+   */
+  protected refundOf(item: Item, units: number): number {
+    const returned = item.quantity - this.unitsLeft(item);
+    const share = (count: number) => cents((charged(item) * count) / item.quantity);
+    return cents(share(returned + units) - share(returned));
+  }
+
+  /** Units of a chosen item that go back: all that are left, unless fewer are picked. */
+  protected quantityOf(item: Item): number {
+    return Math.min(this.quantity()[item.id] ?? item.quantity, this.unitsLeft(item));
+  }
+
+  protected quantities(item: Item): string[] {
+    return Array.from({ length: this.unitsLeft(item) }, (_, i) => String(i + 1));
   }
 
   protected caseItems(item: ReturnCase): string {
-    return item.lines.map((l) => `${l.item.name} (${l.reason.toLowerCase()})`).join(', ');
+    return item.lines.map((l) => `${l.item.name}${l.quantity > 1 ? ` × ${l.quantity}` : ''} (${l.reason.toLowerCase()})`).join(', ');
   }
 
   protected image(hex: string): string {
@@ -474,6 +523,7 @@ export class OrderTrackingBlock {
 
   protected openReturn(): void {
     this.chosen.set(new Set());
+    this.quantity.set({});
     this.reason.set({});
     this.returnError.set('');
     this.returnOpen.set(true);
@@ -491,12 +541,20 @@ export class OrderTrackingBlock {
     });
   }
 
+  protected setQuantity(id: string, quantity: string): void {
+    this.quantity.update((all) => ({ ...all, [id]: Number(quantity) }));
+  }
+
   protected setReason(id: string, reason: string): void {
     this.reason.update((all) => ({ ...all, [id]: reason }));
   }
 
   protected sendReturn(event: Event): void {
     event.preventDefault();
+    // A second press while the dialog closes must not return the units that are left.
+    if (!this.returnOpen()) {
+      return;
+    }
     const items = this.returnable().filter((i) => this.chosen().has(i.id));
     if (!items.length) {
       this.returnError.set('Choose at least one item.');
@@ -511,7 +569,7 @@ export class OrderTrackingBlock {
       ...all,
       {
         id: `R-${3120 + all.length}`,
-        lines: items.map((item) => ({ item, reason: this.reason()[item.id] })),
+        lines: items.map((item) => ({ item, quantity: this.quantityOf(item), reason: this.reason()[item.id] })),
         resolution,
         method: this.method(),
         amount: this.refundPreview(),

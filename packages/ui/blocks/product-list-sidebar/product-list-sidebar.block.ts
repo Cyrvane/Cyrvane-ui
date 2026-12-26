@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { LucideHeart, LucideSlidersHorizontal } from '@lucide/angular';
 import {
@@ -435,12 +435,16 @@ export class ProductListSidebarBlock {
   protected readonly sort = signal('featured');
   protected readonly onSale = signal(false);
   protected readonly inStock = signal(false);
-  protected readonly pageIndex = signal(1);
+  /** Goes back to the first page when a filter or the sort changes the results. */
+  protected readonly pageIndex = linkedSignal<unknown, number>({ source: () => this.results(), computation: () => 1 });
   private readonly resultsTop = viewChild.required<ElementRef<HTMLElement>>('resultsTop');
   protected readonly drawer = signal(false);
   protected readonly selected = signal<Record<Facet, string[]>>({ category: [], size: [], color: [], brand: [], price: [] });
-  /** Colorway shown on each card. */
-  private readonly colors = signal<Record<string, string>>({});
+  /** Colorway picked on each card, until the filters change. */
+  private readonly colors = linkedSignal<unknown, Record<string, string>>({
+    source: () => [this.selected(), this.inStock()],
+    computation: () => ({}),
+  });
   protected readonly wished = signal(new Set<string>());
   protected readonly notifyFor = signal<{ product: Product; color: Colorway } | null>(null);
   protected readonly notifySize = signal('');
@@ -455,11 +459,20 @@ export class ProductListSidebarBlock {
     return (
       has('category', (v) => product.category === v) &&
       has('brand', (v) => product.brand === v) &&
-      has('color', (v) => product.colorways.some((c) => c.name === v)) &&
-      has('size', (v) => product.colorways.some((c) => (c.stock[v] ?? 0) > 0)) &&
       has('price', (v) => PRICE_BANDS.find((b) => b.id === v)!.test(product.price)) &&
       (!this.onSale() || product.was !== undefined) &&
-      (!this.inStock() || product.colorways.some((c) => units(c) > 0))
+      this.matchingColors(product, skip).length > 0
+    );
+  }
+
+  /** The colorways that pass the color, size and stock filters at once: stock of one color does not count for another. */
+  private matchingColors(product: Product, skip?: Facet): Colorway[] {
+    const { color, size } = this.selected();
+    return product.colorways.filter(
+      (c) =>
+        (skip === 'color' || !color.length || color.includes(c.name)) &&
+        (skip === 'size' || !size.length || size.some((v) => (c.stock[v] ?? 0) > 0)) &&
+        (!this.inStock() || units(c) > 0),
     );
   }
 
@@ -470,8 +483,8 @@ export class ProductListSidebarBlock {
     return {
       category: list('category', [...new Set(CATALOG.map((p) => p.category))].sort()).map((o) => ({ ...o, count: count('category', (p) => p.category === o.value) })),
       brand: list('brand', [...new Set(CATALOG.map((p) => p.brand))].sort()).map((o) => ({ ...o, count: count('brand', (p) => p.brand === o.value) })),
-      color: list('color', Object.keys(HEX)).map((o) => ({ ...o, count: count('color', (p) => p.colorways.some((c) => c.name === o.value)) })),
-      size: list('size', sizes).map((o) => ({ ...o, count: count('size', (p) => p.colorways.some((c) => (c.stock[o.value] ?? 0) > 0)) })),
+      color: list('color', Object.keys(HEX)).map((o) => ({ ...o, count: count('color', (p) => this.matchingColors(p, 'color').some((c) => c.name === o.value)) })),
+      size: list('size', sizes).map((o) => ({ ...o, count: count('size', (p) => this.matchingColors(p, 'size').some((c) => (c.stock[o.value] ?? 0) > 0)) })),
       price: PRICE_BANDS.map((b) => ({ value: b.id, label: b.label, count: count('price', (p) => b.test(p.price)) })),
     } satisfies Record<Facet, { value: string; label: string; count: number }[]>;
   });
@@ -520,7 +533,6 @@ export class ProductListSidebarBlock {
 
   protected toggle(facet: Facet, value: string): void {
     this.selected.update((s) => ({ ...s, [facet]: s[facet].includes(value) ? s[facet].filter((v) => v !== value) : [...s[facet], value] }));
-    this.pageIndex.set(1);
   }
 
   protected clearFacet(facet: Facet): void {
@@ -528,21 +540,15 @@ export class ProductListSidebarBlock {
   }
 
   protected clearAll(): void {
-    this.pageIndex.set(1);
     this.selected.set({ category: [], size: [], color: [], brand: [], price: [] });
     this.onSale.set(false);
     this.inStock.set(false);
   }
 
-  /** The colorway a card shows: the one picked on it, else the first color that matches the color filter. */
+  /** The colorway a card shows: the one picked on it, else the first one that passes the filters. */
   protected colorOf(product: Product): Colorway {
     const picked = this.colors()[product.id];
-    const filter = this.selected().color;
-    return (
-      product.colorways.find((c) => c.name === picked) ??
-      product.colorways.find((c) => filter.includes(c.name)) ??
-      product.colorways[0]
-    );
+    return product.colorways.find((c) => c.name === picked) ?? this.matchingColors(product)[0] ?? product.colorways[0];
   }
 
   protected pick(product: Product, color: string): void {

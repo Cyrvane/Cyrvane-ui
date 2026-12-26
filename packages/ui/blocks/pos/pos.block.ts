@@ -84,12 +84,16 @@ const NO_MILK = ['7501', '7503'];
 
 const money = (value: number) => `$${value.toFixed(2)}`;
 const round = (value: number) => Math.round(value * 100) / 100;
+const paid = (tenders: readonly Tender[]) => round(tenders.reduce((sum, tender) => sum + tender.amount, 0));
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * A point of sale for a counter with a touch screen: products by category or by scanning a code, large
  * tiles with stock, a ticket with quantities and a discount per line, sales put on hold and resumed,
  * payment split between cash, card and gift card with quick cash amounts and the change, the receipt,
- * and closing the register with the counted cash against the expected.
+ * and closing the register with the counted cash against the expected. A sale is charged once: its
+ * payments stay with it when the dialog closes, and the ticket is locked until it is paid or they are
+ * given back.
  */
 @Component({
   selector: 'app-pos-block',
@@ -122,7 +126,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
             <h2 id="pos-products" class="text-xl font-semibold">Register 1</h2>
             <p class="text-sm text-muted-foreground">Cashier: Avery · opened 7:02 AM · {{ sales() }} sales</p>
           </div>
-          <cyr-button variant="outline" (pressed)="openClose()">Close register</cyr-button>
+          <cyr-button variant="outline" [disabled]="locked()" (pressed)="openClose()">Close register</cyr-button>
         </div>
 
         <form class="mt-4 flex items-end gap-2" novalidate (submit)="scan($event)">
@@ -136,7 +140,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
           @for (product of shown(); track product.code) {
             @let left = product.stock - inTicket(product.code);
             <li>
-              <cyr-button variant="outline" [fluid]="true" buttonClass="!h-full !min-h-28 !flex-col !items-start !justify-between !gap-0.5 !p-3 !text-left" [disabled]="left <= 0" (pressed)="add(product)">
+              <cyr-button variant="outline" [fluid]="true" buttonClass="!h-full !min-h-28 !flex-col !items-start !justify-between !gap-0.5 !p-3 !text-left" [disabled]="left <= 0 || locked()" (pressed)="add(product)">
                 <span class="mb-2 block h-1.5 w-10 rounded-full" [style.background]="tones[product.category]" aria-hidden="true"></span>
                 <span class="block w-full truncate text-base font-medium">{{ product.name }}</span>
                 <span class="block text-xs font-normal text-muted-foreground">{{ made.includes(product.category) ? 'Size and milk' : product.category }}</span>
@@ -161,9 +165,9 @@ const round = (value: number) => Math.round(value * 100) / 100;
           <h3 id="pos-ticket" class="font-semibold">Sale #{{ 1001 + sales() }}</h3>
           <div class="flex gap-1">
             @if (held().length) {
-              <cyr-button size="sm" variant="ghost" (pressed)="resume()">Resume ({{ held().length }})</cyr-button>
+              <cyr-button size="sm" variant="ghost" [disabled]="locked()" (pressed)="resume()">Resume ({{ held().length }})</cyr-button>
             }
-            <cyr-button size="sm" variant="ghost" [disabled]="!lines().length" (pressed)="hold()"><svg lucidePause size="14" aria-hidden="true" />Hold</cyr-button>
+            <cyr-button size="sm" variant="ghost" [disabled]="!lines().length || locked()" (pressed)="hold()"><svg lucidePause size="14" aria-hidden="true" />Hold</cyr-button>
           </div>
         </div>
 
@@ -198,13 +202,13 @@ const round = (value: number) => Math.round(value * 100) / 100;
               </div>
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-1">
-                  <cyr-button size="icon" variant="outline" [ariaLabel]="'One less ' + product.name" (pressed)="step(line.key, -1)"><svg lucideMinus size="16" /></cyr-button>
+                  <cyr-button size="icon" variant="outline" [disabled]="locked()" [ariaLabel]="'One less ' + product.name" (pressed)="step(line.key, -1)"><svg lucideMinus size="16" /></cyr-button>
                   <span class="w-8 text-center font-medium tabular-nums" [attr.aria-label]="'Quantity ' + line.quantity">{{ line.quantity }}</span>
-                  <cyr-button size="icon" variant="outline" [disabled]="inTicket(line.code) >= product.stock" [ariaLabel]="'One more ' + product.name" (pressed)="step(line.key, 1)"><svg lucidePlus size="16" /></cyr-button>
+                  <cyr-button size="icon" variant="outline" [disabled]="inTicket(line.code) >= product.stock || locked()" [ariaLabel]="'One more ' + product.name" (pressed)="step(line.key, 1)"><svg lucidePlus size="16" /></cyr-button>
                 </div>
                 <div class="flex gap-1">
-                  <cyr-button size="sm" variant="ghost" [ariaPressed]="line.off > 0" (pressed)="toggleOff(line.key)">{{ line.off ? 'Remove 10%' : '10% off' }}</cyr-button>
-                  <cyr-button size="icon" variant="ghost" [ariaLabel]="'Remove ' + product.name" (pressed)="removeLine(line.key)"><svg lucideTrash2 size="16" /></cyr-button>
+                  <cyr-button size="sm" variant="ghost" [disabled]="locked()" [ariaPressed]="line.off > 0" (pressed)="toggleOff(line.key)">{{ line.off ? 'Remove 10%' : '10% off' }}</cyr-button>
+                  <cyr-button size="icon" variant="ghost" [disabled]="locked()" [ariaLabel]="'Remove ' + product.name" (pressed)="removeLine(line.key)"><svg lucideTrash2 size="16" /></cyr-button>
                 </div>
               </div>
             </li>
@@ -220,15 +224,21 @@ const round = (value: number) => Math.round(value * 100) / 100;
           }
           <dt class="text-muted-foreground">Tax 8.25%</dt><dd class="text-right">{{ money(totals().tax) }}</dd>
           <dt class="pt-1 text-base font-semibold">Total</dt><dd class="pt-1 text-right text-base font-semibold">{{ money(totals().total) }}</dd>
+          @if (tenders().length) {
+            @for (tender of tenders(); track $index) {
+              <dt class="text-muted-foreground">{{ tender.method }}</dt><dd class="text-right">−{{ money(tender.amount) }}</dd>
+            }
+            <dt class="font-medium">Left to pay</dt><dd class="text-right font-medium">{{ money(remaining()) }}</dd>
+          }
         </dl>
         <div class="grid grid-cols-[auto_1fr] gap-2 p-4 pt-0">
-          <cyr-button size="lg" variant="ghost" [disabled]="!lines().length" ariaLabel="Clear the sale" (pressed)="lines.set([])"><svg lucideX size="18" /></cyr-button>
-          <cyr-button size="lg" [fluid]="true" [disabled]="!lines().length" (pressed)="openPay()">Charge {{ money(totals().total) }}</cyr-button>
+          <cyr-button size="lg" variant="ghost" [disabled]="!lines().length || locked()" ariaLabel="Clear the sale" (pressed)="lines.set([])"><svg lucideX size="18" /></cyr-button>
+          <cyr-button size="lg" [fluid]="true" [disabled]="!lines().length" (pressed)="openPay()">Charge {{ money(remaining()) }}</cyr-button>
         </div>
       </aside>
     </div>
 
-    <cyr-dialog width="34rem" [header]="receipt() ? 'Sale complete' : 'Charge ' + money(totals().total)" [(visible)]="paying" (onHide)="finish()">
+    <cyr-dialog width="34rem" [header]="receipt() ? 'Sale complete' : 'Charge ' + money(totals().total)" [closeGuard]="canClose" [(visible)]="paying" (onHide)="receipt.set(null)">
       @if (receipt(); as done) {
         <div class="grid justify-items-center gap-4 text-center">
           <svg lucideCircleCheck size="48" class="text-green-600 dark:text-green-400" aria-hidden="true" />
@@ -252,7 +262,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
         <div class="grid gap-4">
           <div class="grid grid-cols-3 gap-2" role="group" aria-label="Payment method">
             @for (option of methods; track option) {
-              <cyr-button size="lg" [variant]="method() === option ? 'primary' : 'outline'" [ariaPressed]="method() === option" buttonClass="!h-16 !flex-col !gap-1" (pressed)="chooseMethod(option)">
+              <cyr-button size="lg" [fluid]="true" [variant]="method() === option ? 'primary' : 'outline'" [ariaPressed]="method() === option" [disabled]="processing()" buttonClass="!h-16 !flex-col !gap-1 !px-2" (pressed)="chooseMethod(option)">
                 @switch (option) {
                   @case ('Cash') { <svg lucideBanknote size="20" aria-hidden="true" /> }
                   @case ('Card') { <svg lucideCreditCard size="20" aria-hidden="true" /> }
@@ -263,11 +273,11 @@ const round = (value: number) => Math.round(value * 100) / 100;
             }
           </div>
 
-          <cyr-input-number label="Amount" mode="currency" currency="USD" locale="en-US" [min]="0" [helpText]="method() === 'Cash' ? 'More than the balance gives change.' : 'Up to the balance. Pay the rest another way.'" [(value)]="amount" />
+          <cyr-input-number label="Amount" mode="currency" currency="USD" locale="en-US" [min]="0" [disabled]="processing()" [helpText]="method() === 'Cash' ? 'More than the balance gives change.' : 'Up to the balance. Pay the rest another way.'" [(value)]="amount" />
           @if (method() === 'Cash') {
             <div class="grid grid-cols-4 gap-2" role="group" aria-label="Quick amounts">
               @for (quick of quickCash(); track quick) {
-                <cyr-button variant="secondary" (pressed)="amount.set(quick)">{{ quick === remaining() ? 'Exact' : money(quick) }}</cyr-button>
+                <cyr-button variant="secondary" [disabled]="processing()" (pressed)="amount.set(quick)">{{ quick === remaining() ? 'Exact' : money(quick) }}</cyr-button>
               }
             </div>
           }
@@ -275,7 +285,13 @@ const round = (value: number) => Math.round(value * 100) / 100;
           @if (tenders().length) {
             <ul class="grid gap-1 rounded-lg bg-muted p-3 text-sm">
               @for (tender of tenders(); track $index) {
-                <li class="flex justify-between"><span>{{ tender.method }}</span><span class="tabular-nums">{{ money(tender.amount) }}</span></li>
+                <li class="flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-1">
+                    {{ tender.method }}
+                    <cyr-button size="icon" variant="ghost" buttonClass="!size-7" [disabled]="processing()" [ariaLabel]="'Give back the ' + tender.method.toLowerCase() + ' payment of ' + money(tender.amount)" (pressed)="giveBack($index)"><svg lucideX size="14" /></cyr-button>
+                  </span>
+                  <span class="tabular-nums">{{ money(tender.amount) }}</span>
+                </li>
               }
               <li class="flex justify-between border-t border-border pt-1 font-medium"><span>Left to pay</span><span class="tabular-nums">{{ money(remaining()) }}</span></li>
             </ul>
@@ -386,6 +402,9 @@ export class PosBlock {
   protected readonly amount = signal<number | null>(null);
   protected readonly tenders = signal<readonly Tender[]>([]);
   protected readonly processing = signal(false);
+  /** The ticket cannot change once money was taken for it, or while it is being taken. */
+  protected readonly locked = computed(() => this.processing() || this.tenders().length > 0);
+  protected readonly canClose = () => !this.processing();
   protected readonly payError = signal('');
   protected readonly receipt = signal<{ total: number; change: number; methods: string; number: number; orderType: string; stamps: number | null } | null>(null);
   protected readonly cashTaken = signal(412.75);
@@ -415,7 +434,7 @@ export class PosBlock {
     return { subtotal, discount, tax, total: round(subtotal - discount + tax) };
   });
 
-  protected readonly remaining = computed(() => round(this.totals().total - this.tenders().reduce((sum, tender) => sum + tender.amount, 0)));
+  protected readonly remaining = computed(() => round(this.totals().total - paid(this.tenders())));
   protected readonly quickCash = computed(() => {
     const left = this.remaining();
     const ups = [5, 10, 20, 50, 100].map((note) => Math.ceil(left / note) * note).filter((value) => value > left);
@@ -437,6 +456,10 @@ export class PosBlock {
   }
 
   protected add(product: Product): void {
+    if (this.locked()) {
+      this.scanError.set('Finish the payment or give it back to change this sale.');
+      return;
+    }
     if (this.inTicket(product.code) >= product.stock) {
       this.scanError.set(`No more ${product.name} in stock.`);
       return;
@@ -531,57 +554,77 @@ export class PosBlock {
     this.held.set(rest);
   }
 
+  /** Opens the payment, or goes on with it: what was already taken stays with the sale. */
   protected openPay(): void {
-    this.tenders.set([]);
-    this.receipt.set(null);
-    this.method.set('Cash');
-    this.amount.set(this.totals().total);
-    this.payError.set('');
+    this.scanError.set('');
+    this.chooseMethod('Cash');
     this.paying.set(true);
   }
 
   protected chooseMethod(method: Method): void {
+    if (this.processing()) {
+      return;
+    }
     this.method.set(method);
     this.amount.set(this.remaining());
     this.payError.set('');
   }
 
   protected async takeTender(): Promise<void> {
+    // Read before the wait, so what is recorded is what was on screen when the button was pressed.
+    const lines = this.lines();
+    const total = this.totals().total;
+    const method = this.method();
     const left = this.remaining();
-    const value = round(this.amount() ?? 0);
-    if (this.method() !== 'Cash' && value > left) {
-      this.payError.set(`A ${this.method().toLowerCase()} can pay up to the ${money(left)} left.`);
+    const amount = round(this.amount() ?? 0);
+    if (this.processing() || !lines.length || amount <= 0) {
+      return;
+    }
+    if (method !== 'Cash' && amount > left) {
+      this.payError.set(`A ${method.toLowerCase()} can pay up to the ${money(left)} left.`);
       return;
     }
     this.payError.set('');
-    if (this.method() !== 'Cash') {
-      this.processing.set(true);
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      this.processing.set(false);
+    this.processing.set(true);
+    // The card terminal takes a while. The drawer opens at once, but a double press must not take the cash twice.
+    await wait(method === 'Cash' ? 400 : 1200);
+    this.processing.set(false);
+    const tenders = [...this.tenders(), { method, amount }];
+    if (paid(tenders) < total) {
+      this.tenders.set(tenders);
+      this.amount.set(round(total - paid(tenders)));
+      return;
     }
-    this.tenders.update((list) => [...list, { method: this.method(), amount: value }]);
-    const after = this.remaining();
-    if (after <= 0) {
-      const cash = this.tenders().filter((tender) => tender.method === 'Cash').reduce((sum, tender) => sum + tender.amount, 0);
-      const change = round(-after);
-      this.cashTaken.update((total) => round(total + cash - change));
-      this.otherTaken.update((total) => round(total + this.totals().total - (cash - change)));
-      this.sales.update((count) => count + 1);
-      const who = this.customer();
-      const stamps = who ? Math.min(10, who.stamps + this.lines().filter((line) => MADE.includes(this.byCode(line.code).category)).reduce((sum, line) => sum + line.quantity, 0)) : null;
-      this.receipt.set({ total: this.totals().total, change, methods: [...new Set(this.tenders().map((tender) => tender.method))].join(' and '), number: 1000 + this.sales(), orderType: this.orderType(), stamps });
-    } else {
-      this.amount.set(after);
-    }
+    this.complete(lines, total, tenders);
   }
 
-  protected finish(): void {
-    if (this.receipt()) {
-      this.lines.set([]);
-      this.receipt.set(null);
-      this.customer.set(null);
-      this.orderType.set('For here');
+  /** Records the sale, shows its receipt and leaves the ticket empty for the next one. */
+  private complete(lines: readonly Line[], total: number, tenders: readonly Tender[]): void {
+    const change = round(paid(tenders) - total);
+    const cash = round(paid(tenders.filter((tender) => tender.method === 'Cash')) - change);
+    this.cashTaken.update((taken) => round(taken + cash));
+    this.otherTaken.update((taken) => round(taken + total - cash));
+    this.sales.update((count) => count + 1);
+    const who = this.customer();
+    const stamps = who ? Math.min(10, who.stamps + lines.filter((line) => MADE.includes(this.byCode(line.code).category)).reduce((sum, line) => sum + line.quantity, 0)) : null;
+    this.receipt.set({ total, change, methods: [...new Set(tenders.map((tender) => tender.method))].join(' and '), number: 1000 + this.sales(), orderType: this.orderType(), stamps });
+    this.lines.set([]);
+    this.tenders.set([]);
+    this.customer.set(null);
+    this.orderType.set('For here');
+    this.paying.set(true);
+  }
+
+  /** Undoes a payment of a sale that is not finished. Call the terminal here to void a card. */
+  protected giveBack(index: number): void {
+    const tender = this.tenders()[index];
+    if (this.processing() || !tender) {
+      return;
     }
+    this.tenders.update((list) => list.filter((_, i) => i !== index));
+    this.amount.set(this.remaining());
+    this.payError.set('');
+    this.notify('Payment given back', tender.method === 'Cash' ? `Return ${money(tender.amount)} in cash.` : `${money(tender.amount)} goes back to the ${tender.method.toLowerCase()}.`);
   }
 
   protected openClose(): void {

@@ -159,6 +159,8 @@ export class DataModelerBlock {
   protected readonly tables = signal<readonly CyrDiagramNode[]>(TABLES);
   protected readonly relations = signal<readonly CyrDiagramEdge[]>(RELATIONS);
   protected readonly shown = signal('all');
+  /** Number of the last table added: it only grows, so the name of a deleted table is not used again. */
+  private sequence = TABLES.length;
   protected readonly views: readonly View[] = [
     { id: 'all', label: 'Full schema', tables: null },
     { id: 'visits', label: 'Visits', tables: ['patients', 'doctors', 'appointments'] },
@@ -190,14 +192,14 @@ export class DataModelerBlock {
   /** Adds an empty table to the right of the others; join it from the port of a column. */
   protected addTable(): void {
     const tables = this.tables();
-    const name = `table_${tables.length + 1}`;
+    const name = `table_${++this.sequence}`;
     const columns: Column[] = [
       { name: 'id', type: 'uuid', key: 'PK' },
       { name: 'name', type: 'text' },
       { name: 'created_at', type: 'timestamp' },
     ];
     this.columns.update((all) => ({ ...all, [name]: columns }));
-    this.tables.set([...tables, table(name, Math.max(...tables.map((item) => item.x)) + 360, 0, columns)]);
+    this.tables.set([...tables, table(name, Math.max(-360, ...tables.map((item) => item.x)) + 360, 0, columns)]);
     this.shown.set('all');
   }
 
@@ -205,6 +207,7 @@ export class DataModelerBlock {
     this.columns.set(COLUMNS);
     this.tables.set(TABLES);
     this.relations.set(RELATIONS);
+    this.sequence = TABLES.length;
     this.shown.set('all');
     this.diagram().clearHistory();
     this.diagram().fitView();

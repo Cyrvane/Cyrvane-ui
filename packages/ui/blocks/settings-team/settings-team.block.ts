@@ -199,7 +199,7 @@ function secureRandom(length: number, alphabet = 'abcdefghijkmnpqrstuvwxyzABCDEF
                   @if (member.role === 'Owner') {
                     <span class="w-36 px-3 text-sm text-muted-foreground">Owner</span>
                   } @else {
-                    <cyr-select class="w-36" [ariaLabel]="'Role of ' + member.name" [options]="roles" [value]="member.role" (valueChange)="setRole(member, $event)" />
+                    <cyr-select class="w-36" [ariaLabel]="'Role of ' + member.name" [options]="roles" [optionDisabled]="member.role === 'Guest' ? withoutSeat : undefined" tooltipPosition="top" [tooltip]="member.role === 'Guest' && seatsLeft() < 1 ? 'No seats left. Remove a member or add seats in Billing.' : undefined" [value]="member.role" (valueChange)="setRole(member, $event)" />
                   }
                   <cyr-button variant="ghost" [disabled]="member.role === 'Owner'" [ariaLabel]="'Remove ' + member.name" (pressed)="remove(member)">Remove</cyr-button>
                 </div>
@@ -265,10 +265,12 @@ export class SettingsTeamBlock {
       this.invites().filter((pending) => pending.role !== 'Guest' && !pending.expired).length,
   );
   protected readonly seatsLeft = computed(() => SEATS - this.seatsUsed());
+  /** Whether a role takes a seat and none is left, so a guest cannot change to it. */
+  protected readonly withoutSeat = (role: Role) => role !== 'Guest' && this.seatsLeft() < 1;
 
   protected invite(event: Event): void {
     event.preventDefault();
-    const list = this.emails().map((value) => value.trim().toLowerCase());
+    const list = [...new Set(this.emails().map((value) => value.trim().toLowerCase()))];
     const wrong = list.filter((value) => !EMAIL.test(value));
     const taken = list.filter((value) => this.members().some((member) => member.email === value) || this.invites().some((pending) => pending.email === value));
     if (wrong.length) {
@@ -290,6 +292,7 @@ export class SettingsTeamBlock {
   }
 
   protected setRole(member: Member, role: Role): void {
+    if (member.role === 'Guest' && !this.hasSeat(role)) return;
     this.members.update((list) => list.map((item) => (item.id === member.id ? { ...item, role } : item)));
     this.notify('Role changed', `${member.name} is ${role === 'Admin' ? 'an' : 'a'} ${role.toLowerCase()} now.`);
   }
@@ -307,6 +310,8 @@ export class SettingsTeamBlock {
   }
 
   protected resend(pending: Invite): void {
+    // An expired invitation gave its seat back.
+    if (pending.expired && !this.hasSeat(pending.role)) return;
     this.invites.update((list) => list.map((item) => (item.id === pending.id ? { ...item, sent: 'Sent just now', expired: false } : item)));
     this.notify('Invitation sent again', `The new link for ${pending.email} works for 7 days.`);
   }
@@ -325,6 +330,12 @@ export class SettingsTeamBlock {
       rejectLabel: 'Cancel',
       accept: () => this.token.set(secureRandom(8)),
     });
+  }
+
+  private hasSeat(role: Role): boolean {
+    if (!this.withoutSeat(role)) return true;
+    this.toasts.show({ key: KEY, title: 'No seats left', description: 'Remove a member or add seats in Billing.', severity: 'danger', life: 5000 });
+    return false;
   }
 
   private notify(title: string, description: string): void {

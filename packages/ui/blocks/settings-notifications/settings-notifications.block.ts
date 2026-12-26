@@ -317,9 +317,11 @@ export class SettingsNotificationsBlock {
   }
 
   protected async save(): Promise<void> {
+    // What is on the screen now; a change made while it is saved stays unsaved.
+    const prefs = clone(this.prefs());
     this.saving.set(true);
     await wait(700);
-    this.savedPrefs.set(clone(this.prefs()));
+    this.savedPrefs.set(prefs);
     this.saving.set(false);
     this.saved.set(true);
     setTimeout(() => this.saved.set(false), 2500);

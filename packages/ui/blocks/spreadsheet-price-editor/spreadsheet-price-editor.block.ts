@@ -91,7 +91,7 @@ function catalog(products: readonly Product[]): CyrSpreadsheetData {
     cells[`E${row}`] = { value: product.price, style: money, readonly: true };
     cells[`F${row}`] = { formula: `=E${row}`, style: { ...money, bold: true }, validation: { type: 'number', min: 0.01, message: 'A price is an amount above zero.' } };
     cells[`G${row}`] = { formula: `=IF(E${row}=0,0,F${row}/E${row}-1)`, style: { format: 'percent', decimals: 1 }, readonly: true };
-    cells[`H${row}`] = { formula: `=IF(F${row}=0,0,(F${row}-D${row})/F${row})`, style: { format: 'percent', decimals: 1 }, readonly: true };
+    cells[`H${row}`] = { formula: `=IF(F${row}<=0,0,(F${row}-D${row})/F${row})`, style: { format: 'percent', decimals: 1 }, readonly: true };
   });
   return {
     sheets: [
@@ -100,8 +100,9 @@ function catalog(products: readonly Product[]): CyrSpreadsheetData {
         name: 'Prices',
         frozenRows: 1,
         frozenColumns: 2,
-        columnWidths: { A: 96, B: 200, C: 124, D: 84, E: 112, F: 100, G: 80, H: 80 },
-        filterRange: `A1:C${last}`,
+        columnWidths: { A: 96, B: 200, C: 124, D: 84, E: 132, F: 108, G: 88, H: 88 },
+        // Every column, so sorting from a filter moves whole products.
+        filterRange: `A1:H${last}`,
         cells,
         conditionalFormats: [
           { range: `H${FIRST}:H${last}`, rule: { type: 'less', value: MIN_MARGIN, style: { color: 'var(--color-destructive)', bold: true } } },
@@ -115,11 +116,45 @@ function catalog(products: readonly Product[]): CyrSpreadsheetData {
 interface Change {
   sku: string;
   name: string;
-  row: number;
   current: number;
   next: number;
   change: number;
   margin: number;
+}
+
+/** A row of the sheet that holds a product, with the addresses of its prices. */
+interface Row {
+  product: Product;
+  /** Address of the current price. */
+  current: string;
+  /** Address of the new price. */
+  next: string;
+  /** The new price, rounded to cents; null when the cell is empty or is not a number. */
+  price: number | null;
+}
+
+/**
+ * The products of the sheet, found by the SKU written in their row. Sorting, inserting, deleting, pasting and
+ * undoing move rows and columns, so the place of a row never tells which product it is.
+ */
+function productRows(data: CyrSpreadsheetData, products: readonly Product[]): Row[] {
+  const cells = data.sheets[0].cells;
+  const places = Object.keys(cells).map((address) => ({ address, column: address.replace(/\d+/, ''), row: Number(address.replace(/\D+/, '')) }));
+  const titles = places.find((place) => cells[place.address].value === 'SKU')?.row;
+  const columns = new Map(places.filter((place) => place.row === titles).map((place) => [cells[place.address].value, place.column]));
+  const [sku, name, current, next] = ['SKU', 'Product', 'Current price', 'New price'].map((title) => columns.get(title));
+  if (!sku || !name || !current || !next) return [];
+  const bySku = new Map(products.map((product) => [product.sku, product]));
+  return places
+    .filter((place) => place.column === sku)
+    .sort((a, b) => a.row - b.row)
+    .flatMap(({ address, row }) => {
+      const product = bySku.get(String(cells[address].value));
+      // A row left with the name or the price of another product, as when only some columns are sorted, belongs to neither.
+      if (!product || cells[`${name}${row}`]?.value !== product.name || cells[`${current}${row}`]?.value !== product.price) return [];
+      const price = cells[`${next}${row}`]?.value;
+      return [{ product, current: `${current}${row}`, next: `${next}${row}`, price: typeof price === 'number' ? Math.round(price * 100) / 100 : null }];
+    });
 }
 
 /**
@@ -194,12 +229,15 @@ interface Change {
         @if (lowMargin().length) {
           <span class="font-medium text-destructive">{{ lowMargin().length }} would sell below a {{ minMargin }} margin.</span>
         }
+        @if (invalid()) {
+          <span class="font-medium text-destructive" role="alert">A price is an amount above zero.</span>
+        }
       </p>
       <cyr-table #table class="mt-4 block" caption="Price changes" size="sm" minWidth="36rem" [columns]="columns" [rows]="changes()" [scrollHeight]="'20rem'" />
       <ng-template #footer>
         <div class="flex justify-end gap-2">
           <cyr-button text (pressed)="reviewing.set(false)">Keep editing</cyr-button>
-          <cyr-button (pressed)="save()">Save {{ changes().length }} {{ changes().length === 1 ? 'price' : 'prices' }}</cyr-button>
+          <cyr-button [disabled]="!changes().length || invalid()" (pressed)="save()">Save {{ changes().length }} {{ changes().length === 1 ? 'price' : 'prices' }}</cyr-button>
         </div>
       </ng-template>
     </cyr-dialog>
@@ -241,24 +279,24 @@ export class SpreadsheetPriceEditorBlock {
     { key: 'margin', header: 'Margin', align: 'right', value: (row) => (row.margin < MIN_MARGIN ? `${percent.format(row.margin).replace('+', '')} (low)` : percent.format(row.margin).replace('+', '')) },
   ];
 
-  /** Rows whose new price differs from the current one. */
-  protected readonly changes = computed<Change[]>(() => {
+  private readonly rows = computed(() => {
     const data = this.current();
-    if (!data) return [];
-    const cells = data.sheets[0].cells;
-    const number = (address: string) => {
-      const value = cells[address]?.value;
-      return typeof value === 'number' ? value : 0;
-    };
-    const list: Change[] = [];
-    this.products().forEach((product, i) => {
-      const row = FIRST + i;
-      const next = number(`F${row}`);
-      if (Math.abs(next - product.price) < 0.005) return;
-      list.push({ sku: product.sku, name: product.name, row, current: product.price, next, change: product.price ? next / product.price - 1 : 0, margin: next ? (next - product.cost) / next : 0 });
-    });
-    return list;
+    return data ? productRows(data, this.products()) : [];
   });
+
+  /** Products whose new price differs from the current one, once each: a pasted copy of a row is the same product. */
+  protected readonly changes = computed<Change[]>(() => {
+    const list = new Map<string, Change>();
+    for (const { product, price: next } of this.rows()) {
+      // An emptied cell keeps the current price.
+      if (next === null || Math.abs(next - product.price) < 0.005) continue;
+      list.set(product.sku, { sku: product.sku, name: product.name, current: product.price, next, change: product.price ? next / product.price - 1 : 0, margin: next > 0 ? (next - product.cost) / next : 0 });
+    }
+    return [...list.values()];
+  });
+
+  /** A formula typed by hand can end at zero or below, which the check of the cell does not see. */
+  protected readonly invalid = computed(() => this.changes().some((change) => change.next < 0.005));
 
   protected readonly lowMargin = computed(() => this.changes().filter((change) => change.margin < MIN_MARGIN));
 
@@ -268,7 +306,12 @@ export class SpreadsheetPriceEditorBlock {
   });
 
   constructor() {
-    afterNextRender(() => this.current.set(this.sheet().getData()));
+    afterNextRender(() => this.refresh());
+  }
+
+  /** Reads the sheet now: `dataChange` comes a moment after an edit. */
+  private refresh(): void {
+    this.current.set(this.sheet().getData());
   }
 
   /** Writes the bulk change into the new price column as formulas based on the current price. */
@@ -276,37 +319,42 @@ export class SpreadsheetPriceEditorBlock {
     event.preventDefault();
     const amount = this.amount();
     if (!amount) return;
-    const sheet = this.sheet();
-    let count = 0;
-    this.products().forEach((product, i) => {
-      if (this.category() !== 'All categories' && product.category !== this.category()) return;
-      const row = FIRST + i;
-      const base = this.kind() === 'percent' ? `E${row}*(1+${amount / 100})` : `E${row}+${amount}`;
-      const formula =
-        this.rounding() === 'ninety-nine' ? `=MAX(0.99,ROUNDUP(${base},0)-0.01)` : this.rounding() === 'whole' ? `=MAX(1,ROUND(${base},0))` : `=ROUND(${base},2)`;
-      sheet.setCell(`F${row}`, formula);
-      count++;
-    });
-    this.current.set(sheet.getData());
+    this.refresh();
+    const rows = this.rows().filter(({ product }) => this.category() === 'All categories' || product.category === this.category());
+    for (const row of rows) this.sheet().setCell(row.next, this.formula(row.current, amount));
+    this.refresh();
     const scope = this.category() === 'All categories' ? 'all categories' : this.category();
-    this.status.set(`New prices written for ${count} products in ${scope}.`);
+    this.status.set(`New prices written for ${rows.length} products in ${scope}.`);
+  }
+
+  /** The new price from the address of the current one. Rounding never turns a cut into a rise, or a rise into a cut. */
+  private formula(price: string, amount: number): string {
+    const base = this.kind() === 'percent' ? `${price}*(1+${amount / 100})` : `${price}+${amount}`;
+    if (this.rounding() === 'none') return `=MAX(0.01,ROUND(${base},2))`;
+    // A price that ends in .99 is a whole number less a cent: the cent goes in before rounding and out after.
+    const [add, take] = this.rounding() === 'ninety-nine' ? ['+0.01', '-0.01'] : ['', ''];
+    const nearest = `ROUND(${base}${add},0)`;
+    return amount > 0 ? `=MAX(${nearest},ROUNDUP(${price}${add},0))${take}` : `=MAX(1,MIN(${nearest},ROUNDDOWN(${price}${add},0)))${take}`;
   }
 
   protected discard(): void {
-    const sheet = this.sheet();
-    for (const change of this.changes()) sheet.setCell(`F${change.row}`, `=E${change.row}`);
-    this.current.set(sheet.getData());
+    this.refresh();
+    for (const row of this.rows()) {
+      if (row.price !== row.product.price) this.sheet().setCell(row.next, `=${row.current}`);
+    }
+    this.refresh();
     this.status.set('New prices discarded.');
   }
 
   /** The new prices become the current ones and the sheet starts again from them. */
   protected save(): void {
+    if (!this.changes().length || this.invalid()) return;
     const changes = new Map(this.changes().map((change) => [change.sku, change.next]));
     const count = changes.size;
     this.reviewing.set(false);
     this.products.update((products) => products.map((product) => (changes.has(product.sku) ? { ...product, price: changes.get(product.sku)! } : product)));
     this.current.set(null);
-    afterNextRender(() => this.current.set(this.sheet().getData()), { injector: this.injector });
+    afterNextRender(() => this.refresh(), { injector: this.injector });
     this.toasts.show({ key: KEY, title: 'Prices saved', description: `${count} ${count === 1 ? 'price was' : 'prices were'} updated in the catalog.`, severity: 'success', life: 4000 });
   }
 

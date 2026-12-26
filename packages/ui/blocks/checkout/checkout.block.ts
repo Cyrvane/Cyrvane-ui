@@ -1,5 +1,5 @@
 import { Component, computed, signal } from '@angular/core';
-import { FormField, email, form, required, submit, validate } from '@angular/forms/signals';
+import { FormField, email, form, readonly, required, submit, validate } from '@angular/forms/signals';
 import { LucideCircleAlert, LucideCircleCheck, LucideLock, LucidePackage, LucidePencil, LucideStore, LucideTag, LucideTrash2, LucideTruck } from '@lucide/angular';
 import {
   CyrButtonComponent,
@@ -48,6 +48,17 @@ interface Line {
   price: number;
   quantity: number;
   hex: string;
+}
+
+/** What was ordered, as it was when the payment started. */
+interface Order {
+  number: string;
+  lines: Line[];
+  total: number;
+  contact: Contact;
+  address: Address;
+  mode: 'ship' | 'pickup';
+  delivery: string;
 }
 
 const STATES = ['California', 'New York', 'Oregon', 'Texas', 'Washington'];
@@ -115,32 +126,32 @@ function photo(hex: string): string {
       </span>
     </header>
 
-    @if (order(); as number) {
+    @if (order(); as placed) {
       <!-- Confirmation -->
       <div class="mx-auto flex w-full max-w-2xl flex-col gap-6 py-10">
         <div class="flex flex-col items-center gap-2 text-center" role="status">
           <svg lucideCircleCheck size="48" class="text-green-600" aria-hidden="true"></svg>
-          <h2 class="text-2xl font-semibold tracking-tight">Thanks, {{ address().first }}. Your order is placed.</h2>
-          <p class="text-muted-foreground">Order <span class="font-medium text-foreground">{{ number }}</span> · receipt sent to {{ contact().email }}</p>
+          <h2 class="text-2xl font-semibold tracking-tight">Thanks, {{ placed.address.first }}. Your order is placed.</h2>
+          <p class="text-muted-foreground">Order <span class="font-medium text-foreground">{{ placed.number }}</span> · receipt sent to {{ placed.contact.email }}</p>
         </div>
         <ol class="grid gap-3 rounded-lg border border-border p-4 text-sm sm:grid-cols-3">
           <li class="flex flex-col gap-1">
             <span class="font-medium">1. Confirmed</span>
-            <span class="text-muted-foreground">Payment of {{ fmt(total()) }} approved.</span>
+            <span class="text-muted-foreground">Payment of {{ fmt(placed.total) }} approved.</span>
           </li>
           <li class="flex flex-col gap-1">
-            <span class="font-medium">2. {{ mode() === 'ship' ? 'Ships' : 'Ready' }}</span>
-            <span class="text-muted-foreground">{{ mode() === 'ship' ? 'We email the tracking link today.' : 'We text you when it is ready.' }}</span>
+            <span class="font-medium">2. {{ placed.mode === 'ship' ? 'Ships' : 'Ready' }}</span>
+            <span class="text-muted-foreground">{{ placed.mode === 'ship' ? 'We email the tracking link today.' : 'We text you when it is ready.' }}</span>
           </li>
           <li class="flex flex-col gap-1">
-            <span class="font-medium">3. {{ mode() === 'ship' ? 'Arrives' : 'Pick up' }}</span>
-            <span class="text-muted-foreground">{{ deliveryText() }}</span>
+            <span class="font-medium">3. {{ placed.mode === 'ship' ? 'Arrives' : 'Pick up' }}</span>
+            <span class="text-muted-foreground">{{ placed.delivery }}</span>
           </li>
         </ol>
         @if (!accountMade()) {
           <form novalidate class="flex flex-col gap-3 rounded-lg bg-muted/50 p-4" (submit)="makeAccount($event)">
             <p class="font-medium">Save your details for next time</p>
-            <p class="text-sm text-muted-foreground">Create an account with {{ contact().email }} to track this order and check out faster.</p>
+            <p class="text-sm text-muted-foreground">Create an account with {{ placed.contact.email }} to track this order and check out faster.</p>
             <div class="flex flex-wrap items-end gap-2">
               <cyr-input-password class="min-w-56 flex-1" label="Password" autocomplete="new-password" [(value)]="password" />
               <cyr-button type="submit" label="Create account" [disabled]="password().length < 8" />
@@ -162,7 +173,7 @@ function photo(hex: string): string {
                 Contact
               </h3>
               @if (done().has('contact') && open() !== 'contact') {
-                <cyr-button size="sm" variant="link" ariaLabel="Edit contact" (click)="open.set('contact')"><svg lucidePencil size="14" aria-hidden="true"></svg>Edit</cyr-button>
+                <cyr-button size="sm" variant="link" ariaLabel="Edit contact" [disabled]="placing()" (click)="open.set('contact')"><svg lucidePencil size="14" aria-hidden="true"></svg>Edit</cyr-button>
               }
             </div>
             @if (open() === 'contact') {
@@ -185,7 +196,7 @@ function photo(hex: string): string {
                 Delivery
               </h3>
               @if (done().has('delivery') && open() !== 'delivery') {
-                <cyr-button size="sm" variant="link" ariaLabel="Edit delivery" (click)="open.set('delivery')"><svg lucidePencil size="14" aria-hidden="true"></svg>Edit</cyr-button>
+                <cyr-button size="sm" variant="link" ariaLabel="Edit delivery" [disabled]="placing()" (click)="open.set('delivery')"><svg lucidePencil size="14" aria-hidden="true"></svg>Edit</cyr-button>
               }
             </div>
             @if (open() === 'delivery') {
@@ -267,7 +278,7 @@ function photo(hex: string): string {
                     </div>
                   </div>
                 }
-                <cyr-radio-group label="Pay with" [(value)]="method">
+                <cyr-radio-group label="Pay with" [disabled]="placing()" [(value)]="method">
                   <cyr-radio-button option="card">Credit or debit card</cyr-radio-button>
                   <cyr-radio-button option="later">4 interest-free payments of {{ fmt(total() / 4) }}</cyr-radio-button>
                 </cyr-radio-group>
@@ -287,7 +298,7 @@ function photo(hex: string): string {
                     <cyr-input-text class="sm:col-span-2" label="Name on card" autocomplete="cc-name" [formField]="cardForm.holder" />
                   </div>
                   @if (mode() === 'ship') {
-                    <cyr-checkbox label="Billing address is the same as shipping" [(value)]="billingSame" />
+                    <cyr-checkbox label="Billing address is the same as shipping" [disabled]="placing()" [(value)]="billingSame" />
                   }
                 } @else {
                   <p class="rounded-md bg-muted/60 p-3 text-sm">
@@ -331,10 +342,11 @@ function photo(hex: string): string {
                       buttonLayout="horizontal"
                       [min]="1"
                       [max]="10"
+                      [disabled]="placing()"
                       [value]="line.quantity"
                       (valueChange)="setQuantity(line.id, $event)"
                     />
-                    <cyr-button size="sm" variant="ghost" [ariaLabel]="'Remove ' + line.name" [disabled]="lines().length === 1" (click)="remove(line.id)">
+                    <cyr-button size="sm" variant="ghost" [ariaLabel]="'Remove ' + line.name" [disabled]="lines().length === 1 || placing()" (click)="remove(line.id)">
                       <svg lucideTrash2 size="14" aria-hidden="true"></svg>
                     </cyr-button>
                   </div>
@@ -346,13 +358,13 @@ function photo(hex: string): string {
           @if (coupon()) {
             <p class="flex items-center justify-between text-sm" role="status">
               <span class="flex items-center gap-2 text-green-800 dark:text-green-300"><svg lucideTag size="14" aria-hidden="true"></svg>{{ coupon() }} · 10% off</span>
-              <cyr-button buttonClass="!h-auto !px-0 !py-0" size="sm" variant="link" label="Remove" (click)="coupon.set('')" />
+              <cyr-button buttonClass="!h-auto !px-0 !py-0" size="sm" variant="link" label="Remove" [disabled]="placing()" (click)="coupon.set('')" />
             </p>
           } @else {
             <form novalidate (submit)="applyCode($event)">
               <div class="flex items-end gap-2">
-                <cyr-input-text class="flex-1" label="Promo code" placeholder="WELCOME10" [invalid]="codeError() !== ''" [(value)]="code" />
-                <cyr-button type="submit" variant="outline" label="Apply" />
+                <cyr-input-text class="flex-1" label="Promo code" placeholder="WELCOME10" [invalid]="codeError() !== ''" [disabled]="placing()" [(value)]="code" />
+                <cyr-button type="submit" variant="outline" label="Apply" [disabled]="placing()" />
               </div>
               @if (codeError()) {
                 <p class="mt-1.5 text-sm text-destructive" role="alert">{{ codeError() }}</p>
@@ -397,7 +409,9 @@ export class CheckoutBlock {
   ];
 
   protected readonly open = signal<Section>('contact');
-  protected readonly done = signal(new Set<Section>());
+  /** Sections closed with their button. One counts as done only while its fields stay valid. */
+  private readonly confirmed = signal(new Set<Section>());
+  protected readonly done = computed(() => new Set([...this.confirmed()].filter((section) => this.isValid(section))));
   protected readonly mode = signal<'ship' | 'pickup'>('ship');
   protected readonly speed = signal('standard');
   protected readonly store = signal('downtown');
@@ -405,7 +419,7 @@ export class CheckoutBlock {
   protected readonly billingSame = signal(true);
   protected readonly placing = signal(false);
   protected readonly declined = signal(false);
-  protected readonly order = signal<string | null>(null);
+  protected readonly order = signal<Order | null>(null);
   protected readonly password = signal('');
   protected readonly accountMade = signal(false);
   protected readonly code = signal('');
@@ -438,6 +452,7 @@ export class CheckoutBlock {
 
   protected readonly card = signal<Card>({ number: '', expiry: '', cvc: '', holder: '' });
   protected readonly cardForm = form(this.card, (path) => {
+    readonly(path, { when: () => this.placing() });
     const paying = () => this.method() === 'card';
     validate(path.number, ({ value }) => (!paying() || value().replace(/\D/g, '').length === 16 ? undefined : { kind: 'number', message: 'Enter the 16 digits of the card.' }));
     validate(path.expiry, ({ value }) => {
@@ -504,7 +519,7 @@ export class CheckoutBlock {
   protected next(event: Event, section: 'contact' | 'delivery'): void {
     event.preventDefault();
     const finish = async () => {
-      this.done.update((set) => new Set(set).add(section));
+      this.confirmed.update((set) => new Set(set).add(section));
       const order: Section[] = ['contact', 'delivery', 'payment'];
       this.open.set(order.find((s) => s !== section && !this.done().has(s)) ?? 'payment');
       return undefined;
@@ -512,25 +527,51 @@ export class CheckoutBlock {
     void (section === 'contact' ? submit(this.contactForm, finish) : submit(this.addressForm, finish));
   }
 
-  protected place(event: Event): void {
-    event.preventDefault();
-    const pay = async () => {
-      this.placing.set(true);
-      this.declined.set(false);
-      await wait(1200);
-      this.placing.set(false);
-      if (this.method() === 'card' && this.card().number.replace(/\D/g, '').endsWith(DECLINED)) {
-        this.declined.set(true);
-        return undefined;
-      }
-      this.order.set(`NL-${48210 + this.count()}`);
-      return undefined;
-    };
-    if (this.method() === 'card') {
-      void submit(this.cardForm, pay);
-    } else {
-      void pay();
+  /** Whether the fields of a section can be ordered with, however the section was left. */
+  private isValid(section: Section): boolean {
+    switch (section) {
+      case 'contact':
+        return this.contactForm().valid();
+      case 'delivery':
+        return this.addressForm().valid() && (this.mode() === 'ship' ? SPEEDS.some((s) => s.id === this.speed()) : STORES.some((s) => s.id === this.store()));
+      default:
+        return this.method() === 'later' || this.cardForm().valid();
     }
+  }
+
+  protected async place(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.placing()) {
+      return;
+    }
+    // Every section is checked again, not only the one on screen. The first with a problem opens with its errors.
+    const fields = { contact: this.contactForm, delivery: this.addressForm, payment: this.cardForm };
+    const wrong = (['contact', 'delivery', 'payment'] as const).find((section) => !this.isValid(section));
+    if (wrong) {
+      this.open.set(wrong);
+      fields[wrong]().markAsTouched();
+      return;
+    }
+    // The order is fixed before the wait: what is charged is the total that was on the button.
+    const card = this.method() === 'card' ? this.card().number.replace(/\D/g, '') : '';
+    const order: Order = {
+      number: `NL-${48210 + this.count()}`,
+      lines: this.lines(),
+      total: this.total(),
+      contact: this.contact(),
+      address: this.address(),
+      mode: this.mode(),
+      delivery: this.deliveryText(),
+    };
+    this.placing.set(true);
+    this.declined.set(false);
+    await wait(1200);
+    this.placing.set(false);
+    if (card.endsWith(DECLINED)) {
+      this.declined.set(true);
+      return;
+    }
+    this.order.set(order);
   }
 
   protected setQuantity(id: string, quantity: number | null): void {
@@ -560,7 +601,7 @@ export class CheckoutBlock {
   protected restart(): void {
     this.order.set(null);
     this.declined.set(false);
-    this.done.set(new Set());
+    this.confirmed.set(new Set());
     this.open.set('contact');
     this.card.set({ number: '', expiry: '', cvc: '', holder: '' });
   }

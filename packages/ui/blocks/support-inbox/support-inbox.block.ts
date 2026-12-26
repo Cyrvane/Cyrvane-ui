@@ -1,9 +1,11 @@
 import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { LucideArrowLeft, LucideLock, LucideMail, LucideMessageCircle, LucidePaperclip, LucideZap } from '@lucide/angular';
 import {
+  ConfirmationService,
   CyrAvatarComponent,
   CyrBadgeComponent,
   CyrButtonComponent,
+  CyrConfirmDialogComponent,
   CyrInputTextComponent,
   CyrMenuComponent,
   CyrSelectButtonComponent,
@@ -36,6 +38,7 @@ interface Conversation {
   viewer?: string;
   /** Payments of the customer, shown when the conversation is about billing. */
   payments?: readonly { date: string; amount: string; state: string; flag?: boolean }[];
+  refunded?: boolean;
 }
 
 interface Message {
@@ -48,6 +51,7 @@ interface Message {
 }
 
 const KEY = 'support-inbox';
+const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
 const ME = 'Avery Chen';
 const AGENTS = ['Unassigned', 'Avery Chen', 'Jordan Blake', 'Priya Nair'];
 
@@ -139,6 +143,7 @@ const initials = (name: string) => name.split(' ').map((part) => part[0]).join('
     CyrAvatarComponent,
     CyrBadgeComponent,
     CyrButtonComponent,
+    CyrConfirmDialogComponent,
     CyrInputTextComponent,
     CyrMenuComponent,
     CyrSelectButtonComponent,
@@ -261,7 +266,7 @@ const initials = (name: string) => name.split(' ').map((part) => part[0]).join('
                 </li>
               }
             </ul>
-            <cyr-button class="mt-2" size="sm" variant="outline" [disabled]="refunded()" (pressed)="refund()">{{ refunded() ? 'Refunded $120.00' : 'Refund $120.00' }}</cyr-button>
+            <cyr-button class="mt-2" size="sm" variant="outline" [disabled]="convo.refunded" (pressed)="refund(convo)">{{ convo.refunded ? 'Refunded $120.00' : 'Refund $120.00' }}</cyr-button>
           }
           <h4 class="mt-6 font-medium">Recent</h4>
           <ul class="mt-2 grid gap-2 text-muted-foreground">
@@ -276,10 +281,12 @@ const initials = (name: string) => name.split(' ').map((part) => part[0]).join('
     </div>
 
     <cyr-menu #macroMenu popup ariaLabel="Saved replies" [items]="macroItems" />
+    <cyr-confirm-dialog [key]="key" />
     <cyr-toast [key]="key" />
   `,
 })
 export class SupportInboxBlock {
+  private readonly confirmation = inject(ConfirmationService);
   private readonly toasts = inject(CyrToastService);
   private readonly injector = inject(Injector);
   private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
@@ -297,7 +304,6 @@ export class SupportInboxBlock {
   protected readonly openId = signal<number | null>(typeof window !== 'undefined' && window.innerWidth < 768 ? null : 1);
   protected readonly mode = signal('Reply');
   protected readonly draft = signal('');
-  protected readonly refunded = signal(false);
   protected readonly after = signal('Send and solve');
   private sequence = 100;
 
@@ -377,9 +383,19 @@ export class SupportInboxBlock {
     }
   }
 
-  protected refund(): void {
-    this.refunded.set(true);
-    this.toasts.show({ key: KEY, title: 'Refund issued', description: '$120.00 back to the card ending 4242. It takes 5 to 10 business days.', severity: 'success', life: 4000 });
+  protected refund(convo: Conversation): void {
+    this.confirmation.confirm({
+      key: KEY,
+      header: `Refund $120.00 to ${convo.customer}?`,
+      message: 'It goes back to the card ending 4242. This cannot be undone.',
+      acceptLabel: 'Refund $120.00',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: DESTRUCTIVE,
+      accept: () => {
+        this.update(convo.id, { refunded: true });
+        this.toasts.show({ key: KEY, title: 'Refund issued', description: '$120.00 back to the card ending 4242. It takes 5 to 10 business days.', severity: 'success', life: 4000 });
+      },
+    });
   }
 
   private update(id: number, change: Partial<Conversation>): void {

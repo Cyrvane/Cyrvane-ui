@@ -89,8 +89,9 @@ function week(start: Date): CyrSpreadsheetData {
         name: `Week of ${dayFormat.format(start)}`,
         frozenRows: 1,
         frozenColumns: 2,
-        columnWidths: { A: 130, B: 160, C: 80, D: 72, E: 72, F: 72, G: 72, H: 72, I: 72, J: 72, K: 80 },
-        filterRange: `A1:C${last}`,
+        columnWidths: { A: 130, B: 160, C: 88, D: 88, E: 88, F: 88, G: 88, H: 88, I: 88, J: 88, K: 88 },
+        // Every column, so sorting from a filter moves the hours with their person.
+        filterRange: `A1:K${last}`,
         cells,
         conditionalFormats: [
           { range: `D${FIRST}:J${last}`, rule: { type: 'greater', value: 10, style: { background: 'rgb(239 68 68 / 0.16)' } } },
@@ -99,6 +100,35 @@ function week(start: Date): CyrSpreadsheetData {
       },
     ],
   };
+}
+
+interface Entry {
+  person: string;
+  billable: boolean;
+  hours: number;
+  weekend: number;
+}
+
+/**
+ * The entries as the sheet holds them now, each column found by its title. Sorting, inserting, deleting and
+ * undoing move rows and columns, so the place of a row never tells whose hours it has.
+ */
+function entries(data: CyrSpreadsheetData): Entry[] {
+  const cells = data.sheets[0].cells;
+  const places = Object.keys(cells).map((address) => ({ address, column: address.replace(/\d+/, ''), row: Number(address.replace(/\D+/, '')) }));
+  const titles = places.find((place) => cells[place.address].value === 'Person')?.row;
+  // The day columns are titled with the day and the date, such as "Mon 14".
+  const columns = new Map(places.filter((place) => place.row === titles).map((place) => [String(cells[place.address].value).split(' ')[0], place.column]));
+  const text = (title: string, row: number) => String(cells[`${columns.get(title)}${row}`]?.value ?? '');
+  const sum = (days: readonly string[], row: number) =>
+    days.reduce((total, day) => {
+      const value = cells[`${columns.get(day)}${row}`]?.value;
+      return total + (typeof value === 'number' ? value : 0);
+    }, 0);
+  return [...new Set(places.map((place) => place.row))]
+    .sort((a, b) => a - b)
+    .filter((row) => row !== titles && text('Person', row) !== 'Total')
+    .map((row) => ({ person: text('Person', row), billable: text('Billable', row) === 'Yes', hours: sum(DAYS, row), weekend: sum(DAYS.slice(5), row) }));
 }
 
 /**
@@ -192,25 +222,16 @@ export class SpreadsheetTimesheetBlock {
   });
 
   protected readonly stats = computed(() => {
-    const data = this.saved() ?? this.data();
-    const cells = data.sheets[0].cells;
-    const value = (address: string) => {
-      const v = cells[address]?.value;
-      return typeof v === 'number' ? v : 0;
-    };
     let total = 0;
     let billable = 0;
     let weekend = 0;
     const people = new Map<string, number>();
-    ENTRIES.forEach((_, i) => {
-      const row = FIRST + i;
-      const sum = COLUMNS.reduce((acc, column) => acc + value(`${column}${row}`), 0);
-      total += sum;
-      weekend += value(`I${row}`) + value(`J${row}`);
-      if (cells[`C${row}`]?.value === 'Yes') billable += sum;
-      const person = String(cells[`A${row}`]?.value ?? '');
-      people.set(person, (people.get(person) ?? 0) + sum);
-    });
+    for (const entry of entries(this.saved() ?? this.data())) {
+      total += entry.hours;
+      weekend += entry.weekend;
+      if (entry.billable) billable += entry.hours;
+      if (entry.person) people.set(entry.person, (people.get(entry.person) ?? 0) + entry.hours);
+    }
     return {
       total,
       weekend,
@@ -245,6 +266,8 @@ export class SpreadsheetTimesheetBlock {
   }
 
   protected submit(): void {
+    // `dataChange` comes a moment after an edit; the week is submitted with the hours on screen.
+    this.saved.set(this.sheet().getData());
     const over = this.stats().over;
     this.submitted.set(true);
     this.toasts.show({

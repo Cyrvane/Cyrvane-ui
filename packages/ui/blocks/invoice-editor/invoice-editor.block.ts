@@ -64,6 +64,8 @@ const TERMS = [
 const ISSUED = new Date(2026, 11, 15);
 
 const money = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Rounds to cents. The inner step drops the noise of binary fractions: 1.5 × 95.55 is 143.325 and rounds up. */
+const cents = (value: number) => Math.round(Number((value * 100).toPrecision(12))) / 100;
 const date = (value: Date) => value.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 /**
@@ -302,7 +304,7 @@ export class InvoiceEditorBlock {
   protected readonly attachPdf = signal(true);
   protected readonly copyMe = signal(false);
   protected readonly savedItems = SAVED.map((item) => ({ label: `${item.description} · ${money(item.price)}`, command: () => this.addSaved(item) }));
-  protected readonly savedAt = signal('');
+  private readonly saved = signal({ draft: '', at: '' });
   private sequence = 3;
 
   protected readonly lines = signal<readonly Line[]>([
@@ -325,21 +327,41 @@ export class InvoiceEditorBlock {
   });
   protected readonly filledLines = computed(() => this.lines().filter((line) => line.description || line.price));
 
+  /** Each printed amount is rounded to cents before it is added, so the invoice adds up as it reads. */
   protected readonly totals = computed(() => {
     const lines = this.lines();
-    const subtotal = lines.reduce((sum, line) => sum + this.amount(line), 0);
+    const subtotal = cents(lines.reduce((sum, line) => sum + this.amount(line), 0));
     const raw = this.discount() ?? 0;
-    const discount = Math.min(subtotal, this.discountKind() === '%' ? (subtotal * raw) / 100 : raw);
+    const discount = Math.min(subtotal, cents(this.discountKind() === '%' ? (subtotal * raw) / 100 : raw));
     const share = subtotal ? 1 - discount / subtotal : 0;
     const taxable = lines.filter((line) => line.taxed).reduce((sum, line) => sum + this.amount(line), 0) * share;
-    const tax = Math.round(taxable * TAX_RATE * 100) / 100;
-    return { subtotal, discount, tax, total: subtotal - discount + tax };
+    const tax = cents(taxable * TAX_RATE);
+    return { subtotal, discount, tax, total: cents(subtotal - discount + tax) };
   });
+
+  /** Everything a save stores. The button says Saved only while this is what was saved. */
+  private readonly draft = computed(() =>
+    JSON.stringify([
+      this.customerId(),
+      this.number(),
+      this.po(),
+      this.issued(),
+      this.termDays(),
+      this.lines(),
+      this.discountKind(),
+      this.discount(),
+      this.notes(),
+      this.payByBank(),
+      this.payByCard(),
+      this.partial(),
+    ]),
+  );
+  protected readonly savedAt = computed(() => (this.saved().draft === this.draft() ? this.saved().at : ''));
 
   protected readonly canSend = computed(() => !!this.customer() && this.totals().total > 0);
 
   protected amount(line: Line): number {
-    return (line.quantity ?? 0) * (line.price ?? 0);
+    return cents((line.quantity ?? 0) * (line.price ?? 0));
   }
 
   protected chooseCustomer(id: string): void {
@@ -352,7 +374,6 @@ export class InvoiceEditorBlock {
 
   protected patch(id: number, change: Partial<Line>): void {
     this.lines.update((list) => list.map((line) => (line.id === id ? { ...line, ...change } : line)));
-    this.savedAt.set('');
   }
 
   protected addLine(): void {
@@ -366,10 +387,12 @@ export class InvoiceEditorBlock {
   }
 
   protected async saveDraft(): Promise<void> {
+    // Read before the wait: what is typed while it saves is not saved yet.
+    const draft = this.draft();
     this.saving.set(true);
     await new Promise((resolve) => setTimeout(resolve, 600));
     this.saving.set(false);
-    this.savedAt.set(new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }));
+    this.saved.set({ draft, at: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) });
   }
 
   protected openSend(): void {

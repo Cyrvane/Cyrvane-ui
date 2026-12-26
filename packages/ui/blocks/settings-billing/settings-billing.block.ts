@@ -147,7 +147,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
               </p>
               <p class="mt-1 text-sm text-muted-foreground">
                 @if (plan().price) {
-                  {{ money(seatPrice(plan(), cycle())) }} per member each month · {{ seatsUsed }} members · next charge {{ money(charge(plan(), cycle())) }} on {{ cycle() === 'annual' ? 'Jan 1, 2027' : 'Jan 1' }}
+                  {{ money(seatPrice(plan(), cycle())) }} per member each month · {{ seatsUsed }} members · next charge {{ money(charge(plan(), cycle())) }} on {{ nextCharge() }}
                 } @else {
                   No charges. Upgrade when you need more members or storage.
                 }
@@ -228,10 +228,10 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       </section>
     </div>
 
-    <cyr-dialog width="56rem" header="Change plan" [(visible)]="choosing">
+    <cyr-dialog width="56rem" header="Change plan" [closeButtonProps]="{ disabled: switching() }" [closeOnEscape]="!switching()" [dismissableMask]="!switching()" [(visible)]="choosing">
       <div class="grid gap-5">
         <div class="flex flex-wrap items-center gap-3">
-          <cyr-select-button ariaLabel="Billing" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="cycles" [(value)]="draftCycle" />
+          <cyr-select-button ariaLabel="Billing" [disabled]="switching()" [allowEmpty]="false" optionLabel="label" optionValue="value" [options]="cycles" [(value)]="draftCycle" />
           <span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">Save 20% yearly</span>
         </div>
         <div class="grid gap-4 md:grid-cols-3" role="radiogroup" aria-label="Plans">
@@ -239,7 +239,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
             @let current = option.id === planId() && draftCycle() === cycle();
             @let blocked = seatsUsed > option.seats;
             <div class="rounded-lg border p-4 transition-colors" [class.border-primary]="draftPlan() === option.id" [class.ring-1]="draftPlan() === option.id" [class.ring-primary]="draftPlan() === option.id" [class.border-border]="draftPlan() !== option.id">
-              <cyr-radio-button class="w-full" name="plan" [value]="option.id" [disabled]="blocked" [(modelValue)]="draftPlan">
+              <cyr-radio-button class="w-full" name="plan" [value]="option.id" [disabled]="blocked || switching()" [(modelValue)]="draftPlan">
                 <span class="flex flex-1 items-center justify-between gap-2 font-semibold">{{ option.name }}
                   @if (current) { <cyr-badge size="sm" severity="secondary" value="Current" /> }
                 </span>
@@ -260,7 +260,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
         <div class="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-muted p-4">
           <p class="text-sm">{{ preview() }}</p>
           <div class="flex gap-2">
-            <cyr-button variant="ghost" (pressed)="choosing.set(false)">Cancel</cyr-button>
+            <cyr-button variant="ghost" [disabled]="switching()" (pressed)="choosing.set(false)">Cancel</cyr-button>
             <cyr-button [disabled]="draftPlan() === planId() && draftCycle() === cycle()" [loading]="switching()" (pressed)="switchPlan()">Confirm change</cyr-button>
           </div>
         </div>
@@ -320,6 +320,7 @@ export class SettingsBillingBlock {
   protected readonly draftPlan = signal<PlanId>('pro');
   protected readonly draftCycle = signal<Cycle>('monthly');
   protected readonly switching = signal(false);
+  protected readonly nextCharge = signal('Jan 1');
 
   protected readonly cards = signal<readonly Card[]>(CARDS);
   protected readonly defaultCard = signal(1);
@@ -375,11 +376,16 @@ export class SettingsBillingBlock {
   }
 
   protected async switchPlan(): Promise<void> {
+    if (this.switching()) return;
+    // What was confirmed, whatever changes while the payment is on its way.
+    const plan = this.draftPlan();
+    const cycle = this.draftCycle();
     this.switching.set(true);
     await wait(900);
     this.switching.set(false);
-    this.planId.set(this.draftPlan());
-    this.cycle.set(this.draftCycle());
+    this.planId.set(plan);
+    this.cycle.set(cycle);
+    this.nextCharge.set(cycle === 'annual' ? 'Dec 15, 2027' : 'Jan 15');
     this.choosing.set(false);
     this.notify('Plan changed', `You are on ${this.plan().name} now.`);
   }
@@ -399,10 +405,10 @@ export class SettingsBillingBlock {
   protected saveCard(event: Event): void {
     event.preventDefault();
     void submit(this.cardForm, async () => {
+      const { number, expiry } = this.card();
       this.savingCard.set(true);
       await wait(900);
       this.savingCard.set(false);
-      const { number, expiry } = this.card();
       const id = Date.now();
       this.cards.update((list) => [...list, { id, brand: number.startsWith('5') ? 'Mastercard' : 'Visa', last4: number.replace(/\D/g, '').slice(-4), expiry }]);
       this.card.set({ number: '', expiry: '', cvc: '' });
@@ -413,11 +419,11 @@ export class SettingsBillingBlock {
   }
 
   protected async retry(invoice: Invoice): Promise<void> {
+    const declined = this.defaultCard() === 1 && !this.cards().some((card) => card.id !== 1);
     this.retrying.set(true);
     await wait(1100);
     this.retrying.set(false);
-    const fallback = this.cards().find((card) => card.id !== 1);
-    if (this.defaultCard() === 1 && !fallback) {
+    if (declined) {
       this.toasts.show({ key: KEY, title: 'Declined again', description: 'Add another card and retry.', severity: 'danger', life: 5000 });
       return;
     }

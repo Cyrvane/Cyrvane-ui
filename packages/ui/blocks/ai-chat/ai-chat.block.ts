@@ -118,6 +118,12 @@ interface Conversation {
   pairs: Pair[];
 }
 
+/** A message and the chat it belongs to, so an answer reaches it whatever chat is open. */
+interface Turn {
+  chatId: number;
+  pairId: number;
+}
+
 const MODELS = [
   { id: 'Acme 4 Fast', hint: 'Quick answers for everyday questions' },
   { id: 'Acme 4', hint: 'Best for most tasks' },
@@ -638,9 +644,10 @@ export class AiChatBlock {
   protected readonly reporting = signal(false);
   protected readonly picked = signal<string[]>([]);
   protected readonly reportText = signal('');
-  private stopped = false;
+  /** The answer being written; the steps of any other one end as soon as they see it changed. */
+  private active: Turn | null = null;
+  private recognition: SpeechLike | null = null;
   private sequence = 1000;
-  private alive = true;
   private follow = true;
 
   protected readonly busy = computed(() => this.status() !== 'ready');
@@ -690,7 +697,8 @@ export class AiChatBlock {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
-      this.alive = false;
+      this.active = null;
+      this.recognition?.stop();
       if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
     });
   }
@@ -709,14 +717,14 @@ export class AiChatBlock {
   // Sidebar
 
   protected newChat(): void {
-    if (this.busy()) this.stop();
+    this.stop();
     this.currentId.set(null);
     this.drawer.set(false);
     afterNextRender(() => this.composer()?.focus(), { injector: this.injector });
   }
 
   protected open(id: number): void {
-    if (this.busy()) this.stop();
+    if (id !== this.currentId()) this.stop();
     this.temporary.set(false);
     this.currentId.set(id);
     this.drawer.set(false);
@@ -724,6 +732,7 @@ export class AiChatBlock {
   }
 
   protected toggleTemporary(): void {
+    this.stop();
     this.temporary.set(!this.temporary());
     this.currentId.set(null);
   }
@@ -756,6 +765,7 @@ export class AiChatBlock {
       rejectLabel: 'Cancel',
       acceptButtonClass: 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
       accept: () => {
+        if (this.active?.chatId === chat.id) this.stop();
         this.conversations.update((list) => list.filter((item) => item.id !== chat.id));
         if (this.currentId() === chat.id) this.currentId.set(null);
       },
@@ -776,7 +786,7 @@ export class AiChatBlock {
   protected rate(pair: Pair, feedback: 'good' | 'bad'): void {
     const reply = this.activeReply(pair);
     const next = reply.feedback === feedback ? undefined : feedback;
-    this.patchReply(pair.id, { feedback: next });
+    this.patchReply({ chatId: this.currentId()!, pairId: pair.id }, { feedback: next });
     if (next === 'bad') {
       this.picked.set([]);
       this.reportText.set('');
@@ -818,16 +828,26 @@ export class AiChatBlock {
       this.toasts.show({ key: 'ai-chat', title: 'Dictation is not available', description: 'This browser cannot turn speech into text.', severity: 'info', life: 3000 });
       return;
     }
-    if (this.listening()) {
-      this.listening.set(false);
+    if (this.recognition) {
+      // Turns the microphone off; what was said until now still reaches the draft.
+      this.recognition.stop();
+      this.endDictation();
       return;
     }
     const recognition = new Recognition();
     recognition.lang = 'en-US';
     recognition.onresult = (event) => this.draft.set((this.draft() + ' ' + event.results[0][0].transcript).trim());
-    recognition.onend = () => this.listening.set(false);
+    recognition.onend = () => {
+      if (this.recognition === recognition) this.endDictation();
+    };
+    this.recognition = recognition;
     this.listening.set(true);
     recognition.start();
+  }
+
+  private endDictation(): void {
+    this.recognition = null;
+    this.listening.set(false);
   }
 
   // Messages
@@ -852,7 +872,7 @@ export class AiChatBlock {
     const pair: Pair = { id: ++this.sequence, active: 0, versions: [{ ask: { text: question, files }, replies: [], active: 0, tail: [] }] };
     this.updatePairs(id, (pairs) => [...pairs, pair]);
     this.follow = true;
-    await this.run(pair.id, question, 'normal', this.model());
+    await this.answer({ chatId: id, pairId: pair.id }, question, 'normal', this.model());
   }
 
   protected startEdit(pair: Pair): void {
@@ -864,14 +884,17 @@ export class AiChatBlock {
     event.preventDefault();
     const text = this.editText().trim();
     if (!text) return;
+    this.stop();
     this.editing.set(null);
-    this.updatePairs(this.currentId()!, (pairs) => {
+    const chatId = this.currentId()!;
+    this.updatePairs(chatId, (pairs) => {
       const index = pairs.findIndex((item) => item.id === pair.id);
-      const versions = pair.versions.map((v, i) => (i === pair.active ? { ...v, tail: pairs.slice(index + 1) } : v));
-      const next: Pair = { ...pair, versions: [...versions, { ask: { text, files: pair.versions[pair.active].ask.files }, replies: [], active: 0, tail: [] }], active: versions.length };
+      const live = pairs[index];
+      const versions = live.versions.map((v, i) => (i === live.active ? { ...v, tail: pairs.slice(index + 1) } : v));
+      const next: Pair = { ...live, versions: [...versions, { ask: { text, files: live.versions[live.active].ask.files }, replies: [], active: 0, tail: [] }], active: versions.length };
       return [...pairs.slice(0, index), next];
     });
-    await this.run(pair.id, text, 'normal', this.model());
+    await this.answer({ chatId, pairId: pair.id }, text, 'normal', this.model());
   }
 
   protected page(pair: Pair, kind: string, index: number): void {
@@ -889,7 +912,7 @@ export class AiChatBlock {
   }
 
   protected goReply(pair: Pair, index: number): void {
-    this.updatePair(pair.id, (live) => ({ ...live, versions: live.versions.map((v, i) => (i === live.active ? { ...v, active: index } : v)) }));
+    this.updatePair({ chatId: this.currentId()!, pairId: pair.id }, (live) => ({ ...live, versions: live.versions.map((v, i) => (i === live.active ? { ...v, active: index } : v)) }));
   }
 
   protected openRegen(event: Event, pair: Pair): void {
@@ -898,66 +921,61 @@ export class AiChatBlock {
   }
 
   protected async regenerate(pair: Pair, variant: 'normal' | 'shorter' | 'longer', model = this.model()): Promise<void> {
-    const live = this.findPair(pair.id)!;
-    await this.run(pair.id, live.versions[live.active].ask.text, variant, model);
+    if (this.busy()) return;
+    await this.answer({ chatId: this.currentId()!, pairId: pair.id }, pair.versions[pair.active].ask.text, variant, model);
   }
 
   protected async continueReply(pair: Pair): Promise<void> {
-    const reply = this.activeReply(this.findPair(pair.id)!);
-    this.patchReply(pair.id, { status: 'streaming' });
-    this.status.set('streaming');
-    this.stopped = false;
-    await this.stream(pair.id, reply.shown, this.total(reply));
+    if (this.busy()) return;
+    const reply = this.activeReply(pair);
+    await this.stream({ chatId: this.currentId()!, pairId: pair.id }, reply.shown, this.total(reply));
   }
 
+  /** Stops the answer at once, so its chat and any other one can go on; a search that did not finish is dropped. */
   protected stop(): void {
-    this.stopped = true;
+    const turn = this.active;
+    if (!turn) return;
+    this.active = null;
+    this.patchReply(turn, (reply) => ({ status: 'stopped', tools: reply.tools.filter((tool) => tool.state === 'output-available') }));
+    this.status.set('ready');
   }
 
-  private async run(pairId: number, question: string, variant: 'normal' | 'shorter' | 'longer', model: string): Promise<void> {
-    this.stopped = false;
+  private async answer(turn: Turn, question: string, variant: 'normal' | 'shorter' | 'longer', model: string): Promise<void> {
+    this.active = turn;
     const body = compose(question, model, this.web(), this.think(), variant);
     const reply: Reply = { ...body, reasoning: '', tools: [], status: 'thinking', shown: 0 };
-    this.updatePair(pairId, (pair) => ({
+    this.updatePair(turn, (pair) => ({
       ...pair,
       versions: pair.versions.map((v, i) => (i === pair.active ? { ...v, replies: [...v.replies, reply], active: v.replies.length } : v)),
     }));
     this.status.set('submitted');
     this.toEnd(false);
     for (const word of body.reasoning.split(' ').filter(Boolean)) {
-      if (!this.alive || this.stopped) break;
       await wait(18);
-      this.patchReply(pairId, { reasoning: (this.activeReply(this.findPair(pairId)!).reasoning + ' ' + word).trim() });
+      if (this.active !== turn) return;
+      this.patchReply(turn, (live) => ({ reasoning: `${live.reasoning} ${word}`.trim() }));
     }
     for (const tool of body.tools) {
-      if (this.stopped) break;
-      this.patchReply(pairId, { tools: [...this.activeReply(this.findPair(pairId)!).tools, { ...tool, state: 'input-available', output: undefined }] });
+      this.patchReply(turn, (live) => ({ tools: [...live.tools, { ...tool, state: 'input-available', output: undefined }] }));
       await wait(1200);
-      this.patchReply(pairId, { tools: this.activeReply(this.findPair(pairId)!).tools.map((item) => (item.name === tool.name ? tool : item)) });
+      if (this.active !== turn) return;
+      this.patchReply(turn, (live) => ({ tools: live.tools.map((item) => (item.name === tool.name ? tool : item)) }));
     }
-    if (this.stopped) {
-      this.patchReply(pairId, { status: 'stopped' });
-      this.status.set('ready');
-      return;
-    }
-    this.patchReply(pairId, { status: 'streaming' });
-    this.status.set('streaming');
-    await this.stream(pairId, 0, this.total(reply));
+    await this.stream(turn, 0, this.total(reply));
   }
 
-  private async stream(pairId: number, from: number, total: number): Promise<void> {
+  private async stream(turn: Turn, from: number, total: number): Promise<void> {
+    this.active = turn;
+    this.patchReply(turn, { status: 'streaming' });
+    this.status.set('streaming');
     for (let shown = from + 1; shown <= total; shown++) {
-      if (!this.alive) return;
-      if (this.stopped) {
-        this.patchReply(pairId, { status: 'stopped' });
-        this.status.set('ready');
-        return;
-      }
       await wait(22);
-      this.patchReply(pairId, { shown });
+      if (this.active !== turn) return;
+      this.patchReply(turn, { shown });
       if (this.follow) this.toEnd(false);
     }
-    this.patchReply(pairId, { status: 'done', shown: total });
+    this.active = null;
+    this.patchReply(turn, { status: 'done', shown: total });
     this.status.set('ready');
   }
 
@@ -1035,10 +1053,6 @@ export class AiChatBlock {
 
   // State helpers
 
-  private findPair(id: number): Pair | undefined {
-    return this.current()?.pairs.find((pair) => pair.id === id);
-  }
-
   private activeReply(pair: Pair): Reply {
     const version = pair.versions[pair.active];
     return version.replies[version.active];
@@ -1052,14 +1066,14 @@ export class AiChatBlock {
     this.conversations.update((list) => list.map((chat) => (chat.id === chatId ? { ...chat, pairs: change(chat.pairs) } : chat)));
   }
 
-  private updatePair(pairId: number, change: (pair: Pair) => Pair): void {
-    this.updatePairs(this.currentId()!, (pairs) => pairs.map((pair) => (pair.id === pairId ? change(pair) : pair)));
+  private updatePair({ chatId, pairId }: Turn, change: (pair: Pair) => Pair): void {
+    this.updatePairs(chatId, (pairs) => pairs.map((pair) => (pair.id === pairId ? change(pair) : pair)));
   }
 
-  private patchReply(pairId: number, change: Partial<Reply>): void {
-    this.updatePair(pairId, (pair) => ({
+  private patchReply(turn: Turn, change: Partial<Reply> | ((reply: Reply) => Partial<Reply>)): void {
+    this.updatePair(turn, (pair) => ({
       ...pair,
-      versions: pair.versions.map((v, i) => (i === pair.active ? { ...v, replies: v.replies.map((r, j) => (j === v.active ? { ...r, ...change } : r)) } : v)),
+      versions: pair.versions.map((v, i) => (i === pair.active ? { ...v, replies: v.replies.map((r, j) => (j === v.active ? { ...r, ...(typeof change === 'function' ? change(r) : change) } : r)) } : v)),
     }));
   }
 }
@@ -1070,4 +1084,5 @@ interface SpeechLike {
   onresult: (event: { results: { 0: { 0: { transcript: string } } } }) => void;
   onend: () => void;
   start(): void;
+  stop(): void;
 }

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { LucideArrowLeft, LucideCheck, LucideCircleAlert, LucideClock, LucideX } from '@lucide/angular';
 import {
   CyrAttachmentComponent,
@@ -51,6 +51,8 @@ interface Request {
 
 const KEY = 'approvals';
 const ME = 'Avery Chen';
+/** Longer than the wait between the two clicks of a double click. */
+const PAUSE = 600;
 
 const REQUESTS: Request[] = [
   {
@@ -159,7 +161,7 @@ const initials = (name: string) => name.split(' ').map((part) => part[0]).join('
             <cyr-button class="lg:hidden" size="icon" variant="ghost" ariaLabel="Back to the list" (pressed)="mobileDetail.set(false)"><svg lucideArrowLeft size="18" /></cyr-button>
             <div class="min-w-0 flex-1">
               <p class="text-sm text-muted-foreground">{{ request.kind }} #{{ request.id }} · {{ request.category }}</p>
-              <h3 class="text-xl font-semibold">{{ request.title }}</h3>
+              <h3 #title class="text-xl font-semibold outline-none" tabindex="-1">{{ request.title }}</h3>
               <p class="mt-1 flex items-center gap-2 text-sm text-muted-foreground"><cyr-avatar size="sm" [initials]="initials(request.requester)" />{{ request.requester }}, {{ request.team }} · {{ request.submitted }}</p>
             </div>
             <div class="text-right">
@@ -252,9 +254,9 @@ const initials = (name: string) => name.split(' ').map((part) => part[0]).join('
 
           @if (myTurn()) {
             <div class="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-border bg-background p-4">
-              <cyr-button variant="ghost" (pressed)="openDecision('Rejected')">Reject</cyr-button>
-              <cyr-button variant="outline" (pressed)="openDecision('Changes requested')">Request changes</cyr-button>
-              <cyr-button (pressed)="approve()"><svg lucideCheck size="16" aria-hidden="true" />Approve{{ request.amount > 10000 ? ' and send to CFO' : '' }}</cyr-button>
+              <cyr-button variant="ghost" [disabled]="justDecided()" (pressed)="openDecision('Rejected')">Reject</cyr-button>
+              <cyr-button variant="outline" [disabled]="justDecided()" (pressed)="openDecision('Changes requested')">Request changes</cyr-button>
+              <cyr-button [disabled]="justDecided()" (pressed)="approve()"><svg lucideCheck size="16" aria-hidden="true" />Approve{{ request.amount > 10000 ? ' and send to CFO' : '' }}</cyr-button>
             </div>
           }
         </article>
@@ -277,6 +279,8 @@ const initials = (name: string) => name.split(' ').map((part) => part[0]).join('
 })
 export class ApprovalsBlock {
   private readonly toasts = inject(CyrToastService);
+  private readonly injector = inject(Injector);
+  private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
   protected readonly key = KEY;
   protected readonly me = ME;
@@ -293,6 +297,9 @@ export class ApprovalsBlock {
   protected readonly deciding = signal<State>('Rejected');
   protected readonly reason = signal('');
   protected readonly reasonError = signal(false);
+  /** On for a moment after a decision: the next request takes the place of this one, under the same pointer. */
+  protected readonly justDecided = signal(false);
+  private decidingId = 0;
   private sequence = 100;
 
   protected readonly waiting = computed(() => this.requests().filter((request) => this.isMine(request)));
@@ -343,7 +350,8 @@ export class ApprovalsBlock {
   }
 
   protected approve(): void {
-    const request = this.selected()!;
+    const request = this.selected();
+    if (!request || !this.canDecide(request)) return;
     let next = false;
     const steps = request.steps.map((step) => {
       if (step.state === 'current') return { ...step, state: 'done' as StepState, when: 'Just now' };
@@ -359,6 +367,7 @@ export class ApprovalsBlock {
   }
 
   protected openDecision(state: State): void {
+    this.decidingId = this.selectedId();
     this.deciding.set(state);
     this.reason.set('');
     this.reasonError.set(false);
@@ -371,7 +380,8 @@ export class ApprovalsBlock {
       this.reasonError.set(true);
       return;
     }
-    const request = this.selected()!;
+    const request = this.requests().find((item) => item.id === this.decidingId);
+    if (!request || !this.canDecide(request)) return;
     const rejected = this.deciding() === 'Rejected';
     const steps = request.steps.map((step) => (step.state === 'current' ? { ...step, state: (rejected ? 'rejected' : 'waiting') as StepState, when: 'Just now' } : step));
     this.update(request.id, {
@@ -395,7 +405,16 @@ export class ApprovalsBlock {
     const next = this.waiting()[0];
     if (next && this.view() !== 'All') {
       this.selectedId.set(next.id);
+      this.draft.set('');
     }
+    this.justDecided.set(true);
+    setTimeout(() => this.justDecided.set(false), PAUSE);
+    // The buttons are off or gone: the focus goes to the request that is now on the screen.
+    afterNextRender(() => this.title()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private canDecide(request: Request): boolean {
+    return !this.justDecided() && this.isMine(request);
   }
 
   private isMine(request: Request): boolean {

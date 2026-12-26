@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormField, form, required, submit } from '@angular/forms/signals';
 import {
@@ -55,20 +55,57 @@ const AGREEMENT = `<p>This agreement is made between <strong>Northwind Labs</str
 <h3>5. Liability</h3>
 <p>Neither party is liable for indirect or consequential damages. The total liability of each party is limited to the fees paid in the <del data-suggestion="c5" data-author="Owen Hart" data-time="Tue 14:33">three</del><ins data-suggestion="c5" data-author="Owen Hart" data-time="Tue 14:33">twelve</ins> months before the claim.</p>`;
 
-const CHANGE = /<(ins|del)\b([^>]*)>([\s\S]*?)<\/\1>/g;
+const CHANGE = 'ins[data-suggestion], del[data-suggestion]';
+const PARAGRAPH = 'p, h1, h2, h3, li, blockquote, pre, div';
 
-const attr = (attributes: string, name: string): string =>
-  new RegExp(`${name}="([^"]*)"`).exec(attributes)?.[1] ?? '';
-const plain = (html: string): string => stripTags(html).replace(/&nbsp;/g, ' ');
+const plain = (node: Node): string => (node.textContent ?? '').replace(/\u00a0/g, ' ');
 
-/** Keeps one side of the changes: accepting drops the deletions and keeps the insertions, rejecting the opposite. */
-function resolve(html: string, keep: 'ins' | 'del', id?: string): string {
-  return html.replace(CHANGE, (match, tag: string, attributes: string, inner: string) => {
-    if (id !== undefined && attr(attributes, 'data-suggestion') !== id) {
-      return match;
+/** Text of a deletion as it reads now, without what the changes inside it already delete. */
+function deletedText(node: Node): string {
+  const copy = node.cloneNode(true) as Element | DocumentFragment;
+  Array.from(copy.querySelectorAll('del')).forEach((inner) => inner.remove());
+  return plain(copy) || plain(node);
+}
+
+/** Whether nothing is left of an element: no text, and no list items or line breaks. */
+function isEmpty(element: Element): boolean {
+  return element.matches('ul, ol')
+    ? element.children.length === 0
+    : !element.textContent && !element.matches('br, hr') && !element.querySelector('br, hr');
+}
+
+/** Removes an element, and the paragraph, the list or the change that is left empty around it. */
+function drop(element: Element): void {
+  const parent = element.parentElement;
+  element.remove();
+  if (parent !== null && isEmpty(parent)) {
+    drop(parent);
+  }
+}
+
+/** Cuts a selection where its paragraphs end, so that marking it never splits or joins them. */
+function byParagraph(root: HTMLElement, selection: Range): Range[] {
+  const parts: Range[] = [];
+  let paragraph: Element | null = null;
+  const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const text = texts.currentNode as Text;
+    const parent = text.parentElement!;
+    const start = text === selection.startContainer ? selection.startOffset : 0;
+    const end = text === selection.endContainer ? selection.endOffset : text.length;
+    const betweenParagraphs = !text.data.trim() && (parent === root || parent.matches('ul, ol'));
+    if (start >= end || betweenParagraphs || !selection.intersectsNode(text)) {
+      continue;
     }
-    return tag === keep ? inner : '';
-  });
+    if (parts.length === 0 || parent.closest(PARAGRAPH) !== paragraph) {
+      paragraph = parent.closest(PARAGRAPH);
+      const part = document.createRange();
+      part.setStart(text, start);
+      parts.push(part);
+    }
+    parts[parts.length - 1].setEnd(text, end);
+  }
+  return parts;
 }
 
 /**
@@ -321,6 +358,7 @@ export class RichTextContractBlock {
   private readonly confirmation = inject(ConfirmationService);
   private readonly toasts = inject(CyrToastService);
   private readonly editor = viewChild.required(CyrTextEditorComponent);
+  private readonly document = inject(DOCUMENT);
 
   readonly toolbar = [
     ['undo', 'redo'],
@@ -337,6 +375,8 @@ export class RichTextContractBlock {
   readonly drawerOpen = signal(false);
   readonly replacing = signal(false);
   readonly pendingText = signal('');
+  /** The last selection in the agreement: the browser clears it when the focus goes to the toolbar or the dialog. */
+  private selection: Range | null = null;
   private sequence = 1;
 
   readonly model = signal({ text: '' });
@@ -347,44 +387,57 @@ export class RichTextContractBlock {
   readonly shown = computed(() => {
     const view = this.view();
     return view === 'Final'
-      ? resolve(this.html(), 'ins')
+      ? this.resolve('ins')
       : view === 'Original'
-        ? resolve(this.html(), 'del')
+        ? this.resolve('del')
         : this.html();
   });
 
   readonly changes = computed<readonly Change[]>(() => {
-    const byId = new Map<string, Change>();
-    for (const [, tag, attributes, inner] of this.html().matchAll(CHANGE)) {
-      const id = attr(attributes, 'data-suggestion');
+    const byId = new Map<string, Change & { paragraph: Element | null }>();
+    for (const mark of Array.from(this.parse(this.html()).content.querySelectorAll(CHANGE))) {
+      if (!mark.textContent) {
+        continue;
+      }
+      const id = mark.getAttribute('data-suggestion')!;
+      const paragraph = mark.closest(PARAGRAPH);
       const change = byId.get(id) ?? {
         id,
-        author: attr(attributes, 'data-author') || 'You',
-        time: attr(attributes, 'data-time'),
+        author: mark.getAttribute('data-author') || 'You',
+        time: mark.getAttribute('data-time') ?? '',
         kind: 'insert' as Kind,
         removed: '',
         added: '',
+        paragraph,
       };
-      if (tag === 'del') {
-        change.removed = plain(inner).trim();
+      // A change can be in several pieces: other changes cut it, or it goes over several paragraphs.
+      const space = paragraph === change.paragraph ? '' : ' ';
+      if (mark.localName === 'del') {
+        change.removed += space + deletedText(mark);
       } else {
-        change.added = plain(inner).trim();
+        change.added += space + plain(mark);
       }
       change.kind =
         change.removed && change.added ? 'replace' : change.removed ? 'delete' : 'insert';
+      change.paragraph = paragraph;
       byId.set(id, change);
     }
-    return [...byId.values()];
+    return [...byId.values()].map(({ paragraph, ...change }) => ({
+      ...change,
+      removed: change.removed.trim(),
+      added: change.added.trim(),
+    }));
   });
 
   readonly exportItems = [
     {
       label: 'Copy the final text',
-      command: () => this.copy(plain(resolve(this.html(), 'ins')), 'Final text copied'),
+      command: () => this.copy(plain(this.parse(this.resolve('ins')).content), 'Final text copied'),
     },
     {
       label: 'Copy the original text',
-      command: () => this.copy(plain(resolve(this.html(), 'del')), 'Original text copied'),
+      command: () =>
+        this.copy(plain(this.parse(this.resolve('del')).content), 'Original text copied'),
     },
     {
       label: 'Copy as redline HTML',
@@ -424,6 +477,7 @@ export class RichTextContractBlock {
   }
 
   selectionChanged(): void {
+    this.keepSelection();
     this.hasSelection.set(this.editor().selectedText().trim().length > 0);
   }
 
@@ -453,7 +507,7 @@ export class RichTextContractBlock {
   decide(id: string, decision: 'accept' | 'reject'): void {
     const list = this.changes();
     const index = list.findIndex((change) => change.id === id);
-    this.html.update((html) => resolve(html, decision === 'accept' ? 'ins' : 'del', id));
+    this.html.set(this.resolve(decision === 'accept' ? 'ins' : 'del', id));
     const remaining = this.changes();
     this.activeId.set(remaining[Math.min(index, remaining.length - 1)]?.id ?? null);
     this.toasts.show({
@@ -473,7 +527,7 @@ export class RichTextContractBlock {
       acceptLabel: decision === 'accept' ? 'Accept all' : 'Reject all',
       rejectLabel: 'Cancel',
       accept: () => {
-        this.html.update((html) => resolve(html, decision === 'accept' ? 'ins' : 'del'));
+        this.html.set(this.resolve(decision === 'accept' ? 'ins' : 'del'));
         this.activeId.set(null);
         this.drawerOpen.set(false);
         this.toasts.show({
@@ -486,15 +540,23 @@ export class RichTextContractBlock {
   }
 
   suggestDeletion(): void {
+    this.keepSelection();
     const id = this.nextId();
-    if (this.editor().wrapSelection('del', this.marks(id))) {
+    if (this.markDeleted(id).length > 0) {
+      this.editor().syncContent();
       this.activeId.set(id);
       this.hasSelection.set(false);
     }
   }
 
   startReplacement(): void {
-    this.pendingText.set(this.editor().selectedText().trim());
+    this.keepSelection();
+    this.pendingText.set(
+      this.selectedParts()
+        .map((part) => deletedText(part.cloneContents()))
+        .join(' ')
+        .trim(),
+    );
     this.model.set({ text: '' });
     this.draft().reset();
     this.replacing.set(true);
@@ -504,32 +566,100 @@ export class RichTextContractBlock {
     event.preventDefault();
     void submit(this.draft, async () => {
       const id = this.nextId();
-      const editor = this.editor();
-      if (!editor.wrapSelection('del', this.marks(id))) {
-        this.replacing.set(false);
+      const [deleted] = this.markDeleted(id);
+      this.replacing.set(false);
+      if (deleted === undefined) {
         return;
       }
-      // The new text goes right after the deleted one. The dialog keeps the focus, so it is added to the
-      // content directly instead of through the editor's commands.
-      const deleted = editor.contentElement()?.querySelector(`del[data-suggestion="${id}"]`);
-      if (deleted) {
-        const inserted = document.createElement('ins');
-        for (const [name, value] of Object.entries(this.marks(id))) {
-          inserted.setAttribute(name, value);
-        }
-        inserted.textContent = this.model().text;
-        deleted.after(inserted);
-        editor.syncContent();
-      }
-      this.replacing.set(false);
+      const inserted = this.mark('ins', id);
+      inserted.textContent = this.model().text;
+      deleted.after(inserted);
+      this.takeOut(inserted);
+      this.editor().syncContent();
       this.hasSelection.set(false);
       this.activeId.set(id);
     });
   }
 
-  private marks(id: string): Record<string, string> {
+  // The changes are elements of the text, and one can hold others or cross them. They are read and
+  // resolved as a tree, and written in the content directly: the dialog has the focus of the editor.
+
+  /** Used while rendering too, so it works on the server. */
+  private parse(html: string): HTMLTemplateElement {
+    const template = this.document.createElement('template');
+    template.innerHTML = html;
+    return template;
+  }
+
+  /** Keeps one side of the changes: accepting drops the deletions and keeps the insertions, rejecting the opposite. */
+  private resolve(keep: 'ins' | 'del', id?: string): string {
+    const template = this.parse(this.html());
+    for (const mark of template.content.querySelectorAll(CHANGE)) {
+      if (id !== undefined && mark.getAttribute('data-suggestion') !== id) {
+        continue;
+      }
+      if (mark.localName === keep) {
+        mark.replaceWith(...mark.childNodes);
+      } else {
+        drop(mark);
+      }
+    }
+    return template.innerHTML;
+  }
+
+  private keepSelection(): void {
+    const selection = document.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    if (range !== null && this.editor().contentElement()?.contains(range.startContainer)) {
+      this.selection = range.cloneRange();
+    }
+  }
+
+  private selectedParts(): Range[] {
+    const root = this.editor().contentElement();
+    return root === null || this.selection === null ? [] : byParagraph(root, this.selection);
+  }
+
+  private mark(tag: 'ins' | 'del', id: string): HTMLElement {
+    const mark = document.createElement(tag);
     const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    return { 'data-suggestion': id, 'data-author': 'You', 'data-time': `Today ${time}` };
+    mark.setAttribute('data-suggestion', id);
+    mark.setAttribute('data-author', 'You');
+    mark.setAttribute('data-time', `Today ${time}`);
+    return mark;
+  }
+
+  /** Marks the selected text as deleted, with one mark for each paragraph. */
+  private markDeleted(id: string): HTMLElement[] {
+    return this.selectedParts().map((part) => {
+      const mark = this.mark('del', id);
+      mark.append(part.extractContents());
+      part.insertNode(mark);
+      // Cutting another change at its edge leaves an empty half.
+      for (const half of [mark.previousElementSibling, mark.nextElementSibling]) {
+        if (half !== null && isEmpty(half)) {
+          half.remove();
+        }
+      }
+      return mark;
+    });
+  }
+
+  /** Takes new text out of the changes it was written in, so each one is accepted or rejected apart. */
+  private takeOut(inserted: HTMLElement): void {
+    const outer = inserted.parentElement?.closest(CHANGE);
+    if (!outer) {
+      return;
+    }
+    const rest = document.createRange();
+    rest.setStartAfter(inserted);
+    rest.setEndAfter(outer);
+    const half = rest.extractContents().firstElementChild!;
+    outer.after(inserted);
+    if (!isEmpty(half)) {
+      inserted.after(half);
+    }
+    this.takeOut(inserted);
   }
 
   private nextId(): string {
@@ -552,20 +682,4 @@ export class RichTextContractBlock {
         .forEach((element) => element.setAttribute('data-active', ''));
     }
   }
-}
-
-/** Text of an HTML string: everything between < and > is dropped, character by character. */
-function stripTags(html: string): string {
-  let text = '';
-  let inTag = false;
-  for (const char of html) {
-    if (char === '<') {
-      inTag = true;
-    } else if (char === '>' && inTag) {
-      inTag = false;
-    } else if (!inTag) {
-      text += char;
-    }
-  }
-  return text;
 }

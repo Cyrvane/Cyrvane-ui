@@ -43,6 +43,13 @@ interface Suggestion {
   now: string;
 }
 
+/** A passage changed by a decision: where it is in the content, how long it is and what it was before. */
+interface Passage {
+  at: number;
+  length: number;
+  was: string;
+}
+
 interface Finding {
   label: string;
   detail: string;
@@ -134,13 +141,19 @@ const idOf = (attributes: string): string =>
   /data-suggestion="([^"]*)"/.exec(attributes)?.[1] ?? '';
 const plain = (html: string): string => stripTags(html).replace(/&nbsp;/g, ' ');
 
-/** Applies a replacement to the text between tags, never inside a tag. */
+/** Applies a replacement to the text between tags, never inside a tag or in a suggestion to review. */
 function replaceText(html: string, find: string, make: (match: string) => string): string {
   let done = false;
+  let suggested = 0;
   return html
     .split(/(<[^>]+>)/)
     .map((part) => {
-      if (done || part.startsWith('<') || !part.includes(find)) {
+      if (/^<(ins|del)\b/.test(part)) {
+        suggested++;
+      } else if (/^<\/(ins|del)>/.test(part)) {
+        suggested--;
+      }
+      if (done || suggested > 0 || part.startsWith('<') || !part.includes(find)) {
         return part;
       }
       done = true;
@@ -150,13 +163,27 @@ function replaceText(html: string, find: string, make: (match: string) => string
 }
 
 /** Keeps one side of a suggestion and removes the blocks that end up empty. */
-function settle(html: string, keep: 'ins' | 'del', id?: string): string {
+function settle(html: string, keep: 'ins' | 'del', id: string): string {
   return html
     .replace(SUGGESTION, (match, tag: string, attributes: string, inner: string) =>
-      id !== undefined && idOf(attributes) !== id ? match : tag === keep ? inner : '',
+      idOf(attributes) !== id ? match : tag === keep ? inner : '',
     )
     .replace(/<(li|p|h3)\b[^>]*><\/\1>/g, '')
     .replace(/<ul data-type="task"><\/ul>/g, '');
+}
+
+/** The part of a text that an edit changed: the characters before `start` and the last `end` ones are the same. */
+function difference(before: string, after: string): { start: number; end: number } {
+  const shorter = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < shorter && before[start] === after[start]) {
+    start++;
+  }
+  let end = 0;
+  while (end < shorter - start && before.at(-1 - end) === after.at(-1 - end)) {
+    end++;
+  }
+  return { start, end };
 }
 
 /**
@@ -321,10 +348,14 @@ function settle(html: string, keep: 'ins' | 'del', id?: string): string {
               >
             </div>
           </div>
-        } @else if (history().length > 0 && !running()) {
+        } @else if (total() > 0 && !running()) {
           <div class="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
             <p class="flex-1">Every suggestion is reviewed.</p>
-            <cyr-button size="sm" variant="ghost" (click)="undo()"
+            <cyr-button
+              size="sm"
+              variant="ghost"
+              [disabled]="history().length === 0"
+              (click)="undo()"
               ><svg lucideUndo2 size="14" /> Undo the last decision</cyr-button
             >
           </div>
@@ -375,7 +406,10 @@ export class RichTextAssistantBlock {
   readonly reply = signal('');
   readonly running = signal(false);
   readonly steps = signal<readonly Step[]>([]);
-  readonly history = signal<readonly string[]>([]);
+  /** Decisions that can be undone. They follow the edits made after them, so undoing one keeps those. */
+  readonly history = signal<readonly (readonly Passage[])[]>([]);
+  /** The content the places in the history belong to. */
+  private tracked = '';
   readonly findings = signal<readonly Finding[]>([]);
   readonly findingsTitle = signal('');
   readonly announcement = signal('');
@@ -405,7 +439,10 @@ export class RichTextAssistantBlock {
     effect(() => {
       const id = this.currentId();
       this.content();
-      untracked(() => queueMicrotask(() => this.markActive(id)));
+      untracked(() => {
+        this.follow();
+        queueMicrotask(() => this.markActive(id));
+      });
     });
     inject(DestroyRef).onDestroy(() => this.clearTimers());
   }
@@ -468,25 +505,84 @@ export class RichTextAssistantBlock {
     if (current === null) {
       return;
     }
-    this.history.update((history) => [...history, this.content()]);
-    this.content.update((html) => settle(html, keep, current.id));
+    this.review(keep, [current.id]);
     this.announcement.set(keep === 'ins' ? 'Accepted' : 'Rejected');
   }
 
   settleAll(keep: 'ins' | 'del'): void {
-    this.history.update((history) => [...history, this.content()]);
-    this.content.update((html) => settle(html, keep));
+    this.review(
+      keep,
+      this.suggestions().map((suggestion) => suggestion.id),
+    );
     this.announcement.set(keep === 'ins' ? 'All suggestions accepted' : 'All suggestions rejected');
   }
 
   undo(): void {
-    const history = this.history();
-    if (history.length === 0) {
+    this.follow();
+    let decision = this.history().at(-1);
+    if (decision === undefined) {
       return;
     }
-    this.content.set(history[history.length - 1]);
-    this.history.set(history.slice(0, -1));
+    while (decision.length > 0) {
+      const { at, length, was } = decision[decision.length - 1];
+      this.keepLast(decision.slice(0, -1));
+      this.write(this.tracked.slice(0, at) + was + this.tracked.slice(at + length));
+      decision = this.history().at(-1)!;
+    }
+    this.history.update((history) => history.slice(0, -1));
     this.announcement.set('Last decision undone');
+  }
+
+  private review(keep: 'ins' | 'del', ids: readonly string[]): void {
+    this.follow();
+    this.history.update((history) => [...history, []]);
+    for (const id of ids) {
+      const passage = this.write(settle(this.tracked, keep, id));
+      this.keepLast([...this.history().at(-1)!, passage]);
+    }
+  }
+
+  private keepLast(decision: readonly Passage[]): void {
+    this.history.update((history) => [...history.slice(0, -1), decision]);
+  }
+
+  /** Moves the history with the edits made in the document, without the decisions whose own text they changed. */
+  private follow(): void {
+    // The outline of the current suggestion is not part of the document.
+    const html = this.content().replaceAll(' data-active=""', '');
+    if (html !== this.tracked) {
+      this.track(html);
+      this.history.update((history) => history.filter((decision) => decision.length > 0));
+    }
+  }
+
+  private write(html: string): Passage {
+    const passage = this.track(html);
+    this.content.set(html);
+    return passage;
+  }
+
+  /** Moves the history to a new version of the content and returns what changed in it. */
+  private track(html: string): Passage {
+    const before = this.tracked;
+    const { start, end } = difference(before, html);
+    this.history.update((history) =>
+      history.map((decision) =>
+        decision
+          .filter(({ at, length }) => at + length <= start || at >= before.length - end)
+          .map((passage) =>
+            passage.at + passage.length <= start
+              ? passage
+              : { ...passage, at: passage.at + html.length - before.length },
+          ),
+      ),
+    );
+    this.tracked = html;
+    return {
+      at: start,
+      length: html.length - end - start,
+      was: before.slice(start, before.length - end),
+    };
   }
 
   /** Selects the phrase in the document. */
@@ -518,18 +614,14 @@ export class RichTextAssistantBlock {
   private finish(task: Task): void {
     this.running.set(false);
     this.history.set([]);
+    this.total.set(this.suggestions().length);
     let html = this.content();
-    let count = 0;
     const suggest = (pairs: readonly [string, string][]): void => {
       for (const [find, better] of pairs) {
-        const next = replaceText(html, find, () => {
+        html = replaceText(html, find, () => {
           const id = `a${this.sequence++}`;
           return `<del data-suggestion="${id}" ${AUTHOR}>${find}</del><ins data-suggestion="${id}" ${AUTHOR}>${better}</ins>`;
         });
-        if (next !== html) {
-          html = next;
-          count++;
-        }
       }
     };
     switch (task.id) {
@@ -540,19 +632,23 @@ export class RichTextAssistantBlock {
         suggest(TIGHTEN);
         break;
       case 'summary': {
+        if (plain(html).includes(SUMMARY)) {
+          break;
+        }
         const id = `a${this.sequence++}`;
         html = `<p><ins data-suggestion="${id}" ${AUTHOR}>${SUMMARY}</ins></p>` + html;
-        count = 1;
         break;
       }
       case 'checklist': {
+        if (plain(html).includes(CHECKLIST[0])) {
+          break;
+        }
         const id = `a${this.sequence++}`;
         const items = CHECKLIST.map(
           (item) =>
             `<li data-checked="false"><ins data-suggestion="${id}" ${AUTHOR}>${item}</ins></li>`,
         ).join('');
         html += `<h3><ins data-suggestion="${id}" ${AUTHOR}>Checklist</ins></h3><ul data-type="task">${items}</ul>`;
-        count = 1;
         break;
       }
       case 'questions': {
@@ -580,7 +676,8 @@ export class RichTextAssistantBlock {
         return;
     }
     this.content.set(html);
-    this.total.set(this.suggestions().length);
+    const count = this.suggestions().length;
+    this.total.set(count);
     const message =
       count === 0
         ? 'Nothing to change for this task.'

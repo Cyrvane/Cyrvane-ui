@@ -157,7 +157,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
               <p class="mt-0.5 text-sm text-muted-foreground">{{ phone() ? 'Codes sent to ' + phone() + '. Backup method.' : 'A backup for when you do not have the app.' }}</p>
             </div>
             @if (phone()) {
-              <cyr-button variant="ghost" (pressed)="phone.set('')">Remove</cyr-button>
+              <cyr-button variant="ghost" (pressed)="removePhone()">Remove</cyr-button>
             } @else {
               <cyr-button variant="outline" (pressed)="addingPhone.set(true)">Add phone</cyr-button>
             }
@@ -341,11 +341,12 @@ export class SettingsSecurityBlock {
   protected savePassword(event: Event): void {
     event.preventDefault();
     void submit(this.passwordForm, async () => {
+      const { current } = this.passwords();
       this.savingPassword.set(true);
       this.wrongPassword.set(false);
       await wait(800);
       this.savingPassword.set(false);
-      if (this.passwords().current === 'wrong') {
+      if (current === 'wrong') {
         this.wrongPassword.set(true);
         return undefined;
       }
@@ -369,6 +370,20 @@ export class SettingsSecurityBlock {
       rejectLabel: 'Cancel',
       acceptButtonClass: DESTRUCTIVE,
       accept: () => this.appOn.set(false),
+    });
+  }
+
+  protected removePhone(): void {
+    this.confirmation.confirm({
+      key: KEY,
+      header: 'Remove text messages?',
+      message: this.appOn()
+        ? 'You can no longer get a code by text when you do not have the app.'
+        : 'Your account is protected only by the password until you set up a method again.',
+      acceptLabel: 'Remove',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: DESTRUCTIVE,
+      accept: () => this.phone.set(''),
     });
   }
 

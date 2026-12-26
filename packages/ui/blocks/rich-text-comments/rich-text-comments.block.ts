@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -54,6 +55,12 @@ interface Thread {
   replies: readonly Reply[];
 }
 
+/** Where a resolved comment was, counted in characters of the text. */
+interface Place {
+  from: number;
+  to: number;
+}
+
 const SPEC = `<p>Support teams answer the same customer from three tools. The shared inbox puts every conversation in one place, with an owner and a state.</p>
 <h3>Scope</h3>
 <p>The first release covers email and chat. <mark data-comment="t1">Phone calls stay out of scope</mark> until the telephony contract is renewed.</p>
@@ -70,6 +77,25 @@ const STATUS_DOT: Record<Status, string> = {
 };
 
 let replySequence = 100;
+
+/** Where a place is after an edit of the text: it moves with what is after the edit. */
+function moved({ from, to }: Place, before: string, after: string): Place {
+  const shorter = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < shorter && before[start] === after[start]) {
+    start++;
+  }
+  let same = 0;
+  while (same < shorter - start && before.at(-1 - same) === after.at(-1 - same)) {
+    same++;
+  }
+  const end = before.length - same;
+  const newEnd = after.length - same;
+  return {
+    from: from >= end ? from + newEnd - end : from <= start ? from : newEnd,
+    to: to <= start ? to : to >= end ? to + newEnd - end : start,
+  };
+}
 
 const now = (): string => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -282,6 +308,7 @@ const now = (): string => new Date().toLocaleTimeString([], { hour: '2-digit', m
 export class RichTextCommentsBlock {
   private readonly toasts = inject(CyrToastService);
   private readonly editor = viewChild.required(CyrTextEditorComponent);
+  private readonly document = inject(DOCUMENT);
   private readonly timers: ReturnType<typeof setTimeout>[] = [];
 
   readonly toolbar = [
@@ -305,6 +332,9 @@ export class RichTextCommentsBlock {
   readonly announcement = signal('');
   readonly replyText = signal<Record<string, string>>({});
   private sequence = 3;
+  /** Places of the resolved comments in `text`. They follow the edits, so an undo keeps what was written since. */
+  private readonly places = new Map<string, Place>();
+  private text = '';
 
   readonly people = signal<readonly Person[]>([
     { name: 'Ana Ortiz', initials: 'AO', status: 'Editing', section: 1 },
@@ -360,7 +390,10 @@ export class RichTextCommentsBlock {
     effect(() => {
       const id = this.activeId();
       this.content();
-      untracked(() => queueMicrotask(() => this.markActive(id)));
+      untracked(() => {
+        this.followPlaces();
+        queueMicrotask(() => this.markActive(id));
+      });
     });
     inject(DestroyRef).onDestroy(() => this.timers.forEach((timer) => clearTimeout(timer)));
   }
@@ -470,27 +503,97 @@ export class RichTextCommentsBlock {
   }
 
   resolve(id: string): void {
-    const before = { content: this.content(), threads: this.threads() };
-    this.content.update((html) =>
-      html.replace(new RegExp(`<mark data-comment="${id}"[^>]*>([\\s\\S]*?)</mark>`), '$1'),
-    );
-    this.threads.update((threads) =>
-      threads.map((thread) => (thread.id === id ? { ...thread, resolved: true } : thread)),
-    );
+    this.unmark(id);
+    this.setResolved(id, true);
     this.activeId.set(null);
     this.toasts.show({
       key: 'rich-text-comments',
       title: 'Comment resolved',
-      data: before,
+      data: id,
       life: 6000,
     });
   }
 
-  undoResolve(snapshot: unknown): void {
-    const { content, threads } = snapshot as { content: string; threads: readonly Thread[] };
-    this.content.set(content);
-    this.threads.set(threads);
+  undoResolve(id: string): void {
+    this.markAgain(id);
+    this.setResolved(id, false);
     this.filter.set('Open');
+  }
+
+  private setResolved(id: string, resolved: boolean): void {
+    this.threads.update((threads) =>
+      threads.map((thread) => (thread.id === id ? { ...thread, resolved } : thread)),
+    );
+  }
+
+  /** Takes the mark of a comment out of the text, which can hold or cross other marks, and keeps its place. */
+  private unmark(id: string): void {
+    this.followPlaces();
+    const template = this.parse(this.content());
+    const marks = template.content.querySelectorAll(`mark[data-comment="${id}"]`);
+    if (marks.length === 0) {
+      return;
+    }
+    const range = document.createRange();
+    range.setStart(template.content, 0);
+    range.setEndBefore(marks[0]);
+    const from = range.toString().length;
+    range.setEndAfter(marks[marks.length - 1]);
+    this.places.set(id, { from, to: range.toString().length });
+    this.text = template.content.textContent ?? '';
+    marks.forEach((mark) => mark.replaceWith(...mark.childNodes));
+    this.content.set(template.innerHTML);
+  }
+
+  /** Marks the text of a comment again, one piece of text at a time so that no other element is cut. */
+  private markAgain(id: string): void {
+    this.followPlaces();
+    const place = this.places.get(id);
+    if (place === undefined) {
+      return;
+    }
+    this.places.delete(id);
+    const template = this.parse(this.content());
+    const texts = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+    const pieces: Text[] = [];
+    let at = 0;
+    while (texts.nextNode()) {
+      const text = texts.currentNode as Text;
+      const start = Math.max(0, place.from - at);
+      const end = Math.min(text.length, place.to - at);
+      at += text.length;
+      const betweenParagraphs =
+        !text.data.trim() && !text.parentElement?.closest('p, h1, h2, h3, li');
+      if (start < end && !betweenParagraphs) {
+        text.splitText(end);
+        pieces.push(text.splitText(start));
+        texts.currentNode = pieces[pieces.length - 1].nextSibling!;
+      }
+    }
+    for (const piece of pieces) {
+      const mark = document.createElement('mark');
+      mark.setAttribute('data-comment', id);
+      piece.replaceWith(mark);
+      mark.append(piece);
+    }
+    this.content.set(template.innerHTML);
+  }
+
+  private followPlaces(): void {
+    if (this.places.size === 0) {
+      return;
+    }
+    const text = this.parse(this.content()).content.textContent ?? '';
+    for (const [id, place] of this.places) {
+      this.places.set(id, moved(place, this.text, text));
+    }
+    this.text = text;
+  }
+
+  private parse(html: string): HTMLTemplateElement {
+    const template = this.document.createElement('template');
+    template.innerHTML = html;
+    return template;
   }
 
   /** Scripted activity of the teammates; a real app receives these events from its sync service. */
@@ -579,7 +682,9 @@ export class RichTextCommentsBlock {
       ?.querySelectorAll('[data-active]')
       .forEach((element) => element.removeAttribute('data-active'));
     if (id !== null) {
-      root?.querySelector(`mark[data-comment="${id}"]`)?.setAttribute('data-active', '');
+      root
+        ?.querySelectorAll(`mark[data-comment="${id}"]`)
+        .forEach((mark) => mark.setAttribute('data-active', ''));
     }
   }
 }

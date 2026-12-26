@@ -1,10 +1,12 @@
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { LucideBell, LucideClock, LucideEllipsisVertical, LucideMail, LucidePencil, LucidePlus, LucideRepeat, LucideStethoscope, LucideTrash2, LucideUser, LucideX } from '@lucide/angular';
 import {
+  ConfirmationService,
   CyrBadgeComponent,
   CyrButtonComponent,
   CyrCalendarComponent,
   CyrCheckboxComponent,
+  CyrConfirmDialogComponent,
   CyrDatepickerComponent,
   CyrDialogComponent,
   CyrInputNumberComponent,
@@ -62,6 +64,7 @@ interface Editor {
 type Appointment = CyrCalendarEvent<Visit>;
 
 const KEY = 'calendar-week';
+const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
 const DRAFT = 'draft';
 const LAST_END = 1140;
 
@@ -84,6 +87,14 @@ const ORDINALS = ['first', 'second', 'third', 'fourth', 'last'];
 const clock = (minute: number) => `${Math.floor(minute / 60) % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${minute < 720 ? 'AM' : 'PM'}`;
 const minuteOf = (date: Date) => date.getHours() * 60 + date.getMinutes();
 const at = (day: Date, minute: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minute);
+/** The same weekday some months later, as the second Tuesday or the last Friday; a fifth one is the last. */
+const sameWeekday = (date: Date, months: number) => {
+  const first = new Date(date.getFullYear(), date.getMonth() + months, 1, 0, minuteOf(date));
+  const day = 1 + ((date.getDay() - first.getDay() + 7) % 7) + Math.floor((date.getDate() - 1) / 7) * 7;
+  const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  first.setDate(day > lastDay ? day - 7 : day);
+  return first;
+};
 const overlaps = (a: { start: Date; end: Date }, b: { start: Date; end: Date }) => a.start < b.end && b.start < a.end;
 const defaultReminders = (): Reminder[] => [{ id: 1, method: 'Text', amount: 1, unit: 'days' }];
 
@@ -136,6 +147,7 @@ const seed = (): Appointment[] => {
     CyrButtonComponent,
     CyrCalendarComponent,
     CyrCheckboxComponent,
+    CyrConfirmDialogComponent,
     CyrDatepickerComponent,
     CyrDialogComponent,
     CyrInputNumberComponent,
@@ -295,10 +307,12 @@ const seed = (): Appointment[] => {
       </form>
     </cyr-dialog>
 
+    <cyr-confirm-dialog [key]="key" />
     <cyr-toast [key]="key" />
   `,
 })
 export class CalendarWeekBlock {
+  private readonly confirmation = inject(ConfirmationService);
   private readonly toasts = inject(CyrToastService);
   private readonly createCard = viewChild.required<CyrPopoverComponent>('createCard');
   private readonly viewCard = viewChild.required<CyrPopoverComponent>('viewCard');
@@ -489,14 +503,27 @@ export class CalendarWeekBlock {
 
   protected remove(visit: Appointment): void {
     this.viewCard().hide();
-    this.removeById(visit.id);
+    // The card is gone, so the focus goes back to the visit in the calendar.
+    this.removeById(visit.id, document.querySelector<HTMLElement>(`[data-event="${visit.id}"]`));
   }
 
-  protected removeById(id: string | number): void {
+  protected removeById(id: string | number, target?: HTMLElement | null): void {
     const visit = this.events().find((event) => event.id === id);
-    this.events.update((list) => list.filter((event) => event.id !== id));
-    this.editing.set(false);
-    if (visit) this.notify('Appointment deleted', `${visit.title} gets a text with a link to book again.`, 'info');
+    if (!visit) return;
+    this.confirmation.confirm({
+      key: KEY,
+      target: target ?? undefined,
+      header: 'Delete this appointment?',
+      message: `${visit.title}, ${this.when(visit)}. The patient gets a text with a link to book again.`,
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: DESTRUCTIVE,
+      accept: () => {
+        this.events.update((list) => list.filter((event) => event.id !== id));
+        this.editing.set(false);
+        this.notify('Appointment deleted', `${visit.title} gets a text with a link to book again.`, 'info');
+      },
+    });
   }
 
   private duplicate(visit: Appointment): void {
@@ -560,9 +587,12 @@ export class CalendarWeekBlock {
     const starts = [range.start];
     if (value.repeat !== 'none') {
       for (let i = 1; i < 6; i++) {
+        if (value.repeat === 'monthly') {
+          starts.push(sameWeekday(range.start, i));
+          continue;
+        }
         const next = new Date(range.start);
-        if (value.repeat === 'monthly') next.setMonth(next.getMonth() + i);
-        else next.setDate(next.getDate() + i * (value.repeat === 'weekly' ? 7 : 14));
+        next.setDate(next.getDate() + i * (value.repeat === 'weekly' ? 7 : 14));
         starts.push(next);
       }
     }

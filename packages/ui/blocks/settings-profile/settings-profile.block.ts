@@ -312,10 +312,13 @@ export class SettingsProfileBlock {
   protected save(event?: Event): void {
     event?.preventDefault();
     void submit(this.profileForm, async () => {
+      // What is on the screen now; a change made while it is saved stays unsaved.
+      const profile = { ...this.model() };
+      const photo = this.photo();
       this.saving.set(true);
       await wait(800);
-      this.savedProfile.set({ ...this.model() });
-      this.savedPhoto.set(this.photo());
+      this.savedProfile.set(profile);
+      this.savedPhoto.set(photo);
       this.saving.set(false);
       this.saved.set(true);
       setTimeout(() => this.saved.set(false), 2500);
@@ -326,10 +329,11 @@ export class SettingsProfileBlock {
   protected sendEmailLink(event: Event): void {
     event.preventDefault();
     void submit(this.emailForm, async () => {
+      const { email } = this.emailModel();
       this.sending.set(true);
       await wait(700);
       this.sending.set(false);
-      this.pendingEmail.set(this.emailModel().email);
+      this.pendingEmail.set(email);
       this.emailModel.set({ email: '' });
       this.changingEmail.set(false);
       return undefined;

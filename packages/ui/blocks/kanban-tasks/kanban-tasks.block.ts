@@ -19,9 +19,11 @@ import {
   LucideX,
 } from '@lucide/angular';
 import {
+  ConfirmationService,
   CyrAvatarComponent,
   CyrButtonComponent,
   CyrCheckboxComponent,
+  CyrConfirmDialogComponent,
   CyrDatepickerComponent,
   CyrDialogComponent,
   CyrInputTextComponent,
@@ -139,6 +141,7 @@ function steps(...items: [string, boolean][]): Step[] {
     CyrAvatarComponent,
     CyrButtonComponent,
     CyrCheckboxComponent,
+    CyrConfirmDialogComponent,
     CyrDatepickerComponent,
     CyrDialogComponent,
     CyrInputTextComponent,
@@ -475,9 +478,12 @@ function steps(...items: [string, boolean][]): Step[] {
         </div>
       }
     </cyr-dialog>
+
+    <cyr-confirm-dialog key="kanban-tasks" />
   `,
 })
 export class KanbanTasksBlock {
+  private readonly confirmation = inject(ConfirmationService);
   private readonly injector = inject(Injector);
   private readonly listMenu = viewChild.required<CyrMenuComponent>('listMenu');
 
@@ -877,14 +883,25 @@ export class KanbanTasksBlock {
   remove(): void {
     const card = this.selected();
     if (!card) return;
-    this.columns.update((columns) =>
-      columns.map((column) => ({
-        ...column,
-        items: column.items.filter((item) => item.id !== card.id),
-      })),
-    );
-    this.detailsOpen.set(false);
-    this.status.set(`${card.title} deleted.`);
+    this.confirmation.confirm({
+      key: 'kanban-tasks',
+      header: 'Delete this card?',
+      message: `“${card.title}” and its comments are deleted for good.`,
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonClass:
+        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+      accept: () => {
+        this.columns.update((columns) =>
+          columns.map((column) => ({
+            ...column,
+            items: column.items.filter((item) => item.id !== card.id),
+          })),
+        );
+        this.detailsOpen.set(false);
+        this.status.set(`${card.title} deleted.`);
+      },
+    });
   }
 
   // Display helpers --------------------------------------------------------------

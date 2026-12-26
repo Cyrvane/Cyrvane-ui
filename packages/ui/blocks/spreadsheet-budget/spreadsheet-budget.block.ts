@@ -38,12 +38,12 @@ function budget(): CyrSpreadsheetData {
   const last = FIRST + CATEGORIES.length - 1;
   const total = last + 1;
   const cells: Record<string, CyrSpreadsheetCell> = {
-    A1: { value: 'Category', style: head },
-    B1: { value: 'Monthly budget', style: { ...head, align: 'right' } },
-    I1: { value: 'Spent', style: { ...head, align: 'right' } },
-    J1: { value: 'Budget to date', style: { ...head, align: 'right' } },
-    K1: { value: 'Left', style: { ...head, align: 'right' } },
-    L1: { value: 'Used', style: { ...head, align: 'right' } },
+    A1: { value: 'Category', style: head, readonly: true },
+    B1: { value: 'Monthly budget', style: { ...head, align: 'right' }, readonly: true },
+    I1: { value: 'Spent', style: { ...head, align: 'right' }, readonly: true },
+    J1: { value: 'Budget to date', style: { ...head, align: 'right' }, readonly: true },
+    K1: { value: 'Left', style: { ...head, align: 'right' }, readonly: true },
+    L1: { value: 'Used', style: { ...head, align: 'right' }, readonly: true },
     [`A${total}`]: { value: 'Total', style: { bold: true, borders: { top: true } }, readonly: true },
   };
   MONTHS.forEach((month, i) => (cells[`${COLUMNS[i]}1`] = { value: month, style: { ...head, align: 'right' } }));
@@ -84,6 +84,32 @@ interface Summary {
   spent: number;
   left: number;
   over: string[];
+}
+
+interface Line {
+  category: string;
+  budget: number;
+  spent: number;
+}
+
+/**
+ * The lines of the sheet as they are now, each column found by its title. Inserting, deleting, sorting and
+ * undoing move rows and columns, so the place of a row never tells which category it is.
+ */
+function lines(data: CyrSpreadsheetData): Line[] {
+  const cells = data.sheets[0].cells;
+  const places = Object.keys(cells).map((address) => ({ address, column: address.replace(/\d+/, ''), row: Number(address.replace(/\D+/, '')) }));
+  const titles = places.find((place) => cells[place.address].value === 'Category')?.row;
+  const columns = new Map(places.filter((place) => place.row === titles).map((place) => [cells[place.address].value, place.column]));
+  const value = (title: string, row: number) => cells[`${columns.get(title)}${row}`]?.value;
+  const number = (title: string, row: number) => {
+    const amount = value(title, row);
+    return typeof amount === 'number' ? amount : 0;
+  };
+  return [...new Set(places.map((place) => place.row))]
+    .sort((a, b) => a - b)
+    .filter((row) => row !== titles)
+    .map((row) => ({ category: String(value('Category', row) ?? ''), budget: number('Budget to date', row), spent: number('Spent', row) }));
 }
 
 /**
@@ -140,17 +166,13 @@ export class SpreadsheetBudgetBlock {
   private readonly current = signal<CyrSpreadsheetData>(this.data);
 
   protected readonly summary = computed<Summary>(() => {
-    const cells = this.current().sheets[0].cells;
-    const number = (address: string) => {
-      const value = cells[address]?.value;
-      return typeof value === 'number' ? value : 0;
+    const all = lines(this.current());
+    const categories = all.filter((line) => line.category !== 'Total');
+    const { budget, spent } = all.find((line) => line.category === 'Total') ?? {
+      budget: categories.reduce((sum, line) => sum + line.budget, 0),
+      spent: categories.reduce((sum, line) => sum + line.spent, 0),
     };
-    const total = FIRST + CATEGORIES.length;
-    const over: string[] = [];
-    for (let row = FIRST; row < total; row++) {
-      if (number(`I${row}`) > number(`J${row}`)) over.push(String(cells[`A${row}`]?.value ?? ''));
-    }
-    return { budget: number(`J${total}`), spent: number(`I${total}`), left: number(`K${total}`), over };
+    return { budget, spent, left: budget - spent, over: categories.filter((line) => line.spent > line.budget).map((line) => line.category) };
   });
 
   constructor() {

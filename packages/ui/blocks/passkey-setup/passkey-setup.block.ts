@@ -1,8 +1,10 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormField, form, maxLength, required, submit } from '@angular/forms/signals';
 import { LucideCheck, LucideFingerprint, LucideKeyRound, LucideLaptop, LucidePlus, LucideTrash2 } from '@lucide/angular';
 import {
+  ConfirmationService,
   CyrButtonComponent,
+  CyrConfirmDialogComponent,
   CyrInputTextComponent,
   CyrLinkDirective,
   CyrMessageComponent,
@@ -14,6 +16,8 @@ interface Passkey {
   name: string;
   created: string;
 }
+
+const KEY = 'passkey-setup';
 
 /** Waits like the device would while the person confirms. */
 function wait(ms: number): Promise<void> {
@@ -31,6 +35,7 @@ function wait(ms: number): Promise<void> {
     LucidePlus,
     LucideTrash2,
     CyrButtonComponent,
+    CyrConfirmDialogComponent,
     CyrInputTextComponent,
     CyrLinkDirective,
     CyrMessageComponent,
@@ -107,9 +112,14 @@ function wait(ms: number): Promise<void> {
         }
       }
     </div>
+
+    <cyr-confirm-dialog [key]="key" />
   `,
 })
 export class PasskeySetupBlock {
+  private readonly confirmation = inject(ConfirmationService);
+
+  readonly key = KEY;
   readonly step = signal<'start' | 'waiting' | 'naming'>('start');
   readonly passkeys = signal<readonly Passkey[]>([]);
   readonly cancelled = signal(false);
@@ -146,8 +156,8 @@ export class PasskeySetupBlock {
   save(event: Event): void {
     event.preventDefault();
     void submit(this.naming, async () => {
-      await wait(500);
       const name = this.model().name.trim();
+      await wait(500);
       this.passkeys.update((list) => [...list, { id: this.nextId++, name, created: 'just now' }]);
       this.announcement.set(`The passkey ${name} was saved.`);
       this.step.set('start');
@@ -156,8 +166,18 @@ export class PasskeySetupBlock {
   }
 
   remove(passkey: Passkey): void {
-    this.passkeys.update((list) => list.filter((item) => item.id !== passkey.id));
-    this.announcement.set(`The passkey ${passkey.name} was removed.`);
+    this.confirmation.confirm({
+      key: KEY,
+      header: `Remove ${passkey.name}?`,
+      message: 'You can no longer sign in with it. Remove it from the device too, so it does not keep offering it.',
+      acceptLabel: 'Remove',
+      rejectLabel: 'Cancel',
+      acceptButtonClass: 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+      accept: () => {
+        this.passkeys.update((list) => list.filter((item) => item.id !== passkey.id));
+        this.announcement.set(`The passkey ${passkey.name} was removed.`);
+      },
+    });
   }
 
   finish(): void {

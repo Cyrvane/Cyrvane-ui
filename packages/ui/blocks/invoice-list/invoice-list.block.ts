@@ -72,7 +72,11 @@ const SEVERITY: Record<State, 'secondary' | 'info' | 'warn' | 'success' | 'dange
 };
 
 const money = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const cents = (value: number) => Math.round(value * 100) / 100;
 const open = (invoice: Invoice) => ['Sent', 'Partial', 'Overdue'].includes(invoice.state);
+/** Late and with something left to pay, whether or not part of it was paid. */
+const overdue = (invoice: Invoice) => open(invoice) && invoice.due < 0;
+const balance = (invoice: Invoice) => cents(invoice.total - invoice.paid);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -155,9 +159,9 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       <cyr-input-text class="min-w-0 flex-1 sm:max-w-xs sm:flex-none" icon="search" placeholder="Customer or number" ariaLabel="Search invoices" [(value)]="query" />
     </div>
 
-    @if (selection().length) {
+    @if (selected().length) {
       <div class="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-muted px-4 py-2" role="region" aria-label="Selection">
-        <span class="text-sm font-medium">{{ selection().length }} selected</span>
+        <span class="text-sm font-medium">{{ selected().length }} selected</span>
         <cyr-button size="sm" variant="outline" [disabled]="!selectionOverdue().length" (pressed)="remind(selectionOverdue())">
           <svg lucideSend size="14" aria-hidden="true" />Remind {{ selectionOverdue().length }} overdue
         </cyr-button>
@@ -174,7 +178,8 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       emptyMessage="No invoices match. Try another filter."
       [columns]="columns"
       [rows]="visible()"
-      [(selection)]="selection"
+      [selection]="selected()"
+      (selectionChange)="selection.set($event)"
     >
       <ng-template cyrTableCell="id" [cyrTableCellOf]="table" let-invoice>
         <span class="font-mono text-sm font-medium">{{ invoice.id }}</span>
@@ -190,7 +195,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       <ng-template cyrTableCell="total" [cyrTableCellOf]="table" let-invoice>
         <span class="block tabular-nums">{{ money(invoice.total) }}</span>
         @if (invoice.state === 'Partial') {
-          <span class="block text-xs text-muted-foreground tabular-nums">{{ money(invoice.total - invoice.paid) }} left</span>
+          <span class="block text-xs text-muted-foreground tabular-nums">{{ money(balance(invoice)) }} left</span>
         }
       </ng-template>
       <ng-template cyrTableCell="state" [cyrTableCellOf]="table" let-invoice>
@@ -198,7 +203,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       </ng-template>
       <ng-template cyrTableCell="actions" [cyrTableCellOf]="table" let-invoice>
         <span class="flex justify-end">
-          <cyr-button size="icon" variant="ghost" ariaHaspopup="menu" [ariaLabel]="'Actions for ' + invoice.id" (pressed)="openMenu($event, invoice)">
+          <cyr-button size="icon" variant="ghost" ariaHaspopup="menu" [ariaLabel]="'Actions for ' + invoice.id" (pressed)="$event.stopPropagation(); openMenu($event, invoice)">
             <svg lucideEllipsis size="16" />
           </cyr-button>
         </span>
@@ -219,7 +224,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
           </div>
           <dl class="grid grid-cols-3 gap-3 rounded-lg bg-muted p-4 text-sm">
             <div><dt class="text-muted-foreground">Amount</dt><dd class="mt-0.5 font-semibold tabular-nums">{{ money(invoice.total) }}</dd></div>
-            <div><dt class="text-muted-foreground">Balance</dt><dd class="mt-0.5 font-semibold tabular-nums">{{ money(invoice.total - invoice.paid) }}</dd></div>
+            <div><dt class="text-muted-foreground">Balance</dt><dd class="mt-0.5 font-semibold tabular-nums">{{ money(balance(invoice)) }}</dd></div>
             <div><dt class="text-muted-foreground">Due</dt><dd class="mt-0.5 font-semibold">{{ dueDate(invoice) }}</dd></div>
           </dl>
           <div class="flex flex-wrap gap-2">
@@ -253,7 +258,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     <cyr-dialog width="28rem" [header]="'Record a payment for ' + (paying()?.id ?? '')" [(visible)]="recording">
       @if (paying(); as invoice) {
         <form class="grid gap-4" novalidate (submit)="record($event)">
-          <p class="text-sm text-muted-foreground">{{ invoice.customer }} owes {{ money(invoice.total - invoice.paid) }} of {{ money(invoice.total) }}.</p>
+          <p class="text-sm text-muted-foreground">{{ invoice.customer }} owes {{ money(balance(invoice)) }} of {{ money(invoice.total) }}.</p>
           <cyr-input-number label="Amount" mode="currency" currency="USD" locale="en-US" helpText="Less than the balance records a partial payment." [formField]="paymentForm.amount" />
           <cyr-datepicker label="Received on" [formField]="paymentForm.date" />
           <cyr-select label="Method" [options]="methods" [formField]="paymentForm.method" />
@@ -290,6 +295,7 @@ export class InvoiceListBlock {
 
   protected readonly invoices = signal<readonly Invoice[]>(INVOICES);
   protected readonly open = open;
+  protected readonly balance = balance;
   protected readonly detailOpen = signal(false);
   private readonly detailId = signal('');
   protected readonly detail = computed(() => this.invoices().find((invoice) => invoice.id === this.detailId()) ?? null);
@@ -302,11 +308,16 @@ export class InvoiceListBlock {
       { label: 'Over 60 days', test: (due: number) => due < -60, color: '#dc2626' },
     ];
     const unpaid = this.invoices().filter(open);
-    return buckets.map((bucket) => ({ label: bucket.label, color: bucket.color, value: Math.round(unpaid.filter((invoice) => bucket.test(invoice.due)).reduce((sum, invoice) => sum + invoice.total - invoice.paid, 0)) }));
+    return buckets.map((bucket) => ({ label: bucket.label, color: bucket.color, value: cents(unpaid.filter((invoice) => bucket.test(invoice.due)).reduce((sum, invoice) => sum + balance(invoice), 0)) }));
   });
   protected readonly filter = signal<Filter>('All');
   protected readonly query = signal('');
   protected readonly selection = signal<readonly Invoice[]>([]);
+  /** The selected invoices as they are now: a payment or a deletion after selecting them counts. */
+  protected readonly selected = computed(() => {
+    const ids = new Set(this.selection().map((invoice) => invoice.id));
+    return this.invoices().filter((invoice) => ids.has(invoice.id));
+  });
   protected readonly menuInvoice = signal<Invoice | null>(null);
   protected readonly paying = signal<Invoice | null>(null);
   protected readonly recording = signal(false);
@@ -316,7 +327,7 @@ export class InvoiceListBlock {
     min(path.amount, 0.01, { message: 'Enter an amount above zero.' });
     validate(path.amount, ({ value }) => {
       const invoice = this.paying();
-      return invoice && (value() ?? 0) > invoice.total - invoice.paid + 0.001 ? { kind: 'over', message: 'More than the balance. Record the rest as a credit.' } : undefined;
+      return invoice && (value() ?? 0) > balance(invoice) + 0.001 ? { kind: 'over', message: 'More than the balance. Record the rest as a credit.' } : undefined;
     });
     required(path.date, { message: 'Choose the date.' });
   });
@@ -335,17 +346,17 @@ export class InvoiceListBlock {
   protected readonly stats = computed(() => {
     const list = this.invoices();
     const unpaid = list.filter(open);
-    const overdue = list.filter((invoice) => invoice.state === 'Overdue');
+    const late = list.filter(overdue);
     return {
-      outstanding: unpaid.reduce((sum, invoice) => sum + invoice.total - invoice.paid, 0),
+      outstanding: cents(unpaid.reduce((sum, invoice) => sum + balance(invoice), 0)),
       openCount: unpaid.length,
-      overdue: overdue.reduce((sum, invoice) => sum + invoice.total - invoice.paid, 0),
-      overdueCount: overdue.length,
-      collected: list.reduce((sum, invoice) => sum + invoice.paid, 0),
+      overdue: cents(late.reduce((sum, invoice) => sum + balance(invoice), 0)),
+      overdueCount: late.length,
+      collected: cents(list.reduce((sum, invoice) => sum + invoice.paid, 0)),
     };
   });
 
-  protected readonly selectionOverdue = computed(() => this.selection().filter((invoice) => invoice.state === 'Overdue'));
+  protected readonly selectionOverdue = computed(() => this.selected().filter(overdue));
 
   protected readonly rowItems = computed(() => {
     const invoice = this.menuInvoice();
@@ -354,7 +365,7 @@ export class InvoiceListBlock {
     }
     return [
       { label: 'Send', visible: invoice.state === 'Draft', command: () => this.send(invoice) },
-      { label: 'Send a reminder', icon: 'bell', visible: invoice.state === 'Overdue', command: () => this.remind([invoice]) },
+      { label: 'Send a reminder', icon: 'bell', visible: overdue(invoice), command: () => this.remind([invoice]) },
       { label: 'Record a payment', visible: open(invoice), command: () => this.openPayment(invoice) },
       { label: 'Download PDF', icon: 'download', visible: invoice.state !== 'Draft', command: () => this.done('Download started', `${invoice.id}.pdf`) },
       { label: 'Duplicate', icon: 'copy', command: () => this.duplicate(invoice) },
@@ -386,7 +397,7 @@ export class InvoiceListBlock {
   }
 
   protected dueClass(invoice: Invoice): string {
-    if (invoice.state === 'Overdue') {
+    if (overdue(invoice)) {
       return 'text-red-700 dark:text-red-400';
     }
     if (open(invoice) && invoice.due <= 3) {
@@ -410,7 +421,7 @@ export class InvoiceListBlock {
     if (invoice.paid > 0 && invoice.paid < invoice.total) steps.push({ title: 'Partial payment', detail: money(invoice.paid) + ' by bank transfer', tone: 'bg-green-600' });
     if (invoice.state === 'Paid') steps.push({ title: 'Paid in full', detail: money(invoice.total) + ' by bank transfer', tone: 'bg-green-600' });
     if (invoice.state === 'Void') steps.push({ title: 'Voided', detail: 'The customer was told.', tone: 'bg-destructive' });
-    if (invoice.state === 'Overdue') steps.push({ title: 'Overdue', detail: -invoice.due + ' days late', tone: 'bg-destructive' });
+    if (overdue(invoice)) steps.push({ title: 'Overdue', detail: -invoice.due + ' days late', tone: 'bg-destructive' });
     return steps;
   }
 
@@ -421,7 +432,7 @@ export class InvoiceListBlock {
 
   protected openPayment(invoice: Invoice): void {
     this.paying.set(invoice);
-    this.payment.set({ amount: invoice.total - invoice.paid, date: TODAY, method: 'Bank transfer' });
+    this.payment.set({ amount: balance(invoice), date: TODAY, method: 'Bank transfer' });
     this.recording.set(true);
   }
 
@@ -429,8 +440,8 @@ export class InvoiceListBlock {
     event.preventDefault();
     void submit(this.paymentForm, async () => {
       const invoice = this.paying()!;
-      const paid = invoice.paid + (this.payment().amount ?? 0);
-      const state: State = paid >= invoice.total - 0.001 ? 'Paid' : 'Partial';
+      const paid = cents(invoice.paid + (this.payment().amount ?? 0));
+      const state: State = paid >= invoice.total ? 'Paid' : 'Partial';
       this.update(invoice.id, { paid, state });
       this.recording.set(false);
       this.done(state === 'Paid' ? `${invoice.id} is paid` : 'Partial payment recorded', state === 'Paid' ? 'A receipt went to the customer.' : `${money(invoice.total - paid)} left to collect.`);
@@ -454,7 +465,7 @@ export class InvoiceListBlock {
 
   protected duplicate(invoice: Invoice): void {
     const next = Math.max(...this.invoices().map((item) => Number(item.id.slice(4)))) + 1;
-    this.invoices.update((list) => [{ ...invoice, id: `INV-${next}`, issued: 'Dec 15', due: 30, paid: 0, state: 'Draft', reminded: undefined }, ...list]);
+    this.invoices.update((list) => [{ ...invoice, id: `INV-${next}`, issued: 'Dec 15', due: 30, paid: 0, state: 'Draft', reminded: undefined, viewed: undefined }, ...list]);
     this.done('Draft created', `INV-${next} copies the items of ${invoice.id}.`);
   }
 
@@ -481,7 +492,7 @@ export class InvoiceListBlock {
       case 'Unpaid':
         return open(invoice);
       case 'Overdue':
-        return invoice.state === 'Overdue';
+        return overdue(invoice);
       case 'Paid':
         return invoice.state === 'Paid';
       default:

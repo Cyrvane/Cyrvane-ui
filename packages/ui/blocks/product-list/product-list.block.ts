@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { LucideChevronDown, LucideHeart, LucideSlidersHorizontal } from '@lucide/angular';
 import {
   CyrBreadcrumbComponent,
@@ -410,8 +410,11 @@ export class ProductListBlock {
   protected readonly limit = signal(PAGE);
   protected readonly openFacet = signal<Facet>('category');
   protected readonly selected = signal<Record<Facet, string[]>>({ category: [], size: [], color: [], brand: [], price: [] });
-  /** Colorway shown on each card. */
-  private readonly colors = signal<Record<string, string>>({});
+  /** Colorway picked on each card, until the filters change. */
+  private readonly colors = linkedSignal<unknown, Record<string, string>>({
+    source: () => [this.selected(), this.inStock()],
+    computation: () => ({}),
+  });
   protected readonly wished = signal(new Set<string>());
   protected readonly notifyFor = signal<{ product: Product; color: Colorway } | null>(null);
   protected readonly notifySize = signal('');
@@ -461,11 +464,20 @@ export class ProductListBlock {
     return (
       has('category', (v) => product.category === v) &&
       has('brand', (v) => product.brand === v) &&
-      has('color', (v) => product.colorways.some((c) => c.name === v)) &&
-      has('size', (v) => product.colorways.some((c) => (c.stock[v] ?? 0) > 0)) &&
       has('price', (v) => PRICE_BANDS.find((b) => b.id === v)!.test(product.price)) &&
       (!this.onSale() || product.was !== undefined) &&
-      (!this.inStock() || product.colorways.some((c) => units(c) > 0))
+      this.matchingColors(product, skip).length > 0
+    );
+  }
+
+  /** The colorways that pass the color, size and stock filters at once: stock of one color does not count for another. */
+  private matchingColors(product: Product, skip?: Facet): Colorway[] {
+    const { color, size } = this.selected();
+    return product.colorways.filter(
+      (c) =>
+        (skip === 'color' || !color.length || color.includes(c.name)) &&
+        (skip === 'size' || !size.length || size.some((v) => (c.stock[v] ?? 0) > 0)) &&
+        (!this.inStock() || units(c) > 0),
     );
   }
 
@@ -476,8 +488,8 @@ export class ProductListBlock {
     return {
       category: list('category', [...new Set(CATALOG.map((p) => p.category))].sort()).map((o) => ({ ...o, count: count('category', (p) => p.category === o.value) })),
       brand: list('brand', [...new Set(CATALOG.map((p) => p.brand))].sort()).map((o) => ({ ...o, count: count('brand', (p) => p.brand === o.value) })),
-      color: list('color', Object.keys(HEX)).map((o) => ({ ...o, count: count('color', (p) => p.colorways.some((c) => c.name === o.value)) })),
-      size: list('size', sizes).map((o) => ({ ...o, count: count('size', (p) => p.colorways.some((c) => (c.stock[o.value] ?? 0) > 0)) })),
+      color: list('color', Object.keys(HEX)).map((o) => ({ ...o, count: count('color', (p) => this.matchingColors(p, 'color').some((c) => c.name === o.value)) })),
+      size: list('size', sizes).map((o) => ({ ...o, count: count('size', (p) => this.matchingColors(p, 'size').some((c) => (c.stock[o.value] ?? 0) > 0)) })),
       price: PRICE_BANDS.map((b) => ({ value: b.id, label: b.label, count: count('price', (p) => b.test(p.price)) })),
     } satisfies Record<Facet, { value: string; label: string; count: number }[]>;
   });
@@ -525,15 +537,10 @@ export class ProductListBlock {
     this.inStock.set(false);
   }
 
-  /** The colorway a card shows: the one picked on it, else the first color that matches the color filter. */
+  /** The colorway a card shows: the one picked on it, else the first one that passes the filters. */
   protected colorOf(product: Product): Colorway {
     const picked = this.colors()[product.id];
-    const filter = this.selected().color;
-    return (
-      product.colorways.find((c) => c.name === picked) ??
-      product.colorways.find((c) => filter.includes(c.name)) ??
-      product.colorways[0]
-    );
+    return product.colorways.find((c) => c.name === picked) ?? this.matchingColors(product)[0] ?? product.colorways[0];
   }
 
   protected pick(product: Product, color: string): void {

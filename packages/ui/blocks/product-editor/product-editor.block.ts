@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { LucideArrowLeft, LucideArrowRight, LucideCircleAlert, LucideImagePlus, LucideStar, LucideTrash2 } from '@lucide/angular';
 import {
   CyrBadgeComponent,
@@ -49,7 +49,7 @@ const slug = (value: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-const code = (value: string) => value.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase();
+const code = (value: string) => value.normalize('NFD').replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase();
 
 /**
  * A product editor for a catalog: title with the web address it creates, description, photos to add,
@@ -299,6 +299,26 @@ export class ProductEditorBlock {
 
   protected readonly handle = computed(() => this.customHandle() || slug(this.title()));
 
+  /**
+   * The code of each color, never repeated: "Dark blue" is DAR and "Dark green" is DAR2. A color keeps its code
+   * when others come and go, and the code of a removed color is not given to another.
+   */
+  private readonly colorCodes = linkedSignal<string[], ReadonlyMap<string, string>>({
+    source: this.colors,
+    computation: (colors, previous) => {
+      const codes = new Map(previous?.value);
+      for (const color of colors) {
+        if (codes.has(color)) continue;
+        const base = code(color) || 'COL';
+        const used = new Set(codes.values());
+        let next = base;
+        for (let n = 2; used.has(next); n++) next = `${base}${n}`;
+        codes.set(color, next);
+      }
+      return codes;
+    },
+  });
+
   protected readonly variants = computed<Variant[]>(() => {
     const sizes = this.sizes().length ? this.sizes() : [''];
     const colors = this.colors().length ? this.colors() : [''];
@@ -312,7 +332,7 @@ export class ProductEditorBlock {
         const edit = this.edits()[key] ?? {};
         return {
           key,
-          sku: [prefix, code(color), size].filter(Boolean).join('-'),
+          sku: [prefix, this.colorCodes().get(color), size].filter(Boolean).join('-'),
           price: edit.price ?? null,
           stock: edit.stock ?? WAREHOUSES.map(() => 0),
         };

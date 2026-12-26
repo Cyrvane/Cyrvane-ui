@@ -465,10 +465,12 @@ export class DataTableUsersBlock {
     event.preventDefault();
     void submit(this.draft, async () => {
       const { emails, role } = this.model();
-      const invited = emails.map((email) => ({
+      // The same address written in another case is one invitation.
+      const addresses = [...new Set(emails.map((email) => email.toLowerCase()))];
+      const invited = addresses.map((email) => ({
         id: this.sequence++,
         name: email.split('@')[0].replace(/^\w/, (letter) => letter.toUpperCase()),
-        email: email.toLowerCase(),
+        email,
         role: role as Role,
         state: 'Invited' as State,
         lastSeen: null,

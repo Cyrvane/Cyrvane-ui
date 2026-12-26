@@ -263,7 +263,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       </section>
     </div>
 
-    <cyr-dialog width="30rem" [header]="createdKey() ? 'Copy your new key' : 'Create an API key'" [closable]="!createdKey()" [closeOnEscape]="!createdKey()" [dismissableMask]="!createdKey()" [(visible)]="creating">
+    <cyr-dialog width="30rem" [header]="createdKey() ? 'Copy your new key' : 'Create an API key'" [closable]="!createdKey()" [closeButtonProps]="{ disabled: saving() }" [closeOnEscape]="!saving() && !createdKey()" [dismissableMask]="!saving() && !createdKey()" [(visible)]="creating">
       @if (createdKey(); as secret) {
         <div class="grid gap-4">
           <cyr-alert severity="warn" header="This is the only time you see it" description="Store it in your server's secrets. If you lose it, revoke it and create another." />
@@ -286,7 +286,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
           </div>
           <cyr-select label="Expires in" [options]="expiry" [formField]="keyForm.expires" />
           <div class="flex justify-end gap-2">
-            <cyr-button variant="ghost" (pressed)="creating.set(false)">Cancel</cyr-button>
+            <cyr-button variant="ghost" [disabled]="saving()" (pressed)="creating.set(false)">Cancel</cyr-button>
             <cyr-button type="submit" [loading]="saving()">Create key</cyr-button>
           </div>
         </form>
@@ -360,22 +360,26 @@ export class SettingsApiBlock {
   private sequence = 100;
 
   protected openCreate(): void {
-    this.createdKey.set('');
-    this.savedKey.set(false);
-    this.keyDraft.set({ name: '', access: 'Read only', expires: '90 days' });
+    // A key on its way, or one that was not saved yet, is shown again before starting another.
+    if (!this.saving() && !this.createdKey()) {
+      this.savedKey.set(false);
+      this.keyDraft.set({ name: '', access: 'Read only', expires: '90 days' });
+    }
     this.creating.set(true);
   }
 
   protected create(event: Event): void {
     event.preventDefault();
     void submit(this.keyForm, async () => {
+      const { name, access, expires } = this.keyDraft();
       this.saving.set(true);
       await wait(700);
       this.saving.set(false);
       const secret = `sk_live_${randomKey()}`;
-      const { name, access, expires } = this.keyDraft();
       this.keys.update((list) => [{ id: ++this.sequence, name, access, prefix: secret.slice(0, 12), created: 'Today', used: 'Never', expires: expires === 'Never' ? 'Never' : `In ${expires}` }, ...list]);
       this.createdKey.set(secret);
+      // It is shown only once, so it is always shown.
+      this.creating.set(true);
       return undefined;
     });
   }
