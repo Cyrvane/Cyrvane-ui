@@ -6,8 +6,8 @@ Cyrvane UI is in 0.x. Security fixes are released for the latest minor version o
 
 | Version | Supported |
 | ------- | --------- |
-| 0.5.x   | Yes       |
-| < 0.5   | No        |
+| 0.6.x   | Yes       |
+| < 0.6   | No        |
 
 Components added with the CLI are copies in your project: they do not receive fixes automatically. When an advisory affects a component you copied, run `npx @cyrvane/ui add <component> --overwrite` again, or apply the change by hand.
 

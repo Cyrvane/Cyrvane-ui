@@ -72,6 +72,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Date picker: the days fill the calendar, which left an empty strip at the right when it was `inline` in a wide container, and keep their shape when `--spacing` or the control heights change. Two months stack on narrow screens.
+- Toggle switch: the thumb stays inside its track when `--spacing` changes.
+- Floating panels: closing one just before its page went away could throw an error when its animation ended.
 - Every field: when the `FormControl` or the form group is replaced (another record is loaded), the fields show the errors and the required mark of the new one.
 - Input number: in languages with a decimal comma, typing in a field with decimals multiplied the number by a thousand (1.23, then 5, gave 1235). `1e5`, the typographic minus and repeated group signs are read as written.
 - Date picker: deleting a digit in the middle of a date moved the others and gave another date; a typed time was lost; pasting `2026-12-25` gave another year; `timeSeparator` was not read back; and a disabled inline calendar could be changed.
