@@ -127,6 +127,13 @@ test('rejects arguments outside the schema', async () => {
 test('list_blocks and get_block return the blocks with their code', { skip: !hasBlocks && 'blocks are not public' }, async () => {
   const list = await call('list_blocks', { lang: 'es' });
   assert.match(list.text, /`data-modeler`/);
+  const slugs = (value) => value.match(/^- .*?\(`[a-z0-9-]+`\):/gm)?.length ?? 0;
+  assert.match(list.text, new RegExp(`^${slugs(list.text)} blocks\\.`));
+  // With a category, the total is the one of that category.
+  const category = /^## .*\(([a-z0-9-]+)\)$/m.exec(list.text)[1];
+  const filtered = await call('list_blocks', { category });
+  assert.ok(slugs(filtered.text) < slugs(list.text));
+  assert.match(filtered.text, new RegExp(`^${slugs(filtered.text)} blocks?\\.`));
   const block = await call('get_block', { block: 'Data Modeler' });
   assert.equal(block.error, false);
   assert.match(block.text, /npx @cyrvane\/ui add data-modeler/);

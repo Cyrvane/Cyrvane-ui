@@ -215,16 +215,23 @@ function parseArgs(args) {
 
 async function readRegistry() {
   const text = await readFile(path.join(sourceRoot, "registry.json"), "utf8");
-  return JSON.parse(text);
+  const registry = JSON.parse(text);
+  return { ...registry, components: ownNames(registry.components) };
+}
+
+/** The same entries without the names every object has, so "constructor" is an unknown component. */
+function ownNames(entries) {
+  return Object.assign(Object.create(null), entries);
 }
 
 /** The blocks, from blocks/registry.json; none when the package has no blocks. */
 async function readBlockRegistry() {
   const file = path.join(blocksRoot, "registry.json");
   if (!(await exists(file))) {
-    return { blocks: {} };
+    return { blocks: ownNames({}) };
   }
-  return JSON.parse(await readFile(file, "utf8"));
+  const registry = JSON.parse(await readFile(file, "utf8"));
+  return { ...registry, blocks: ownNames(registry.blocks) };
 }
 
 function resolveComponent(name, registry, ordered, seen) {
@@ -326,14 +333,20 @@ async function ensureDependencies(projectRoot, extra = []) {
   const manager = await detectPackageManager(projectRoot);
   const installArgs =
     manager === "npm" ? ["install", ...missing] : ["add", ...missing];
-  const result = spawnSync(manager, installArgs, {
-    cwd: projectRoot,
-    stdio: "inherit",
-    shell: process.platform === "win32",
-  });
+  const result = runManager(manager, installArgs, projectRoot);
   if (result.status !== 0) {
     throw new Error(`Could not install: ${missing.join(", ")}.`);
   }
+}
+
+function runManager(command, args, cwd) {
+  const options = { cwd, stdio: "inherit" };
+  if (process.platform !== "win32") {
+    return spawnSync(command, args, options);
+  }
+  // On Windows the package managers are scripts and need the shell, which drops the ^ of a
+  // version range outside quotes.
+  return spawnSync([command, ...args.map((arg) => `"${arg}"`)].join(" "), { ...options, shell: true });
 }
 
 async function detectPackageManager(projectRoot) {

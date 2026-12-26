@@ -293,15 +293,16 @@ function registerBlockTools(server, blocks, blockSource, { lang, readOnly }) {
     },
     async ({ category, lang: language }) => {
       const l = pickLang(language);
+      const found = blocks.filter((block) => category === undefined || block.category === category);
       const groups = categories
         .filter((id) => category === undefined || id === category)
         .map((id) => {
-          const items = blocks.filter((block) => block.category === id);
+          const items = found.filter((block) => block.category === id);
           const first = items[0];
           const lines = items.map((block) => `- ${t(block.name, l)} (\`${block.slug}\`): ${t(block.description, l)}`);
           return `## ${t(first.groupName, l)} / ${t(first.categoryName, l)} (${id})\n${t(first.categoryDescription, l)}\n\n${lines.join("\n")}`;
         });
-      return text(`${blocks.length} blocks. Full code with get_block.\n\n${groups.join("\n\n")}`);
+      return text(`${found.length} ${found.length === 1 ? "block" : "blocks"}. Full code with get_block.\n\n${groups.join("\n\n")}`);
     },
   );
 
