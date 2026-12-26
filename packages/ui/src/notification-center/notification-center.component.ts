@@ -19,7 +19,8 @@ import {
 } from '@angular/core';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { CyrEmptyStateComponent } from '../empty-state/empty-state.component';
-import { CyrOverlayRef } from '../overlay/overlay';
+import { cyrIsComposing } from '../overlay/modal-stack';
+import { CyrOverlayRef, cyrNextLayer } from '../overlay/overlay';
 import { cyrFormatRelativeTime } from '../pipes/format.pipes';
 import { cyrSoftSeverityClass, type CyrStatusSeverity } from '../utils/classes';
 import { cn } from '../utils/cn';
@@ -61,6 +62,7 @@ let centerSequence = 0;
       [attr.aria-controls]="open() ? panelId : null"
       [attr.aria-label]="triggerLabel()"
       (click)="toggle()"
+      (keydown)="onKeydown($event)"
     >
       <cyr-builtin-icon icon="bell" sizeClass="size-5" />
       @if (unread() > 0) {
@@ -74,9 +76,11 @@ let centerSequence = 0;
       <div
         [id]="panelId"
         role="dialog"
+        tabindex="-1"
         [attr.aria-labelledby]="panelId + '-title'"
-        class="cyr-overlay-panel fixed z-50 flex max-h-[min(32rem,80vh)] w-[min(24rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-lg border border-border bg-popover font-theme text-ui text-popover-foreground shadow-lg"
-        (keydown.escape)="close(true)"
+        class="cyr-overlay-panel fixed flex max-h-[min(32rem,80vh)] w-[min(24rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-lg border border-border bg-popover font-theme text-ui text-popover-foreground shadow-lg outline-none"
+        [style.z-index]="layer()"
+        (keydown)="onKeydown($event)"
       >
         <div class="flex items-center gap-ui-2 border-b border-border px-ui-4 py-ui-3">
           <h2 [id]="panelId + '-title'" class="m-0 flex-1 text-ui font-semibold">{{ header() ?? texts().notificationCenter.title }}</h2>
@@ -164,6 +168,7 @@ export class CyrNotificationCenterComponent {
 
   protected readonly panelId = `cyr-notification-center-${++centerSequence}`;
   protected readonly open = signal(false);
+  protected readonly layer = signal(1050);
   protected readonly unread = computed(() => this.unreadCount() ?? this.notifications().filter((item) => !item.read).length);
   protected readonly triggerLabel = computed(() => cyrFormat(this.texts().notificationCenter.trigger, this.unread()));
   protected readonly actionClasses =
@@ -187,8 +192,19 @@ export class CyrNotificationCenterComponent {
       return;
     }
     this.open.set(true);
+    this.layer.set(cyrNextLayer());
     const panel = this.overlay.attach();
-    afterNextRender(() => panel?.querySelector<HTMLElement>('h2 ~ button, li button, [tabindex]')?.focus(), { injector: this.injector });
+    afterNextRender(() => (panel?.querySelector<HTMLElement>('h2 ~ button, li button, [tabindex]') ?? panel)?.focus(), { injector: this.injector });
+  }
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || !this.open() || cyrIsComposing(event)) {
+      return;
+    }
+    // The key is for the panel: a dialog that holds it does not close too.
+    event.preventDefault();
+    event.stopPropagation();
+    this.close(true);
   }
 
   close(restoreFocus: boolean): void {
@@ -217,7 +233,7 @@ export class CyrNotificationCenterComponent {
     this.removed.emit(item);
     // Keep the focus inside the panel after the row goes away.
     afterNextRender(
-      () => this.overlay.element?.querySelector<HTMLElement>('li button, h2')?.focus(),
+      () => (this.overlay.element?.querySelector<HTMLElement>('li button') ?? this.overlay.element)?.focus(),
       { injector: this.injector },
     );
   }

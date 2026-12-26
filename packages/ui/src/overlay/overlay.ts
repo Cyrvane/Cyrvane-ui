@@ -290,6 +290,9 @@ export function cyrPlaceOverlay(
   options: CyrOverlayPlacementOptions & { container?: HTMLElement } = {},
 ): CyrOverlayPlacement {
   const document = panel.ownerDocument;
+  if (anchor instanceof HTMLElement) {
+    cyrLinkOverlay(panel, anchor);
+  }
   const anchorRect = anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : anchor;
   const placement = cyrComputeOverlayPlacement(
     anchorRect,
@@ -318,6 +321,87 @@ export function cyrPlaceOverlay(
     cyrHideWithAnchor(panel, anchor);
   }
   return placement;
+}
+
+/** Anchor that opened each floating panel: a panel in the body still belongs to where it was opened. */
+const overlayAnchors = new WeakMap<Element, Element>();
+
+/**
+ * Remembers which element opened a panel, so a press on the panel counts as inside the panel that
+ * holds that element. `cyrPlaceOverlay` and `CyrOverlayRef` do it by themselves; call it for a
+ * panel placed in another way.
+ */
+export function cyrLinkOverlay(panel: Element, anchor: Element): void {
+  overlayAnchors.set(panel, anchor);
+}
+
+/**
+ * Whether a node is inside some of the elements, or inside a panel opened from inside them (a menu
+ * of a popover, a select of that menu), wherever that panel is in the document.
+ */
+export function cyrOverlayContains(elements: readonly (Element | null | undefined)[], target: Node): boolean {
+  const visited = new Set<Node>();
+  let node: Node | undefined = target;
+  while (node !== undefined && !visited.has(node)) {
+    visited.add(node);
+    const current: Node = node;
+    if (elements.some((element) => element?.contains(current))) {
+      return true;
+    }
+    node = undefined;
+    let element = current instanceof Element ? current : current.parentElement;
+    for (; element !== null; element = element.parentElement) {
+      const anchor = overlayAnchors.get(element);
+      if (anchor !== undefined) {
+        node = anchor;
+        break;
+      }
+    }
+  }
+  return false;
+}
+
+/** Whether the focus is in a panel that is going away, or was: the page loses it when its element is removed. */
+export function cyrHoldsFocus(panel: Element | null | undefined, document: Document): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || panel?.contains(active) === true;
+}
+
+/**
+ * Gives the focus back to the element that opened a panel. When it cannot take it (it was in a dialog
+ * or a panel that closed meanwhile), it goes to the element that opened that one, and so on.
+ */
+export function cyrReturnFocus(target: Element | null | undefined): void {
+  const visited = new Set<Element>();
+  let next = target ?? undefined;
+  while (next !== undefined && !visited.has(next)) {
+    if (!(next instanceof HTMLElement)) {
+      return;
+    }
+    visited.add(next);
+    const document = next.ownerDocument;
+    const before = document.activeElement;
+    next.focus();
+    if (document.activeElement === next || document.activeElement !== before) {
+      return;
+    }
+    let anchor: Element | undefined;
+    for (let element: Element | null = next; element !== null && anchor === undefined; element = element.parentElement) {
+      anchor = overlayAnchors.get(element);
+    }
+    next = anchor;
+  }
+}
+
+let overlayLayer = 1050;
+
+/**
+ * Next `z-index` for a floating panel. One sequence for the whole library: the panel opened last
+ * goes over the ones opened before, whatever component they are.
+ */
+export function cyrNextLayer(): number {
+  overlayLayer += 1;
+  return overlayLayer;
 }
 
 /** The open modal dialog an element is in, if any. */
@@ -364,6 +448,11 @@ export function cyrFloatInModal(
   return placement;
 }
 
+/** Whether a CSS property of a computed style has an effect; some engines leave out the newer ones. */
+function isSet(value: string | undefined): boolean {
+  return value !== undefined && value !== '' && value !== 'none';
+}
+
 /** Where a fixed box's coordinates start: the viewport, or an ancestor that holds fixed boxes. */
 export function cyrFixedOrigin(panel: HTMLElement): { x: number; y: number } {
   const view = panel.ownerDocument.defaultView;
@@ -373,11 +462,15 @@ export function cyrFixedOrigin(panel: HTMLElement): { x: number; y: number } {
   for (let element = panel.parentElement; element !== null; element = element.parentElement) {
     const style = view.getComputedStyle(element);
     if (
-      style.transform !== 'none' ||
-      style.perspective !== 'none' ||
-      style.filter !== 'none' ||
+      isSet(style.transform) ||
+      isSet(style.translate) ||
+      isSet(style.scale) ||
+      isSet(style.rotate) ||
+      isSet(style.perspective) ||
+      isSet(style.filter) ||
+      isSet(style.backdropFilter) ||
       /paint|layout|strict|content/.test(style.contain) ||
-      style.willChange.includes('transform')
+      /transform|translate|scale|rotate|perspective|filter/.test(style.willChange)
     ) {
       const box = element.getBoundingClientRect();
       return { x: box.left + element.clientLeft, y: box.top + element.clientTop };
@@ -387,7 +480,10 @@ export function cyrFixedOrigin(panel: HTMLElement): { x: number; y: number } {
 }
 
 export interface CyrOverlayListeners {
-  /** Elements that count as inside: a press on them does not close the panel. */
+  /**
+   * Elements that count as inside: a press on them, or on a panel opened from inside them, does not
+   * close the panel.
+   */
   inside: () => readonly (Element | null | undefined)[];
   /** A press outside every inside element. */
   outside?: (event: PointerEvent) => void;
@@ -409,7 +505,7 @@ export function cyrListenOverlay(document: Document, listeners: CyrOverlayListen
     if (!(target instanceof Node)) {
       return;
     }
-    if (listeners.inside().some((element) => element?.contains(target))) {
+    if (cyrOverlayContains(listeners.inside(), target)) {
       return;
     }
     listeners.outside?.(event);
@@ -570,6 +666,7 @@ export class CyrOverlayRef<C = unknown> {
     if (panel === undefined || anchor === undefined || document === undefined) {
       return;
     }
+    cyrLinkOverlay(panel, anchor);
     const container = this.container(document);
     // Meant for the body but held by the modal dialog of its anchor: what places it by itself (a
     // panel at a point) works as in the body, on the viewport.

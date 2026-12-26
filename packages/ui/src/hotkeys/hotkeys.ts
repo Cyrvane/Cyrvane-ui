@@ -74,18 +74,41 @@ export function cyrParseHotkey(keys: string, apple = false): ParsedHotkey {
   return parsed;
 }
 
+/**
+ * Letter or digit of the physical key, when the one it types is not one: a letter of another alphabet
+ * (`л` on the K), or another character because of Alt (on a Mac) or of a layout whose digits need
+ * Shift. The code names the keys of a US keyboard, so it is not used when the layout does have a letter
+ * there: on a French keyboard the Q types an A.
+ */
+function physicalKey(event: KeyboardEvent): string | undefined {
+  const [, letter, digit] = /^(?:Key([A-Z])|Digit(\d))$/.exec(event.code ?? '') ?? [];
+  if (/^[a-z0-9]$/i.test(event.key)) {
+    return undefined;
+  }
+  // A plain symbol on a letter key is the layout's own key for it, not that letter.
+  const otherAlphabet = event.key.length === 1 && event.key > '\x7f';
+  return digit ?? (event.altKey || otherAlphabet ? letter?.toLowerCase() : undefined);
+}
+
+/** Names of the pressed key, the typed one first. None for the key events without a key that autofill sends. */
+function pressedKeys(event: KeyboardEvent): string[] {
+  if (typeof event.key !== 'string') {
+    return [];
+  }
+  const physical = physicalKey(event);
+  return physical === undefined ? [event.key.toLowerCase()] : [event.key.toLowerCase(), physical];
+}
+
 /** Whether a key event matches a parsed combination. */
 export function cyrMatchesHotkey(event: KeyboardEvent, hotkey: ParsedHotkey): boolean {
-  const key = event.key.toLowerCase();
+  return pressedKeys(event).some((key) => matchesKey(event, key, hotkey));
+}
+
+function matchesKey(event: KeyboardEvent, key: string, hotkey: ParsedHotkey): boolean {
   // A printable symbol, such as ?, already says whether Shift was used.
   const symbol = hotkey.key.length === 1 && !/[a-z0-9]/.test(hotkey.key);
-  // With Alt (on a Mac) or Shift (on a digit) the key types another character, such as ˚ or !:
-  // the letter or digit is then read from the physical key.
-  const typed = /^[a-z0-9]$/.test(hotkey.key) && (event.altKey || event.shiftKey)
-    ? event.code === (/[a-z]/.test(hotkey.key) ? `Key${hotkey.key.toUpperCase()}` : `Digit${hotkey.key}`)
-    : false;
   return (
-    (key === hotkey.key || typed) &&
+    key === hotkey.key &&
     event.ctrlKey === hotkey.ctrl &&
     event.altKey === hotkey.alt &&
     event.metaKey === hotkey.meta &&
@@ -155,22 +178,25 @@ export class CyrHotkeys {
       if (event.defaultPrevented || event.isComposing) {
         return;
       }
-      // The last one registered wins, so a dialog can take over the keys of the page.
+      // The last one registered wins, so a dialog can take over the keys of the page; one for the
+      // character typed goes before one for the physical key.
       const list = this.entries();
-      for (let i = list.length - 1; i >= 0; i--) {
-        const entry = list[i];
-        if (!cyrMatchesHotkey(event, entry.parsed)) {
-          continue;
+      for (const key of pressedKeys(event)) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          const entry = list[i];
+          if (!matchesKey(event, key, entry.parsed)) {
+            continue;
+          }
+          const modified = entry.parsed.ctrl || entry.parsed.alt || entry.parsed.meta;
+          if (inField(event.target) && !(entry.options.allowInInputs ?? modified)) {
+            continue;
+          }
+          if (entry.options.preventDefault ?? true) {
+            event.preventDefault();
+          }
+          entry.handler(event);
+          return;
         }
-        const modified = entry.parsed.ctrl || entry.parsed.alt || entry.parsed.meta;
-        if (inField(event.target) && !(entry.options.allowInInputs ?? modified)) {
-          continue;
-        }
-        if (entry.options.preventDefault ?? true) {
-          event.preventDefault();
-        }
-        entry.handler(event);
-        return;
       }
     });
   }

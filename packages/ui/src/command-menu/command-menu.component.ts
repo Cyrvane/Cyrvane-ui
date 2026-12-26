@@ -1,6 +1,7 @@
 import {
   Component,
   DOCUMENT,
+  DestroyRef,
   Directive,
   ElementRef,
   TemplateRef,
@@ -11,6 +12,7 @@ import {
   effect,
   inject,
   Injector,
+  PLATFORM_ID,
   input,
   linkedSignal,
   model,
@@ -18,8 +20,11 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
+import { cyrMatchesHotkey } from '../hotkeys/hotkeys';
+import { cyrIsComposing, cyrTrackModal } from '../overlay/modal-stack';
+import { cyrLinkOverlay, cyrReturnFocus } from '../overlay/overlay';
 import { cyrIsOnBackdrop } from '../utils/backdrop';
 import { cn } from '../utils/cn';
 import { CyrI18n } from '../utils/i18n';
@@ -68,7 +73,8 @@ let nextId = 0;
         class="cyr-command-menu m-auto mt-[15vh] w-[min(36rem,calc(100vw-2rem))] max-w-none overflow-hidden rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-2xl backdrop:bg-black/50"
         [attr.aria-label]="ariaLabel() ?? texts().common.search"
         (cancel)="onCancel($event)"
-        (close)="visible.set(false)"
+        (keydown)="onDialogKeydown($event)"
+        (close)="onNativeClose()"
         (pointerdown)="onDialogPointerDown($event)"
         (click)="onDialogClick($event)"
       >
@@ -185,10 +191,13 @@ export class CyrCommandMenuComponent {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   protected readonly id = `cyr-command-menu-${nextId++}`;
   readonly query = signal('');
   private returnFocus: HTMLElement | null = null;
+  /** Takes the open dialog out of the open modals; undefined while it is closed for the page. */
+  private untrackModal: (() => void) | undefined;
 
   protected readonly groups = computed<Group[]>(() => {
     const query = this.query().trim().toLowerCase();
@@ -228,7 +237,7 @@ export class CyrCommandMenuComponent {
   constructor() {
     effect(() => {
       const dialog = this.dialog()?.nativeElement;
-      if (!dialog) {
+      if (!dialog || !this.browser) {
         return;
       }
       if (this.visible() && !dialog.open) {
@@ -236,20 +245,26 @@ export class CyrCommandMenuComponent {
         this.returnFocus = focused instanceof HTMLElement ? focused : null;
         this.query.set('');
         dialog.showModal();
+        cyrLinkOverlay(dialog, this.returnFocus ?? this.element.nativeElement);
+        this.untrackModal ??= cyrTrackModal(dialog, (event) => this.onDialogKeydown(event));
         afterNextRender(() => this.search()?.nativeElement.focus(), { injector: this.injector });
-      } else if (!this.visible() && dialog.open) {
-        dialog.close();
-      }
-    });
-    effect(() => {
-      if (!this.visible() && this.returnFocus) {
-        const target = this.returnFocus;
-        this.returnFocus = null;
-        if (target.isConnected) {
-          target.focus();
+      } else if (!this.visible()) {
+        if (dialog.open) {
+          dialog.close();
         }
+        this.release();
       }
     });
+    // Removed while open: the page gets the focus back as when it closes.
+    inject(DestroyRef).onDestroy(() => this.release());
+  }
+
+  private release(): void {
+    this.untrackModal?.();
+    this.untrackModal = undefined;
+    const target = this.returnFocus;
+    this.returnFocus = null;
+    cyrReturnFocus(target);
   }
 
   show(): void {
@@ -345,21 +360,46 @@ export class CyrCommandMenuComponent {
   }
 
   protected onDocumentKeydown(event: KeyboardEvent): void {
-    const key = this.shortcut();
-    if (this.inline() || !key || event.key.toLowerCase() !== key.toLowerCase() || !(event.ctrlKey || event.metaKey)) {
+    const key = this.shortcut().toLowerCase();
+    // Alt with Control is AltGr on some keyboards, which types a character; Shift makes another shortcut.
+    if (this.inline() || !key || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.isComposing) {
       return;
     }
-    // Alt with Control is AltGr on some keyboards, which types a character; Shift makes another shortcut.
-    if (event.altKey || event.shiftKey || event.isComposing) {
+    if (!cyrMatchesHotkey(event, { key, ctrl: event.ctrlKey, meta: event.metaKey, alt: false, shift: false })) {
       return;
     }
     event.preventDefault();
     this.toggle();
   }
 
+  protected onDialogKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || cyrIsComposing(event)) {
+      return;
+    }
+    // What has the focus used the key already: it closed its list, or cancelled an edit.
+    if (event.defaultPrevented) {
+      return;
+    }
+    // The key is for this dialog: one that holds it does not close too.
+    event.preventDefault();
+    event.stopPropagation();
+    this.hide();
+  }
+
   protected onCancel(event: Event): void {
+    // A file field in a template has a `cancel` of its own, which bubbles up to here.
+    if (event.target !== event.currentTarget) {
+      return;
+    }
     event.preventDefault();
     this.hide();
+  }
+
+  protected onNativeClose(): void {
+    // The browser tells it late: after a close from here, when it may be about to open again or open already.
+    if (this.untrackModal !== undefined && this.dialog()?.nativeElement.open !== true) {
+      this.visible.set(false);
+    }
   }
 
   /** Whether the press of the current click started on the dimmed area. */

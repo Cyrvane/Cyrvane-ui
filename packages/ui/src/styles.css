@@ -699,9 +699,10 @@
 .cyr-drawer:not([open]) {
   display: none;
 }
+/* At rest it has no translate, not even 0: with one it would hold and clip the floating panels of its fields. */
 .cyr-drawer[open] {
   display: flex;
-  translate: 0 0;
+  translate: none;
 }
 .cyr-drawer[data-position='start']:not([open]) { translate: -100% 0; }
 .cyr-drawer[data-position='end']:not([open]) { translate: 100% 0; }

@@ -3,8 +3,10 @@ import {
   DOCUMENT,
   Directive,
   ElementRef,
+  Injector,
   Renderer2,
   TemplateRef,
+  afterNextRender,
   booleanAttribute,
   contentChild,
   forwardRef,
@@ -21,6 +23,7 @@ import {
   type CyrMenuHost,
   type CyrMenuPanelItemContext,
 } from '../menu/menu-panel.component';
+import { cyrOverlayContains } from '../overlay/overlay';
 import type { CyrMenuItem } from '../utils/models';
 
 export interface CyrTieredMenuItemClickEvent {
@@ -90,6 +93,7 @@ export class CyrTieredMenuComponent implements CyrMenuHost {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly renderer = inject(Renderer2);
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
 
   readonly open = signal(false);
   protected readonly anchor = signal<CyrMenuAnchor>(null);
@@ -108,14 +112,12 @@ export class CyrTieredMenuComponent implements CyrMenuHost {
   /** Opens the popup below the element of the event. */
   show(event: Event): void {
     const target = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-    this.trigger = target;
-    this.openWith(target);
+    this.openWith(target, target);
   }
 
   /** Opens the popup at a point of the screen, for example where the pointer is. */
   showAt(x: number, y: number): void {
-    this.trigger = null;
-    this.openWith({ x, y });
+    this.openWith({ x, y }, null);
   }
 
   hide(restoreFocus = true): void {
@@ -133,21 +135,26 @@ export class CyrTieredMenuComponent implements CyrMenuHost {
     this.returnFocus = null;
   }
 
-  private openWith(anchor: CyrMenuAnchor): void {
+  private openWith(anchor: CyrMenuAnchor, trigger: HTMLElement | null): void {
     if (!this.popup()) {
       return;
     }
+    if (this.trigger && this.trigger !== trigger) {
+      this.renderer.setAttribute(this.trigger, 'aria-expanded', 'false');
+    }
+    this.trigger = trigger;
     const active = this.document.activeElement;
-    this.returnFocus = this.trigger ?? (active instanceof HTMLElement ? active : null);
+    // Opened again at another place, the focus is on one of its items: it still goes back where it was.
+    this.returnFocus = trigger ?? (this.open() ? this.returnFocus : active instanceof HTMLElement ? active : null);
     if (this.trigger) {
       this.renderer.setAttribute(this.trigger, 'aria-haspopup', 'menu');
       this.renderer.setAttribute(this.trigger, 'aria-expanded', 'true');
     }
     this.anchor.set(anchor);
     if (this.open()) {
-      // Reopen at the new place.
+      // Reopen at the new place: a new panel, once the current one is gone.
       this.open.set(false);
-      queueMicrotask(() => this.open.set(true));
+      afterNextRender(() => this.open.set(true), { injector: this.injector });
       return;
     }
     this.open.set(true);
@@ -168,8 +175,7 @@ export class CyrTieredMenuComponent implements CyrMenuHost {
   }
 
   protected onDocumentPointerDown(event: PointerEvent): void {
-    const target = event.target as Node | null;
-    if (this.element.nativeElement.contains(target) || (this.trigger && this.trigger.contains(target))) {
+    if (event.target instanceof Node && cyrOverlayContains([this.element.nativeElement, this.trigger], event.target)) {
       return;
     }
     this.closeAll(false);

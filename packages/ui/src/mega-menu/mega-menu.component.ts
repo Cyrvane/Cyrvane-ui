@@ -14,6 +14,8 @@ import {
   signal,
 } from '@angular/core';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
+import { cyrIsComposing } from '../overlay/modal-stack';
+import { cyrNextLayer, cyrOverlayContains } from '../overlay/overlay';
 import { cn } from '../utils/cn';
 import type { CyrMenuItem } from '../utils/models';
 
@@ -61,8 +63,8 @@ export class CyrMegaMenuPanelDirective {
                   [disabled]="root.disabled"
                   [attr.aria-expanded]="openIndex() === i"
                   [attr.aria-controls]="id + '-panel-' + i"
-                  (click)="toggle(i)"
-                  (pointerenter)="onHover(i)"
+                  (click)="onTriggerClick($event, i)"
+                  (pointerenter)="onHover(i, $event)"
                   (keydown)="onTriggerKeydown($event, i)"
                 >
                   @if (root.icon) {
@@ -79,8 +81,10 @@ export class CyrMegaMenuPanelDirective {
                 </button>
               } @else {
                 <a
-                  [href]="root.url ?? null"
+                  [attr.href]="root.disabled ? null : (root.url ?? '#')"
                   [attr.target]="root.target ?? null"
+                  [attr.role]="root.disabled ? 'link' : null"
+                  [attr.aria-disabled]="root.disabled || null"
                   [class]="triggerClasses(i)"
                   (click)="select(root, $event)"
                   (keydown)="onTriggerKeydown($event, i)"
@@ -96,9 +100,10 @@ export class CyrMegaMenuPanelDirective {
           <div
             [id]="id + '-panel-' + i"
             [class]="panelClasses(!!customPanel(root))"
+            [style.--ui-layer]="layer()"
             animate.enter="cyr-fade-enter"
             (keydown)="onPanelKeydown($event, i)"
-            (pointerleave)="onLeave()"
+            (pointerleave)="onLeave($event)"
             (click)="onPanelClick($event)"
           >
             @if (customPanel(root); as panel) {
@@ -118,8 +123,9 @@ export class CyrMegaMenuPanelDirective {
                       @if (link.visible !== false) {
                         <li class="list-none">
                           <a
-                            [href]="link.disabled ? null : (link.url ?? '#')"
+                            [attr.href]="link.disabled ? null : (link.url ?? '#')"
                             [attr.target]="link.target ?? null"
+                            [attr.role]="link.disabled ? 'link' : null"
                             [attr.aria-disabled]="link.disabled || null"
                             [class]="linkClasses(link)"
                             (click)="select(link, $event)"
@@ -149,7 +155,7 @@ export class CyrMegaMenuPanelDirective {
   host: {
     class: 'cyr-chrome block',
     '(document:pointerdown)': 'onDocumentPointerDown($event)',
-    '(keydown.escape)': 'closeAndFocus()',
+    '(keydown)': 'onKeydown($event)',
   },
 })
 export class CyrMegaMenuComponent {
@@ -170,6 +176,9 @@ export class CyrMegaMenuComponent {
 
   protected readonly id = `cyr-mega-menu-${nextId++}`;
   readonly openIndex = signal<number | null>(null);
+  protected readonly layer = signal(1050);
+  /** Entry whose panel the pointer opened by resting on it: the click that follows does not close it. */
+  private hovered: number | null = null;
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -179,14 +188,14 @@ export class CyrMegaMenuComponent {
 
   protected triggerClasses(index: number): string {
     return cn(
-      'inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
+      'inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
       this.openIndex() === index && 'bg-accent',
     );
   }
 
   protected panelClasses(custom: boolean): string {
     return cn(
-      'absolute inset-x-0 top-full z-50 mt-1 rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-lg',
+      'absolute inset-x-0 top-full z-(--ui-layer) mt-1 rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-lg',
       !custom && 'grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-4',
       this.panelClass(),
     );
@@ -218,11 +227,43 @@ export class CyrMegaMenuComponent {
   }
 
   toggle(index: number): void {
-    this.openIndex.update((open) => (open === index ? null : index));
+    if (this.openIndex() === index) {
+      this.close();
+    } else {
+      this.openAt(index);
+    }
   }
 
   close(): void {
+    this.hovered = null;
     this.openIndex.set(null);
+  }
+
+  private openAt(index: number): void {
+    this.hovered = null;
+    this.layer.set(cyrNextLayer());
+    this.openIndex.set(index);
+  }
+
+  protected onTriggerClick(event: MouseEvent, index: number): void {
+    // Some browsers do not focus a clicked button, and the keyboard goes on from it.
+    (event.currentTarget as HTMLElement).focus();
+    // A click right after the pointer opened it keeps it open; Enter and Space (without a detail) close it.
+    if (event.detail > 0 && this.hovered === index && this.openIndex() === index) {
+      this.hovered = null;
+      return;
+    }
+    this.toggle(index);
+  }
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || this.openIndex() === null || cyrIsComposing(event)) {
+      return;
+    }
+    // The key is for the panel: a dialog that holds the menu does not close too.
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeAndFocus();
   }
 
   protected closeAndFocus(): void {
@@ -247,14 +288,20 @@ export class CyrMegaMenuComponent {
     this.close();
   }
 
-  protected onHover(index: number): void {
-    if (this.openOnHover() || (this.openIndex() !== null && this.openIndex() !== index)) {
-      this.openIndex.set(index);
+  protected onHover(index: number, event: PointerEvent): void {
+    // A finger also enters what it touches: there the tap opens and closes.
+    if (event.pointerType === 'touch' || this.openIndex() === index) {
+      return;
+    }
+    if (this.openOnHover() || this.openIndex() !== null) {
+      this.openAt(index);
+      this.hovered = index;
     }
   }
 
-  protected onLeave(): void {
-    if (this.openOnHover()) {
+  protected onLeave(event: PointerEvent): void {
+    // A finger leaves the panel each time it is lifted, before the click of what it touched.
+    if (this.openOnHover() && event.pointerType !== 'touch') {
       this.close();
     }
   }
@@ -285,7 +332,9 @@ export class CyrMegaMenuComponent {
         const root = this.items()[index];
         if (root && this.hasPanel(root)) {
           event.preventDefault();
-          this.openIndex.set(index);
+          if (this.openIndex() !== index) {
+            this.openAt(index);
+          }
           afterNextRender(() => this.panelLinks(index)[0]?.focus(), { injector: this.injector });
         }
         return;
@@ -324,7 +373,8 @@ export class CyrMegaMenuComponent {
   }
 
   protected onDocumentPointerDown(event: PointerEvent): void {
-    if (!this.element.nativeElement.contains(event.target as Node | null)) {
+    const target = event.target;
+    if (this.openIndex() !== null && !(target instanceof Node && cyrOverlayContains([this.element.nativeElement], target))) {
       this.close();
     }
   }

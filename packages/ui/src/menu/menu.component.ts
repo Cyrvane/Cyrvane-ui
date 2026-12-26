@@ -1,4 +1,4 @@
-import { cyrComputeOverlayPlacement } from '../overlay/overlay';
+import { cyrComputeOverlayPlacement, cyrLinkOverlay, cyrNextLayer, cyrOverlayContains } from '../overlay/overlay';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
@@ -198,8 +198,8 @@ export class CyrMenuComponent {
 
   protected readonly panelClass = computed(() =>
     cn(
-      'z-50 flex min-w-48 flex-col rounded-md border border-border bg-popover p-ui-1 font-theme text-ui tracking-ui text-popover-foreground',
-      this.popup() ? 'fixed m-0 inset-auto overflow-auto shadow-lg cyr-menu-enter' : 'w-full max-w-xs',
+      'flex min-w-48 flex-col rounded-md border border-border bg-popover p-ui-1 font-theme text-ui tracking-ui text-popover-foreground',
+      this.popup() ? 'fixed z-(--ui-layer) m-0 inset-auto overflow-auto shadow-lg cyr-menu-enter' : 'z-50 w-full max-w-xs',
       this.menuClass(),
     ),
   );
@@ -263,21 +263,26 @@ export class CyrMenuComponent {
     if (!this.popup()) {
       return;
     }
+    const wasOpen = this.open();
     const active = this.document.activeElement;
-    this.returnFocus = this.trigger ?? (active instanceof HTMLElement ? active : null);
+    // Opened again at another place, the focus is on one of its items: it still goes back where it was.
+    this.returnFocus = this.trigger ?? (wasOpen ? this.returnFocus : active instanceof HTMLElement ? active : null);
     if (this.trigger) {
       this.renderer.setAttribute(this.trigger, 'aria-haspopup', 'menu');
       this.renderer.setAttribute(this.trigger, 'aria-expanded', 'true');
       this.renderer.setAttribute(this.trigger, 'aria-controls', this.id);
     }
     this.position.set({ left: x, top: y });
-    const wasOpen = this.open();
     this.open.set(true);
     afterNextRender(
       () => {
         const panel = this.panel()?.nativeElement;
         if (!panel) {
           return;
+        }
+        panel.style.setProperty('--ui-layer', `${cyrNextLayer()}`);
+        if (this.returnFocus) {
+          cyrLinkOverlay(panel, this.returnFocus);
         }
         if (!panel.matches(':popover-open')) {
           panel.showPopover?.();
@@ -312,8 +317,7 @@ export class CyrMenuComponent {
     const view = this.document.defaultView;
     const outside = (event: Event) => {
       const panel = this.panel()?.nativeElement;
-      const target = event.target as Node | null;
-      if (panel?.contains(target) || (this.trigger && this.trigger.contains(target))) {
+      if (event.target instanceof Node && cyrOverlayContains([panel, this.trigger], event.target)) {
         return;
       }
       this.hide(false);
@@ -387,7 +391,7 @@ export class CyrMenuComponent {
         (event.target as HTMLElement).click();
         return;
       default:
-        if (event.key.length === 1 && /\S/.test(event.key)) {
+        if (event.key.length === 1 && /\S/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
           next = this.matchByLetter(event.key, index);
         }
         if (next === undefined) {

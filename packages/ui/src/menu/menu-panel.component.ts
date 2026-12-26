@@ -1,4 +1,4 @@
-import { cyrComputeOverlayPlacement, cyrHideWithAnchor } from '../overlay/overlay';
+import { cyrComputeOverlayPlacement, cyrHideWithAnchor, cyrLinkOverlay, cyrNextLayer } from '../overlay/overlay';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
@@ -227,8 +227,8 @@ export class CyrMenuPanelComponent {
 
   protected readonly panelClasses = computed(() =>
     cn(
-      'z-50 flex min-w-48 flex-col rounded-md border border-border bg-popover p-ui-1 font-theme text-ui tracking-ui text-popover-foreground outline-none',
-      this.floating() ? 'fixed inset-auto m-0 max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto shadow-lg cyr-menu-enter' : 'w-full',
+      'flex min-w-48 flex-col rounded-md border border-border bg-popover p-ui-1 font-theme text-ui tracking-ui text-popover-foreground outline-none',
+      this.floating() ? 'fixed inset-auto z-(--ui-layer) m-0 max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto shadow-lg cyr-menu-enter' : 'z-50 w-full',
       this.menuClass(),
     ),
   );
@@ -240,6 +240,7 @@ export class CyrMenuPanelComponent {
           return;
         }
         const panel = this.panel().nativeElement;
+        panel.style.setProperty('--ui-layer', `${cyrNextLayer()}`);
         panel.showPopover?.();
         this.place();
         // Follow the anchor while any container scrolls.
@@ -320,6 +321,7 @@ export class CyrMenuPanelComponent {
         : { side: 'bottom', align: 'start', gap: 4, margin: 8, rtl });
       left = placed.left;
       top = side ? rect.top - 5 : placed.top;
+      cyrLinkOverlay(panel, anchor);
       cyrHideWithAnchor(panel, anchor);
     } else if (anchor) {
       left = anchor.x;

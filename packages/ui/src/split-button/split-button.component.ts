@@ -24,13 +24,12 @@ import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { CyrTooltipDirective, type CyrTooltipOptions } from '../tooltip/tooltip.directive';
 import { cyrPanelClass } from '../utils/classes';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef, cyrFlipInside } from '../overlay/overlay';
+import { CyrOverlayRef, cyrFlipInside, cyrNextLayer } from '../overlay/overlay';
 import { CyrI18n } from '../utils/i18n';
 import { type MotionOptions, type CyrAppendToTarget, type CyrMenuItem } from '../utils/models';
 import { type SplitButtonIconPosition } from './split-button.models';
 
 let splitButtonSequence = 0;
-let splitButtonLayerSequence = 1050;
 
 @Component({
   selector: 'cyr-split-button',
@@ -240,7 +239,7 @@ export class CyrSplitButtonComponent {
   private readonly instanceId = ++splitButtonSequence;
   readonly menuId = `cyr-split-button-menu-${this.instanceId}`;
   readonly open = signal(false);
-  private readonly layerZIndex = signal(splitButtonLayerSequence);
+  private readonly layerZIndex = signal(1050);
 
   private readonly overlay = new CyrOverlayRef({
     viewContainer: this.viewContainer,
@@ -602,8 +601,7 @@ export class CyrSplitButtonComponent {
   }
 
   private showMenu(): void {
-    splitButtonLayerSequence += 1;
-    this.layerZIndex.set(splitButtonLayerSequence);
+    this.layerZIndex.set(cyrNextLayer());
     this.open.set(true);
     this.onMenuShow.emit();
   }

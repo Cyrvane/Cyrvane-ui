@@ -22,13 +22,13 @@ import {
 import { CyrButtonComponent } from '../button/button.component';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef, cyrPlaceOverlay } from '../overlay/overlay';
+import { cyrIsComposing } from '../overlay/modal-stack';
+import { CyrOverlayRef, cyrHoldsFocus, cyrNextLayer, cyrPlaceOverlay, cyrReturnFocus } from '../overlay/overlay';
 import { CyrI18n } from '../utils/i18n';
 import { type MotionOptions, type CyrAppendToTarget } from '../utils/models';
 import { type PopoverContentTemplateContext, type PopoverTarget } from './popover.models';
 
 let popoverSequence = 0;
-let popoverLayerSequence = 1050;
 
 @Component({
   selector: 'cyr-popover',
@@ -149,7 +149,7 @@ export class CyrPopoverComponent {
   private readonly instanceId = ++popoverSequence;
   readonly popoverId = `cyr-popover-${this.instanceId}`;
 
-  private readonly layerIndex = signal(popoverLayerSequence);
+  private readonly layerIndex = signal(1050);
   readonly placement = signal<'top' | 'bottom'>('bottom');
   readonly arrowOffset = signal(20);
   /** Opened at a point (a right click) instead of next to its trigger: it has no arrow. */
@@ -183,6 +183,7 @@ export class CyrPopoverComponent {
         return;
       }
       this.restoreFocusPending = false;
+      this.pressedOutside = true;
       this.hide();
     },
     placed: (placement) => {
@@ -202,6 +203,8 @@ export class CyrPopoverComponent {
 
   private triggerElement: HTMLElement | undefined;
   private restoreFocusPending = false;
+  /** Closed by a press outside: the focus goes where the user pressed. */
+  private pressedOutside = false;
 
   readonly isOpen = computed(() => this.visible());
 
@@ -291,9 +294,10 @@ export class CyrPopoverComponent {
     });
 
     this.destroyRef.onDestroy(() => {
-      this.restoreFocusPending = false;
+      // The panel may be out of the page already, and the focus with it.
+      this.restoreFocusPending = this.overlay.attached && this.focusOnShow() && cyrHoldsFocus(this.portalRootEl, this.document);
+      this.detachPanel();
       this.unlinkTrigger(false);
-      this.unmountPortal();
     });
   }
 
@@ -375,7 +379,14 @@ export class CyrPopoverComponent {
   }
 
   onKeydown(event: KeyboardEvent): void {
+    if (cyrIsComposing(event)) {
+      return;
+    }
     if (event.key === 'Escape') {
+      // What has the focus used the key already: it closed its list, or cancelled an edit.
+      if (event.defaultPrevented) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       this.closeFromKeyboardOrButton();
@@ -425,9 +436,9 @@ export class CyrPopoverComponent {
     if (tpl === undefined) {
       return;
     }
+    this.pressedOutside = false;
     if (this.autoZIndex()) {
-      popoverLayerSequence += 1;
-      this.layerIndex.set(popoverLayerSequence);
+      this.layerIndex.set(cyrNextLayer());
     }
     this.ensureTrigger();
     this.linkTrigger();
@@ -446,14 +457,22 @@ export class CyrPopoverComponent {
   }
 
   private unmountPortal(): void {
-    if (!this.overlay.attached) {
-      return;
+    if (this.detachPanel()) {
+      this.onHide.emit();
     }
+  }
+
+  /** Removes the panel, if it is open. The focus does not get lost with it: it goes back to the trigger. */
+  private detachPanel(): boolean {
+    if (!this.overlay.attached) {
+      return false;
+    }
+    const focusInside = this.portalRootEl?.contains(this.document.activeElement) === true;
     this.overlay.detach(false);
-    const shouldRestoreFocus = this.restoreFocusPending;
+    const shouldRestoreFocus = this.restoreFocusPending || (focusInside && !this.pressedOutside);
     this.restoreFocusPending = false;
     this.unlinkTrigger(shouldRestoreFocus);
-    this.onHide.emit();
+    return true;
   }
 
   private ensureTrigger(): void {
@@ -495,8 +514,8 @@ export class CyrPopoverComponent {
       trigger.setAttribute('aria-expanded', 'false');
       trigger.removeAttribute('aria-controls');
     }
-    if (restoreFocus && trigger.isConnected) {
-      trigger.focus();
+    if (restoreFocus) {
+      cyrReturnFocus(trigger);
     }
     this.triggerElement = undefined;
   }

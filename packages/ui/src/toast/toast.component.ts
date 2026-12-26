@@ -1,16 +1,24 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
   Component,
   DestroyRef,
+  ElementRef,
   Injectable,
+  PLATFORM_ID,
   TemplateRef,
+  afterNextRender,
   computed,
   contentChild,
+  effect,
   inject,
   input,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
+import { cyrTopModal } from '../overlay/modal-stack';
+import { cyrModalOf, cyrReturnFocus } from '../overlay/overlay';
 import { type CyrStatusSeverity } from '../utils/classes';
 import { cn } from '../utils/cn';
 import { CyrI18n } from '../utils/i18n';
@@ -123,18 +131,29 @@ const positionClass: Record<CyrToastPosition, string> = {
   'bottom-right': 'bottom-4 end-4 items-end flex-col-reverse',
 };
 
-/** Shows the toasts sent with CyrToastService. Timers pause while the pointer or the focus is on a toast. */
+interface CyrToastTimer {
+  remaining: number;
+  started: number;
+  handle?: ReturnType<typeof setTimeout>;
+}
+
+/**
+ * Shows the toasts sent with CyrToastService. Timers pause while the pointer or the focus is on a toast.
+ * While a modal dialog is open the rest of the page cannot be used: the toasts show inside it.
+ */
 @Component({
   selector: 'cyr-toast',
   imports: [NgTemplateOutlet, CyrBuiltinIconComponent],
   template: `
     <section
+      #region
+      data-cyr-toasts
       [class]="containerClass()"
       [attr.aria-label]="ariaLabel() ?? texts().common.notifications"
-      (mouseenter)="pause()"
-      (mouseleave)="resume()"
-      (focusin)="pause()"
-      (focusout)="resume()"
+      (mouseover)="setHovered(true)"
+      (mouseleave)="setHovered(false)"
+      (focusin)="onFocusIn($event)"
+      (focusout)="setFocused(false)"
     >
       @for (toast of visibleToasts(); track toast.id) {
         <div
@@ -197,8 +216,19 @@ export class CyrToastComponent {
   readonly ariaLabel = input<string | undefined>(undefined);
   protected readonly messageTemplate = contentChild<TemplateRef<CyrToastMessageContext>>('message');
 
-  private readonly timers = new Map<string, { remaining: number; started: number; handle?: ReturnType<typeof setTimeout> }>();
-  private readonly paused = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly document = inject(DOCUMENT);
+  private readonly region = viewChild.required<ElementRef<HTMLElement>>('region');
+
+  private readonly timers = new Map<string, CyrToastTimer>();
+  private hovered = false;
+  private focused = false;
+  private paused = false;
+  /** Element that had the focus before it moved to a toast, which gets it back when that toast closes. */
+  private cameFrom: EventTarget | null = null;
+  private closedWithFocus = false;
+  /** Goes up when a dialog that holds the toasts closes. */
+  private readonly modalClosed = signal(0);
 
   protected readonly visibleToasts = computed(() => {
     const key = this.key();
@@ -208,11 +238,92 @@ export class CyrToastComponent {
   });
 
   protected readonly containerClass = computed(() =>
-    cn('pointer-events-none fixed z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-ui-2', positionClass[this.position()]),
+    cn(
+      // Inside a dialog it is a popover, which the browser gives a box of its own.
+      'cyr-chrome pointer-events-none fixed inset-auto z-50 m-0 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-ui-2 overflow-visible border-0 bg-transparent p-0',
+      positionClass[this.position()],
+    ),
   );
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.timers.forEach((timer) => clearTimeout(timer.handle)));
+    const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(() => {
+      this.timers.forEach((timer) => clearTimeout(timer.handle));
+      const region = this.region().nativeElement;
+      if (region.parentNode !== this.host) {
+        region.remove();
+      }
+    });
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) {
+      return;
+    }
+    effect(() => {
+      const shown = this.visibleToasts().length > 0;
+      this.modalClosed();
+      const modal = cyrTopModal(this.document);
+      untracked(() => this.placeRegion(modal, shown));
+    });
+    afterNextRender(() => {
+      const observer = new MutationObserver(() => this.onToastsRendered());
+      observer.observe(this.region().nativeElement, { childList: true });
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
+
+  /**
+   * Under a modal dialog the page is inert, whatever its layer: the toasts go into the dialog on top,
+   * and back when it closes. As a popover there, neither its box nor its animations clip or move them.
+   */
+  private placeRegion(modal: HTMLDialogElement | null, shown: boolean): void {
+    const region = this.region().nativeElement;
+    const current = region.parentElement;
+    const usable = current === this.host || (current !== null && cyrModalOf(current) === current);
+    if (!shown && usable) {
+      // Nothing to show: it waits where it is, so a toast that is fading out does not jump.
+      return;
+    }
+    const target = modal === null || modal.contains(this.host) ? this.host : modal;
+    if (current === target) {
+      return;
+    }
+    if (target === this.host) {
+      region.removeAttribute('popover');
+      region.removeAttribute('dir');
+    } else {
+      // The dialog may read in another direction than the page.
+      region.dir = getComputedStyle(this.host).direction;
+      region.setAttribute('popover', 'manual');
+      target.addEventListener('close', () => this.modalClosed.update((count) => count + 1), { once: true });
+    }
+    moveInto(target, region);
+    if (target !== this.host && region.showPopover !== undefined) {
+      // Shown again even if the move kept it open: the last one shown goes on top.
+      if (region.matches(':popover-open')) {
+        region.hidePopover();
+      }
+      region.showPopover();
+    }
+    this.refreshPause();
+  }
+
+  private onToastsRendered(): void {
+    this.refreshPause();
+    const active = this.document.activeElement;
+    if (!this.closedWithFocus || this.region().nativeElement.contains(active)) {
+      return;
+    }
+    this.closedWithFocus = false;
+    if ((active === null || active === this.document.body) && this.cameFrom instanceof HTMLElement) {
+      cyrReturnFocus(this.cameFrom);
+    }
+  }
+
+  /** A toast that goes away with the pointer or the focus on it does not always tell that they left. */
+  private refreshPause(): void {
+    const region = this.region().nativeElement;
+    this.hovered = this.hovered && Array.from(region.children).some((toast) => toast.matches(':hover'));
+    this.focused = this.focused && region.contains(this.document.activeElement);
+    this.updatePause();
   }
 
   protected toastClass(toast: CyrToastItem): string {
@@ -239,14 +350,44 @@ export class CyrToastComponent {
   }
 
   dismiss(id: string): void {
+    this.closedWithFocus = this.focused && this.region().nativeElement.contains(this.document.activeElement);
     clearTimeout(this.timers.get(id)?.handle);
     this.timers.delete(id);
     this.timerRevisions.delete(id);
     this.toastService.dismiss(id);
   }
 
-  protected pause(): void {
-    this.paused.set(true);
+  protected setHovered(hovered: boolean): void {
+    this.hovered = hovered;
+    this.updatePause();
+  }
+
+  protected setFocused(focused: boolean): void {
+    this.focused = focused;
+    this.updatePause();
+  }
+
+  protected onFocusIn(event: FocusEvent): void {
+    if (!(event.relatedTarget instanceof Node && this.region().nativeElement.contains(event.relatedTarget))) {
+      this.cameFrom = event.relatedTarget;
+    }
+    this.setFocused(true);
+  }
+
+  private updatePause(): void {
+    const paused = this.hovered || this.focused;
+    if (paused === this.paused) {
+      return;
+    }
+    this.paused = paused;
+    if (paused) {
+      this.pause();
+    } else {
+      this.timers.forEach((timer, id) => this.start(id, timer));
+    }
+  }
+
+  private pause(): void {
     const now = Date.now();
     this.timers.forEach((timer) => {
       if (timer.handle !== undefined) {
@@ -257,15 +398,19 @@ export class CyrToastComponent {
     });
   }
 
-  protected resume(): void {
-    this.paused.set(false);
-    this.timers.forEach((timer, id) => this.start(id, timer));
-  }
 
   /** Revision each timer was started for: an updated toast starts its time again. */
   private readonly timerRevisions = new Map<string, number>();
 
   private syncTimers(toasts: readonly CyrToastItem[]): void {
+    const shown = new Set(toasts.map((toast) => toast.id));
+    this.timers.forEach((timer, id) => {
+      if (!shown.has(id)) {
+        clearTimeout(timer.handle);
+        this.timers.delete(id);
+        this.timerRevisions.delete(id);
+      }
+    });
     for (const toast of toasts) {
       const existing = this.timers.get(toast.id);
       if (existing !== undefined && (toast.sticky || this.timerRevisions.get(toast.id) !== (toast.revision ?? 0))) {
@@ -276,20 +421,26 @@ export class CyrToastComponent {
         continue;
       }
       this.timerRevisions.set(toast.id, toast.revision ?? 0);
-      const timer = { remaining: toast.life ?? this.life(), started: 0 } as {
-        remaining: number;
-        started: number;
-        handle?: ReturnType<typeof setTimeout>;
-      };
+      const timer: CyrToastTimer = { remaining: toast.life ?? this.life(), started: 0 };
       this.timers.set(toast.id, timer);
-      if (!this.paused()) {
+      if (!this.paused) {
         this.start(toast.id, timer);
       }
     }
   }
 
-  private start(id: string, timer: { remaining: number; started: number; handle?: ReturnType<typeof setTimeout> }): void {
+  private start(id: string, timer: CyrToastTimer): void {
+    clearTimeout(timer.handle);
     timer.started = Date.now();
     timer.handle = setTimeout(() => this.dismiss(id), Math.max(0, timer.remaining));
+  }
+}
+
+/** Moves an element keeping its focus and its animations where the browser can (`moveBefore`). */
+function moveInto(parent: Element & { moveBefore?: (node: Node, child: Node | null) => void }, element: HTMLElement): void {
+  if (parent.moveBefore !== undefined && parent.isConnected && element.isConnected) {
+    parent.moveBefore(element, null);
+  } else {
+    parent.appendChild(element);
   }
 }

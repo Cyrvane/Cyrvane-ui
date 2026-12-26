@@ -4,7 +4,6 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  EventEmitter,
   PLATFORM_ID,
   TemplateRef,
   booleanAttribute,
@@ -17,6 +16,7 @@ import {
   numberAttribute,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { CyrConfig } from '../utils/config';
@@ -28,6 +28,8 @@ import {
 import { type CyrDialogPosition } from '../dialog/dialog.component';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cyrTabbableElements } from '../focus-trap/focus-trap.directive';
+import { cyrIsComposing, cyrTrackModal } from '../overlay/modal-stack';
+import { cyrHoldsFocus, cyrLinkOverlay, cyrNextLayer, cyrReturnFocus } from '../overlay/overlay';
 import { cyrIsOnBackdrop } from '../utils/backdrop';
 import { cn } from '../utils/cn';
 import { CyrI18n } from '../utils/i18n';
@@ -42,10 +44,7 @@ import {
   type MotionOptions,
 } from './confirm-dialog.models';
 import { ConfirmationService } from './confirmation.service';
-
-interface Unsubscribable {
-  unsubscribe(): void;
-}
+import { CyrPendingConfirmation } from './pending-confirmation';
 
 interface DragPoint {
   x: number;
@@ -61,7 +60,6 @@ interface DragSession {
 }
 
 let confirmDialogSequence = 0;
-let confirmDialogLayerSequence = 1000;
 
 @Component({
   selector: 'cyr-confirm-dialog',
@@ -84,8 +82,10 @@ let confirmDialogLayerSequence = 1000;
       [attr.data-motion-disabled]="isMotionDisabled()"
       [attr.data-mask-motion-disabled]="isMaskMotionDisabled()"
       [class]="dialogClasses()"
+      [attr.closedby]="closedBy()"
       [style.z-index]="computedZIndex()"
-      [style.transform]="dragTransform()"
+      [style.--ui-confirm-x]="dragX()"
+      [style.--ui-confirm-y]="dragY()"
       [style.--ui-confirm-duration]="motionDuration()"
       [style.--ui-confirm-easing]="motionEasing()"
       [style.--ui-confirm-mask-duration]="maskMotionDuration()"
@@ -229,6 +229,7 @@ let confirmDialogLayerSequence = 1000;
       }
     }
 
+    /* Centered with margins and dragged with its offsets, as the dialog: a transform would clip the floating panels inside it. */
     dialog {
       position: fixed;
       width: min(28rem, calc(100vw - 2 * var(--ui-space-6)));
@@ -262,68 +263,39 @@ let confirmDialogLayerSequence = 1000;
       overflow: visible;
     }
 
-    dialog[data-position='center'] {
-      inset: 0;
-      margin: auto;
-    }
-
-    dialog[data-position='top'] {
-      top: var(--ui-space-6);
-      right: auto;
-      bottom: auto;
-      left: 50%;
-      translate: -50% 0;
-    }
-
+    dialog[data-position='center'],
+    dialog[data-position='top'],
     dialog[data-position='bottom'] {
-      top: auto;
-      right: auto;
-      bottom: var(--ui-space-6);
-      left: 50%;
-      translate: -50% 0;
+      right: calc(-1 * var(--ui-confirm-x, 0px));
+      left: var(--ui-confirm-x, 0px);
+      margin-inline: auto;
     }
 
-    dialog[data-position='left'] {
-      top: 50%;
-      right: auto;
-      bottom: auto;
-      left: var(--ui-space-6);
-      translate: 0 -50%;
-    }
-
+    dialog[data-position='center'],
+    dialog[data-position='left'],
     dialog[data-position='right'] {
-      top: 50%;
-      right: var(--ui-space-6);
-      bottom: auto;
-      left: auto;
-      translate: 0 -50%;
+      top: var(--ui-confirm-y, 0px);
+      bottom: calc(-1 * var(--ui-confirm-y, 0px));
+      margin-block: auto;
     }
 
-    dialog[data-position='topleft'] {
-      top: var(--ui-space-6);
-      right: auto;
+    dialog[data-position^='top'] {
+      top: calc(var(--ui-space-6) + var(--ui-confirm-y, 0px));
       bottom: auto;
-      left: var(--ui-space-6);
     }
 
-    dialog[data-position='topright'] {
-      top: var(--ui-space-6);
-      right: var(--ui-space-6);
-      bottom: auto;
-      left: auto;
-    }
-
-    dialog[data-position='bottomleft'] {
+    dialog[data-position^='bottom'] {
       top: auto;
-      right: auto;
-      bottom: var(--ui-space-6);
-      left: var(--ui-space-6);
+      bottom: calc(var(--ui-space-6) - var(--ui-confirm-y, 0px));
     }
 
-    dialog[data-position='bottomright'] {
-      top: auto;
-      right: var(--ui-space-6);
-      bottom: var(--ui-space-6);
+    dialog[data-position$='left'] {
+      right: auto;
+      left: calc(var(--ui-space-6) + var(--ui-confirm-x, 0px));
+    }
+
+    dialog[data-position$='right'] {
+      right: calc(var(--ui-space-6) - var(--ui-confirm-x, 0px));
       left: auto;
     }
 
@@ -394,13 +366,17 @@ export class CyrConfirmDialogComponent {
   readonly messageId = `${this.dialogId}-message`;
 
   private readonly activeConfirmation = signal<Confirmation | null>(null);
-  private readonly layerIndex = signal(confirmDialogLayerSequence);
+  private readonly layerIndex = signal(1000);
   private readonly dragOffset = signal<DragPoint>({ x: 0, y: 0 });
 
-  private acceptSub: Unsubscribable | undefined;
-  private rejectSub: Unsubscribable | undefined;
+  private pending: CyrPendingConfirmation | undefined;
   private triggerElement: HTMLElement | undefined;
   private scrollBlocked = false;
+  /** Whether it is open for the page: from when it opens until it closes here, not when the browser tells it. */
+  private shown = false;
+  private untrackModal: (() => void) | undefined;
+  /** Closed by the browser against `closeOnEscape`, with the element that had the focus. */
+  private forcedClose: { focused: Element | null } | undefined;
   private breakpointStyleEl: HTMLStyleElement | undefined;
   private dragSession: DragSession | undefined;
 
@@ -759,13 +735,11 @@ export class CyrConfirmDialogComponent {
     return null;
   });
 
-  readonly dragTransform = computed(() => {
-    const offset = this.dragOffset();
-    if (offset.x === 0 && offset.y === 0) {
-      return null;
-    }
-    return `translate3d(${offset.x}px, ${offset.y}px, 0)`;
-  });
+  /** With `none` the browser does not close it with Escape, not even when the key is repeated. */
+  protected readonly closedBy = computed(() => (this.resolvedCloseOnEscape() ? null : 'none'));
+
+  protected readonly dragX = computed(() => (this.dragOffset().x === 0 ? null : `${this.dragOffset().x}px`));
+  protected readonly dragY = computed(() => (this.dragOffset().y === 0 ? null : `${this.dragOffset().y}px`));
 
   readonly isMotionDisabled = computed(() => {
     const motion = this.motionOptions();
@@ -849,7 +823,7 @@ export class CyrConfirmDialogComponent {
       (confirmation: Confirmation | null) => {
         if (confirmation === null) {
           if (this.visible() && this.activeConfirmation() !== null) {
-            this.hide(undefined);
+            this.finish(ConfirmEventType.CANCEL, false);
           }
           return;
         }
@@ -869,10 +843,11 @@ export class CyrConfirmDialogComponent {
     this.destroyRef.onDestroy(() => {
       requireSub.unsubscribe();
       acceptServiceSub.unsubscribe();
-      this.cleanupConfirmationSubscriptions();
-      this.releaseBodyScroll();
-      this.unlinkTrigger(false);
+      const focusLost = this.shown && cyrHoldsFocus(this.dialogElement()?.nativeElement, this.document);
+      const pending = this.takePending();
+      this.release(focusLost);
       this.removeBreakpointStyle();
+      pending?.answer(ConfirmEventType.CANCEL);
     });
 
     effect(() => {
@@ -885,11 +860,16 @@ export class CyrConfirmDialogComponent {
         return;
       }
       const element = dialogRef.nativeElement;
-      if (this.visible()) {
-        this.openNativeDialog(element);
-        return;
-      }
-      this.closeNativeDialog(element);
+      const open = this.visible();
+      // Another confirmation can take the place of the one on screen.
+      this.activeConfirmation();
+      untracked(() => {
+        if (open) {
+          this.openNativeDialog(element);
+          return;
+        }
+        this.closeNativeDialog();
+      });
     });
   }
 
@@ -902,27 +882,15 @@ export class CyrConfirmDialogComponent {
   }
 
   onAccept(): void {
-    const conf = this.activeConfirmation();
-    if (conf !== null && conf.acceptEvent !== undefined) {
-      conf.acceptEvent.emit();
-    }
-    this.hide(ConfirmEventType.ACCEPT);
+    this.finish(ConfirmEventType.ACCEPT);
   }
 
   onReject(): void {
-    const conf = this.activeConfirmation();
-    if (conf !== null && conf.rejectEvent !== undefined) {
-      conf.rejectEvent.emit(ConfirmEventType.REJECT);
-    }
-    this.hide(ConfirmEventType.REJECT);
+    this.finish(ConfirmEventType.REJECT);
   }
 
   close(): void {
-    const conf = this.activeConfirmation();
-    if (conf !== null && conf.rejectEvent !== undefined) {
-      conf.rejectEvent.emit(ConfirmEventType.CANCEL);
-    }
-    this.hide(ConfirmEventType.CANCEL);
+    this.finish(ConfirmEventType.CANCEL);
   }
 
   /** Whether the press of the current click started on the dimmed area. */
@@ -947,15 +915,30 @@ export class CyrConfirmDialogComponent {
   }
 
   onDialogCancel(event: Event): void {
+    // A file field inside it has a `cancel` of its own, which bubbles up to here.
+    if (event.target !== event.currentTarget) {
+      return;
+    }
     event.preventDefault();
     if (!this.resolvedCloseOnEscape()) {
+      if (!event.cancelable) {
+        // Asked twice in a row, the browser closes it whatever the page says: it opens again in `onNativeClose`.
+        this.forcedClose = { focused: this.document.activeElement };
+      }
       return;
     }
     this.close();
   }
 
   onKeydown(event: KeyboardEvent): void {
+    if (cyrIsComposing(event)) {
+      return;
+    }
     if (event.key === 'Escape') {
+      // What has the focus used the key already: it closed its list, or cancelled an edit.
+      if (event.defaultPrevented) {
+        return;
+      }
       event.preventDefault();
       // The key is for this dialog: a dialog that holds it does not close too.
       event.stopPropagation();
@@ -971,10 +954,21 @@ export class CyrConfirmDialogComponent {
   }
 
   onNativeClose(): void {
-    if (!this.visible()) {
+    const element = this.dialogElement()?.nativeElement;
+    // The browser tells it late: after a close from here, when the next confirmation may be on its way or open already.
+    if (!this.shown || !this.visible() || element === undefined || element.open) {
       return;
     }
-    this.close();
+    const forced = this.forcedClose;
+    this.forcedClose = undefined;
+    if (forced === undefined) {
+      this.close();
+      return;
+    }
+    element.showModal();
+    if (forced.focused instanceof HTMLElement && element.contains(forced.focused)) {
+      forced.focused.focus();
+    }
   }
 
   onHeaderPointerDown(event: PointerEvent): void {
@@ -1030,44 +1024,56 @@ export class CyrConfirmDialogComponent {
   }
 
   private bindConfirmation(confirmation: Confirmation): void {
-    this.cleanupConfirmationSubscriptions();
-    this.unlinkTrigger(false);
-
-    if (confirmation.accept !== undefined) {
-      const acceptCallback = confirmation.accept;
-      const acceptEmitter = new EventEmitter<void>();
-      confirmation.acceptEvent = acceptEmitter;
-      this.acceptSub = acceptEmitter.subscribe(() => {
-        acceptCallback();
-      });
-    }
-
-    if (confirmation.reject !== undefined) {
-      const rejectCallback = confirmation.reject;
-      const rejectEmitter = new EventEmitter<ConfirmEventType>();
-      confirmation.rejectEvent = rejectEmitter;
-      this.rejectSub = rejectEmitter.subscribe((eventType: ConfirmEventType) => {
-        rejectCallback(eventType);
-      });
-    }
-
+    const replaced = this.takePending();
+    this.pending = new CyrPendingConfirmation(confirmation, this, () => this.closeUnanswered());
     this.dragOffset.set({ x: 0, y: 0 });
     this.activeConfirmation.set(confirmation);
     this.visible.set(true);
+    // The one it replaces is told last, with this one in place: its callback may ask something else.
+    replaced?.answer(ConfirmEventType.CANCEL);
   }
 
-  private hide(type: ConfirmEventType | undefined): void {
-    const dialogRef = this.dialogElement();
-    if (dialogRef !== undefined && dialogRef.nativeElement.open) {
-      dialogRef.nativeElement.close();
-    }
-    this.onHide.emit(type);
-    this.cleanupConfirmationSubscriptions();
+  /** Takes out the confirmation on screen, to answer it once the dialog is closed or shows another one. */
+  private takePending(): CyrPendingConfirmation | undefined {
+    const pending = this.pending;
+    this.pending = undefined;
     this.activeConfirmation.set(null);
+    return pending;
+  }
+
+  /** Another component with the same key showed the confirmation too, and it was answered there. */
+  private closeUnanswered(): void {
+    this.takePending();
+    this.release(true);
+    this.visible.set(false);
+    this.onHide.emit(undefined);
+  }
+
+  /**
+   * Closes and answers. The answer goes last: with nothing left to clean up, it can open another
+   * confirmation. `onHide` tells the type only when it was closed from the dialog.
+   */
+  private finish(type: ConfirmEventType, fromDialog = true): void {
+    const pending = this.takePending();
+    this.release(true);
+    this.visible.set(false);
+    pending?.answer(type);
+    this.onHide.emit(fromDialog ? type : undefined);
+  }
+
+  /** Closes the dialog and gives back what it held. */
+  private release(restoreFocus: boolean): void {
+    const element = this.dialogElement()?.nativeElement;
+    if (element?.open) {
+      element.close();
+    }
+    this.shown = false;
+    this.forcedClose = undefined;
+    this.untrackModal?.();
+    this.untrackModal = undefined;
     this.dragOffset.set({ x: 0, y: 0 });
     this.releaseBodyScroll();
-    this.unlinkTrigger(true);
-    this.visible.set(false);
+    this.unlinkTrigger(restoreFocus);
   }
 
   private openNativeDialog(element: HTMLDialogElement): void {
@@ -1075,20 +1081,36 @@ export class CyrConfirmDialogComponent {
       return;
     }
     if (this.autoZIndex()) {
-      confirmDialogLayerSequence += 1;
-      this.layerIndex.set(confirmDialogLayerSequence);
+      this.layerIndex.set(cyrNextLayer());
     }
-    this.linkTrigger();
+    // One that replaces another gives the focus back to the element that opened the first.
+    if (!this.shown || this.activeConfirmation()?.target instanceof HTMLElement) {
+      this.unlinkTrigger(false);
+      this.linkTrigger();
+    }
+    if (this.triggerElement !== undefined) {
+      cyrLinkOverlay(element, this.triggerElement);
+    }
     if (this.resolvedBlockScroll()) {
       this.lockBodyScroll();
+    } else {
+      this.releaseBodyScroll();
+    }
+    const modal = this.resolvedModal();
+    if (element.open && modal !== (this.untrackModal !== undefined)) {
+      element.close();
+      this.untrackModal?.();
+      this.untrackModal = undefined;
     }
     if (!element.open) {
-      if (this.resolvedModal()) {
+      if (modal) {
         element.showModal();
+        this.untrackModal = cyrTrackModal(element, (event) => this.onKeydown(event));
       } else {
         element.show();
       }
     }
+    this.shown = true;
     queueMicrotask(() => {
       if (!this.visible()) {
         return;
@@ -1097,18 +1119,14 @@ export class CyrConfirmDialogComponent {
     });
   }
 
-  private closeNativeDialog(element: HTMLDialogElement): void {
-    if (!isPlatformBrowser(this.platformId)) {
+  /** `visible` turned false: nothing is left to do when it closed with an answer. */
+  private closeNativeDialog(): void {
+    if (!isPlatformBrowser(this.platformId) || (!this.shown && this.activeConfirmation() === null)) {
       return;
     }
-    if (element.open) {
-      element.close();
-    }
-    this.releaseBodyScroll();
-    this.unlinkTrigger(true);
-    this.cleanupConfirmationSubscriptions();
-    this.activeConfirmation.set(null);
-    this.dragOffset.set({ x: 0, y: 0 });
+    const pending = this.takePending();
+    this.release(true);
+    pending?.answer(ConfirmEventType.CANCEL);
   }
 
   private applyInitialFocus(dialog: HTMLDialogElement): void {
@@ -1138,7 +1156,10 @@ export class CyrConfirmDialogComponent {
         return;
       }
     }
-    const fallbackFocusable = this.focusableElements(dialog)[0];
+    // The toasts on screen move into the dialog on top; the focus starts in its own content.
+    const fallbackFocusable = this.focusableElements(dialog).find(
+      (element) => element.closest('[data-cyr-toasts]') === null,
+    );
     if (fallbackFocusable !== undefined) {
       fallbackFocusable.focus();
       return;
@@ -1204,8 +1225,8 @@ export class CyrConfirmDialogComponent {
       trigger.setAttribute('aria-expanded', 'false');
       trigger.removeAttribute('aria-controls');
     }
-    if (restoreFocus && trigger.isConnected) {
-      trigger.focus();
+    if (restoreFocus) {
+      cyrReturnFocus(trigger);
     }
     this.triggerElement = undefined;
   }
@@ -1262,16 +1283,6 @@ export class CyrConfirmDialogComponent {
     this.breakpointStyleEl = undefined;
   }
 
-  private cleanupConfirmationSubscriptions(): void {
-    if (this.acceptSub !== undefined) {
-      this.acceptSub.unsubscribe();
-      this.acceptSub = undefined;
-    }
-    if (this.rejectSub !== undefined) {
-      this.rejectSub.unsubscribe();
-      this.rejectSub = undefined;
-    }
-  }
 
   private resolveButtonVariant(
     props: ConfirmButtonProps | undefined,

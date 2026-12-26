@@ -1,4 +1,4 @@
-import { cyrComputeOverlayPlacement, cyrFixedOrigin, cyrHideWithAnchor, cyrModalOf } from '../overlay/overlay';
+import { cyrComputeOverlayPlacement, cyrFixedOrigin, cyrHideWithAnchor, cyrLinkOverlay, cyrModalOf, cyrNextLayer } from '../overlay/overlay';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   Directive,
@@ -75,7 +75,6 @@ function optionalBoolean(value: unknown): boolean | undefined {
 }
 
 let tooltipSequence = 0;
-let tooltipLayerSequence = 1100;
 
 @Directive({
   selector: '[cyrTooltip]',
@@ -147,7 +146,7 @@ export class CyrTooltipDirective implements OnDestroy {
   private lifeTimer: ReturnType<typeof setTimeout> | undefined;
   private pointerInside = false;
   private listening = false;
-  private currentAutoZIndex = tooltipLayerSequence;
+  private currentAutoZIndex = 1100;
 
   constructor() {
     effect(() => {
@@ -386,13 +385,14 @@ export class CyrTooltipDirective implements OnDestroy {
     if (popup === undefined) {
       popup = this.mount();
     }
-    tooltipLayerSequence += 1;
-    this.currentAutoZIndex = tooltipLayerSequence;
+    this.currentAutoZIndex = cyrNextLayer();
     this.render(this.resolvedPosition(), contentValue);
     popup.style.visibility = 'hidden';
     const container = this.resolveContainer();
     if (popup.parentElement !== container) {
       container.appendChild(popup);
+      // One that stays open can hold a link: a press on it does not close the panel of its element.
+      cyrLinkOverlay(popup, this.host.nativeElement);
       this.bindViewport();
     }
     this.place();

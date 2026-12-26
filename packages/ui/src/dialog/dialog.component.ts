@@ -22,6 +22,8 @@ import { CyrButtonComponent } from '../button/button.component';
 import { type ButtonProps } from '../button/button.models';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cyrTabbableElements } from '../focus-trap/focus-trap.directive';
+import { cyrIsComposing, cyrTrackModal } from '../overlay/modal-stack';
+import { cyrHoldsFocus, cyrLinkOverlay, cyrNextLayer, cyrReturnFocus } from '../overlay/overlay';
 import { cyrIsOnBackdrop } from '../utils/backdrop';
 import { cn } from '../utils/cn';
 import { CyrI18n } from '../utils/i18n';
@@ -70,7 +72,6 @@ interface DialogResizeSession {
 }
 
 let dialogSequence = 0;
-let dialogLayerSequence = 1000;
 
 @Component({
   selector: 'cyr-dialog',
@@ -94,9 +95,11 @@ let dialogLayerSequence = 1000;
       [attr.data-headless]="isHeadless()"
       [attr.data-motion-disabled]="isMotionDisabled()"
       [attr.data-mask-motion-disabled]="isMaskMotionDisabled()"
+      [attr.closedby]="closedBy()"
       [class]="dialogClasses()"
       [style.z-index]="computedZIndex()"
-      [style.transform]="activeTransform()"
+      [style.--ui-dialog-x]="dragX()"
+      [style.--ui-dialog-y]="dragY()"
       [style.width]="activeWidth()"
       [style.height]="activeHeight()"
       [style.--ui-dialog-duration]="motionDuration()"
@@ -233,6 +236,10 @@ let dialogLayerSequence = 1000;
       }
     }
 
+    /*
+     * Centered with margins and dragged with its offsets, never with translate or transform: those would make
+     * it hold (and, with its hidden overflow, clip) the floating panels of the fields inside it.
+     */
     dialog {
       position: fixed;
       width: min(32rem, calc(100vw - 2 * var(--ui-space-6)));
@@ -273,68 +280,39 @@ let dialogLayerSequence = 1000;
       overflow: visible;
     }
 
-    dialog[data-position='center'] {
-      inset: 0;
-      margin: auto;
-    }
-
-    dialog[data-position='top'] {
-      top: var(--ui-space-6);
-      right: auto;
-      bottom: auto;
-      left: 50%;
-      translate: -50% 0;
-    }
-
+    dialog[data-position='center'],
+    dialog[data-position='top'],
     dialog[data-position='bottom'] {
-      top: auto;
-      right: auto;
-      bottom: var(--ui-space-6);
-      left: 50%;
-      translate: -50% 0;
+      right: calc(-1 * var(--ui-dialog-x, 0px));
+      left: var(--ui-dialog-x, 0px);
+      margin-inline: auto;
     }
 
-    dialog[data-position='left'] {
-      top: 50%;
-      right: auto;
-      bottom: auto;
-      left: var(--ui-space-6);
-      translate: 0 -50%;
-    }
-
+    dialog[data-position='center'],
+    dialog[data-position='left'],
     dialog[data-position='right'] {
-      top: 50%;
-      right: var(--ui-space-6);
-      bottom: auto;
-      left: auto;
-      translate: 0 -50%;
+      top: var(--ui-dialog-y, 0px);
+      bottom: calc(-1 * var(--ui-dialog-y, 0px));
+      margin-block: auto;
     }
 
-    dialog[data-position='topleft'] {
-      top: var(--ui-space-6);
-      right: auto;
+    dialog[data-position^='top'] {
+      top: calc(var(--ui-space-6) + var(--ui-dialog-y, 0px));
       bottom: auto;
-      left: var(--ui-space-6);
     }
 
-    dialog[data-position='topright'] {
-      top: var(--ui-space-6);
-      right: var(--ui-space-6);
-      bottom: auto;
-      left: auto;
-    }
-
-    dialog[data-position='bottomleft'] {
+    dialog[data-position^='bottom'] {
       top: auto;
-      right: auto;
-      bottom: var(--ui-space-6);
-      left: var(--ui-space-6);
+      bottom: calc(var(--ui-space-6) - var(--ui-dialog-y, 0px));
     }
 
-    dialog[data-position='bottomright'] {
-      top: auto;
-      right: var(--ui-space-6);
-      bottom: var(--ui-space-6);
+    dialog[data-position$='left'] {
+      right: auto;
+      left: calc(var(--ui-space-6) + var(--ui-dialog-x, 0px));
+    }
+
+    dialog[data-position$='right'] {
+      right: calc(var(--ui-space-6) - var(--ui-dialog-x, 0px));
       left: auto;
     }
 
@@ -345,7 +323,6 @@ let dialogLayerSequence = 1000;
       height: 100vh;
       max-height: 100vh;
       margin: 0;
-      translate: none;
       border-radius: 0;
     }
 
@@ -430,7 +407,7 @@ export class CyrDialogComponent {
   readonly titleId = `${this.dialogId}-title`;
 
   readonly maximized = signal(false);
-  private readonly layerIndex = signal(dialogLayerSequence);
+  private readonly layerIndex = signal(1000);
   private readonly dragOffset = signal<DialogPoint>({ x: 0, y: 0 });
   private readonly customSize = signal<DialogSize | null>(null);
 
@@ -438,8 +415,12 @@ export class CyrDialogComponent {
   private resizeSession: DialogResizeSession | undefined;
   private breakpointStyleEl: HTMLStyleElement | undefined;
   private scrollBlocked = false;
+  /** Whether it is open for the page: from when it opens until it closes here, not when the browser tells it. */
   private wasOpen = false;
   private triggerElement: HTMLElement | undefined;
+  private untrackModal: (() => void) | undefined;
+  /** Closed by the browser against `closeOnEscape` or `closeGuard`, with the element that had the focus. */
+  private forcedClose: { focused: Element | null } | undefined;
 
   readonly isOpen = computed(() => this.visible());
 
@@ -552,16 +533,11 @@ export class CyrDialogComponent {
     return null;
   });
 
-  readonly activeTransform = computed<string | null>(() => {
-    if (this.maximized()) {
-      return null;
-    }
-    const offset = this.dragOffset();
-    if (offset.x === 0 && offset.y === 0) {
-      return null;
-    }
-    return `translate3d(${offset.x}px, ${offset.y}px, 0)`;
-  });
+  /** With `none` the browser does not close it with Escape, not even when the key is repeated. */
+  protected readonly closedBy = computed(() => (this.closeOnEscape() ? null : 'none'));
+
+  protected readonly dragX = computed(() => this.dragLength(this.dragOffset().x));
+  protected readonly dragY = computed(() => this.dragLength(this.dragOffset().y));
 
   readonly activeWidth = computed<string | null>(() => {
     if (this.maximized()) {
@@ -683,9 +659,23 @@ export class CyrDialogComponent {
     });
 
     this.destroyRef.onDestroy(() => {
+      const element = this.dialogElement()?.nativeElement;
+      const focusLost = this.wasOpen && cyrHoldsFocus(element, this.document);
       this.restoreDialogHost();
       this.releaseBodyScroll();
       this.removeBreakpointStyle();
+      if (!this.wasOpen) {
+        return;
+      }
+      // Removed while open (its `@if` turned false): the page gets the focus back as when it closes.
+      this.wasOpen = false;
+      this.untrackModal?.();
+      if (element?.isConnected && element.open) {
+        element.close();
+      }
+      if (focusLost) {
+        cyrReturnFocus(this.triggerElement);
+      }
     });
   }
 
@@ -745,7 +735,17 @@ export class CyrDialogComponent {
   }
 
   onDialogCancel(event: Event): void {
+    // A file field inside it has a `cancel` of its own, which bubbles up to here.
+    if (event.target !== event.currentTarget) {
+      return;
+    }
     event.preventDefault();
+    if (!event.cancelable && (!this.closeOnEscape() || this.closeGuard() !== undefined)) {
+      // Asked twice in a row (the back gesture of a phone, Escape inside a frame), the browser closes it
+      // whatever the page says: it opens again in `handleClose`.
+      this.forcedClose = { focused: this.document.activeElement };
+      return;
+    }
     if (!this.closeOnEscape()) {
       return;
     }
@@ -753,7 +753,14 @@ export class CyrDialogComponent {
   }
 
   onKeydown(event: KeyboardEvent): void {
+    if (cyrIsComposing(event)) {
+      return;
+    }
     if (event.key === 'Escape') {
+      // What has the focus used the key already: it closed its list, or cancelled an edit.
+      if (event.defaultPrevented) {
+        return;
+      }
       event.preventDefault();
       // The key is for this dialog: a dialog that holds it does not close too.
       event.stopPropagation();
@@ -769,10 +776,24 @@ export class CyrDialogComponent {
   }
 
   handleClose(): void {
-    if (!this.isOpen()) {
+    const element = this.dialogElement()?.nativeElement;
+    // The browser tells it late: after a close from here, when it may be about to open again or open already.
+    if (!this.wasOpen || !this.isOpen() || element === undefined || element.open) {
       return;
     }
-    this.setVisibility(false);
+    const forced = this.forcedClose;
+    this.forcedClose = undefined;
+    if (forced === undefined) {
+      this.setVisibility(false);
+      return;
+    }
+    element.showModal();
+    if (forced.focused instanceof HTMLElement && element.contains(forced.focused)) {
+      forced.focused.focus();
+    }
+    if (this.closeOnEscape()) {
+      this.close();
+    }
   }
 
   onHeaderPointerDown(event: PointerEvent): void {
@@ -926,6 +947,10 @@ export class CyrDialogComponent {
     this.onResizeEnd.emit(event);
   }
 
+  private dragLength(offset: number): string | null {
+    return offset === 0 || this.maximized() ? null : `${offset}px`;
+  }
+
   private setVisibility(next: boolean): void {
     this.visible.set(next);
   }
@@ -937,12 +962,13 @@ export class CyrDialogComponent {
     this.attachToContainer(element);
     if (!this.wasOpen) {
       if (this.autoZIndex()) {
-        dialogLayerSequence += 1;
-        this.layerIndex.set(dialogLayerSequence);
+        this.layerIndex.set(cyrNextLayer());
       }
       if (this.document.activeElement instanceof HTMLElement) {
         this.triggerElement = this.document.activeElement;
       }
+      const trigger = this.triggerElement;
+      cyrLinkOverlay(element, trigger === undefined || trigger === this.document.body ? this.hostRef.nativeElement : trigger);
     }
     if (this.blockScroll()) {
       this.lockBodyScroll();
@@ -950,6 +976,7 @@ export class CyrDialogComponent {
     if (!element.open) {
       if (this.modal()) {
         element.showModal();
+        this.untrackModal = cyrTrackModal(element, (event) => this.onKeydown(event));
       } else {
         element.show();
       }
@@ -975,14 +1002,15 @@ export class CyrDialogComponent {
     if (element.open) {
       element.close();
     }
+    this.untrackModal?.();
+    this.untrackModal = undefined;
+    this.forcedClose = undefined;
     this.releaseBodyScroll();
     this.dragOffset.set({ x: 0, y: 0 });
     if (this.wasOpen) {
       this.wasOpen = false;
       this.onHide.emit();
-      if (this.triggerElement !== undefined && this.triggerElement.isConnected) {
-        this.triggerElement.focus();
-      }
+      cyrReturnFocus(this.triggerElement);
       this.triggerElement = undefined;
     }
   }
@@ -1025,8 +1053,8 @@ export class CyrDialogComponent {
       explicitAutofocus.focus();
       return;
     }
-    const focusables = this.focusableElements(dialog);
-    const first = focusables[0];
+    // The toasts on screen move into the dialog on top; the focus starts in its own content.
+    const first = this.focusableElements(dialog).find((element) => element.closest('[data-cyr-toasts]') === null);
     if (first !== undefined) {
       first.focus();
       return;

@@ -1,4 +1,22 @@
-import { cyrComputeOverlayPlacement, cyrFloatInModal, cyrModalOf, type CyrOverlayRect } from '@cyrvane/ui';
+import { Component, signal, viewChild } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import {
+  CyrConfirmPopupComponent,
+  CyrFocusTrapDirective,
+  CyrHoverCardComponent,
+  CyrHoverCardContentDirective,
+  CyrHoverCardTriggerDirective,
+  CyrPopoverComponent,
+  CyrSplitButtonComponent,
+  cyrComputeOverlayPlacement,
+  cyrFloatInModal,
+  cyrLinkOverlay,
+  cyrListenOverlay,
+  cyrModalOf,
+  cyrNextLayer,
+  cyrOverlayContains,
+  type CyrOverlayRect,
+} from '@cyrvane/ui';
 
 const viewport = { width: 1000, height: 800 };
 
@@ -106,5 +124,195 @@ describe('cyrFloatInModal', () => {
     expect(cyrFloatInModal(panel, field)).toBeNull();
     expect(panel.style.position).toBe('absolute');
     field.remove();
+  });
+});
+
+describe('panels opened from other panels', () => {
+  function element(parent: Element = document.body): HTMLElement {
+    return parent.appendChild(document.createElement('div'));
+  }
+
+  it('belong to the panel that holds their anchor, however deep', () => {
+    const outer = element();
+    const inner = element();
+    const innermost = element();
+    cyrLinkOverlay(inner, element(outer));
+    cyrLinkOverlay(innermost, element(inner));
+    expect(cyrOverlayContains([outer], element(innermost))).toBe(true);
+    expect(cyrOverlayContains([inner], element(outer))).toBe(false);
+    expect(cyrOverlayContains([outer, null, undefined], element())).toBe(false);
+  });
+
+  it('that hang from themselves are not followed forever', () => {
+    const panel = element();
+    cyrLinkOverlay(panel, element(panel));
+    expect(cyrOverlayContains([element()], panel)).toBe(false);
+  });
+
+  it('do not count as outside when they are pressed', () => {
+    const outer = element();
+    const inner = element();
+    cyrLinkOverlay(inner, element(outer));
+    let outside = 0;
+    const stop = cyrListenOverlay(document, { inside: () => [outer], outside: () => outside++ });
+    inner.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(outside).toBe(0);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(outside).toBe(1);
+    stop();
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(outside).toBe(1);
+  });
+
+  it('go over the ones opened before', () => {
+    const first = cyrNextLayer();
+    expect(first).toBeGreaterThan(1050);
+    expect(cyrNextLayer()).toBeGreaterThan(first);
+  });
+});
+
+@Component({
+  imports: [
+    CyrConfirmPopupComponent,
+    CyrFocusTrapDirective,
+    CyrHoverCardComponent,
+    CyrHoverCardContentDirective,
+    CyrHoverCardTriggerDirective,
+    CyrPopoverComponent,
+    CyrSplitButtonComponent,
+  ],
+  template: `
+    <cyr-popover>
+      <button cyrPopoverTrigger id="opener">Open</button>
+      <ng-template #content>
+        <button id="apply" (click)="popover().hide()">Apply</button>
+        <cyr-confirm-popup (confirmed)="log.push('confirmed')"><button id="delete">Delete</button></cyr-confirm-popup>
+        <cyr-split-button label="Save" [items]="[{ label: 'Save as', command: saveAs }]" />
+      </ng-template>
+    </cyr-popover>
+    <cyr-hover-card>
+      <button cyrHoverCardTrigger id="card">Card</button>
+      <ng-template cyrHoverCardContent><a id="card-link" href="#card">Link</a></ng-template>
+    </cyr-hover-card>
+    @if (first()) {
+      <div id="first" cyrFocusTrap>
+        <button id="first-button">First</button>
+        <cyr-popover #inTrap><button cyrPopoverTrigger id="trap-opener">Open</button><input cyrPopoverContent id="trap-field" /></cyr-popover>
+      </div>
+    }
+    @if (second()) {
+      <div id="second" cyrFocusTrap><button id="second-button">Second</button></div>
+    }
+  `,
+})
+class PanelsComponent {
+  readonly log: string[] = [];
+  readonly saveAs = (): void => void this.log.push('save as');
+  readonly popover = viewChild.required(CyrPopoverComponent);
+  readonly first = signal(false);
+  readonly second = signal(false);
+}
+
+describe('floating panels', () => {
+  const clientRects = Element.prototype.getClientRects;
+  // Without layout nothing would count as visible.
+  beforeAll(() => {
+    Element.prototype.getClientRects = () => [new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList;
+  });
+  afterAll(() => {
+    Element.prototype.getClientRects = clientRects;
+  });
+
+  async function setup() {
+    const fixture = TestBed.createComponent(PanelsComponent);
+    document.body.appendChild(fixture.nativeElement);
+    const stable = async () => {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    };
+    await stable();
+    const find = (selector: string) => document.querySelector(selector) as HTMLElement;
+    /** A press takes time: what the pointer down closes is gone before the click. */
+    const press = async (element: HTMLElement) => {
+      element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      await stable();
+      element.focus();
+      if (element.isConnected) {
+        element.click();
+      }
+      await stable();
+    };
+    return { host: fixture.componentInstance, stable, find, press };
+  }
+
+  it('a confirmation opened from a popover can be answered, and the popover stays', async () => {
+    const { host, find, press } = await setup();
+    await press(find('#opener'));
+    await press(find('#delete'));
+    const layers = ['.cyr-popover-panel', '.cyr-confirm-popup-panel'].map((panel) => Number(find(panel).style.zIndex));
+    expect(layers[1]).toBeGreaterThan(layers[0]);
+    await press(Array.from(document.querySelectorAll<HTMLElement>('.cyr-confirm-popup-panel button')).at(-1) as HTMLElement);
+    expect(host.log).toEqual(['confirmed']);
+    expect(find('.cyr-popover-panel')).not.toBeNull();
+    expect(document.activeElement).toBe(find('#delete'));
+  });
+
+  it('the menu of a split button in a popover runs its items', async () => {
+    const { host, find, press } = await setup();
+    await press(find('#opener'));
+    await press(find('.cyr-popover-panel [aria-haspopup="menu"]'));
+    await press(find('.cyr-split-menu [role="menuitem"]'));
+    expect(host.log).toEqual(['save as']);
+    expect(find('.cyr-popover-panel')).not.toBeNull();
+    await press(document.body);
+    expect(find('.cyr-popover-panel')).toBeNull();
+  });
+
+  it('a popover closed from its own content returns the focus to its trigger', async () => {
+    const { find, press } = await setup();
+    await press(find('#opener'));
+    await press(find('#apply'));
+    expect(find('.cyr-popover-panel')).toBeNull();
+    expect(document.activeElement).toBe(find('#opener'));
+  });
+
+  it('Escape in a hover card closes it for good and returns the focus to its trigger', async () => {
+    const { find, stable } = await setup();
+    find('#card').focus();
+    await stable();
+    find('#card-link').focus();
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    find('#card-link').dispatchEvent(event);
+    await stable();
+    await stable();
+    expect(event.defaultPrevented).toBe(true);
+    expect(find('#card-link')).toBeNull();
+    expect(document.activeElement).toBe(find('#card'));
+  });
+
+  it('with two focus traps the last one holds the focus, and returns it when it goes away', async () => {
+    const { host, find, stable } = await setup();
+    host.first.set(true);
+    await stable();
+    expect(document.activeElement).toBe(find('#first-button'));
+    host.second.set(true);
+    await stable();
+    expect(document.activeElement).toBe(find('#second-button'));
+    find('#first-button').focus();
+    expect(document.activeElement).toBe(find('#second-button'));
+    host.second.set(false);
+    await stable();
+    expect(document.activeElement).toBe(find('#first-button'));
+    find('#opener').focus();
+    expect(document.activeElement).toBe(find('#first-button'));
+  });
+
+  it('a popover opened from a focus trap takes the focus', async () => {
+    const { host, find, stable, press } = await setup();
+    host.first.set(true);
+    await stable();
+    await press(find('#trap-opener'));
+    expect(document.activeElement).toBe(find('#trap-field'));
   });
 });

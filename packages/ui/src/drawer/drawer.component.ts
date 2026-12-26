@@ -14,12 +14,15 @@ import {
   input,
   model,
   output,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cyrTabbableElements } from '../focus-trap/focus-trap.directive';
+import { cyrIsComposing, cyrTrackModal } from '../overlay/modal-stack';
+import { cyrHoldsFocus, cyrLinkOverlay, cyrNextLayer, cyrReturnFocus } from '../overlay/overlay';
 import { cyrIsOnBackdrop } from '../utils/backdrop';
 import { cn } from '../utils/cn';
 import { CyrI18n } from '../utils/i18n';
@@ -67,12 +70,14 @@ let drawerSequence = 0;
       [attr.data-position]="position()"
       [attr.aria-labelledby]="labelledBy()"
       [attr.aria-label]="labelledBy() ? null : (ariaLabel() ?? null)"
+      [attr.closedby]="closeOnEscape() ? null : 'none'"
       [style.--ui-drawer-size]="size() ?? null"
+      [style.--ui-layer]="layer()"
       (cancel)="onCancel($event)"
       (close)="onNativeClose()"
       (pointerdown)="onDialogPointerDown($event)"
       (click)="onDialogClick($event)"
-      (keydown.escape)="onKeydownEscape($event)"
+      (keydown)="onKeydown($event)"
     >
       <div class="flex h-full min-h-0 flex-col">
         @if (showHeader()) {
@@ -152,9 +157,16 @@ export class CyrDrawerComponent {
 
   private readonly panel = viewChild.required<ElementRef<HTMLDialogElement>>('panel');
   private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private trigger: HTMLElement | null = null;
   private scrollLocked = false;
+  /** Whether it is open for the page: from when it opens until it closes here, not when the browser tells it. */
+  private shown = false;
+  private untrackModal: (() => void) | undefined;
+  /** Closed by the browser against `closeOnEscape`, with the element that had the focus. */
+  private forcedClose: { focused: Element | null } | undefined;
+  protected readonly layer = signal<number | null>(null);
 
   protected readonly labelledBy = computed(() =>
     this.showHeader() && !this.headerTemplate() && this.header() ? this.headerId : null,
@@ -163,7 +175,7 @@ export class CyrDrawerComponent {
   protected readonly panelClasses = computed(() =>
     cn(
       'cyr-drawer fixed m-0 flex max-h-none max-w-none flex-col overflow-hidden border-border bg-background p-0 text-foreground shadow-xl outline-none',
-      this.modal() ? 'z-auto' : 'z-50',
+      this.modal() ? 'z-auto' : 'z-(--ui-layer)',
       this.fullScreen() && 'cyr-drawer-full',
       this.panelClass(),
     ),
@@ -177,11 +189,19 @@ export class CyrDrawerComponent {
       untracked(() => (open ? this.openPanel() : this.closePanel()));
     });
     // Removed while open (its `@if` turns false, the page changes): the dialog element never
-    // tells it closed, so the page scroll is given back here.
+    // tells it closed, so the page scroll and the focus are given back here.
     inject(DestroyRef).onDestroy(() => {
-      if (this.scrollLocked) {
-        cyrUnlockScroll(this.document);
-        this.scrollLocked = false;
+      if (!this.shown) {
+        return;
+      }
+      const element = this.panel().nativeElement;
+      const focusLost = cyrHoldsFocus(element, this.document);
+      if (element.isConnected && element.open) {
+        element.close();
+      }
+      this.release();
+      if (focusLost) {
+        cyrReturnFocus(this.trigger);
       }
     });
   }
@@ -207,13 +227,17 @@ export class CyrDrawerComponent {
       return;
     }
     this.trigger = this.document.activeElement instanceof HTMLElement ? this.document.activeElement : null;
+    cyrLinkOverlay(element, this.trigger === null || this.trigger === this.document.body ? this.host : this.trigger);
+    this.shown = true;
     if (this.modal()) {
       element.showModal();
+      this.untrackModal = cyrTrackModal(element, (event) => this.onKeydown(event));
       if (this.blockScroll()) {
         cyrLockScroll(this.document);
         this.scrollLocked = true;
       }
     } else {
+      this.layer.set(cyrNextLayer());
       element.show();
     }
     // The browser focuses [autofocus] or the first focusable element; without any, the panel itself.
@@ -232,20 +256,54 @@ export class CyrDrawerComponent {
     if (element.open) {
       element.close();
     }
+    if (!this.shown) {
+      return;
+    }
+    this.release();
+    cyrReturnFocus(this.trigger);
+    this.trigger = null;
+    this.closed.emit();
   }
 
-  /** Escape on a modal drawer. */
-  protected onCancel(event: Event): void {
-    event.preventDefault();
-    if (this.closeOnEscape()) {
-      this.hide();
+  /** Gives back what it held while open. */
+  private release(): void {
+    this.shown = false;
+    this.forcedClose = undefined;
+    this.untrackModal?.();
+    this.untrackModal = undefined;
+    if (this.scrollLocked) {
+      cyrUnlockScroll(this.document);
+      this.scrollLocked = false;
     }
   }
 
-  /** Escape on a non-modal drawer, which the browser does not handle. */
-  protected onKeydownEscape(event: Event): void {
-    if (!this.modal() && this.closeOnEscape()) {
-      event.stopPropagation();
+  /** The browser asks to close a modal drawer: Escape, or the back gesture of a phone. */
+  protected onCancel(event: Event): void {
+    // A file field inside it has a `cancel` of its own, which bubbles up to here.
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+    event.preventDefault();
+    if (this.closeOnEscape()) {
+      this.hide();
+    } else if (!event.cancelable) {
+      // Asked twice in a row, the browser closes it whatever the page says: it opens again in `onNativeClose`.
+      this.forcedClose = { focused: this.document.activeElement };
+    }
+  }
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || cyrIsComposing(event) || (!this.modal() && !this.closeOnEscape())) {
+      return;
+    }
+    // What has the focus used the key already: it closed its list, or cancelled an edit.
+    if (event.defaultPrevented) {
+      return;
+    }
+    // The key is for this drawer: a dialog that holds it does not close too.
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.closeOnEscape()) {
       this.hide();
     }
   }
@@ -271,17 +329,20 @@ export class CyrDrawerComponent {
   }
 
   protected onNativeClose(): void {
-    if (this.scrollLocked) {
-      cyrUnlockScroll(this.document);
-      this.scrollLocked = false;
+    const element = this.panel().nativeElement;
+    // The browser tells it late: after a close from here, when it may be about to open again or open already.
+    if (!this.shown || element.open) {
+      return;
     }
-    if (this.visible()) {
+    const forced = this.forcedClose;
+    this.forcedClose = undefined;
+    if (forced === undefined) {
       this.visible.set(false);
+      return;
     }
-    if (this.trigger?.isConnected) {
-      this.trigger.focus();
+    element.showModal();
+    if (forced.focused instanceof HTMLElement && element.contains(forced.focused)) {
+      forced.focused.focus();
     }
-    this.trigger = null;
-    this.closed.emit();
   }
 }

@@ -68,6 +68,7 @@ let menubarSequence = 0;
           [attr.aria-controls]="mobileOpen() ? id + '-mobile' : null"
           [attr.aria-label]="ariaLabel() ?? texts().common.menu"
           (click)="toggleMobile($event)"
+          (keydown)="onMobileKeydown($event)"
         >
           <cyr-builtin-icon icon="menu" sizeClass="size-5" aria-hidden="true" />
         </button>
@@ -111,7 +112,7 @@ let menubarSequence = 0;
                     [tabindex]="tabbable() === i ? 0 : -1"
                     [class]="rootClasses(item, false)"
                     (click)="onRootClick($event, item, i)"
-                    (mouseenter)="onRootHover(i)"
+                    (pointerenter)="onRootHover(i, $event)"
                     (focus)="current.set(i)"
                   >
                     <ng-container *ngTemplateOutlet="rootBody; context: { $implicit: item, submenu: false }" />
@@ -131,7 +132,7 @@ let menubarSequence = 0;
                     [tabindex]="tabbable() === i ? 0 : -1"
                     [class]="rootClasses(item, openIndex() === i)"
                     (click)="onRootClick($event, item, i)"
-                    (mouseenter)="onRootHover(i)"
+                    (pointerenter)="onRootHover(i, $event)"
                     (focus)="current.set(i)"
                   >
                     <ng-container *ngTemplateOutlet="rootBody; context: { $implicit: item, submenu: submenu }" />
@@ -197,6 +198,8 @@ export class CyrMenubarComponent implements CyrMenuHost {
   protected readonly itemTemplate = contentChild(CyrMenubarItemDirective);
   private readonly rootItemRefs = viewChildren<ElementRef<HTMLElement>>('rootItem');
   private readonly mobileButton = viewChild<ElementRef<HTMLButtonElement>>('mobileButton');
+  /** The open menu. */
+  private readonly panel = viewChild(CyrMenuPanelComponent);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly id = `cyr-menubar-${++menubarSequence}`;
@@ -207,6 +210,8 @@ export class CyrMenubarComponent implements CyrMenuHost {
   protected readonly openIndex = signal<number | null>(null);
   protected readonly current = signal<number | null>(null);
   protected openedByKeyboard = false;
+  /** Item whose menu the pointer opened by moving over it: the click that follows does not close it. */
+  private hovered: number | null = null;
 
   protected readonly rootItems = computed(() => this.items());
 
@@ -300,6 +305,7 @@ export class CyrMenubarComponent implements CyrMenuHost {
   /** Closes the open menu; with restoreFocus, focuses its item in the bar. */
   protected closeMenu(restoreFocus: boolean): void {
     const index = this.openIndex();
+    this.hovered = null;
     this.openIndex.set(null);
     if (restoreFocus && index !== null) {
       this.focusRoot(index);
@@ -309,10 +315,17 @@ export class CyrMenubarComponent implements CyrMenuHost {
   private openMenuAt(index: number, keyboard: boolean): void {
     const item = this.items()[index];
     this.openedByKeyboard = keyboard;
+    this.hovered = null;
     if (this.hasSubmenu(item)) {
-      this.openIndex.set(null);
-      queueMicrotask(() => this.openIndex.set(index));
       this.current.set(index);
+      if (this.openIndex() === index) {
+        // Open already, by the pointer: the keyboard goes into it.
+        if (keyboard) {
+          this.panel()?.focusFirstItem();
+        }
+        return;
+      }
+      this.openIndex.set(index);
     } else {
       this.openIndex.set(null);
       this.focusRoot(index);
@@ -332,7 +345,23 @@ export class CyrMenubarComponent implements CyrMenuHost {
 
   protected toggleMobile(event: MouseEvent): void {
     this.mobileByKeyboard = event.detail === 0;
+    // Some browsers do not focus a clicked button, and the keyboard goes on from it.
+    this.mobileButton()?.nativeElement.focus();
     this.mobileOpen.update((open) => !open);
+  }
+
+  /** Opened with a click, the focus stays on the button: the keyboard goes on from there. */
+  protected onMobileKeydown(event: KeyboardEvent): void {
+    if (!this.mobileOpen() || (event.key !== 'Escape' && event.key !== 'ArrowDown')) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      this.closeAll(true);
+    } else {
+      this.panel()?.focusFirstItem();
+    }
   }
 
   protected onRootClick(event: Event, item: CyrMenuItem, index: number): void {
@@ -342,8 +371,16 @@ export class CyrMenubarComponent implements CyrMenuHost {
     }
     if (this.hasSubmenu(item)) {
       const keyboard = (event as MouseEvent).detail === 0;
+      if (!keyboard) {
+        // Some browsers do not focus a clicked button, and the keyboard goes on from it.
+        this.focusRoot(index);
+      }
       if (this.openIndex() === index && !keyboard) {
-        this.openIndex.set(null);
+        if (this.hovered === index) {
+          this.hovered = null;
+        } else {
+          this.openIndex.set(null);
+        }
       } else {
         this.openMenuAt(index, keyboard);
       }
@@ -352,11 +389,16 @@ export class CyrMenubarComponent implements CyrMenuHost {
     this.select(item, event);
   }
 
-  protected onRootHover(index: number): void {
+  protected onRootHover(index: number, event: PointerEvent): void {
+    // A finger also enters what it touches: there the tap switches.
+    if (event.pointerType === 'touch') {
+      return;
+    }
     // Once a menu is open, pointing at another item switches to its menu.
     if (this.openIndex() !== null && this.openIndex() !== index && !this.items()[index].disabled) {
       if (this.hasSubmenu(this.items()[index])) {
         this.openedByKeyboard = false;
+        this.hovered = index;
         this.openIndex.set(index);
       } else {
         this.openIndex.set(null);
@@ -403,7 +445,9 @@ export class CyrMenubarComponent implements CyrMenuHost {
         break;
       case 'Escape':
         if (this.openIndex() !== null) {
+          // The key is for the menu: a dialog that holds the bar does not close too.
           event.preventDefault();
+          event.stopPropagation();
           this.closeMenu(true);
         }
         break;

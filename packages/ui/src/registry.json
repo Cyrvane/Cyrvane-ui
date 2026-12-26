@@ -189,7 +189,9 @@
     "command-menu": {
       "description": "Searchable list of commands.",
       "dependencies": [
-        "icon"
+        "icon",
+        "hotkeys",
+        "overlay"
       ]
     },
     "compare": {
@@ -201,7 +203,8 @@
       "dependencies": [
         "button",
         "dialog",
-        "icon"
+        "icon",
+        "overlay"
       ]
     },
     "confirm-popup": {
@@ -271,7 +274,8 @@
       "dependencies": [
         "button",
         "focus-trap",
-        "icon"
+        "icon",
+        "overlay"
       ]
     },
     "divider": {
@@ -289,7 +293,8 @@
       "description": "Panel that slides in from an edge of the screen, for filters, details or forms that do not need a full page.",
       "dependencies": [
         "focus-trap",
-        "icon"
+        "icon",
+        "overlay"
       ]
     },
     "empty-state": {
@@ -313,7 +318,9 @@
     },
     "focus-trap": {
       "description": "Directive that keeps the keyboard focus inside an element.",
-      "dependencies": []
+      "dependencies": [
+        "overlay"
+      ]
     },
     "function-plot": {
       "description": "Plots functions of x on a grid with axes through the origin, from expressions such as x^2 - 2x or from code.",
@@ -431,7 +438,8 @@
     "kanban": {
       "description": "Board of columns whose cards move by dragging or with the keyboard, with collapsible columns and card limits.",
       "dependencies": [
-        "icon"
+        "icon",
+        "overlay"
       ]
     },
     "kbd": {
@@ -479,7 +487,8 @@
     "mega-menu": {
       "description": "Navigation bar whose entries open a wide panel with several columns of links, for sites with many sections.",
       "dependencies": [
-        "icon"
+        "icon",
+        "overlay"
       ]
     },
     "mention": {
@@ -578,7 +587,8 @@
     "pick-list": {
       "description": "Two lists to move items between and reorder, with buttons, drag and drop, keyboard, multiple selection and filters.",
       "dependencies": [
-        "icon"
+        "icon",
+        "overlay"
       ]
     },
     "pie-chart": {
@@ -885,7 +895,8 @@
     "toast": {
       "description": "Short notification that appears over the page and closes by itself.",
       "dependencies": [
-        "icon"
+        "icon",
+        "overlay"
       ]
     },
     "toggle-button": {

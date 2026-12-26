@@ -250,6 +250,7 @@ export class CyrSidebarComponent {
 
   protected onEscape(event: Event): void {
     if (this.peek() || this.showBackdrop()) {
+      event.preventDefault();
       event.stopPropagation();
       this.collapse();
     }

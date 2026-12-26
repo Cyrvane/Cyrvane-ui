@@ -121,7 +121,9 @@ export class CyrResizableHandleComponent {
     if (total <= 0) {
       return;
     }
-    const delta = ((this.axis(event) - this.drag.start) / total) * 100 * (this.group.isRtl() ? -1 : 1);
+    // Only the horizontal axis follows the reading direction.
+    const reversed = this.group.orientation() === 'horizontal' && this.group.isRtl();
+    const delta = ((this.axis(event) - this.drag.start) / total) * 100 * (reversed ? -1 : 1);
     this.group.resize(this.index(), delta, this.drag.sizes);
   }
 

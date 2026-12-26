@@ -248,12 +248,14 @@ export class CyrTabsComponent {
     const tabs = this.tabList();
     const enabled = tabs.map((tab, i) => (tab.disabled() ? -1 : i)).filter((i) => i >= 0);
     const position = enabled.indexOf(index);
+    // The arrows follow what is seen: from right to left the next tab is on the left.
+    const rtl = getComputedStyle(this.list().nativeElement).direction === 'rtl';
     let next: number | undefined;
     switch (event.key) {
-      case 'ArrowRight':
+      case rtl ? 'ArrowLeft' : 'ArrowRight':
         next = enabled[(position + 1) % enabled.length];
         break;
-      case 'ArrowLeft':
+      case rtl ? 'ArrowRight' : 'ArrowLeft':
         next = enabled[(position - 1 + enabled.length) % enabled.length];
         break;
       case 'Home':

@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Directive, ElementRef, afterRenderEffect, booleanAttribute, inject, input } from '@angular/core';
+import { cyrModalOf, cyrOverlayContains } from '../overlay/overlay';
 
 const TABBABLE = [
   'a[href]',
@@ -29,9 +30,13 @@ export function cyrTabbableElements(container: HTMLElement): HTMLElement[] {
   return [...positive, ...elements.filter((element) => element.tabIndex === 0)];
 }
 
+/** Active traps, in the order they turned on: only the last one brings the focus back. */
+const activeTraps: CyrFocusTrapDirective[] = [];
+
 /**
  * Keeps the keyboard focus inside the element while it is active: Tab and Shift + Tab wrap around,
- * and focus that escapes (for example with a click outside) is brought back.
+ * and focus that escapes (for example with a click outside) is brought back. With several active,
+ * the last one that turned on holds the focus. The panels opened from inside it count as inside.
  */
 @Directive({
   selector: '[cyrFocusTrap]',
@@ -52,10 +57,16 @@ export class CyrFocusTrapDirective {
   private active = false;
 
   private readonly onFocusIn = (event: FocusEvent) => {
-    const target = event.target as Node | null;
-    if (this.active && target && !this.host.contains(target)) {
-      this.focusFirst();
+    const target = event.target;
+    if (activeTraps[activeTraps.length - 1] !== this || !(target instanceof Node) || cyrOverlayContains([this.host], target)) {
+      return;
     }
+    // A modal dialog over it holds the focus itself, and this element cannot take it.
+    const modal = target instanceof Element ? cyrModalOf(target) : null;
+    if (modal !== null && !modal.contains(this.host)) {
+      return;
+    }
+    this.focusFirst();
   };
 
   constructor() {
@@ -90,6 +101,7 @@ export class CyrFocusTrapDirective {
 
   private activate(): void {
     this.active = true;
+    activeTraps.push(this);
     const current = this.document.activeElement;
     this.previous = current instanceof HTMLElement ? current : null;
     this.document.addEventListener('focusin', this.onFocusIn);
@@ -103,6 +115,7 @@ export class CyrFocusTrapDirective {
       return;
     }
     this.active = false;
+    activeTraps.splice(activeTraps.indexOf(this), 1);
     this.document.removeEventListener('focusin', this.onFocusIn);
     if (this.focusTrapRestoreFocus() && this.previous?.isConnected) {
       this.previous.focus();

@@ -21,7 +21,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { cn } from '../utils/cn';
-import { cyrComputeOverlayPlacement, cyrHideWithAnchor, cyrListenOverlay } from '../overlay/overlay';
+import { cyrComputeOverlayPlacement, cyrFixedOrigin, cyrHideWithAnchor, cyrListenOverlay, cyrNextLayer } from '../overlay/overlay';
 
 let hoverCardSequence = 0;
 
@@ -65,6 +65,7 @@ export class CyrHoverCardTriggerDirective {
         [class]="panelClass()"
         [style.top.px]="position().top"
         [style.left.px]="position().left"
+        [style.--ui-layer]="layer()"
         [style.visibility]="position().ready ? null : 'hidden'"
         (pointerenter)="cancelClose()"
         (pointerleave)="scheduleClose()"
@@ -77,7 +78,7 @@ export class CyrHoverCardTriggerDirective {
     class: 'cyr-chrome relative inline-flex max-w-full align-baseline',
     '(pointerenter)': 'onPointerEnter($event)',
     '(pointerleave)': 'scheduleClose()',
-    '(focusin)': 'scheduleOpen(0)',
+    '(focusin)': 'onFocusIn()',
     '(focusout)': 'onFocusOut($event)',
     '(click)': 'onClick($event)',
     '(keydown.escape)': 'onEscape($event)',
@@ -103,12 +104,15 @@ export class CyrHoverCardComponent {
   private readonly injector = inject(Injector);
   readonly panelId = `cyr-hover-card-${++hoverCardSequence}`;
   protected readonly position = signal({ top: 0, left: 0, ready: false });
+  protected readonly layer = signal(1050);
+  /** The focus is going back to the trigger because the card closed: that does not open it again. */
+  private returningFocus = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private stopListening: (() => void) | undefined;
 
   protected readonly panelClass = computed(() =>
     cn(
-      'fixed z-50 w-72 max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-popover p-ui-3 text-ui text-popover-foreground shadow-md outline-none',
+      'fixed z-(--ui-layer) w-72 max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-popover p-ui-3 text-ui text-popover-foreground shadow-md outline-none',
       this.panelStyleClass(),
     ),
   );
@@ -142,6 +146,7 @@ export class CyrHoverCardComponent {
 
   private attach(): void {
     this.unlisten();
+    this.layer.set(cyrNextLayer());
     this.position.set({ top: 0, left: 0, ready: false });
     afterNextRender(() => this.place(), { injector: this.injector });
     this.stopListening = cyrListenOverlay(this.host.nativeElement.ownerDocument, {
@@ -178,6 +183,12 @@ export class CyrHoverCardComponent {
     }
   }
 
+  protected onFocusIn(): void {
+    if (!this.returningFocus) {
+      this.scheduleOpen(0);
+    }
+  }
+
   protected onFocusOut(event: FocusEvent): void {
     const next = event.relatedTarget;
     if (next instanceof Node && this.host.nativeElement.contains(next)) {
@@ -201,9 +212,12 @@ export class CyrHoverCardComponent {
     if (!this.open()) {
       return;
     }
+    event.preventDefault();
     event.stopPropagation();
     this.hide();
+    this.returningFocus = true;
     this.trigger()?.element.nativeElement.focus();
+    this.returningFocus = false;
   }
 
   private place(): void {
@@ -219,7 +233,9 @@ export class CyrHoverCardComponent {
       { width: root.clientWidth, height: root.clientHeight },
       { side: this.side(), align: this.align(), gap: 6, rtl: getComputedStyle(anchor).direction === 'rtl' },
     );
-    this.position.set({ top: placement.top, left: placement.left, ready: true });
+    // An ancestor that moves its content (a transform) holds fixed boxes: from its corner.
+    const origin = cyrFixedOrigin(panel);
+    this.position.set({ top: placement.top - origin.y, left: placement.left - origin.x, ready: true });
     cyrHideWithAnchor(panel, anchor);
   }
 

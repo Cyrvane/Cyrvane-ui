@@ -349,6 +349,8 @@ export class CyrSpeedDialComponent {
     if (!this.open()) {
       return;
     }
+    // Prevented too: the browser would close a dialog that holds it.
+    event.preventDefault();
     event.stopPropagation();
     this.hide(true);
   }
