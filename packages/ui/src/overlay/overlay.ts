@@ -618,12 +618,11 @@ export function cyrAttachPortal<C>(
         return;
       }
       detached = true;
-      const nodes = [...view.rootNodes];
+      const nodes: ChildNode[] = [...view.rootNodes];
+      // After the animation the page can be gone, with its globals: only the nodes are used here.
       const remove = (): void => {
         for (const node of nodes) {
-          if (node instanceof Node && node.parentNode !== null) {
-            node.parentNode.removeChild(node);
-          }
+          node.parentNode?.removeChild(node);
         }
         view.destroy();
       };
