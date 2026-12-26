@@ -126,4 +126,20 @@
   <section class="a11y-section" aria-labelledby="home-a11y">
     <app-a11y-showcase />
   </section>
+
+  <section class="blocks" aria-labelledby="home-themes">
+    <div class="areas__head">
+      <div>
+        <p class="signage">{{ 'home.themes.label' | transloco }}</p>
+        <h2 id="home-themes">{{ 'home.themes.title' | transloco }}</h2>
+      </div>
+      <p class="areas__text">{{ 'home.themes.text' | transloco }}</p>
+    </div>
+    <app-theme-looks />
+    <div class="blocks__foot">
+      <a routerLink="/theme">
+        <cyr-button variant="outline">{{ 'home.themes.open' | transloco }}</cyr-button>
+      </a>
+    </div>
+  </section>
 </main>

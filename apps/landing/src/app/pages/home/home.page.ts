@@ -9,6 +9,7 @@ import { BLOCK_PAGE_SLUGS, pageTextKey } from '../../docs/blocks/block-nav';
 import { COMPONENT_INDEX } from '../../docs/component-index';
 import { DOCS_NAV } from '../../docs/docs-nav';
 import { A11yShowcaseComponent } from './a11y-showcase.component';
+import { ThemeLooksComponent } from './theme-looks.component';
 import { BrandGridComponent } from '../../shared/brand-grid/brand-grid.component';
 import { SiteHeaderComponent } from '../../shared/site-header/site-header.component';
 
@@ -54,7 +55,7 @@ interface HomeArea {
 
 @Component({
   selector: 'app-home-page',
-  imports: [NgOptimizedImage, RouterLink, TranslocoPipe, LucidePause, LucidePlay, SiteHeaderComponent, CyrButtonComponent, A11yShowcaseComponent, BrandGridComponent],
+  imports: [NgOptimizedImage, RouterLink, TranslocoPipe, LucidePause, LucidePlay, SiteHeaderComponent, CyrButtonComponent, A11yShowcaseComponent, ThemeLooksComponent, BrandGridComponent],
   templateUrl: './home.page.html',
   styleUrl: './home.page.css',
 })
