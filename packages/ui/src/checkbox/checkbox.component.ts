@@ -3,6 +3,7 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   PLATFORM_ID,
@@ -23,7 +24,7 @@ import {
   untracked,
 } from '@angular/core';
 import { CyrConfig } from '../utils/config';
-import { type ControlValueAccessor, type FormControl, NG_VALUE_ACCESSOR, type AbstractControl, NG_VALIDATORS, type ValidationErrors, type Validator } from '@angular/forms';
+import { type ControlValueAccessor, type FormControl, NG_VALUE_ACCESSOR, type AbstractControl, NG_VALIDATORS, NgControl, type ValidationErrors, type Validator } from '@angular/forms';
 import { injectCyrFormField, joinCyrIds, nextCyrFieldId, cyrRequiredError } from '../utils/form-field';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cyrHelpTextClass, cyrInvalidTextClass, cyrLabelClass } from '../utils/classes';
@@ -36,6 +37,9 @@ import {
 } from './checkbox.models';
 
 let checkboxSequence = 0;
+
+/** One per checkbox outside a group: takes the value another checkbox gave to the control they share. */
+const checkboxFollowers = new Set<(control: AbstractControl, value: unknown) => void>();
 
 @Component({
   selector: 'cyr-checkbox',
@@ -347,6 +351,16 @@ export class CyrCheckboxComponent<TValue = boolean>
   });
 
   constructor() {
+    if (this.group === null) {
+      const follow = (control: AbstractControl, value: unknown) => {
+        if (control === (this.ngControl()?.control ?? this.formControl())) {
+          this.writeValue(value as TValue);
+        }
+      };
+      checkboxFollowers.add(follow);
+      inject(DestroyRef).onDestroy(() => checkboxFollowers.delete(follow));
+    }
+
     // Keeps the native input's checked and indeterminate properties in step with the state.
     afterRenderEffect(() => this.syncNativeInput());
     afterNextRender(() => this.nativeSynced.set(true));
@@ -397,9 +411,16 @@ export class CyrCheckboxComponent<TValue = boolean>
     }
     this.indeterminate.set(false);
     this.value.set(nextModel);
-    this.cvaChange(nextModel);
+    const directive = this.ngControl();
     const ctrl = this.formControl();
-    if (ctrl !== undefined && !Object.is(ctrl.value, nextModel)) {
+    // Angular does not write the new value back to the other checkboxes of the same control.
+    const shared = directive?.control ?? ctrl;
+    if (shared !== undefined) {
+      checkboxFollowers.forEach((follow) => follow(shared, nextModel));
+    }
+    this.cvaChange(nextModel);
+    // Without the forms directive nothing else passes the value on; with it, it decides when.
+    if (directive === null && ctrl !== undefined && !Object.is(ctrl.value, nextModel)) {
       ctrl.setValue(nextModel);
     }
     this.onChange.emit({ checked: nextModel, originalEvent: event });
@@ -446,6 +467,11 @@ export class CyrCheckboxComponent<TValue = boolean>
 
   setDisabledState(isDisabled: boolean): void {
     this.formDisabled.set(isDisabled);
+  }
+
+  /** Forms directive of the checkbox. Its control is read when needed: the form can replace it. */
+  private ngControl(): NgControl | null {
+    return this.injector.get(NgControl, null, { self: true, optional: true });
   }
 
   private syncNativeInput(): void {

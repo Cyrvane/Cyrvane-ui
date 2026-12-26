@@ -35,7 +35,15 @@ import {
   cyrInputVariantClass,
 } from '../utils/classes';
 import { cn } from '../utils/cn';
-import { type CyrPortal, cyrAttachPortal, cyrFloatInModal, cyrListenOverlay, cyrPlaceOverlay } from '../overlay/overlay';
+import {
+  type CyrPortal,
+  cyrAttachPortal,
+  cyrFloatInModal,
+  cyrListenOverlay,
+  cyrNextLayer,
+  cyrOverlayContains,
+  cyrPlaceOverlay,
+} from '../overlay/overlay';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import {
   isLabelFloated,
@@ -105,6 +113,7 @@ interface MonthCell {
 interface YearCell {
   year: number;
   selected: boolean;
+  disabled: boolean;
 }
 
 interface WeekdayHeader {
@@ -115,13 +124,19 @@ interface WeekdayHeader {
 type TimePart = 'hour' | 'minute' | 'second';
 
 let datepickerSequence = 0;
-let datepickerLayer = 1000;
 
 type MaskToken = 'dd' | 'mm' | 'yy' | 'yyyy';
 
 interface MaskSegment {
   token: MaskToken;
   separator: string;
+}
+
+/** Text of the field with the mask: what each segment has, and the segment and digit where the caret is. */
+interface MaskState {
+  parts: string[];
+  index: number;
+  offset: number;
 }
 
 @Component({
@@ -224,7 +239,7 @@ interface MaskSegment {
       </div>
 
       @if (inline() || (open() && !portalMode())) {
-        <div #inlineHost [class]="inlinePanelHostClass()">
+        <div #inlineHost [class]="inlinePanelHostClass()" [style.z-index]="inline() ? null : computedZIndex()">
           <ng-container *ngTemplateOutlet="calendarPanel" />
         </div>
       }
@@ -257,12 +272,14 @@ interface MaskSegment {
         [attr.role]="panelRole()"
         [attr.aria-modal]="panelModalAttr()"
         [attr.aria-label]="chooseDateLabel()"
+        [attr.aria-disabled]="isDisabled() || null"
         [attr.data-motion-disabled]="isMotionDisabled()"
         [class]="panelClasses()"
         [style.z-index]="computedZIndex()"
         [style.--ui-datepicker-duration]="motionDuration()"
         [style.--ui-datepicker-easing]="motionEasing()"
         (keydown)="onPanelKeydown($event)"
+        (focusout)="handlePanelBlur($event)"
       >
         @if (headerTemplate(); as headerTpl) {
           <ng-container *ngTemplateOutlet="headerTpl" />
@@ -272,6 +289,7 @@ interface MaskSegment {
               type="button"
               class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md hover:bg-accent"
               [attr.aria-label]="previousAriaLabel()"
+              [disabled]="isDisabled()"
               (click)="shiftHeader($event, -1)"
             >
               @if (previousIconTemplate(); as prevTpl) {
@@ -284,6 +302,7 @@ interface MaskSegment {
               type="button"
               class="min-w-0 flex-1 cursor-pointer truncate rounded-md px-ui-2 py-ui-1 text-center font-ui first-letter:uppercase hover:bg-accent"
               [attr.aria-label]="headerLabel() + ', ' + headerActionLabel()"
+              [disabled]="isDisabled()"
               (click)="drillHeader($event)"
             >
               {{ headerLabel() }}
@@ -292,6 +311,7 @@ interface MaskSegment {
               type="button"
               class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md hover:bg-accent"
               [attr.aria-label]="nextAriaLabel()"
+              [disabled]="isDisabled()"
               (click)="shiftHeader($event, 1)"
             >
               @if (nextIconTemplate(); as nextTpl) {
@@ -339,6 +359,7 @@ interface MaskSegment {
                             [attr.aria-label]="cell.ariaLabel"
                             [attr.aria-selected]="cell.selected"
                             [attr.aria-disabled]="disabledAttr(cell)"
+                            [disabled]="isDisabled()"
                             [class]="dayClass(cell)"
                             (click)="selectDate(cell.date, $event)"
                           >
@@ -376,6 +397,7 @@ interface MaskSegment {
                 [attr.data-month]="monthCell.year + '-' + monthCell.index"
                 [attr.aria-selected]="monthCell.selected"
                 [attr.aria-disabled]="monthCell.disabled"
+                [disabled]="isDisabled()"
                 [class]="choiceClass(monthCell.selected, monthCell.disabled)"
                 (click)="selectMonth(monthCell.index, monthCell.year, $event)"
               >
@@ -403,7 +425,9 @@ interface MaskSegment {
                   role="gridcell"
                   [attr.data-year]="yearCell.year"
                   [attr.aria-selected]="yearCell.selected"
-                  [class]="choiceClass(yearCell.selected, false)"
+                  [attr.aria-disabled]="yearCell.disabled"
+                  [disabled]="isDisabled()"
+                  [class]="choiceClass(yearCell.selected, yearCell.disabled)"
                   (click)="selectYear(yearCell.year, $event)"
                 >
                   {{ yearCell.year }}
@@ -416,7 +440,7 @@ interface MaskSegment {
         @if (showTime() || timeOnly()) {
           <div class="flex items-center justify-center gap-ui-2" [class.mt-ui-3]="!timeOnly()">
             <div class="flex flex-col items-center gap-ui-1">
-              <button type="button" class="rounded-md px-ui-2 py-ui-1 hover:bg-accent" [attr.aria-label]="texts().datepicker.nextHour" (click)="adjustTime('hour', 1, $event)">
+              <button type="button" class="rounded-md px-ui-2 py-ui-1 hover:bg-accent" [attr.aria-label]="texts().datepicker.nextHour" [disabled]="isDisabled()" (click)="adjustTime('hour', 1, $event)">
                 @if (incrementIconTemplate(); as incTpl) {
                   <ng-container *ngTemplateOutlet="incTpl" />
                 } @else {
@@ -424,7 +448,7 @@ interface MaskSegment {
                 }
               </button>
               <span class="min-w-8 text-center font-ui">{{ displayHour() }}</span>
-              <button type="button" class="rounded-md px-ui-2 py-ui-1 hover:bg-accent" [attr.aria-label]="texts().datepicker.previousHour" (click)="adjustTime('hour', -1, $event)">
+              <button type="button" class="rounded-md px-ui-2 py-ui-1 hover:bg-accent" [attr.aria-label]="texts().datepicker.previousHour" [disabled]="isDisabled()" (click)="adjustTime('hour', -1, $event)">
                 @if (decrementIconTemplate(); as decTpl) {
                   <ng-container *ngTemplateOutlet="decTpl" />
                 } @else {
@@ -434,7 +458,7 @@ interface MaskSegment {
             </div>
             <span aria-hidden="true">{{ timeSeparator() }}</span>
             <div class="flex flex-col items-center gap-ui-1">
-              <button type="button" class="rounded-md px-ui-2 py-ui-1 hover:bg-accent" [attr.aria-label]="texts().datepicker.nextMinute" (click)="adjustTime('minute', 1, $event)">
+              <button type="button" class="rounded-md px-ui-2 py-ui-1 hover:bg-accent" [attr.aria-label]="texts().datepicker.nextMinute" [disabled]="isDisabled()" (click)="adjustTime('minute', 1, $event)">
                 @if (incrementIconTemplate(); as incTplMin) {
                   <ng-container *ngTemplateOutlet="incTplMin" />
                 } @else {
@@ -442,7 +466,7 @@ interface MaskSegment {
                 }
               </button>
               <span class="min-w-8 text-center font-ui">{{ displayMinute() }}</span>
-              <button type="button" class="rounded-md px-ui-2 py-ui-1 hover:bg-accent" [attr.aria-label]="texts().datepicker.previousMinute" (click)="adjustTime('minute', -1, $event)">
+              <button type="button" class="rounded-md px-ui-2 py-ui-1 hover:bg-accent" [attr.aria-label]="texts().datepicker.previousMinute" [disabled]="isDisabled()" (click)="adjustTime('minute', -1, $event)">
                 @if (decrementIconTemplate(); as decTplMin) {
                   <ng-container *ngTemplateOutlet="decTplMin" />
                 } @else {
@@ -453,7 +477,7 @@ interface MaskSegment {
             @if (showSeconds()) {
               <span aria-hidden="true">{{ timeSeparator() }}</span>
               <div class="flex flex-col items-center gap-ui-1">
-                <button type="button" class="rounded-md px-ui-2 py-ui-1 hover:bg-accent" [attr.aria-label]="texts().datepicker.nextSecond" (click)="adjustTime('second', 1, $event)">
+                <button type="button" class="rounded-md px-ui-2 py-ui-1 hover:bg-accent" [attr.aria-label]="texts().datepicker.nextSecond" [disabled]="isDisabled()" (click)="adjustTime('second', 1, $event)">
                   @if (incrementIconTemplate(); as incTplSec) {
                     <ng-container *ngTemplateOutlet="incTplSec" />
                   } @else {
@@ -461,7 +485,7 @@ interface MaskSegment {
                   }
                 </button>
                 <span class="min-w-8 text-center font-ui">{{ displaySecond() }}</span>
-                <button type="button" class="rounded-md px-ui-2 py-ui-1 hover:bg-accent" [attr.aria-label]="texts().datepicker.previousSecond" (click)="adjustTime('second', -1, $event)">
+                <button type="button" class="rounded-md px-ui-2 py-ui-1 hover:bg-accent" [attr.aria-label]="texts().datepicker.previousSecond" [disabled]="isDisabled()" (click)="adjustTime('second', -1, $event)">
                   @if (decrementIconTemplate(); as decTplSec) {
                     <ng-container *ngTemplateOutlet="decTplSec" />
                   } @else {
@@ -471,7 +495,7 @@ interface MaskSegment {
               </div>
             }
             @if (hourFormat() === '12') {
-              <button type="button" class="rounded-md px-ui-2 py-ui-1 font-ui hover:bg-accent" [attr.aria-label]="meridiemLabel()" (click)="toggleMeridiem($event)">
+              <button type="button" class="rounded-md px-ui-2 py-ui-1 font-ui hover:bg-accent" [attr.aria-label]="meridiemLabel()" [disabled]="isDisabled()" (click)="toggleMeridiem($event)">
                 {{ meridiemLabel() }}
               </button>
             }
@@ -485,8 +509,8 @@ interface MaskSegment {
             </div>
           } @else {
             <div class="mt-ui-3 flex justify-between gap-ui-2 border-t border-border pt-ui-3">
-              <button type="button" class="rounded-md px-ui-2 py-ui-1 text-ui hover:bg-accent" (click)="selectToday($event)">{{ texts().datepicker.today }}</button>
-              <button type="button" class="rounded-md px-ui-2 py-ui-1 text-ui hover:bg-accent" (click)="clearValue($event)">{{ texts().common.clear }}</button>
+              <button type="button" class="rounded-md px-ui-2 py-ui-1 text-ui hover:bg-accent" [disabled]="isDisabled()" (click)="selectToday($event)">{{ texts().datepicker.today }}</button>
+              <button type="button" class="rounded-md px-ui-2 py-ui-1 text-ui hover:bg-accent" [disabled]="isDisabled()" (click)="clearValue($event)">{{ texts().common.clear }}</button>
             </div>
           }
         }
@@ -708,8 +732,10 @@ export class CyrDatepickerComponent<TValue = string>
   readonly liveMessage = signal('');
   private readonly focused = signal(false);
   private readonly draftText = signal('');
+  /** The draft has something typed that the value may not have yet. */
+  private typed = false;
   private readonly formDisabled = signal(false);
-  private readonly layerIndex = signal(datepickerLayer);
+  private readonly layerIndex = signal(0);
   private readonly viewportWidth = signal(0);
 
   private portal: CyrPortal<void> | undefined;
@@ -1091,6 +1117,7 @@ export class CyrDatepickerComponent<TValue = string>
   handleFocus(event: FocusEvent): void {
     this.focused.set(true);
     this.draftText.set(this.formattedValue());
+    this.typed = false;
     this.onFocus.emit(event);
     if (this.showOnFocus() && !this.inline() && !this.isDisabled() && !this.restoringFocus) {
       this.openPanel(false);
@@ -1099,25 +1126,96 @@ export class CyrDatepickerComponent<TValue = string>
 
   handleBlur(event: FocusEvent): void {
     const next = event.relatedTarget;
+    if (next instanceof Node && cyrOverlayContains([this.activePanel()], next)) {
+      // The calendar goes on from the typed date.
+      this.commitDraft(event);
+      return;
+    }
+    this.leaveField(event);
+  }
+
+  /** The focus leaves the calendar: for another element, or for none when the press lands on the page. */
+  handlePanelBlur(event: FocusEvent): void {
+    const next = event.relatedTarget;
     if (next instanceof Node) {
-      const panel = this.activePanel();
-      if (panel !== undefined && panel.contains(next)) {
+      if (next !== this.inputElement()?.nativeElement && !cyrOverlayContains([this.activePanel()], next)) {
+        this.leaveField(event);
+      }
+      return;
+    }
+    const from = event.target;
+    if (!(from instanceof HTMLElement)) {
+      return;
+    }
+    setTimeout(() => {
+      if (this.isFocusWithin()) {
         return;
       }
-    }
+      const active = this.activeElement();
+      if (!from.isConnected) {
+        // The view changed and the cell with the focus is gone: the calendar keeps the keyboard.
+        if (this.isExpanded() && (active === null || active === this.document.body)) {
+          this.activePanel()?.focus({ preventScroll: true });
+        }
+      } else if (this.inline()) {
+        // A floating calendar closes with the press outside, and the field is left then.
+        this.leaveField(event);
+      }
+    }, 0);
+  }
+
+  /** The focus is in the input or in the calendar. */
+  private isFocusWithin(): boolean {
+    const input = this.inputElement()?.nativeElement;
+    const active = this.activeElement();
+    return active !== null && (active === input || cyrOverlayContains([this.activePanel()], active));
+  }
+
+  /** The element with the focus, also when the field is inside a shadow root. */
+  private activeElement(): Element | null {
+    const root = this.hostRef.nativeElement.getRootNode();
+    return root instanceof ShadowRoot ? root.activeElement : this.document.activeElement;
+  }
+
+  /** The focus is no longer in the field nor in its calendar. */
+  private leaveField(event: Event): void {
     const text = this.draftText();
-    const parsed = this.parseAllowedText(text);
-    if (parsed === null && text.trim().length > 0 && this.keepInvalid() && this.resolvedDataType() === 'string') {
-      const invalidValue = text as unknown as TValue;
-      this.value.set(invalidValue);
-      this.cvaChange(invalidValue);
+    if (!this.commitDraft(event)) {
+      if (this.keepInvalid() && this.resolvedDataType() === 'string') {
+        const invalidValue = text as unknown as TValue;
+        this.value.set(invalidValue);
+        this.cvaChange(invalidValue);
+      } else {
+        this.draftText.set(this.formattedValue());
+      }
+      this.typed = false;
     }
-    if (parsed === null && !(this.keepInvalid() && text.trim().length > 0)) {
-      this.draftText.set(this.formattedValue());
-    }
+    const wasFocused = this.focused();
     this.focused.set(false);
     this.cvaTouched();
-    this.onBlur.emit(event);
+    if (wasFocused) {
+      this.onBlur.emit(event);
+    }
+  }
+
+  /**
+   * Takes what is typed as it is, also without the parts of the time that typing waits for.
+   * False when the text is not a date that can be picked.
+   */
+  private commitDraft(event: Event): boolean {
+    if (!this.typed) {
+      return true;
+    }
+    const dates = this.parseAllowedText(this.draftText());
+    if (dates === null) {
+      return false;
+    }
+    if (this.formatSelection(dates) !== this.formattedValue()) {
+      this.applySelection(dates, event, false);
+    }
+    this.draftText.set(this.formattedValue());
+    this.typed = false;
+    return true;
   }
 
   handleInput(event: Event): void {
@@ -1127,24 +1225,33 @@ export class CyrDatepickerComponent<TValue = string>
     }
     const segments = this.maskSegments();
     if (segments !== null) {
-      const deleting = event instanceof InputEvent && event.inputType.startsWith('delete');
-      target.value = this.maskDateText(target.value, segments, deleting);
+      const edited = this.editMasked(target.value, target.selectionStart ?? target.value.length, event, segments);
+      target.value = edited.text;
+      if (this.activeElement() === target) {
+        target.setSelectionRange(edited.caret, edited.caret);
+      }
     }
     this.draftText.set(target.value);
+    this.typed = true;
     this.onInput.emit(target.value);
     const parsed = this.parseAllowedText(target.value);
-    if (parsed === null) {
+    // Key by key, the time is taken when it has all its parts: at "14:3" or "02:30" there is more to come.
+    const typing = event instanceof InputEvent && /^(insertText|insertCompositionText|delete)/.test(event.inputType);
+    if (parsed === null || (typing && !this.hasWholeTime(target.value))) {
       return;
     }
-    this.applySelection(parsed, event, false);
+    // The text stays as it is typed: it is written with its format on leaving the field.
+    this.commitSelection(parsed);
   }
 
   onInputKeydown(event: KeyboardEvent): void {
-    // With a mask only digits are accepted: the component types the separators.
+    // With a mask only digits are accepted, and separators to end a segment: the component types the others.
+    const segments = this.maskSegments();
     if (
-      this.maskSegments() !== null &&
+      segments !== null &&
       event.key.length === 1 &&
       !/\d/.test(event.key) &&
+      !this.isMaskSeparator(event.key, segments) &&
       !event.ctrlKey &&
       !event.metaKey &&
       !event.altKey
@@ -1159,7 +1266,13 @@ export class CyrDatepickerComponent<TValue = string>
     }
     if (event.key === 'Escape' && this.open()) {
       event.preventDefault();
+      event.stopPropagation();
       this.closePanel(false);
+      return;
+    }
+    // Enter sends the form without leaving the field.
+    if (event.key === 'Enter') {
+      this.commitDraft(event);
     }
   }
 
@@ -1176,9 +1289,14 @@ export class CyrDatepickerComponent<TValue = string>
   }
 
   selectDate(date: Date, event: Event): void {
-    if (!this.isDaySelectable(date, true)) {
+    if (this.isDisabled() || !this.isDaySelectable(date, true)) {
       return;
     }
+    this.pick(date, event);
+  }
+
+  /** Adds a date to the selection. A month or a year is its first day, which may not be selectable by itself. */
+  private pick(date: Date, event: Event): void {
     const chosen = this.mergeTime(date);
     const mode = this.selectionMode();
     if (mode === 'multiple') {
@@ -1195,13 +1313,13 @@ export class CyrDatepickerComponent<TValue = string>
   selectMonth(monthIndex: number, year: number, event: Event): void {
     event.preventDefault();
     const next = new Date(year, monthIndex, 1);
-    if (!this.isMonthSelectable(next)) {
+    if (this.isDisabled() || !this.isMonthSelectable(next)) {
       return;
     }
     this.visibleMonth.set(next);
     this.onMonthChange.emit({ month: monthIndex, year });
     if (this.view() === 'month') {
-      this.selectDate(next, event);
+      this.pick(next, event);
       return;
     }
     this.currentView.set('date');
@@ -1209,13 +1327,16 @@ export class CyrDatepickerComponent<TValue = string>
 
   selectYear(year: number, event: Event): void {
     event.preventDefault();
+    if (this.isDisabled() || !this.isYearSelectable(year)) {
+      return;
+    }
     const current = this.visibleMonth();
     const next = new Date(year, current.getMonth(), 1);
     this.visibleMonth.set(next);
     this.decadeStart.set(year - (year % 10));
     this.onYearChange.emit({ month: next.getMonth(), year });
     if (this.view() === 'year') {
-      this.selectDate(new Date(year, 0, 1), event);
+      this.pick(new Date(year, 0, 1), event);
       return;
     }
     this.currentView.set('month');
@@ -1223,6 +1344,9 @@ export class CyrDatepickerComponent<TValue = string>
 
   selectToday(event: Event): void {
     event.preventDefault();
+    if (this.isDisabled()) {
+      return;
+    }
     const today = new Date();
     this.visibleMonth.set(this.startOfMonth(today));
     this.currentView.set('date');
@@ -1235,10 +1359,14 @@ export class CyrDatepickerComponent<TValue = string>
   clearValue(event: Event): void {
     event.preventDefault();
     event.stopPropagation();
+    if (this.isDisabled()) {
+      return;
+    }
     const empty = this.emptyValue();
     this.value.set(empty);
     this.cvaChange(empty);
     this.draftText.set('');
+    this.typed = false;
     this.focusedDate.set(null);
     this.liveMessage.set('');
     this.onClear.emit(empty);
@@ -1277,20 +1405,28 @@ export class CyrDatepickerComponent<TValue = string>
   }
 
   adjustTime(part: TimePart, direction: number, event: Event): void {
-    event.preventDefault();
-    const dates = this.timeBaseDates();
-    const next = dates.map((date) => this.shiftDateTime(date, part, direction));
-    this.applySelection(next, event, false);
+    this.changeTime(event, (date) => this.shiftDateTime(date, part, direction));
   }
 
   toggleMeridiem(event: Event): void {
-    event.preventDefault();
-    const dates = this.timeBaseDates();
-    const next = dates.map((date) => {
+    this.changeTime(event, (date) => {
       const copy = new Date(date.getTime());
       copy.setHours((copy.getHours() + 12) % 24);
       return copy;
     });
+  }
+
+  private changeTime(event: Event, change: (date: Date) => Date): void {
+    event.preventDefault();
+    const next = this.timeBaseDates().map(change);
+    if (this.isDisabled() || next.length === 0) {
+      return;
+    }
+    // The time goes round within its day: in a range of one day, the end does not pass before the start.
+    const [start, end] = next;
+    if (this.selectionMode() === 'range' && end !== undefined && end.getTime() < start.getTime()) {
+      return;
+    }
     this.applySelection(next, event, false);
   }
 
@@ -1420,6 +1556,7 @@ export class CyrDatepickerComponent<TValue = string>
       motionClass,
       touchClass,
       this.matchFieldWidth() ? 'w-full' : '',
+      this.isDisabled() ? 'opacity-50 [&_button:disabled]:pointer-events-none' : '',
       enterClass,
     );
   }
@@ -1538,6 +1675,7 @@ export class CyrDatepickerComponent<TValue = string>
       this.decadeStart.set(first.getFullYear() - (first.getFullYear() % 10));
     }
     this.draftText.set(this.formatSelection(dates));
+    this.typed = false;
   }
 
   registerOnChange(fn: (value: TValue) => void): void {
@@ -1552,6 +1690,8 @@ export class CyrDatepickerComponent<TValue = string>
     this.formDisabled.set(isDisabled);
     if (isDisabled) {
       this.closePanel(false);
+      // A field that turns off loses the focus without a blur.
+      this.focused.set(false);
     }
   }
 
@@ -1577,8 +1717,7 @@ export class CyrDatepickerComponent<TValue = string>
       }
       return;
     }
-    datepickerLayer += 1;
-    this.layerIndex.set(datepickerLayer);
+    this.layerIndex.set(cyrNextLayer());
     this.pendingShowFocus = moveFocusToGrid;
     this.currentView.set(this.view());
     this.open.set(true);
@@ -1641,10 +1780,20 @@ export class CyrDatepickerComponent<TValue = string>
   }
 
   private applySelection(dates: Date[], event: Event, close: boolean): void {
-    const serialized = this.serialize(dates);
+    this.commitSelection(dates);
+    this.draftText.set(this.formatSelection(dates));
+    this.typed = false;
+    if (close && this.hideOnDateTimeSelect() && !this.inline() && !this.showTime() && !this.timeOnly()) {
+      this.closePanel(true);
+    }
+    void event;
+  }
+
+  /** Gives the dates to the value and moves the calendar to them. The text of the field is not touched. */
+  private commitSelection(dates: Date[]): void {
+    const serialized = dates.length === 0 ? this.emptyValue() : this.serialize(dates);
     this.value.set(serialized);
     this.cvaChange(serialized);
-    this.draftText.set(this.formatSelection(dates));
     const anchor = dates[dates.length - 1];
     if (anchor !== undefined) {
       this.focusedDate.set(anchor);
@@ -1654,10 +1803,6 @@ export class CyrDatepickerComponent<TValue = string>
         this.visibleMonth.set(this.startOfMonth(anchor));
       }
     }
-    if (close && this.hideOnDateTimeSelect() && !this.inline() && !this.showTime() && !this.timeOnly()) {
-      this.closePanel(true);
-    }
-    void event;
   }
 
   private shiftMonth(amount: number): void {
@@ -1936,7 +2081,13 @@ export class CyrDatepickerComponent<TValue = string>
       inside: () => [this.rootElement()?.nativeElement, this.activePanel()],
       outside: (event) => {
         this.onClickOutside.emit(event);
+        // With the focus in the calendar, no blur of the input tells that the field was left.
+        const input = this.inputElement()?.nativeElement;
+        const typing = input !== undefined && this.activeElement() === input;
         this.closePanel(false);
+        if (!typing) {
+          this.leaveField(event);
+        }
       },
       viewportChange: () => {
         this.positionPortal();
@@ -2097,9 +2248,19 @@ export class CyrDatepickerComponent<TValue = string>
     if (dates === null || this.timeOnly()) {
       return dates;
     }
-    const allowed = (date: Date) =>
-      this.view() === 'month' ? this.isMonthSelectable(this.startOfMonth(date)) : this.isDaySelectable(date, true);
-    return dates.every(allowed) ? dates : null;
+    const allowed = (date: Date) => {
+      if (this.view() === 'year') {
+        return this.isYearSelectable(date.getFullYear());
+      }
+      return this.view() === 'month' ? this.isMonthSelectable(this.startOfMonth(date)) : this.isDaySelectable(date, true);
+    };
+    const mode = this.selectionMode();
+    const most = mode === 'range' ? 2 : mode === 'multiple' ? (this.maxDateCount() ?? dates.length) : 1;
+    if (dates.length > most || !dates.every(allowed)) {
+      return null;
+    }
+    // A range typed backwards starts at its first date, as in the calendar.
+    return mode === 'range' ? dates.sort((a, b) => a.getTime() - b.getTime()) : dates;
   }
 
   private parseSelectionText(text: string): Date[] | null {
@@ -2198,42 +2359,166 @@ export class CyrDatepickerComponent<TValue = string>
     return tokens.map((token, index) => ({ token, separator: index < 2 ? match[2] : '' }));
   });
 
-  /** Rewrites the typed text with the format's separators, discarding digits that do not form a valid date. */
-  private maskDateText(raw: string, segments: readonly MaskSegment[], deleting: boolean): string {
-    const digits = raw.replace(/\D/g, '');
-    const parts: string[] = [];
-    let cursor = 0;
-    for (const segment of segments) {
-      if (cursor >= digits.length) {
-        break;
+  /**
+   * The text of the field after an edit, segment by segment: what is typed, deleted or pasted changes the
+   * segments it touches, and the others stay as they are. It also says where the caret goes.
+   */
+  private editMasked(
+    raw: string,
+    caret: number,
+    event: Event,
+    segments: readonly MaskSegment[],
+  ): { text: string; caret: number } {
+    const separator = segments[0].separator;
+    const previous = this.draftText();
+    const type = event instanceof InputEvent ? event.inputType : '';
+    // What is after the caret did not change; before it, the text is the same up to where the edit starts.
+    const tail = raw.slice(caret);
+    const known = this.fitsMask(previous, segments) && previous.endsWith(tail);
+    const tailStart = known ? previous.length - tail.length : 0;
+    let start = 0;
+    if (known) {
+      while (start < Math.min(caret, tailStart) && previous[start] === raw[start]) {
+        start += 1;
       }
-      const width = segment.token.length;
-      let part = '';
-      while (part.length < width && cursor < digits.length) {
-        const next = part + digits[cursor];
-        cursor += 1;
-        const accepted = this.acceptSegment(segment.token, next, parts, segments);
-        if (accepted !== null) {
-          part = accepted;
-        }
-      }
-      parts.push(part);
-      if (part.length < width) {
-        break;
+      // A digit typed over the same one is still typed.
+      if (event instanceof InputEvent && type === 'insertText' && event.data !== null) {
+        start = Math.max(0, Math.min(start, caret - event.data.length));
       }
     }
-    let text = '';
-    parts.forEach((part, index) => {
-      const segment = segments[index];
-      text += part;
-      if (segment !== undefined && part.length === segment.token.length && index < segments.length - 1) {
-        const last = index === parts.length - 1;
-        if (!(last && deleting)) {
-          text += segment.separator;
-        }
+    const inserted = known ? raw.slice(start, caret) : raw;
+    const head = previous.slice(0, start).split(separator);
+    const state: MaskState = {
+      parts: segments.map((_, index) => head[index] ?? ''),
+      index: head.length - 1,
+      offset: head[head.length - 1].length,
+    };
+    const tailIndex = previous.slice(0, tailStart).split(separator).length - 1;
+    if (known && tail.length > 0) {
+      tail.split(separator).forEach((part, index) => {
+        state.parts[tailIndex + index] = tailIndex + index === state.index ? state.parts[state.index] + part : part;
+      });
+    }
+    if (inserted.length === 0) {
+      // Over a separator nothing is deleted: Delete goes past it and Backspace stays before it.
+      if (type === 'deleteContentForward' && previous.slice(start, tailStart) === separator) {
+        state.index = tailIndex;
+        state.offset = 0;
       }
-    });
-    return text;
+      return this.maskedText(state, separator, true);
+    }
+    if (inserted.length > 1) {
+      const pasted = this.pastedDate(raw) ?? this.pastedDate(inserted);
+      if (pasted !== null) {
+        const text = this.formatDateOnly(pasted);
+        return { text, caret: text.length };
+      }
+      if (known && !this.fitsPaste(inserted, state.index, segments)) {
+        return { text: previous, caret: start };
+      }
+    }
+    // With something after the caret, the day and the month can be out of step until both are changed.
+    const strict = !known || tail.length === 0;
+    for (const char of inserted) {
+      if (!this.typeMasked(state, char, segments, strict) && known && inserted.length > 1) {
+        return { text: previous, caret: start };
+      }
+    }
+    return this.maskedText(state, separator, false);
+  }
+
+  private maskedText(state: MaskState, separator: string, deleting: boolean): { text: string; caret: number } {
+    let last = state.parts.length - 1;
+    while (last >= 0 && state.parts[last].length === 0) {
+      last -= 1;
+    }
+    // A finished segment brings its separator, unless it was just deleted.
+    const text = state.parts.slice(0, (deleting ? last : Math.max(last, state.index)) + 1).join(separator);
+    const before = state.parts.slice(0, state.index).map((part) => part + separator).join('');
+    return { text, caret: Math.min(text.length, before.length + state.offset) };
+  }
+
+  /** Whether a text has the shape of the mask, finished or not. */
+  private fitsMask(text: string, segments: readonly MaskSegment[]): boolean {
+    const parts = text.split(segments[0].separator);
+    return (
+      parts.length <= segments.length &&
+      parts.every((part, index) => /^\d*$/.test(part) && part.length <= segments[index].token.length)
+    );
+  }
+
+  /** A whole date pasted at once: with the format of the field, or with the year first. */
+  private pastedDate(text: string): Date | null {
+    const trimmed = text.trim();
+    const yearFirst = /^(\d{4})([-/.])(\d{1,2})\2(\d{1,2})$/.exec(trimmed);
+    if (yearFirst !== null) {
+      return this.dateFromParts(Number(yearFirst[1]), Number(yearFirst[3]), Number(yearFirst[4]));
+    }
+    const digits = /^(\d{4})(\d{2})(\d{2})$/.exec(trimmed);
+    if (digits !== null) {
+      return this.dateFromParts(Number(digits[1]), Number(digits[2]), Number(digits[3]));
+    }
+    return this.parseSingle(trimmed);
+  }
+
+  /** Whether a pasted piece can go in the segments as it is: other formats would be mixed up. */
+  private fitsPaste(text: string, index: number, segments: readonly MaskSegment[]): boolean {
+    const groups = text.match(/\d+/g) ?? [];
+    if (groups.length === 0 || /\p{L}/u.test(text)) {
+      return false;
+    }
+    return groups.length === 1 || groups.every((group, offset) => group.length <= (segments[index + offset]?.token.length ?? 0));
+  }
+
+  private isMaskSeparator(char: string, segments: readonly MaskSegment[]): boolean {
+    return char === segments[0].separator || /[\s./-]/.test(char);
+  }
+
+  /** Puts a character where the caret is. False when it does not fit there, so it is left out. */
+  private typeMasked(state: MaskState, char: string, segments: readonly MaskSegment[], strict: boolean): boolean {
+    const last = segments.length - 1;
+    const advance = () => {
+      if (state.offset === segments[state.index].token.length && state.index < last) {
+        state.index += 1;
+        state.offset = 0;
+      }
+    };
+    if (!/\d/.test(char)) {
+      if (!this.isMaskSeparator(char, segments)) {
+        return false;
+      }
+      // A separator ends the segment: a single digit gets its zero.
+      const part = state.parts[state.index];
+      if (/^[1-9]$/.test(part) && state.offset === 1 && segments[state.index].token !== 'yyyy') {
+        state.parts[state.index] = `0${part}`;
+        state.offset = 2;
+      }
+      advance();
+      return true;
+    }
+    advance();
+    const { token } = segments[state.index];
+    const part = state.parts[state.index];
+    if (state.offset === token.length) {
+      return false;
+    }
+    const full = part.length === token.length;
+    // At its start a full segment is written again; inside it, digit by digit.
+    const candidates =
+      state.offset === 0
+        ? [full ? char : char + part, char]
+        : [part.slice(0, state.offset) + char + part.slice(state.offset + (full ? 1 : 0))];
+    const done = strict ? state.parts.slice(0, state.index) : [];
+    for (const candidate of candidates) {
+      const accepted = this.acceptSegment(token, candidate, done, segments);
+      if (accepted !== null) {
+        state.parts[state.index] = accepted;
+        state.offset = accepted.length > candidate.length ? accepted.length : state.offset + 1;
+        advance();
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Validates a partial segment; returns the accepted text (with a leading zero if needed) or null to discard the digit. */
@@ -2360,18 +2645,45 @@ export class CyrDatepickerComponent<TValue = string>
     return this.dateFromParts(year, month, day);
   }
 
+  /** How a time is written: with the separator of the field or with a colon. */
+  private readonly timePatterns = computed(() => {
+    const separator = `(?::|${this.timeSeparator().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`;
+    const time = `(\\d{1,2})${separator}(\\d{2})(?:${separator}(\\d{2}))?\\s*(am|pm)?`;
+    const seconds = this.showSeconds() ? `${separator}\\d{2}` : '';
+    const meridiem = this.hourFormat() === '12' ? '\\s*[ap]m' : '(?:\\s*[ap]m)?';
+    return {
+      only: new RegExp(`^${time}$`, 'i'),
+      // Only the time at the end is matched, so the date before it is never backtracked over.
+      trailing: new RegExp(`\\s${time}$`, 'i'),
+      /** With all the parts the field shows. */
+      whole: new RegExp(`(?:^|\\s)\\d{1,2}${separator}\\d{2}${seconds}${meridiem}$`, 'i'),
+    };
+  });
+
+  /** Whether the dates of the text have all the parts of their time, in a field with time. */
+  private hasWholeTime(text: string): boolean {
+    const trimmed = text.trim();
+    if (trimmed.length === 0 || !(this.showTime() || this.timeOnly())) {
+      return true;
+    }
+    let parts = [trimmed];
+    if (!this.timeOnly() && this.selectionMode() !== 'single') {
+      parts = trimmed.split(this.selectionMode() === 'range' ? this.rangeSeparator() : this.multipleSeparator());
+    }
+    return parts.every((part) => this.timePatterns().whole.test(part.trim()));
+  }
+
   private splitDateAndTime(text: string): { datePart: string; timePart: string | undefined } {
     const trimmed = text.trim();
-    // Only the time at the end is matched, so the date before it is never backtracked over.
-    const match = /\s(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?)$/i.exec(trimmed);
+    const match = this.timePatterns().trailing.exec(trimmed);
     if (match === null) {
       return { datePart: trimmed, timePart: undefined };
     }
-    return { datePart: trimmed.slice(0, match.index).trim(), timePart: match[1] };
+    return { datePart: trimmed.slice(0, match.index).trim(), timePart: match[0].trim() };
   }
 
   private parseTimeOnto(date: Date, text: string): Date | null {
-    const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?$/i.exec(text.trim());
+    const match = this.timePatterns().only.exec(text.trim());
     if (match === null) {
       return null;
     }
@@ -2555,6 +2867,7 @@ export class CyrDatepickerComponent<TValue = string>
       cells.push({
         year,
         selected: this.selectionDates().some((date) => date.getFullYear() === year),
+        disabled: !this.isYearSelectable(year),
       });
     }
     return cells;
@@ -2601,17 +2914,29 @@ export class CyrDatepickerComponent<TValue = string>
     return true;
   }
 
+  /** A month can be picked when some of its days can. */
   private isMonthSelectable(monthStart: Date): boolean {
-    const monthEnd = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0);
+    const year = monthStart.getFullYear();
+    const month = monthStart.getMonth();
     const min = this.resolvedMinDate();
-    if (min !== null && this.startOfDay(monthEnd).getTime() < this.startOfDay(min).getTime()) {
+    if (min !== null && new Date(year, month + 1, 0).getTime() < this.startOfDay(min).getTime()) {
       return false;
     }
     const max = this.resolvedMaxDate();
-    if (max !== null && this.startOfDay(monthStart).getTime() > this.startOfDay(max).getTime()) {
+    if (max !== null && monthStart.getTime() > this.startOfDay(max).getTime()) {
       return false;
     }
-    return true;
+    const days = new Date(year, month + 1, 0).getDate();
+    return Array.from({ length: days }, (_, index) => index + 1).some((day) => this.isDaySelectable(new Date(year, month, day), true));
+  }
+
+  private isYearSelectable(year: number): boolean {
+    const min = this.resolvedMinDate();
+    const max = this.resolvedMaxDate();
+    if ((min !== null && year < min.getFullYear()) || (max !== null && year > max.getFullYear())) {
+      return false;
+    }
+    return Array.from({ length: 12 }, (_, month) => month).some((month) => this.isMonthSelectable(new Date(year, month, 1)));
   }
 
   private isInRange(date: Date): boolean {
@@ -2701,20 +3026,47 @@ export class CyrDatepickerComponent<TValue = string>
     if (dates.length > 0) {
       return dates;
     }
-    return [this.initialVisibleDate()];
+    const closest = this.closestSelectable(this.initialVisibleDate());
+    return closest === null ? [] : [closest];
   }
 
+  /** The same date, or the closest one that can be picked, with its time: an empty field starts from it. */
+  private closestSelectable(date: Date): Date | null {
+    if (this.timeOnly()) {
+      return date;
+    }
+    const min = this.resolvedMinDate();
+    const max = this.resolvedMaxDate();
+    let day = date;
+    if (min !== null && this.startOfDay(day).getTime() < this.startOfDay(min).getTime()) {
+      day = min;
+    } else if (max !== null && this.startOfDay(day).getTime() > this.startOfDay(max).getTime()) {
+      day = max;
+    }
+    for (let distance = 0; distance <= 366; distance += 1) {
+      const found = [this.addDays(day, distance), this.addDays(day, -distance)].find((item) => this.isDaySelectable(item, true));
+      if (found !== undefined) {
+        const copy = new Date(date.getTime());
+        copy.setFullYear(found.getFullYear(), found.getMonth(), found.getDate());
+        return copy;
+      }
+    }
+    return null;
+  }
+
+  /** Changes the time and not the day: after 23:59 comes 00:00 of the same day. */
   private shiftDateTime(date: Date, part: TimePart, direction: number): Date {
-    const copy = new Date(date.getTime());
+    let step = this.positiveStep(this.stepSecond());
     if (part === 'hour') {
-      copy.setHours(copy.getHours() + direction * this.positiveStep(this.stepHour()));
-      return copy;
+      step = this.positiveStep(this.stepHour()) * 3600;
+    } else if (part === 'minute') {
+      step = this.positiveStep(this.stepMinute()) * 60;
     }
-    if (part === 'minute') {
-      copy.setMinutes(copy.getMinutes() + direction * this.positiveStep(this.stepMinute()));
-      return copy;
-    }
-    copy.setSeconds(copy.getSeconds() + direction * this.positiveStep(this.stepSecond()));
+    const day = 86400;
+    const current = date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds();
+    const next = (((current + direction * step) % day) + day) % day;
+    const copy = new Date(date.getTime());
+    copy.setHours(Math.floor(next / 3600), Math.floor((next % 3600) / 60), next % 60);
     return copy;
   }
 

@@ -12,6 +12,7 @@ import {
   forwardRef,
   inject,
   input,
+  linkedSignal,
   model,
   numberAttribute,
   output,
@@ -185,6 +186,14 @@ export class CyrInputOtpComponent implements ControlValueAccessor, AfterViewInit
   protected readonly cyrFormat = cyrFormat;
   private readonly formDisabled = signal(false);
   private readonly slotsRef = viewChildren<ElementRef<HTMLInputElement>>('slot');
+  /**
+   * What each box has. The value joins them, so a box emptied in the middle leaves a gap on screen and
+   * a shorter code, not a space that counts as a character. A value from outside fills them again.
+   */
+  private readonly boxes = linkedSignal<string, readonly string[]>({
+    source: this.value,
+    computation: (value) => Array.from({ length: value.length }, (_, index) => (value[index] === ' ' ? '' : value[index])),
+  });
   /** Ctrl/Cmd + A selects all boxes to delete, copy or replace them. */
   readonly allSelected = signal(false);
   readonly selectedAttr = computed<'' | null>(() => (this.allSelected() ? '' : null));
@@ -349,11 +358,7 @@ export class CyrInputOtpComponent implements ControlValueAccessor, AfterViewInit
   }
 
   charAt(index: number): string {
-    const char = this.value()[index];
-    if (char === undefined || char === ' ') {
-      return '';
-    }
-    return char;
+    return this.boxes()[index] ?? '';
   }
 
   /** What the box shows: with `mask`, a dot instead of the character. */
@@ -523,7 +528,7 @@ export class CyrInputOtpComponent implements ControlValueAccessor, AfterViewInit
       buffer[cursor] = ch;
       cursor += 1;
     }
-    this.commit(this.compactBuffer(buffer), event);
+    this.commit(buffer, event);
     this.focusSlot(Math.min(cursor, total - 1));
   }
 
@@ -613,8 +618,10 @@ export class CyrInputOtpComponent implements ControlValueAccessor, AfterViewInit
     return this.value().replace(/ /g, '');
   }
 
-  private commit(next: string, event: Event): void {
+  private commit(boxes: readonly string[], event: Event): void {
+    const next = boxes.join('');
     this.value.set(next);
+    this.boxes.set(boxes);
     this.syncSlots();
     this.cvaChange(next);
     this.onChange.emit({ originalEvent: event, value: next });
@@ -635,13 +642,13 @@ export class CyrInputOtpComponent implements ControlValueAccessor, AfterViewInit
 
   private clearAll(event: Event): void {
     this.allSelected.set(false);
-    this.commit('', event);
+    this.commit([], event);
     this.focusSlot(0);
   }
 
   private replaceAll(ch: string, event: Event): void {
     this.allSelected.set(false);
-    this.commit(ch, event);
+    this.commit([ch], event);
     this.focusSlot(ch.length > 0 ? 1 : 0);
   }
 
@@ -670,45 +677,11 @@ export class CyrInputOtpComponent implements ControlValueAccessor, AfterViewInit
   private setCharAt(index: number, ch: string, event: Event): void {
     const buffer = this.toSlotArray();
     buffer[index] = ch;
-    this.commit(this.compactBuffer(buffer), event);
+    this.commit(buffer, event);
   }
 
   private toSlotArray(): string[] {
-    const total = this.length();
-    const current = this.value();
-    const arr: string[] = [];
-    for (let i = 0; i < total; i += 1) {
-      const ch = current[i];
-      if (ch === undefined || ch === ' ') {
-        arr.push('');
-      } else {
-        arr.push(ch);
-      }
-    }
-    return arr;
-  }
-
-  private compactBuffer(buffer: readonly string[]): string {
-    let lastFilled = -1;
-    for (let i = 0; i < buffer.length; i += 1) {
-      const entry = buffer[i];
-      if (entry !== undefined && entry.length > 0) {
-        lastFilled = i;
-      }
-    }
-    if (lastFilled === -1) {
-      return '';
-    }
-    let out = '';
-    for (let i = 0; i <= lastFilled; i += 1) {
-      const entry = buffer[i];
-      if (entry === undefined || entry.length === 0) {
-        out += ' ';
-      } else {
-        out += entry;
-      }
-    }
-    return out;
+    return Array.from({ length: this.length() }, (_, index) => this.charAt(index));
   }
 
   private focusSlot(index: number): void {

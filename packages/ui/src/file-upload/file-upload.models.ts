@@ -54,8 +54,9 @@ export interface FileUploadErrorEvent {
 }
 
 export interface FileUploadHandlerEvent {
+  /** Files to upload. A file is given once, unless the upload is asked for again to retry it. */
   files: readonly File[];
-  /** Clears the queue and marks the files as uploaded. */
+  /** Moves the files to the uploaded list, except the ones removed from the queue meanwhile. */
   complete: () => void;
 }
 

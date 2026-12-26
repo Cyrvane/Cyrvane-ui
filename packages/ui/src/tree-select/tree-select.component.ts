@@ -26,7 +26,7 @@ import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { injectCyrFormField, joinCyrIds, optionalBooleanAttribute } from '../utils/form-field';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef, cyrFlipInside } from '../overlay/overlay';
+import { CyrOverlayRef, cyrFlipInside, cyrNextLayer, cyrOverlayContains } from '../overlay/overlay';
 import { toMinHeight } from '../utils/min-height';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import {
@@ -74,6 +74,9 @@ interface TreeRow<TData> {
 
 let treeSelectSequence = 0;
 
+/** What a press on the panel is left to focus: fields to write in and the nodes. */
+const PRESS_FOCUSES = 'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable], [role="treeitem"]';
+
 @Component({
   selector: 'cyr-tree-select',
   exportAs: 'cyrTreeSelect',
@@ -87,9 +90,9 @@ let treeSelectSequence = 0;
   template: `
     <div [class]="shellClass()">
       @if (label().length > 0) {
-        <label [id]="labelId" [attr.for]="resolvedInputId()" [class]="computedLabelClass()">{{ label() }}@if (isRequired()) {<span aria-hidden="true" class="ms-0.5 text-destructive">*</span>}</label>
+        <label [id]="labelId" [attr.for]="resolvedInputId()" [class]="computedLabelClass()" (mousedown)="onFieldMouseDown($event)">{{ label() }}@if (isRequired()) {<span aria-hidden="true" class="ms-0.5 text-destructive">*</span>}</label>
       }
-      <div #triggerWrap [class]="triggerClasses()" (click)="onTriggerClick($event)">
+      <div #triggerWrap [class]="triggerClasses()" (mousedown)="onFieldMouseDown($event)" (click)="onTriggerClick($event)">
         <button
           #trigger
           type="button"
@@ -166,7 +169,14 @@ let treeSelectSequence = 0;
     <span class="sr-only" role="status" aria-live="polite">{{ liveStatusMessage() }}</span>
 
     <ng-template #panelPortal>
-      <div [class]="portalClass()" (keydown)="onPanelKeydown($event)">
+      <div
+        [class]="portalClass()"
+        [style.z-index]="layer()"
+        (keydown)="onPanelKeydown($event)"
+        (mousedown)="onPanelMouseDown($event)"
+        (focusin)="onPanelFocusIn($event)"
+        (focusout)="onPanelFocusOut($event)"
+      >
         @if (headerTemplate(); as hdrTpl) {
           <div class="border-b border-border px-ui-2 py-ui-1.5">
             <ng-container *ngTemplateOutlet="hdrTpl; context: headerContext()" />
@@ -366,6 +376,8 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
   readonly open = signal(false);
   readonly query = signal('');
   readonly focused = signal(false);
+  /** z-index of the panel, taken each time it opens. */
+  protected readonly layer = signal(0);
   /** Node with tabindex 0 inside the tree (roving focus). */
   readonly activeKey = signal<string | null>(null);
 
@@ -451,6 +463,19 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
   });
 
   private readonly selectedKeys = computed(() => new Set(this.selectedNodes().map((node) => node.key)));
+
+  /** The nodes of `options` by key: while filtering, a row can hold a copy with part of its children. */
+  private readonly nodesByKey = computed(() => {
+    const map = new Map<string, CyrTreeSelectNode<TData>>();
+    const add = (nodes: readonly CyrTreeSelectNode<TData>[]): void => {
+      for (const node of nodes) {
+        map.set(node.key, node);
+        add(node.children ?? []);
+      }
+    };
+    add(this.safeOptions());
+    return map;
+  });
 
   readonly hasValue = computed(() => this.selectedNodes().length > 0);
   readonly shouldShowClear = computed(() => this.showClear() && !this.isDisabled() && this.hasValue());
@@ -562,7 +587,7 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
 
   portalClass(): string {
     return cn(
-      'cyr-chrome cyr-overlay-panel z-50 overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md',
+      'cyr-chrome cyr-overlay-panel overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md',
       this.usesBodyAppend() ? 'fixed' : 'absolute',
       this.panelClass(),
     );
@@ -605,10 +630,15 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
 
   /** Some descendant selected, but not the node (mixed checkbox state). */
   isPartial(node: CyrTreeSelectNode<TData>): boolean {
-    if (this.isSelected(node) || node.children === undefined) {
+    const children = this.originalOf(node).children;
+    if (this.isSelected(node) || children === undefined) {
       return false;
     }
-    return node.children.some((child) => this.isSelected(child) || this.isPartial(child));
+    return children.some((child) => this.isSelected(child) || this.isPartial(child));
+  }
+
+  private originalOf(node: CyrTreeSelectNode<TData>): CyrTreeSelectNode<TData> {
+    return this.nodesByKey().get(node.key) ?? node;
   }
 
   checkedState(node: CyrTreeSelectNode<TData>): 'true' | 'false' | 'mixed' {
@@ -647,6 +677,7 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
       this.expandAncestors(first.key);
     }
     this.activeKey.set(first?.key ?? this.rows()[0]?.node.key ?? null);
+    this.layer.set(cyrNextLayer());
     this.open.set(true);
     this.onShow.emit();
   }
@@ -662,11 +693,14 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
     this.onHide.emit();
     if (focusTrigger) {
       this.focus();
+    } else if (this.focused()) {
+      // The focus the panel has goes back to the field, before the panel goes away with it.
+      this.focus({ preventScroll: true });
     }
   }
 
-  focus(): void {
-    this.triggerElement()?.nativeElement.focus();
+  focus(options?: FocusOptions): void {
+    this.triggerElement()?.nativeElement.focus(options);
   }
 
   clear(event: Event): void {
@@ -694,17 +728,59 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
 
   onTriggerFocus(event: FocusEvent): void {
     this.focused.set(true);
+    const from = event.relatedTarget;
+    // Back from the panel: the focus had not left the component.
+    if (from instanceof Node && cyrOverlayContains([this.portalRootEl], from)) {
+      return;
+    }
     this.onFocus.emit(event);
   }
 
   onTriggerBlur(event: FocusEvent): void {
     const related = event.relatedTarget;
-    if (related instanceof Node && this.portalRootEl?.contains(related)) {
+    if (
+      related instanceof Node &&
+      cyrOverlayContains([this.portalRootEl, this.triggerElement()?.nativeElement], related)
+    ) {
       return;
     }
     this.focused.set(false);
+    this.hide();
     this.cvaTouched();
     this.onBlur.emit(event);
+  }
+
+  /** Opened from code, the panel can have the focus without the field having had it. */
+  onPanelFocusIn(event: FocusEvent): void {
+    if (!this.focused()) {
+      this.focused.set(true);
+      this.onFocus.emit(event);
+    }
+  }
+
+  /** The panel stays open when the focus is lost to nowhere, as when a mobile keyboard is hidden. */
+  onPanelFocusOut(event: FocusEvent): void {
+    if (event.relatedTarget !== null) {
+      this.onTriggerBlur(event);
+    }
+  }
+
+  /**
+   * A press on the field keeps the focus it already has: losing it would close the panel, and the
+   * click would open it again.
+   */
+  onFieldMouseDown(event: MouseEvent): void {
+    if (this.focused()) {
+      event.preventDefault();
+    }
+  }
+
+  /** A press on the panel keeps the focus too, except on what takes it. */
+  onPanelMouseDown(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Element && target.closest(PRESS_FOCUSES) === null) {
+      event.preventDefault();
+    }
   }
 
   onTriggerKey(event: KeyboardEvent): void {
@@ -722,6 +798,7 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
     }
     if (event.key === 'Escape' && this.open()) {
       event.preventDefault();
+      event.stopPropagation();
       this.hide(true);
       return;
     }
@@ -732,6 +809,10 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
   }
 
   onPanelKeydown(event: KeyboardEvent): void {
+    // Enter, Escape and the arrows belong to the input method while it composes a character.
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -859,13 +940,14 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
     }
   }
 
-  selectNode(event: Event, node: CyrTreeSelectNode<TData>, metaKey = false): void {
-    if (node.selectable === false || node.disabled === true) {
-      if (this.hasChildren(node)) {
-        this.setExpanded(node, !this.expanded(node), event);
+  selectNode(event: Event, row: CyrTreeSelectNode<TData>, metaKey = false): void {
+    if (row.selectable === false || row.disabled === true) {
+      if (this.hasChildren(row)) {
+        this.setExpanded(row, !this.expanded(row), event);
       }
       return;
     }
+    const node = this.originalOf(row);
     const wasSelected = this.isSelected(node);
     const mode = this.selectionMode();
     if (mode === 'single') {
@@ -916,7 +998,8 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
     }
   }
 
-  private setExpanded(node: CyrTreeSelectNode<TData>, expanded: boolean, event: Event): void {
+  private setExpanded(row: CyrTreeSelectNode<TData>, expanded: boolean, event: Event): void {
+    const node = this.originalOf(row);
     this.expandedKeys.set({ ...this.expandedKeys(), [node.key]: expanded });
     if (expanded) {
       this.onNodeExpand.emit({ originalEvent: event, node });
@@ -977,9 +1060,13 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
     node: CyrTreeSelectNode<TData>,
     include: boolean,
   ): CyrTreeSelectNode<TData>[] {
-    let next = selection.filter((item) => item.key !== node.key);
-    if (include && node.selectable !== false && node.disabled !== true) {
-      next = [...next, node];
+    let next = [...selection];
+    // A disabled node stays as it is, selected or not.
+    if (node.disabled !== true) {
+      next = next.filter((item) => item.key !== node.key);
+      if (include && node.selectable !== false) {
+        next.push(node);
+      }
     }
     for (const child of node.children ?? []) {
       next = this.withDescendants(next, child, include);
@@ -995,12 +1082,23 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
     if (parent === undefined || parent.children === undefined) {
       return [...selection];
     }
-    const allChildrenSelected = parent.children.every((child) => selection.some((item) => item.key === child.key));
-    let next = selection.filter((item) => item.key !== parent.key);
-    if (allChildrenSelected) {
-      next = [...next, parent];
+    let next = [...selection];
+    if (parent.disabled !== true) {
+      const keys = new Set(selection.map((item) => item.key));
+      next = next.filter((item) => item.key !== parent.key);
+      if (parent.selectable !== false && parent.children.every((child) => this.isComplete(child, keys))) {
+        next.push(parent);
+      }
     }
     return this.syncAncestors(next, parent);
+  }
+
+  /** Whether a node counts as selected for its parent: one that cannot be selected, by its children. */
+  private isComplete(node: CyrTreeSelectNode<TData>, keys: ReadonlySet<string>): boolean {
+    if (node.selectable === false) {
+      return (node.children ?? []).every((child) => this.isComplete(child, keys));
+    }
+    return keys.has(node.key);
   }
 
   private findParent(
@@ -1132,5 +1230,9 @@ export class CyrTreeSelectComponent<TData = unknown> implements ControlValueAcce
       return;
     }
     this.hide();
+    // On some touch devices a tap on something that takes no focus leaves it in the field.
+    if (event.pointerType === 'touch') {
+      this.triggerElement()?.nativeElement.blur();
+    }
   }
 }

@@ -4,6 +4,7 @@ import {
   booleanAttribute,
   Injector,
   type Signal,
+  afterEveryRender,
   computed,
   effect,
   inject,
@@ -193,30 +194,35 @@ export function injectCyrFormField(): CyrFormFieldState {
   const signalForms = signal(false);
   /** Reactive Forms and `ngModel` do not use signals: every control event bumps this version. */
   const version = signal(0);
-  let connected = false;
+  let ngControl: NgControl | null | undefined;
+  let subscription: { unsubscribe(): void } | undefined;
 
-  // NgControl cannot be injected in the constructor: it needs NG_VALUE_ACCESSOR, which is
-  // the component itself. The first effect runs on the first change detection, when
-  // the host directives already exist and have received their inputs.
-  effect(() => {
-    untracked(() => {
-      if (connected) {
-        return;
-      }
-      connected = true;
-      const ngControl = injector.get(NgControl, null, { self: true, optional: true });
-      const current = ngControl?.control ?? null;
-      if (current === null) {
-        return;
-      }
-      if (current instanceof AbstractControl) {
-        const subscription = current.events.subscribe(() => version.update((n) => n + 1));
-        destroyRef.onDestroy(() => subscription.unsubscribe());
-      } else {
-        signalForms.set(true);
-      }
-      control.set(current);
-    });
+  /** Follows the control of the directive, which changes when the form or the control is replaced. */
+  const connect = (): void => {
+    // NgControl cannot be injected in the constructor: it needs NG_VALUE_ACCESSOR, which is
+    // the component itself.
+    ngControl ??= injector.get(NgControl, null, { self: true, optional: true });
+    const current = ngControl?.control ?? null;
+    if (current === untracked(control)) {
+      return;
+    }
+    subscription?.unsubscribe();
+    subscription = undefined;
+    if (current instanceof AbstractControl) {
+      subscription = current.events.subscribe(() => version.update((n) => n + 1));
+    }
+    signalForms.set(current !== null && !(current instanceof AbstractControl));
+    control.set(current);
+  };
+
+  // The first effect runs on the first change detection, when the host directives already exist
+  // and have received their inputs; it also runs on the server.
+  effect(() => untracked(connect));
+  // The directive does not tell when its control is replaced: it is compared after each render.
+  const checking = afterEveryRender({ read: connect });
+  destroyRef.onDestroy(() => {
+    checking.destroy();
+    subscription?.unsubscribe();
   });
 
   const invalid = computed(() => {

@@ -9,6 +9,7 @@ import {
   booleanAttribute,
   computed,
   contentChild,
+  effect,
   forwardRef,
   inject,
   input,
@@ -321,7 +322,9 @@ export function formatFileSize(bytes: number): string {
       [accept]="accept()"
       [multiple]="multiple()"
       [disabled]="isDisabled()"
-      [required]="isRequired()"
+      [required]="pickRequired()"
+      (click)="onPickerOpen($event)"
+      (cancel)="syncPicker()"
       (change)="onFiles($event)"
     />
     <span class="sr-only" role="status" aria-live="polite">{{ liveMessage() }}</span>
@@ -420,12 +423,18 @@ export class CyrFileUploadComponent implements ControlValueAccessor {
   private readonly formField = injectCyrFormField();
   readonly isInvalid = computed(() => this.formField.isInvalid(this.invalid()));
   readonly isRequired = computed(() => this.required() || this.formField.required());
+  /** Whether the native input asks for a file: not while some are queued or already uploaded. */
+  protected readonly pickRequired = computed(
+    () => this.isRequired() && this.files().length === 0 && this.uploadedFiles().length === 0,
+  );
 
   private readonly picker = viewChild<ElementRef<HTMLInputElement>>('picker');
   private readonly platformId = inject(PLATFORM_ID);
   private readonly formDisabled = signal(false);
   private readonly dragging = signal(false);
   private readonly previews = new Map<File, string>();
+  /** Files given to `uploadHandler` whose upload has not been completed. */
+  private readonly handedOver = new WeakSet<File>();
   private readonly generatedId = nextCyrFieldId('cyr-file-upload');
   private onChange: (value: readonly File[]) => void = () => undefined;
   private onTouched: () => void = () => undefined;
@@ -453,6 +462,8 @@ export class CyrFileUploadComponent implements ControlValueAccessor {
       }
       this.previews.clear();
     });
+
+    effect(() => this.syncPicker());
   }
 
   readonly resolvedId = computed(() => {
@@ -635,17 +646,42 @@ export class CyrFileUploadComponent implements ControlValueAccessor {
     this.addFiles(Array.from(transfer.files), event);
   }
 
+  /** The browser does not report a file chosen again, such as one edited since: start from none. */
+  protected onPickerOpen(event: Event): void {
+    (event.target as HTMLInputElement).value = '';
+  }
+
+  /** Puts the queue in the native input, so a plain HTML form sends the files. */
+  protected syncPicker(): void {
+    const files = this.files();
+    const picker = this.picker()?.nativeElement;
+    if (picker === undefined || typeof DataTransfer === 'undefined') {
+      return;
+    }
+    const transfer = new DataTransfer();
+    for (const file of files) {
+      if (file instanceof File) {
+        transfer.items.add(file);
+      }
+    }
+    picker.files = transfer.files;
+  }
+
   onFiles(event: Event): void {
     const target = event.target;
     if (!(target instanceof HTMLInputElement)) {
       throw new Error('cyr-file-upload esperaba un HTMLInputElement.');
     }
     this.addFiles(Array.from(target.files ?? []), event);
-    // Allows choosing the same file again after removing it.
+    // The input holds the queue, not the last pick: some files may have been rejected or uploaded.
     target.value = '';
+    this.syncPicker();
   }
 
-  /** Uploads the queued files to `url`, or emits `uploadHandler` with `customUpload`. */
+  /**
+   * Uploads the queued files to `url`, or emits `uploadHandler` with `customUpload`. The handler gets
+   * the files it has not received yet; when it has received them all, it gets them again, to retry.
+   */
   upload(): void {
     const files = this.files();
     if (this.isDisabled() || this.uploading() || files.length === 0) {
@@ -653,7 +689,12 @@ export class CyrFileUploadComponent implements ControlValueAccessor {
     }
     this.messages.set([]);
     if (this.customUpload()) {
-      this.uploadHandler.emit({ files, complete: () => this.markUploaded(files) });
+      const waiting = files.filter((file) => !this.handedOver.has(file));
+      const batch = waiting.length > 0 ? waiting : files;
+      for (const file of batch) {
+        this.handedOver.add(file);
+      }
+      this.uploadHandler.emit({ files: batch, complete: () => this.completeUpload(batch) });
       return;
     }
     const url = this.url();
@@ -717,6 +758,7 @@ export class CyrFileUploadComponent implements ControlValueAccessor {
   clear(): void {
     for (const file of this.files()) {
       this.revokePreview(file);
+      this.handedOver.delete(file);
     }
     this.files.set([]);
     this.messages.set([]);
@@ -734,6 +776,7 @@ export class CyrFileUploadComponent implements ControlValueAccessor {
       return;
     }
     this.revokePreview(file);
+    this.handedOver.delete(file);
     const next = this.files().filter((_, position) => position !== index);
     this.files.set(next);
     this.onChange(next);
@@ -837,6 +880,16 @@ export class CyrFileUploadComponent implements ControlValueAccessor {
     this.liveMessage.set(this.queueMessage(next.length));
     if (this.auto()) {
       this.upload();
+      // Uploading clears the messages, but the files refused in this pick still need their reason.
+      this.messages.set(messages);
+    }
+  }
+
+  /** Files removed meanwhile, or completed by another call, are not marked as uploaded. */
+  private completeUpload(files: readonly File[]): void {
+    const pending = files.filter((file) => this.handedOver.delete(file));
+    if (pending.length > 0) {
+      this.markUploaded(pending);
     }
   }
 

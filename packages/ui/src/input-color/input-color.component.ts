@@ -27,7 +27,7 @@ import { CyrColor } from '../color/cyr-color';
 import { CyrSelectComponent } from '../select/select.component';
 import { cyrHelpTextClass, cyrInvalidTextClass } from '../utils/classes';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef, cyrFlipInside } from '../overlay/overlay';
+import { CyrOverlayRef, cyrFlipInside, cyrNextLayer } from '../overlay/overlay';
 import { resolveFieldLabelClass } from '../utils/field-label';
 import { injectCyrFormField, joinCyrIds, nextCyrFieldId } from '../utils/form-field';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
@@ -36,7 +36,6 @@ import { removeWithLeaveAnimation, cyrOverlayPanelClass } from '../utils/overlay
 import { type ColorInstance, type ColorValueChangeEvent, type InputColorFormat, type InputColorMode } from './input-color.models';
 
 let inputColorSequence = 0;
-let inputColorLayer = 1200;
 /** Hue cap: 360 equals 0 and the marker would jump to the start of the bar. */
 const MAX_HUE = 359.99;
 
@@ -150,6 +149,7 @@ const MAX_HUE = 359.99;
           <div class="flex min-w-0 flex-1 flex-col gap-ui-2" [class.mr-2]="showPreview() || showEyeDropperButton()">
         <div
           class="relative h-3 w-full cursor-pointer rounded-full group outline-none"
+          [class.touch-none]="!isDisabled()"
           role="slider"
           [attr.tabindex]="sliderTabindex()"
           [attr.aria-disabled]="ariaDisabledAttr()"
@@ -170,6 +170,7 @@ const MAX_HUE = 359.99;
         @for (channel of channelSliders(); track channel) {
           <div
             class="relative h-3 w-full cursor-pointer rounded-full group outline-none"
+            [class.touch-none]="!isDisabled()"
             role="slider"
             [attr.tabindex]="sliderTabindex()"
             [attr.aria-disabled]="ariaDisabledAttr()"
@@ -192,6 +193,7 @@ const MAX_HUE = 359.99;
         @if (showAlpha()) {
           <div
             class="relative h-3 w-full cursor-pointer rounded-full group outline-none"
+            [class.touch-none]="!isDisabled()"
             role="slider"
             [attr.tabindex]="sliderTabindex()"
             [attr.aria-disabled]="ariaDisabledAttr()"
@@ -351,7 +353,7 @@ export class CyrInputColorComponent implements ControlValueAccessor, AfterViewIn
   private readonly triggerElement = viewChild<ElementRef<HTMLButtonElement>>('trigger');
   private readonly panelPortalTemplate = viewChild<TemplateRef<void>>('panelPortal');
   private readonly formDisabled = signal(false);
-  private readonly layer = signal(inputColorLayer);
+  private readonly layer = signal(1050);
   readonly open = signal(false);
   private cvaChange: (value: string) => void = () => undefined;
   private cvaTouched: () => void = () => undefined;
@@ -421,6 +423,8 @@ export class CyrInputColorComponent implements ControlValueAccessor, AfterViewIn
     }
     return cn(
       'group relative aspect-[4/3] w-full cursor-crosshair rounded-sm outline-none',
+      // The finger picks a color instead of scrolling the page.
+      !this.isDisabled() && 'touch-none',
       stateClass,
     );
   });
@@ -691,8 +695,7 @@ export class CyrInputColorComponent implements ControlValueAccessor, AfterViewIn
     if (this.isDisabled() || !this.popover() || this.open()) {
       return;
     }
-    inputColorLayer += 1;
-    this.layer.set(inputColorLayer);
+    this.layer.set(cyrNextLayer());
     this.open.set(true);
     this.onShow.emit();
   }
@@ -716,6 +719,7 @@ export class CyrInputColorComponent implements ControlValueAccessor, AfterViewIn
       this.show();
     } else if (event.key === 'Escape' && this.open()) {
       event.preventDefault();
+      event.stopPropagation();
       this.close(true);
     }
   }
@@ -949,16 +953,24 @@ export class CyrInputColorComponent implements ControlValueAccessor, AfterViewIn
     target.setPointerCapture(event.pointerId);
     paint(event, target);
     const move = (next: PointerEvent) => {
-      paint(next, target);
+      if (next.pointerId === event.pointerId) {
+        paint(next, target);
+      }
     };
-    const up = (next: PointerEvent) => {
+    // A drag the system takes over ends with pointercancel: the color picked so far stays.
+    const end = (next: PointerEvent) => {
+      if (next.pointerId !== event.pointerId) {
+        return;
+      }
       target.removeEventListener('pointermove', move);
-      target.removeEventListener('pointerup', up);
+      target.removeEventListener('pointerup', end);
+      target.removeEventListener('pointercancel', end);
       this.onValueChangeEnd.emit(this.eventFor(next));
       this.cvaTouched();
     };
     target.addEventListener('pointermove', move);
-    target.addEventListener('pointerup', up);
+    target.addEventListener('pointerup', end);
+    target.addEventListener('pointercancel', end);
   }
 
   private paintArea(event: PointerEvent, target: HTMLElement): void {

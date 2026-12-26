@@ -15,6 +15,7 @@ import {
   forwardRef,
   inject,
   input,
+  linkedSignal,
   model,
   numberAttribute,
   output,
@@ -36,7 +37,7 @@ import {
   cyrPanelClass,
 } from '../utils/classes';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef, cyrFlipInside } from '../overlay/overlay';
+import { CyrOverlayRef, cyrFlipInside, cyrNextLayer } from '../overlay/overlay';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import { CyrFieldIconComponent } from '../icon/field-icon.component';
 import {
@@ -86,7 +87,6 @@ interface NormalizedAutoEntry<TOption> {
 }
 
 let autoCompleteSequence = 0;
-let autoCompleteLayerSequence = 1050;
 
 @Component({
   selector: 'cyr-autocomplete',
@@ -261,6 +261,7 @@ let autoCompleteLayerSequence = 1050;
             [disabled]="isDisabled() || readonly()"
             [attr.aria-label]="resolvedDropdownAriaLabel()"
             class="inline-flex shrink-0 cursor-pointer items-center justify-center self-stretch rounded-e-md border-s border-input px-ui-3 text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
+            (mousedown)="onDropdownMouseDown($event)"
             (click)="handleDropdownClick($event)"
           >
             @if (dropdownIconTemplate(); as drpTpl) {
@@ -540,12 +541,43 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
   );
   private readonly generatedId = `cyr-autocomplete-input-${this.instanceId}`;
 
-  readonly query = signal('');
+  /** Text being typed and the value it was typed over; `null` while the text is the one of the value. */
+  private readonly typed = signal<{ text: string; value: unknown } | null>(null, { equal: () => false });
+  /**
+   * Text of the current value: the label of its option. The label is kept while the option is not in
+   * the list, as each remote search brings other ones.
+   */
+  private readonly valueText = linkedSignal<
+    { value: TValue; option: TOption | undefined },
+    { value: TValue; text: string; found: boolean }
+  >({
+    source: () => ({ value: this.value(), option: this.findMatchingOptionByValue(this.value()) }),
+    computation: ({ value, option }, previous) => {
+      if (option !== undefined) {
+        return { value, text: this.extractOptionLabel(option), found: true };
+      }
+      if (previous !== undefined && previous.value.found && this.valuesEqual(previous.value.value, value)) {
+        return previous.value;
+      }
+      const empty = value === null || value === undefined;
+      return { value, text: empty ? '' : this.extractOptionLabel(value as unknown as TOption), found: false };
+    },
+  });
+  /** Text of the field: what is being typed, or the text of the value. */
+  readonly query = linkedSignal<string>(() => {
+    const typed = this.typed();
+    if (this.multiple()) {
+      return typed?.text ?? '';
+    }
+    return typed !== null && Object.is(typed.value, this.value()) ? typed.text : this.valueText().text;
+  });
+  /** Text the options are filtered by: the one of the field, or the one of the last search. */
+  private readonly searchText = linkedSignal<string>(() => this.query());
   readonly open = signal(false);
   readonly highlightedIndex = signal(-1);
   private readonly formDisabled = signal(false);
   private readonly focused = signal(false);
-  private readonly layerIndex = signal(autoCompleteLayerSequence);
+  private readonly layerIndex = signal(0);
 
   private readonly overlay = new CyrOverlayRef({
     viewContainer: this.viewContainer,
@@ -767,7 +799,7 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
     if (localOptions === undefined) {
       return [];
     }
-    const q = this.normalizeSearchString(this.query().trim());
+    const q = this.normalizeSearchString(this.searchText().trim());
     if (q.length === 0) {
       return localOptions;
     }
@@ -1128,14 +1160,19 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
       }
     }
 
-    this.query.set(rawText);
+    const isValue = !this.multiple() && !this.forceSelection();
+    this.typed.set({ text: rawText, value: isValue ? rawText : this.value() });
 
-    if (!this.multiple() && !this.forceSelection()) {
+    if (isValue) {
       const asVal = rawText as unknown as TValue;
       this.value.set(asVal);
       this.cvaChange(asVal);
     }
 
+    if (this.open()) {
+      // The list changes with the text: what was highlighted is another option now.
+      this.resetHighlight();
+    }
     this.clearQueryTimer();
     if (!this.typeahead()) {
       return;
@@ -1197,10 +1234,18 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
       }
     }
 
+    if (event.key === 'Enter' && this.highlightedIndex() < 0) {
+      this.confirmOptionName(event);
+      return;
+    }
+
     if (!this.open()) {
       if (event.key === 'ArrowDown' && this.typeahead()) {
         event.preventDefault();
         this.triggerSearch(this.query(), event);
+      }
+      if (event.key === 'Escape') {
+        this.clearQueryTimer();
       }
       return;
     }
@@ -1297,6 +1342,11 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
     }
   }
 
+  /** Keeps the focus in the field: losing it would close the panel, and the click would open it again. */
+  onDropdownMouseDown(event: MouseEvent): void {
+    event.preventDefault();
+  }
+
   handleDropdownClick(event: MouseEvent): void {
     if (this.isDisabled() || this.readonly()) {
       return;
@@ -1310,8 +1360,9 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
       this.closeOverlay();
       return;
     }
-    this.triggerSearch(emittedQuery, event);
+    // Before the search: with completeOnFocus the focus searches by itself, with the text of the field.
     this.focus();
+    this.triggerSearch(emittedQuery, event);
   }
 
   choose(event: MouseEvent, option: TOption): void {
@@ -1361,13 +1412,14 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
     if (this.isDisabled() || this.readonly()) {
       return;
     }
-    this.query.set('');
-    let emptyVal: TValue = '' as unknown as TValue;
     if (this.multiple()) {
-      emptyVal = [] as unknown as TValue;
+      this.typed.set(null);
+      const emptyVal = [] as unknown as TValue;
+      this.value.set(emptyVal);
+      this.cvaChange(emptyVal);
+    } else {
+      this.setValueAndText('', '');
     }
-    this.value.set(emptyVal);
-    this.cvaChange(emptyVal);
     this.onClear.emit();
     this.closeOverlay();
   }
@@ -1460,16 +1512,8 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
     this.focused.set(false);
     if (this.multiple() && this.addOnBlur() && !this.typeahead() && this.query().trim().length > 0) {
       this.addFreeTextChip(this.query().trim(), event);
-    } else if (!this.multiple() && this.forceSelection() && this.query().length > 0) {
-      const matchesAny = this.selectableEntries().some(
-        (entry) => entry.label === this.query() || this.valuesEqual(entry.value, this.value()),
-      );
-      if (!matchesAny) {
-        this.query.set('');
-        const emptyVal = '' as unknown as TValue;
-        this.value.set(emptyVal);
-        this.cvaChange(emptyVal);
-      }
+    } else if (!this.multiple()) {
+      this.confirmTyped(event);
     }
     this.cvaTouched();
     this.closeOverlay();
@@ -1540,27 +1584,17 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
   }
 
   writeValue(value: TValue | null | undefined): void {
+    let next = value;
     // A form control without a value, or a model not set yet, writes undefined.
-    if (value === null || value === undefined) {
-      if (this.multiple()) {
-        this.value.set([] as unknown as TValue);
-      } else {
-        this.value.set('' as unknown as TValue);
-      }
-      this.query.set('');
-      return;
+    if (next === null || next === undefined) {
+      next = (this.multiple() ? [] : '') as unknown as TValue;
     }
-    this.value.set(value);
-    if (this.multiple()) {
-      this.query.set('');
-      return;
+    // A form that writes back the text just typed does not take it away.
+    const typed = this.typed();
+    if (this.multiple() || this.forceSelection() || typed === null || !Object.is(typed.value, next)) {
+      this.typed.set(null);
     }
-    const matched = this.findMatchingOptionByValue(value);
-    if (matched !== undefined) {
-      this.query.set(this.extractOptionLabel(matched));
-      return;
-    }
-    this.query.set(this.extractOptionLabel(value as unknown as TOption));
+    this.value.set(next);
   }
 
   registerOnChange(fn: (value: TValue) => void): void {
@@ -1579,6 +1613,8 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
   }
 
   private triggerSearch(q: string, event: Event): void {
+    this.clearQueryTimer();
+    this.searchText.set(q);
     this.completeMethod.emit({ originalEvent: event, query: q });
     this.openOverlay();
   }
@@ -1588,19 +1624,23 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
       this.overlay.update();
       return;
     }
-    autoCompleteLayerSequence += 1;
-    this.layerIndex.set(autoCompleteLayerSequence);
+    this.layerIndex.set(cyrNextLayer());
     this.open.set(true);
-    if (this.autoHighlight() || this.autoOptionFocus()) {
-      const firstEnabled = this.selectableEntries().findIndex((entry) => !entry.disabled);
-      this.highlightedIndex.set(firstEnabled);
-    } else {
-      this.highlightedIndex.set(-1);
-    }
+    this.resetHighlight();
     this.onShow.emit();
   }
 
+  private resetHighlight(): void {
+    let index = -1;
+    if (this.autoHighlight() || this.autoOptionFocus()) {
+      index = this.selectableEntries().findIndex((entry) => !entry.disabled);
+    }
+    this.highlightedIndex.set(index);
+  }
+
   private closeOverlay(): void {
+    // A search still waiting for its delay would open the panel again.
+    this.clearQueryTimer();
     if (!this.open()) {
       return;
     }
@@ -1619,18 +1659,64 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
         this.value.set(nextMulti);
         this.cvaChange(nextMulti);
       }
-      this.query.set('');
+      this.typed.set(null);
       this.onSelect.emit({ originalEvent: event, value: entry.option });
       this.closeOverlay();
       return;
     }
 
-    const nextSingle = entry.value as unknown as TValue;
-    this.value.set(nextSingle);
-    this.query.set(entry.label);
-    this.cvaChange(nextSingle);
+    this.setValueAndText(entry.value, entry.label);
     this.onSelect.emit({ originalEvent: event, value: entry.option });
     this.closeOverlay();
+  }
+
+  /** Sets the value with the text that shows it; an open list stays as it was searched. */
+  private setValueAndText(value: unknown, text: string): void {
+    const next = value as TValue;
+    const search = this.searchText();
+    this.typed.set(null);
+    this.value.set(next);
+    this.valueText.set({ value: next, text, found: true });
+    this.searchText.set(search);
+    this.cvaChange(next);
+  }
+
+  /**
+   * The typing ends: the field shows its value again. With `forceSelection` the text gives the
+   * value first: the option it names, or none.
+   */
+  private confirmTyped(event: Event): void {
+    const typed = this.typed();
+    if (typed === null) {
+      return;
+    }
+    const text = this.query();
+    this.typed.set(null);
+    if (this.forceSelection() && text !== this.query()) {
+      const option = this.findOptionByLabel(text);
+      if (option === undefined) {
+        this.setValueAndText('', '');
+      } else {
+        this.setValueAndText(this.extractOptionValue(option), this.extractOptionLabel(option));
+        this.onSelect.emit({ originalEvent: event, value: option });
+      }
+    }
+    const input = this.inputElement()?.nativeElement;
+    if (input !== undefined) {
+      input.value = this.query();
+    }
+  }
+
+  /** Enter with nothing highlighted, which can send the form: the name of an option is taken as chosen. */
+  private confirmOptionName(event: Event): void {
+    if (this.multiple() || !this.forceSelection() || this.typed() === null) {
+      return;
+    }
+    const text = this.query();
+    if (text.trim().length === 0 || this.findOptionByLabel(text) !== undefined) {
+      this.confirmTyped(event);
+      this.closeOverlay();
+    }
   }
 
   private processSeparatorInput(rawText: string, event: Event): boolean {
@@ -1649,25 +1735,21 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
         this.addFreeTextChip(trimmed, event);
       }
     }
-    let nextQuery = '';
-    if (trailing !== undefined) {
-      nextQuery = trailing;
-    }
-    this.query.set(nextQuery);
+    this.typed.set({ text: trailing ?? '', value: this.value() });
     return true;
   }
 
   private addFreeTextChip(token: string, event: Event): void {
     const currentItems = [...this.selectedMultipleItems()];
     if (this.unique() && currentItems.some((item) => Object.is(item, token))) {
-      this.query.set('');
+      this.typed.set(null);
       return;
     }
     currentItems.push(token);
     const nextMulti = currentItems as unknown as TValue;
     this.value.set(nextMulti);
     this.cvaChange(nextMulti);
-    this.query.set('');
+    this.typed.set(null);
     this.onAdd.emit({ originalEvent: event, value: token });
   }
 
@@ -1683,10 +1765,7 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
         this.highlightedIndex.set(idx);
         this.scrollIntoPanelView(candidate.domId);
         if (this.selectOnFocus() && !this.multiple()) {
-          const val = candidate.value as unknown as TValue;
-          this.value.set(val);
-          this.query.set(candidate.label);
-          this.cvaChange(val);
+          this.setValueAndText(candidate.value, candidate.label);
           this.onSelect.emit({ originalEvent: event, value: candidate.option });
         }
         return;
@@ -1707,10 +1786,7 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
           this.highlightedIndex.set(i);
           this.scrollIntoPanelView(candidate.domId);
           if (this.selectOnFocus() && !this.multiple()) {
-            const val = candidate.value as unknown as TValue;
-            this.value.set(val);
-            this.query.set(candidate.label);
-            this.cvaChange(val);
+            this.setValueAndText(candidate.value, candidate.label);
             this.onSelect.emit({ originalEvent: event, value: candidate.option });
           }
           return;
@@ -1724,10 +1800,7 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
         this.highlightedIndex.set(i);
         this.scrollIntoPanelView(candidate.domId);
         if (this.selectOnFocus() && !this.multiple()) {
-          const val = candidate.value as unknown as TValue;
-          this.value.set(val);
-          this.query.set(candidate.label);
-          this.cvaChange(val);
+          this.setValueAndText(candidate.value, candidate.label);
           this.onSelect.emit({ originalEvent: event, value: candidate.option });
         }
         return;
@@ -1847,24 +1920,35 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
     }
   }
 
+  /** Every option, of the list and of the suggestions, out of their groups. */
+  private readonly knownOptions = computed<readonly TOption[]>(() => {
+    const all = [...(this.options() ?? []), ...(this.suggestions() ?? [])];
+    if (!this.group()) {
+      return all;
+    }
+    return all.flatMap((grp) => {
+      const children = this.readObjectField(grp, this.optionGroupChildren());
+      return Array.isArray(children) ? (children as TOption[]) : [];
+    });
+  });
+
   private findMatchingOptionByValue(candidate: unknown): TOption | undefined {
-    const localOptions = this.options();
-    if (localOptions !== undefined) {
-      for (const opt of localOptions) {
-        if (this.valuesEqual(this.extractOptionValue(opt), candidate)) {
-          return opt;
-        }
-      }
+    if (candidate === null || candidate === undefined) {
+      return undefined;
     }
-    const sugg = this.suggestions();
-    if (sugg !== undefined) {
-      for (const opt of sugg) {
-        if (this.valuesEqual(this.extractOptionValue(opt), candidate)) {
-          return opt;
-        }
-      }
-    }
-    return undefined;
+    return this.knownOptions().find((opt) => this.valuesEqual(this.extractOptionValue(opt), candidate));
+  }
+
+  /** The option a typed text names: with that exact label, or with it in another case. */
+  private findOptionByLabel(text: string): TOption | undefined {
+    const enabled = this.knownOptions().filter((opt) => !this.evaluateOptionDisabled(opt));
+    const name = this.normalizeSearchString(text.trim());
+    return (
+      enabled.find((opt) => this.extractOptionLabel(opt) === text) ??
+      (name.length === 0
+        ? undefined
+        : enabled.find((opt) => this.normalizeSearchString(this.extractOptionLabel(opt).trim()) === name))
+    );
   }
 
   private normalizeSearchString(text: string): string {

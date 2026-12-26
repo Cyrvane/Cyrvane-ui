@@ -18,6 +18,7 @@ import {
   model,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { CyrConfig } from '../utils/config';
@@ -37,7 +38,7 @@ import {
   cyrPanelClass,
 } from '../utils/classes';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef, cyrFlipInside } from '../overlay/overlay';
+import { CyrOverlayRef, cyrFlipInside, cyrNextLayer, cyrOverlayContains } from '../overlay/overlay';
 import { toMinHeight } from '../utils/min-height';
 import {
   resolveVirtualItemSize,
@@ -97,7 +98,11 @@ interface MultiSelectEntry<TOption> {
 }
 
 let multiSelectSequence = 0;
-let multiSelectLayerSequence = 1050;
+
+/** What a press on the panel is left to focus: fields to write in. */
+const WRITABLE = 'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable]';
+/** Elements of the panel that Tab can stop at. */
+const TAB_STOPS = 'a[href], button, input, select, textarea, [tabindex], [contenteditable]';
 
 @Component({
   selector: 'cyr-multi-select',
@@ -113,7 +118,7 @@ let multiSelectLayerSequence = 1050;
   template: `
     <div #rootEl [class]="shellClass()">
       @if (label().length > 0) {
-        <label [id]="labelId" [class]="computedLabelClass()" [attr.for]="resolvedInputId()">
+        <label [id]="labelId" [class]="computedLabelClass()" [attr.for]="resolvedInputId()" (mousedown)="onFieldMouseDown($event)">
           {{ label() }}@if (isRequired()) {<span aria-hidden="true" class="ms-0.5 text-destructive">*</span>}
         </label>
       }
@@ -124,6 +129,7 @@ let multiSelectLayerSequence = 1050;
         [cyrTooltip]="tooltip()"
         [tooltipPosition]="resolvedTooltipPosition()"
         [tooltipDisabled]="isTooltipDisabled()"
+        (mousedown)="onFieldMouseDown($event)"
         (click)="onTriggerContainerClick($event)"
       >
           <button
@@ -235,6 +241,9 @@ let multiSelectLayerSequence = 1050;
         [style.--ui-overlay-duration]="motionDuration()"
         [style.--ui-overlay-easing]="motionEasing()"
         (keydown)="onPanelKeydown($event)"
+        (mousedown)="onPanelMouseDown($event)"
+        (focusin)="onPanelFocusIn($event)"
+        (focusout)="onPanelFocusOut($event)"
       >
         @if (headerTemplate(); as hdrTpl) {
           <div class="border-b border-border px-ui-2 py-ui-1.5">
@@ -309,6 +318,7 @@ let multiSelectLayerSequence = 1050;
           #listViewport
           [id]="listboxId"
           role="listbox"
+          tabindex="-1"
           aria-multiselectable="true"
           [attr.aria-labelledby]="resolvedAriaLabelledBy()"
           [attr.aria-label]="ariaLabel()"
@@ -575,7 +585,7 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
   readonly highlightedIndex = signal(-1);
   private readonly formDisabled = signal(false);
   private readonly focused = signal(false);
-  private readonly layerIndex = signal(multiSelectLayerSequence);
+  private readonly layerIndex = signal(0);
 
   private readonly overlay = new CyrOverlayRef({
     viewContainer: this.viewContainer,
@@ -585,7 +595,7 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
     placement: () => ({ matchWidth: 'min' }),
     place: (panel, _anchor, container) => this.placeInside(panel, container),
     inside: () => [this.rootElement()?.nativeElement],
-    outside: () => this.hide(false),
+    outside: (event) => this.handleOutside(event),
   });
 
   /** The open panel. */
@@ -1120,6 +1130,7 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
   constructor() {
     effect(() => {
       if (this.loading() && this.open()) {
+        untracked(() => this.returnFocus());
         this.open.set(false);
       }
     });
@@ -1167,8 +1178,7 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
     if (this.isDisabled() || this.readonly() || this.loading() || this.open()) {
       return;
     }
-    multiSelectLayerSequence += 1;
-    this.layerIndex.set(multiSelectLayerSequence);
+    this.layerIndex.set(cyrNextLayer());
     this.open.set(true);
     if (this.autoOptionFocus()) {
       this.highlightSelectedOrFirst('first');
@@ -1192,14 +1202,28 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
     this.onPanelHide.emit();
     if (isFocus === true) {
       this.focus();
+    } else {
+      this.returnFocus();
     }
   }
 
-  focus(): void {
-    const btn = this.comboboxButton();
-    if (btn !== undefined) {
-      btn.nativeElement.focus();
+  private handleOutside(event: PointerEvent): void {
+    this.hide(false);
+    // On some touch devices a tap on something that takes no focus leaves it in the field.
+    if (event.pointerType === 'touch') {
+      this.comboboxButton()?.nativeElement?.blur();
     }
+  }
+
+  /** The focus the panel has goes back to the field, before the panel goes away with it. */
+  private returnFocus(): void {
+    if (this.focused()) {
+      this.focus({ preventScroll: true });
+    }
+  }
+
+  focus(options?: FocusOptions): void {
+    this.comboboxButton()?.nativeElement.focus(options);
   }
 
   clear(event?: Event): void {
@@ -1235,7 +1259,7 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
       return;
     }
     if (this.open()) {
-      this.hide(false);
+      this.hide(true);
       return;
     }
     this.show(true);
@@ -1382,7 +1406,34 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
       event.preventDefault();
       event.stopPropagation();
       this.hide(true);
+      return;
     }
+    if (event.key === 'Tab' && !event.defaultPrevented) {
+      this.leavePanelWithTab(event);
+    }
+  }
+
+  /** From the ends of the panel Tab goes on from the field, wherever the panel is in the document. */
+  private leavePanelWithTab(event: KeyboardEvent): void {
+    const panel = this.portalRootEl;
+    if (panel === undefined) {
+      return;
+    }
+    const stops = Array.from(panel.querySelectorAll<HTMLElement>(TAB_STOPS)).filter(
+      (element) => element.tabIndex >= 0 && !element.matches(':disabled'),
+    );
+    const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+    if (edge !== undefined && edge !== event.target) {
+      return;
+    }
+    this.focus({ preventScroll: true });
+    if (event.shiftKey) {
+      event.preventDefault();
+      return;
+    }
+    // Inert right away: the native Tab, which comes next, must not find the panel.
+    panel.inert = true;
+    this.hide(false);
   }
 
   onOptionMouseEnter(entry: MultiSelectEntry<TOption>): void {
@@ -1432,17 +1483,57 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
 
   handleFocus(event: FocusEvent): void {
     this.focused.set(true);
+    const from = event.relatedTarget;
+    // Back from the panel: the focus had not left the component.
+    if (from instanceof Node && cyrOverlayContains([this.portalRootEl], from)) {
+      return;
+    }
     this.onFocus.emit(event);
   }
 
   handleBlur(event: FocusEvent): void {
     const related = event.relatedTarget;
-    if (related instanceof Node && this.portalRootEl !== undefined && this.portalRootEl.contains(related)) {
+    if (related instanceof Node && cyrOverlayContains([this.portalRootEl, this.comboboxButton()?.nativeElement], related)) {
       return;
     }
     this.focused.set(false);
+    // Focus left the field and the panel (for example with Tab): the panel closes.
+    this.hide(false);
     this.cvaTouched();
     this.onBlur.emit(event);
+  }
+
+  /** Opened from code, the panel can have the focus without the field having had it. */
+  onPanelFocusIn(event: FocusEvent): void {
+    if (!this.focused()) {
+      this.focused.set(true);
+      this.onFocus.emit(event);
+    }
+  }
+
+  /** The panel stays open when the focus is lost to nowhere, as when a mobile keyboard is hidden. */
+  onPanelFocusOut(event: FocusEvent): void {
+    if (event.relatedTarget !== null) {
+      this.handleBlur(event);
+    }
+  }
+
+  /**
+   * A press on the field keeps the focus it already has: losing it would close the panel, and the
+   * click would open it again.
+   */
+  onFieldMouseDown(event: MouseEvent): void {
+    if (this.focused()) {
+      event.preventDefault();
+    }
+  }
+
+  /** A press on the panel keeps the focus too, except on what is written in. */
+  onPanelMouseDown(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Element && target.closest(WRITABLE) === null) {
+      event.preventDefault();
+    }
   }
 
   markTouched(): void {

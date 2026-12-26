@@ -121,7 +121,7 @@ let inputPasswordSequence = 0;
           (input)="onInput($event)"
           (focus)="handleFocus($event)"
           (blur)="handleBlur($event)"
-          (keydown.escape)="dismissMeter()"
+          (keydown.escape)="handleEscape($event)"
         />
 
         <div class="absolute top-1/2 end-2 flex -translate-y-1/2 items-center gap-ui-1">
@@ -417,6 +417,14 @@ export class CyrInputPasswordComponent implements ControlValueAccessor, Validato
   readonly meterVisible = computed(() => this.focused() && !this.meterDismissed());
 
   /** Escape closes the strength panel until the field gets focus again. */
+  protected handleEscape(event: Event): void {
+    if (this.feedback() && this.meterVisible()) {
+      // Used to close the panel: a dialog that holds the field does not close too.
+      event.preventDefault();
+      this.dismissMeter();
+    }
+  }
+
   dismissMeter(): void {
     this.meterDismissed.set(true);
   }

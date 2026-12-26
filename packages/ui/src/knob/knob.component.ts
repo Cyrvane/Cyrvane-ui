@@ -22,6 +22,12 @@ import { resolveFieldLabelClass } from '../utils/field-label';
 import { injectCyrFormField, joinCyrIds, nextCyrFieldId } from '../utils/form-field';
 import { cn } from '../utils/cn';
 
+/** Decimal places of a number, also in exponent notation. */
+function decimalsOf(value: number): number {
+  const [digits, exponent] = String(value).split('e');
+  return Math.min(100, Math.max(0, (digits.split('.')[1] ?? '').length - Number(exponent ?? 0)));
+}
+
 @Component({
   selector: 'cyr-knob',
   exportAs: 'cyrKnob',
@@ -327,7 +333,9 @@ export class CyrKnobComponent implements ControlValueAccessor, AfterViewInit {
 
   private commit(raw: number): void {
     const step = this.step();
-    let next = this.min() + Math.round((raw - this.min()) / step) * step;
+    // Rounded to the decimals of the step: 0.2 + 0.1 is 0.3, not 0.30000000000000004.
+    const decimals = Math.max(decimalsOf(this.min()), decimalsOf(step));
+    let next = Number((this.min() + Math.round((raw - this.min()) / step) * step).toFixed(decimals));
     if (next < this.min()) {
       next = this.min();
     }

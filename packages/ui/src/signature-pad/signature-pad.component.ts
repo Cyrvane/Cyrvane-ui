@@ -144,6 +144,10 @@ export class CyrSignaturePadComponent implements ControlValueAccessor, Validator
   readonly strokes = signal<readonly SignaturePadStroke[]>([]);
   /** Image given as value from outside: drawn under the strokes, which cannot undo it. */
   private readonly background = signal<HTMLImageElement | null>(null);
+  /** Image of another site that can be shown, but that the browser does not let the value include. */
+  private shownOnly: HTMLImageElement | null = null;
+  /** Counts the values given: an image that loads late does not replace a newer value. */
+  private loadRequest = 0;
   readonly empty = computed(() => this.strokes().length === 0 && this.background() === null);
 
   private readonly formField = injectCyrFormField();
@@ -399,6 +403,11 @@ export class CyrSignaturePadComponent implements ControlValueAccessor, Validator
   // Value
 
   private commit(): void {
+    // What is drawn now is the value: neither an image still loading nor one it cannot include.
+    this.loadRequest++;
+    if (this.shownOnly !== null && this.background() === this.shownOnly) {
+      this.background.set(null);
+    }
     const value = this.empty() ? '' : this.format() === 'svg' ? this.toSvg() : this.toDataUrl();
     this.emitted = value;
     this.value.set(value);
@@ -406,14 +415,35 @@ export class CyrSignaturePadComponent implements ControlValueAccessor, Validator
   }
 
   private load(value: string): void {
+    const request = ++this.loadRequest;
     this.emitted = value;
     this.strokes.set([]);
     if (!value || !this.browser) {
       this.background.set(null);
       return;
     }
+    const show = (image: HTMLImageElement | null) => {
+      if (request === this.loadRequest) {
+        this.background.set(image);
+      }
+    };
     const image = new Image();
-    image.onload = () => this.background.set(image);
+    image.onload = () => show(image);
+    if (/^(data|blob):/i.test(value)) {
+      image.onerror = () => show(null);
+    } else {
+      // Asked for with permission to read it, or the next stroke could not be saved over it.
+      image.crossOrigin = 'anonymous';
+      image.onerror = () => {
+        const plain = new Image();
+        plain.onload = () => {
+          this.shownOnly = plain;
+          show(plain);
+        };
+        plain.onerror = () => show(null);
+        plain.src = value;
+      };
+    }
     image.src = value;
   }
 
@@ -424,7 +454,7 @@ export class CyrSignaturePadComponent implements ControlValueAccessor, Validator
 
   /** Removes the drawing. */
   clear(): void {
-    if (this.empty()) {
+    if (this.empty() && this.value() === '') {
       return;
     }
     this.strokes.set([]);
@@ -468,6 +498,18 @@ export class CyrSignaturePadComponent implements ControlValueAccessor, Validator
     return canvas.toDataURL('image/png');
   }
 
+  /** Address of the image that keeps working inside an SVG, which cannot load other files. */
+  private embedded(image: HTMLImageElement): string {
+    if (/^data:/i.test(image.src)) {
+      return image.src;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext('2d')?.drawImage(image, 0, 0);
+    return canvas.toDataURL('image/png');
+  }
+
   /** The drawing as an SVG data URL, in exportColor. */
   toSvg(): string {
     if (!this.browser || this.empty()) {
@@ -484,7 +526,7 @@ export class CyrSignaturePadComponent implements ControlValueAccessor, Validator
     const image = this.background();
     if (image && image.naturalWidth) {
       const ratio = Math.min(width / image.naturalWidth, height / image.naturalHeight);
-      parts.push(`<image href="${attr(image.src)}" width="${round(image.naturalWidth * ratio)}" height="${round(image.naturalHeight * ratio)}"/>`);
+      parts.push(`<image href="${attr(this.embedded(image))}" width="${round(image.naturalWidth * ratio)}" height="${round(image.naturalHeight * ratio)}"/>`);
     }
     for (const stroke of this.strokes()) {
       const scale = width / stroke.baseWidth;

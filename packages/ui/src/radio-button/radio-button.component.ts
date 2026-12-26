@@ -3,7 +3,9 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
+  Injector,
   PLATFORM_ID,
   afterRenderEffect,
   booleanAttribute,
@@ -17,7 +19,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { CyrConfig } from '../utils/config';
-import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { type ControlValueAccessor, NG_VALUE_ACCESSOR, NgControl } from '@angular/forms';
 import { cyrHelpTextClass, cyrInvalidTextClass } from '../utils/classes';
 import { cn } from '../utils/cn';
 import { injectCyrFormField, joinCyrIds, nextCyrFieldId } from '../utils/form-field';
@@ -26,6 +28,9 @@ import { type RadioButtonClickEvent, type RadioGroupChangeEvent, type RadioGroup
 
 let radioGroupSequence = 0;
 let radioButtonSequence = 0;
+
+/** One per radio outside a group: takes the value another radio gave to the control they share. */
+const radioFollowers = new Set<(control: NgControl['control'], value: unknown) => void>();
 
 @Component({
   selector: 'cyr-radio-group',
@@ -291,6 +296,7 @@ export class CyrRadioButtonComponent<TValue = string>
 
   private readonly inputElement = viewChild<ElementRef<HTMLInputElement>>('inputEl');
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly injector = inject(Injector);
   private readonly formDisabled = signal(false);
   private readonly generatedId = `cyr-radio-button-${++radioButtonSequence}`;
 
@@ -444,6 +450,16 @@ export class CyrRadioButtonComponent<TValue = string>
   });
 
   constructor() {
+    if (this.group === null) {
+      const follow = (control: NgControl['control'], value: unknown) => {
+        if (control === this.control()) {
+          this.writeValue(value as TValue | boolean);
+        }
+      };
+      radioFollowers.add(follow);
+      inject(DestroyRef).onDestroy(() => radioFollowers.delete(follow));
+    }
+
     // Keeps the native input in step with the state, also after a pick the group's consumer declined.
     afterRenderEffect(() => {
       this.group?.nativeSync();
@@ -483,14 +499,19 @@ export class CyrRadioButtonComponent<TValue = string>
       }
       return;
     }
-    if (this.binary()) {
-      this.modelValue.set(true);
-      this.cvaChange(true);
-      return;
+    const next = this.binary() ? true : optVal;
+    this.modelValue.set(next);
+    // Angular does not write a picked value back to the other radios of the same control.
+    const control = this.control();
+    if (control !== null) {
+      radioFollowers.forEach((follow) => follow(control, next));
     }
-    this.modelValue.set(optVal);
-    this.cvaChange(optVal);
-    void event;
+    this.cvaChange(next);
+  }
+
+  /** Form control of the radio. Read when needed: the form can replace it. */
+  private control(): NgControl['control'] {
+    return this.injector.get(NgControl, null, { self: true, optional: true })?.control ?? null;
   }
 
   handleClick(event: MouseEvent): void {

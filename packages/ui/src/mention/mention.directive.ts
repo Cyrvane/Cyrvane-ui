@@ -15,7 +15,15 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { cyrListenOverlay, cyrPlaceOverlay, type CyrOverlayRect } from '../overlay/overlay';
+import {
+  cyrFixedOrigin,
+  cyrLinkOverlay,
+  cyrListenOverlay,
+  cyrModalOf,
+  cyrNextLayer,
+  cyrPlaceOverlay,
+  type CyrOverlayRect,
+} from '../overlay/overlay';
 import { cyrPanelClass } from '../utils/classes';
 import { cn } from '../utils/cn';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
@@ -42,6 +50,9 @@ export interface CyrMentionSelectEvent {
 }
 
 type MentionField = HTMLInputElement | HTMLTextAreaElement;
+
+/** Keys that move the caret without changing the text. */
+const CARET_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'];
 
 let mentionSequence = 0;
 
@@ -80,7 +91,7 @@ function caretRect(field: MentionField, position: number): CyrOverlayRect {
   return { top, left, width: 1, height, right: left + 1, bottom: top + height };
 }
 
-/** List of suggestions, rendered in the body by `cyrMention`. */
+/** List of suggestions, rendered by `cyrMention` in the body or in the open modal dialog of its field. */
 @Component({
   selector: 'cyr-mention-panel',
   template: `
@@ -104,7 +115,7 @@ function caretRect(field: MentionField, position: number): CyrOverlayRect {
       }
     </ul>
   `,
-  host: { class: 'cyr-overlay-panel fixed z-50 block' },
+  host: { class: 'cyr-overlay-panel fixed block' },
 })
 export class CyrMentionPanelComponent {
   protected readonly texts = inject(CyrI18n).texts;
@@ -138,6 +149,7 @@ export class CyrMentionPanelComponent {
     '(input)': 'detect()',
     '(click)': 'detect()',
     '(keydown)': 'onKeydown($event)',
+    '(keyup)': 'onKeyup($event)',
     '(blur)': 'close()',
   },
   exportAs: 'cyrMention',
@@ -162,7 +174,7 @@ export class CyrMentionDirective {
   private readonly id = `cyr-mention-${++mentionSequence}`;
   protected readonly listId = `${this.id}-list`;
   private readonly query = signal<{ trigger: string; text: string; start: number } | null>(null);
-  protected readonly active = signal(0);
+  private readonly highlighted = signal(0);
   protected readonly isOpen = computed(() => this.query() !== null && !this.disabled());
   protected readonly matches = computed(() => {
     const query = this.query();
@@ -175,6 +187,8 @@ export class CyrMentionDirective {
       : this.suggestions();
     return list.slice(0, this.limit());
   });
+  /** Suggestion that Enter inserts; the first one when the list gets shorter than the highlighted one. */
+  protected readonly active = computed(() => (this.highlighted() < this.matches().length ? this.highlighted() : 0));
   private panel: ComponentRef<CyrMentionPanelComponent> | undefined;
   private live: HTMLElement | undefined;
   private stopListening: (() => void) | undefined;
@@ -221,7 +235,7 @@ export class CyrMentionDirective {
     const previous = this.query();
     this.query.set(found);
     if (previous === null || previous.text !== found.text || previous.trigger !== found.trigger) {
-      this.active.set(0);
+      this.highlighted.set(0);
       this.search.emit({ trigger: found.trigger, query: found.text });
     }
     this.open();
@@ -231,9 +245,12 @@ export class CyrMentionDirective {
     const field = this.host.nativeElement;
     if (this.panel === undefined) {
       this.panel = this.viewContainer.createComponent(CyrMentionPanelComponent);
-      this.panel.instance.hover.subscribe((index) => this.active.set(index));
+      this.panel.instance.hover.subscribe((index) => this.highlighted.set(index));
       this.panel.instance.choose.subscribe((item) => this.choose(item));
-      field.ownerDocument.body.append(this.panel.location.nativeElement);
+      const element: HTMLElement = this.panel.location.nativeElement;
+      element.style.zIndex = String(cyrNextLayer());
+      cyrLinkOverlay(element, field);
+      this.container().append(element);
     }
     if (this.stopListening === undefined) {
       this.stopListening = cyrListenOverlay(field.ownerDocument, {
@@ -243,6 +260,12 @@ export class CyrMentionDirective {
       });
     }
     this.render();
+  }
+
+  /** While a modal dialog is open the rest of the page is inert and drawn under it: the list goes inside. */
+  private container(): HTMLElement {
+    const field = this.host.nativeElement;
+    return cyrModalOf(field) ?? field.ownerDocument.body;
   }
 
   private render(): void {
@@ -259,7 +282,14 @@ export class CyrMentionDirective {
     panel.changeDetectorRef.detectChanges();
     const field = this.host.nativeElement;
     const rtl = getComputedStyle(field).direction === 'rtl';
-    cyrPlaceOverlay(panel.location.nativeElement, caretRect(field, query.start), { side: 'bottom', align: 'start', gap: 4, rtl });
+    const element: HTMLElement = panel.location.nativeElement;
+    const { top, left } = cyrPlaceOverlay(element, caretRect(field, query.start), { side: 'bottom', align: 'start', gap: 4, rtl });
+    // A dialog moved with a transform holds fixed boxes: from its corner.
+    const origin = cyrFixedOrigin(element);
+    if (origin.x !== 0 || origin.y !== 0) {
+      element.style.top = `${top - origin.y}px`;
+      element.style.left = `${left - origin.x}px`;
+    }
     this.announce();
   }
 
@@ -269,7 +299,10 @@ export class CyrMentionDirective {
       this.live = document.createElement('div');
       this.live.className = 'sr-only';
       this.live.setAttribute('aria-live', 'polite');
-      document.body.append(this.live);
+    }
+    const container = this.container();
+    if (this.live.parentElement !== container) {
+      container.append(this.live);
     }
     const count = this.matches().length;
     this.live.textContent = count === 0 ? this.texts().mention.empty : cyrFormat(this.texts().mention.results, count);
@@ -281,12 +314,16 @@ export class CyrMentionDirective {
     if (!this.isOpen() || event.isComposing || event.keyCode === 229) {
       return;
     }
+    if (event.key === 'Enter' || event.key === 'Tab') {
+      // The caret can have moved since the last look, with keys that do not change the text.
+      this.detect();
+    }
     const count = this.matches().length;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (count === 0) return;
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
-      this.active.update((index) => (index + step + count) % count);
+      this.highlighted.set((this.active() + step + count) % count);
       this.render();
       this.panel?.location.nativeElement.querySelector(`#${this.optionId(this.active())}`)?.scrollIntoView({ block: 'nearest' });
     } else if ((event.key === 'Enter' || event.key === 'Tab') && count > 0) {
@@ -294,7 +331,15 @@ export class CyrMentionDirective {
       this.choose(this.matches()[this.active()]);
     } else if (event.key === 'Escape') {
       event.preventDefault();
+      event.stopPropagation();
       this.close();
+    }
+  }
+
+  /** The caret moved: the open list follows the text that is before it now, or closes. */
+  protected onKeyup(event: Event): void {
+    if (event instanceof KeyboardEvent && this.isOpen() && !event.isComposing && CARET_KEYS.includes(event.key)) {
+      this.detect();
     }
   }
 
@@ -305,9 +350,9 @@ export class CyrMentionDirective {
       return;
     }
     const field = this.host.nativeElement;
-    const caret = field.selectionStart ?? field.value.length;
+    const end = query.start + query.trigger.length + query.text.length;
     const inserted = `${query.trigger}${item.value} `;
-    field.value = field.value.slice(0, query.start) + inserted + field.value.slice(caret);
+    field.value = field.value.slice(0, query.start) + inserted + field.value.slice(end);
     const position = query.start + inserted.length;
     field.setSelectionRange(position, position);
     field.focus();

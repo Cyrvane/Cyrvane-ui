@@ -691,7 +691,7 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
     const clamped = this.clampValue(rawNext);
     this.commitValue(clamped, event);
     if (this.focused()) {
-      this.draftText.set(String(clamped));
+      this.draftText.set(this.draftOf(clamped));
     }
   }
 
@@ -716,7 +716,7 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
     this.draftText.set(raw);
 
     const trimmed = raw.trim();
-    if (trimmed.length === 0 || trimmed === '-' || trimmed === '+') {
+    if (trimmed.length === 0 || /^[-+\u2212]$/.test(trimmed)) {
       if (this.allowEmpty()) {
         this.value.set(null);
         this.onChange(null);
@@ -768,7 +768,7 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
       if (minVal !== undefined && minVal !== null) {
         event.preventDefault();
         this.commitValue(minVal, event);
-        this.draftText.set(String(minVal));
+        this.draftText.set(this.draftOf(minVal));
       }
       return;
     }
@@ -777,18 +777,13 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
       if (maxVal !== undefined && maxVal !== null) {
         event.preventDefault();
         this.commitValue(maxVal, event);
-        this.draftText.set(String(maxVal));
+        this.draftText.set(this.draftOf(maxVal));
       }
     }
   }
 
   handleFocus(event: FocusEvent): void {
-    const cur = this.value();
-    if (cur === null) {
-      this.draftText.set('');
-    } else {
-      this.draftText.set(String(cur));
-    }
+    this.draftText.set(this.draftOf(this.value()));
     this.focused.set(true);
     this.onFocus.emit(event);
   }
@@ -808,11 +803,11 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
     // A form control without a value, or a model not set yet, writes undefined.
     const next = value ?? null;
     this.value.set(next);
-    if (next === null) {
-      this.draftText.set('');
+    // The form can write back the number just read from the field: the text being typed ("1,0") stays.
+    if (next !== null && this.focused() && this.parseTextToNumber(this.draftText()) === next) {
       return;
     }
-    this.draftText.set(String(next));
+    this.draftText.set(this.draftOf(next));
   }
 
   registerOnChange(fn: (value: number | null) => void): void {
@@ -854,42 +849,76 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
     return result;
   }
 
+  /** Decimal sign of the locale: the text being edited is written and read with it. */
+  private readonly decimalSign = computed<',' | '.'>(() => {
+    const parts = new Intl.NumberFormat(this.locale()).formatToParts(1.5);
+    return parts.find((part) => part.type === 'decimal')?.value === ',' ? ',' : '.';
+  });
+
+  /** The number as it is edited: without groups, prefix or suffix, and with the decimal sign of the locale. */
+  private draftOf(num: number | null): string {
+    if (num === null) {
+      return '';
+    }
+    let text = String(num);
+    if (text.includes('e')) {
+      // 1e-7 is written with its digits, unless it is too small for them.
+      const plain = new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 20 }).format(num);
+      text = Number(plain) === num ? plain : text;
+    }
+    return text.replace('.', this.decimalSign());
+  }
+
   private parseTextToNumber(raw: string): number | null {
-    let cleaned = raw;
-    const pre = this.prefix();
-    if (pre !== undefined && pre.length > 0 && cleaned.startsWith(pre)) {
+    // Some languages write the minus with its own character, and right-to-left ones add direction marks.
+    let cleaned = raw.replace(/[\u200e\u200f\u061c]/g, '').replace(/\u2212/g, '-').trim();
+    const pre = this.prefix()?.trim() ?? '';
+    if (pre.length > 0 && cleaned.startsWith(pre)) {
       cleaned = cleaned.slice(pre.length);
     }
-    const suf = this.suffix();
-    if (suf !== undefined && suf.length > 0 && cleaned.endsWith(suf)) {
+    const suf = this.suffix()?.trim() ?? '';
+    if (suf.length > 0 && cleaned.endsWith(suf)) {
       cleaned = cleaned.slice(0, cleaned.length - suf.length);
     }
+    // Scientific notation: "1e5" or "2.5E-3".
+    const exponent = /\de([+-]?\d+)\D*$/i.exec(cleaned);
+    if (exponent !== null) {
+      cleaned = cleaned.slice(0, exponent.index + 1);
+    }
+    // Amounts between brackets are negative in accounting.
+    const bracketed = /^[^\d()]*\([^\d()]*\d[^()]*\)/.test(cleaned);
+    // A sign without a digit after it is not part of the number: the dots of "Rs." or "kr.".
+    let digits = cleaned.replace(/[.,](?!\d)/g, '').replace(/[^\d.,+-]/g, '');
+    if (bracketed && !digits.startsWith('-')) {
+      digits = `-${digits}`;
+    }
     // Read with the separators of the locale: "1.234,56" in Spanish and "1,234.56" in English.
-    const parts = new Intl.NumberFormat(this.locale()).formatToParts(12345.6);
-    let digits = cleaned.replace(/[^\d.,+-]/g, '');
-    let decimal = parts.find((part) => part.type === 'decimal')?.value === ',' ? ',' : '.';
+    let decimal = this.decimalSign();
     // With both signs, the last one is the decimal sign, whatever the locale: a number copied
     // from somewhere else ("1,234.56" in a Spanish page) is read as it was written.
     if (digits.includes('.') && digits.includes(',')) {
       decimal = digits.lastIndexOf(',') > digits.lastIndexOf('.') ? ',' : '.';
     }
     const other = decimal === '.' ? ',' : '.';
-    // The other sign groups the thousands; alone and not before three digits, it was meant as the decimal sign.
-    const lonely = !digits.includes(decimal) && digits.split(other).length === 2 && !/^[+-]?\d{1,3}[.,]\d{3}$/.test(digits);
-    digits = lonely ? digits.replace(other, '.') : digits.split(other).join('').replace(decimal, '.');
-    const normalized = digits;
-    if (normalized.length === 0) {
+    // The other sign groups the thousands; alone and not before three digits (or after a zero, "0.125"), it was
+    // meant as the decimal sign.
+    const lonely = !digits.includes(decimal) && digits.split(other).length === 2 && !/^[+-]?[1-9]\d{0,2}[.,]\d{3}$/.test(digits);
+    if (lonely) {
+      digits = digits.replace(other, '.');
+    } else {
+      digits = digits.split(other).join('');
+      // Repeated, the decimal sign groups the thousands: "1.234.567" in an English page.
+      digits = digits.split(decimal).length > 2 ? digits.split(decimal).join('') : digits.replace(decimal, '.');
+    }
+    if (digits.length === 0) {
       return null;
     }
-    const parsed = Number(normalized);
-    if (Number.isNaN(parsed)) {
-      return null;
-    }
-    return parsed;
+    const parsed = Number(exponent === null ? digits : `${digits}e${exponent[1]}`);
+    return Number.isFinite(parsed) ? parsed : null;
   }
 
   private formatNumber(num: number): string {
-    let body = String(num);
+    let body = this.draftOf(num);
     if (this.format()) {
       const options: Intl.NumberFormatOptions = {
         useGrouping: this.useGrouping(),

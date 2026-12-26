@@ -18,6 +18,7 @@ import {
   model,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { CyrConfig } from '../utils/config';
@@ -27,7 +28,7 @@ import { CyrCountryFlagDirective } from '../country-flag/country-flag.directive'
 import { type CyrCountryCodeFormat, readOptionCountryCode } from '../country-flag/country-codes';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef, cyrFlipInside } from '../overlay/overlay';
+import { CyrOverlayRef, cyrFlipInside, cyrNextLayer, cyrOverlayContains } from '../overlay/overlay';
 import { CyrI18n } from '../utils/i18n';
 import {
   cyrFieldDisabledStateClass,
@@ -65,6 +66,9 @@ interface CascadeNode<TOption> {
 /** Counter for the ids of each instance, unique within the page. */
 let nextId = 0;
 
+/** What a press on the panel is left to focus: fields to write in. */
+const WRITABLE = 'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable]';
+
 @Component({
   selector: 'cyr-cascade-select',
   exportAs: 'cyrCascadeSelect',
@@ -74,9 +78,16 @@ let nextId = 0;
   template: `
     <div [class]="shellClass()">
       @if (label().length > 0) {
-        <label [id]="labelId" [attr.for]="triggerId" [class]="computedLabelClass()">{{ label() }}@if (isRequired()) {<span aria-hidden="true" class="ms-0.5 text-destructive">*</span>}</label>
+        <label [id]="labelId" [attr.for]="triggerId" [class]="computedLabelClass()" (mousedown)="onFieldMouseDown($event)">{{ label() }}@if (isRequired()) {<span aria-hidden="true" class="ms-0.5 text-destructive">*</span>}</label>
       }
-      <div [class]="triggerWrapClasses()" (click)="onWrapClick($event)">
+      <div
+        #triggerWrap
+        [class]="triggerWrapClasses()"
+        (mousedown)="onFieldMouseDown($event)"
+        (click)="onWrapClick($event)"
+        (focusin)="focused.set(true)"
+        (focusout)="onFocusOut($event)"
+      >
         <button
           #trigger
           type="button"
@@ -92,10 +103,8 @@ let nextId = 0;
           [attr.aria-describedby]="resolvedAriaDescribedBy()"
           [attr.aria-invalid]="isInvalid() ? true : null"
           [attr.aria-required]="isRequired() ? true : null"
-          (click)="toggle()"
+          (click)="onTriggerClick()"
           (keydown)="onTriggerKey($event)"
-          (focus)="focused.set(true)"
-          (blur)="focused.set(false)"
         >
           <span class="min-w-0 flex-1 truncate" [class.pt-5]="labelType() === 'in'">
             @if (valueTemplate(); as valueTpl) {
@@ -122,7 +131,7 @@ let nextId = 0;
             }
           </span>
         </button>
-        @if (showClear() && hasValue()) {
+        @if (showClear() && hasValue() && !isDisabled()) {
           <button type="button" class="inline-flex size-5 items-center justify-center text-muted-foreground" [attr.aria-label]="texts().common.clear" (click)="clear($event)">
             @if (clearIconTemplate(); as clearTpl) {
               <ng-container *ngTemplateOutlet="clearTpl" />
@@ -140,7 +149,16 @@ let nextId = 0;
       <small [id]="helpTextId" [class]="helpTextClass">{{ helpText() }}</small>
     }
     <ng-template #panelPortal>
-      <div [id]="panelId" [class]="portalClass()" role="tree" (keydown)="onTreeKey($event)">
+      <div
+        [id]="panelId"
+        [class]="portalClass()"
+        [style.z-index]="layer()"
+        role="tree"
+        (keydown)="onTreeKey($event)"
+        (mousedown)="onPanelMouseDown($event)"
+        (focusin)="focused.set(true)"
+        (focusout)="onPanelFocusOut($event)"
+      >
         @if (headerTemplate(); as headerTpl) {
           <div class="px-ui-3 pt-ui-3 pb-ui-1">
             <ng-container *ngTemplateOutlet="headerTpl" />
@@ -267,10 +285,12 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
   readonly onHide = output<void>();
   readonly open = signal(false);
   readonly focused = signal(false);
+  /** z-index of the panel, taken each time it opens. */
+  protected readonly layer = signal(0);
   readonly activePath = signal<readonly CascadeNode<TOption>[]>([]);
   /** Item with visual focus (keyboard / hover), independent of the open groups. */
   readonly focusedItem = signal<{ node: CascadeNode<TOption>; level: number } | null>(null);
-  readonly panelId = `cyr-cascade-select-${nextId}`;
+  readonly panelId = `cyr-cascade-select-panel-${nextId}`;
   readonly helpTextId = `cyr-cascade-select-help-${nextId++}`;
   readonly helpTextClass = cyrHelpTextClass;
   readonly invalidTextId = `${this.helpTextId}-invalid`;
@@ -292,6 +312,7 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
   protected readonly texts = inject(CyrI18n).texts;
   private readonly destroyRef = inject(DestroyRef);
   private readonly triggerElement = viewChild<ElementRef<HTMLButtonElement>>('trigger');
+  private readonly triggerWrap = viewChild<ElementRef<HTMLElement>>('triggerWrap');
   private readonly panelPortalTemplate = viewChild<TemplateRef<void>>('panelPortal');
   readonly valueTemplate = contentChild<TemplateRef<CascadeSelectOptionTemplateContext<TOption>>>('value');
   readonly optionTemplate = contentChild<TemplateRef<CascadeSelectOptionTemplateContext<TOption>>>('option');
@@ -327,8 +348,8 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
       this.unmountPortal();
     });
     effect(() => {
-      if (this.loading() && this.open()) {
-        this.open.set(false);
+      if ((this.loading() || this.isDisabled()) && this.open()) {
+        untracked(() => this.close());
       }
     });
     // Whenever the open path changes, submenus that do not fit open to the left.
@@ -369,7 +390,7 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
     if (this.usesBodyAppend()) {
       position = 'fixed';
     }
-    return `cyr-chrome cyr-overlay-panel z-50 flex min-w-56 flex-col rounded-md border border-border bg-popover shadow-md ${position}`;
+    return `cyr-chrome cyr-overlay-panel flex min-w-56 flex-col rounded-md border border-border bg-popover shadow-md ${position}`;
   }
   readonly roots = computed(() => this.toNodes(this.options()));
   readonly columns = computed(() => {
@@ -406,7 +427,7 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
     return null;
   });
   readonly floated = computed(() =>
-    isLabelFloated(this.labelType(), this.focused() || this.open() || this.loading(), this.value() !== null),
+    isLabelFloated(this.labelType(), this.focused() || this.open() || this.loading(), this.hasValue()),
   );
   readonly resolvedLoadingText = computed(() => this.loadingText() ?? this.texts().options.loading);
   readonly visiblePlaceholder = computed(() => {
@@ -416,13 +437,13 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
     return resolveVisiblePlaceholder(this.labelType(), this.floated(), this.placeholder() ?? this.texts().common.select);
   });
   readonly displayText = computed(() => {
-    if (this.value() === null) {
+    if (!this.hasValue()) {
       return this.visiblePlaceholder();
     }
     return this.selectedLabel();
   });
   readonly displayLabelClasses = computed(() => {
-    if (this.value() === null) {
+    if (!this.hasValue()) {
       return 'text-muted-foreground';
     }
     return 'text-foreground';
@@ -488,7 +509,54 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
   }
 
   hasValue(): boolean {
-    return this.value() !== null;
+    const current: unknown = this.value();
+    if (current === null || current === undefined) {
+      return false;
+    }
+    // A form without a value can write an empty text, which can also be the value of an option.
+    return current !== '' || this.findNode(this.roots(), current) !== undefined;
+  }
+
+  /** The focus leaves the field, or the panel, for something that is in neither. */
+  onFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget;
+    if (next instanceof Node && cyrOverlayContains([this.portalRootEl, this.triggerWrap()?.nativeElement], next)) {
+      return;
+    }
+    this.focused.set(false);
+    this.close();
+    this.cvaTouched();
+  }
+
+  /** The panel stays open when the focus is lost to nowhere, as when a mobile keyboard is hidden. */
+  onPanelFocusOut(event: FocusEvent): void {
+    if (event.relatedTarget !== null) {
+      this.onFocusOut(event);
+    }
+  }
+
+  /**
+   * A press on the field keeps the focus it already has: losing it would close the panel, and the
+   * click would open it again.
+   */
+  onFieldMouseDown(event: MouseEvent): void {
+    if (this.focused()) {
+      event.preventDefault();
+    }
+  }
+
+  /** A press on the panel keeps the focus too, except on what is written in. */
+  onPanelMouseDown(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Element && target.closest(WRITABLE) === null) {
+      event.preventDefault();
+    }
+  }
+
+  onTriggerClick(): void {
+    this.toggle();
+    // Some browsers do not focus a button when it is pressed.
+    this.focusTrigger();
   }
 
   onWrapClick(event: MouseEvent): void {
@@ -511,19 +579,19 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
     if (this.isDisabled() || (this.loading() && !this.open())) {
       return;
     }
-    const next = !this.open();
-    this.open.set(next);
-    if (next) {
-      this.onShow.emit();
+    if (this.open()) {
+      this.close();
       return;
     }
-    this.onHide.emit();
+    this.open.set(true);
+    this.onShow.emit();
   }
 
   onTriggerKey(event: KeyboardEvent): void {
     const key = event.key;
     if (key === 'Escape' && this.open()) {
       event.preventDefault();
+      event.stopPropagation();
       this.close();
       return;
     }
@@ -554,6 +622,7 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
     }
     if (key === 'Escape') {
       event.preventDefault();
+      event.stopPropagation();
       this.close();
       this.focusTrigger();
       return;
@@ -630,12 +699,14 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
   }
 
   activate(event: Event, node: CascadeNode<TOption>, level: number): void {
-    if (node.disabled) {
+    if (node.disabled || this.isDisabled()) {
       return;
     }
     this.replaceActive(level, node);
     this.focusedItem.set({ node, level });
     if (node.children.length > 0) {
+      // The keyboard goes on from the item that was pressed.
+      this.scheduleDomFocus();
       return;
     }
     const selected = node.value as TValue;
@@ -643,8 +714,7 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
     this.cvaChange(selected);
     this.cvaTouched();
     this.onChange.emit({ originalEvent: event, value: selected });
-    this.open.set(false);
-    this.onHide.emit();
+    this.close();
   }
 
   /** On hover, the item's submenu opens and deeper levels close. */
@@ -685,10 +755,15 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
 
   clear(event: Event): void {
     event.stopPropagation();
+    if (this.isDisabled()) {
+      return;
+    }
     this.value.set(null);
     this.cvaChange(null);
     this.cvaTouched();
     this.onChange.emit({ originalEvent: event, value: null });
+    // The button goes away, with the focus if it had it.
+    this.focusTrigger();
   }
 
   writeValue(value: TValue | null): void {
@@ -742,6 +817,10 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
   private close(): void {
     if (!this.open()) {
       return;
+    }
+    if (this.focused()) {
+      // The focus the panel has goes back to the field, before the panel goes away with it.
+      this.triggerElement()?.nativeElement.focus({ preventScroll: true });
     }
     this.open.set(false);
     this.onHide.emit();
@@ -883,8 +962,9 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
   }
 
   private read(option: TOption, key: string): string {
-    if (this.isRecord(option) && typeof option[key] === 'string') {
-      return option[key];
+    const label = this.isRecord(option) ? option[key] : undefined;
+    if (typeof label === 'string' || typeof label === 'number') {
+      return String(label);
     }
     return String(option);
   }
@@ -912,6 +992,7 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
       this.overlay.update();
       return;
     }
+    this.layer.set(cyrNextLayer());
     this.overlay.attach();
   }
 
@@ -962,11 +1043,11 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
     if (this.portalRootEl !== undefined && this.portalRootEl.contains(target)) {
       return;
     }
-    if (!this.open()) {
-      return;
+    this.close();
+    // On some touch devices a tap on something that takes no focus leaves it in the field.
+    if (event.pointerType === 'touch') {
+      this.triggerElement()?.nativeElement.blur();
     }
-    this.open.set(false);
-    this.onHide.emit();
   }
 
   countryCodeOf(option: unknown): string | null {

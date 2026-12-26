@@ -385,7 +385,8 @@ export class CyrChatComponent {
   }
 
   protected onEnter(event: KeyboardEvent): void {
-    if (event.shiftKey || event.isComposing) {
+    // Safari reports the Enter that confirms a composition only with keyCode 229.
+    if (event.shiftKey || event.isComposing || event.keyCode === 229) {
       return;
     }
     event.preventDefault();

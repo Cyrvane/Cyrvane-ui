@@ -1,9 +1,9 @@
-import { isPlatformBrowser } from '@angular/common';
 import {
-  AfterViewInit,
+  DestroyRef,
   Directive,
   ElementRef,
-  PLATFORM_ID,
+  Injector,
+  afterEveryRender,
   booleanAttribute,
   computed,
   effect,
@@ -15,8 +15,9 @@ import {
   untracked,
 } from '@angular/core';
 import {
-  type AbstractControl,
+  AbstractControl,
   NG_VALIDATORS,
+  NgControl,
   type ValidationErrors,
   type Validator,
 } from '@angular/forms';
@@ -29,7 +30,8 @@ import { type InputMaskCompleteEvent, type InputMaskToken } from './input-mask.m
  *
  * Works on a native `<input>` or on a field that contains one (cyr-input-text), so
  * the field keeps its label, icons, sizes and states. The field's value is the text with
- * the literals; `unmaskedValue` gives only the typed characters.
+ * the literals, up to the last typed character; `unmaskedValue` gives only the typed characters. The
+ * empty positions are only shown.
  */
 @Directive({
   selector: '[cyrInputMask]',
@@ -47,7 +49,7 @@ import { type InputMaskCompleteEvent, type InputMaskToken } from './input-mask.m
     { provide: CYR_FIELD_PLACEHOLDER, useExisting: forwardRef(() => CyrInputMaskDirective) },
   ],
 })
-export class CyrInputMaskDirective implements AfterViewInit, Validator, CyrFieldPlaceholderSource {
+export class CyrInputMaskDirective implements Validator, CyrFieldPlaceholderSource {
   /** Mask: `9` digit, `a` letter, `*` letter or digit, `?` start of the optional part. */
   readonly cyrInputMask = input<string | null | undefined>(undefined);
   /** Character shown in empty positions. */
@@ -67,12 +69,16 @@ export class CyrInputMaskDirective implements AfterViewInit, Validator, CyrField
   readonly onComplete = output<InputMaskCompleteEvent>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly platformId = inject(PLATFORM_ID);
+  private readonly injector = inject(Injector);
   private readonly slots = signal<readonly string[]>([]);
   private dispatching = false;
   /** Last value the field received, so it is not marked as dirty if it does not change. */
   private committedValue = '';
   private focused = false;
+  /** Editable position of the caret after the last change, to put it back when the field is written again. */
+  private caretSlot = 0;
+  private control: unknown = null;
+  private subscription: { unsubscribe(): void } | undefined;
   private onValidatorChange: () => void = () => undefined;
 
   readonly tokens = computed(() => parseMask(this.cyrInputMask()));
@@ -104,20 +110,52 @@ export class CyrInputMaskDirective implements AfterViewInit, Validator, CyrField
         element.placeholder = text;
       }
     });
+    // The field writes its value on its own when it renders: the first one, a new one from the form, or the
+    // one just typed, which goes without the empty positions.
+    const rendering = afterEveryRender({
+      write: () => {
+        this.followControl();
+        this.sync();
+      },
+    });
+    inject(DestroyRef).onDestroy(() => {
+      rendering.destroy();
+      this.subscription?.unsubscribe();
+    });
   }
 
-  ngAfterViewInit(): void {
-    if (!isPlatformBrowser(this.platformId)) {
+  /** A native input takes the value of its control without a render: the control tells about it. */
+  private followControl(): void {
+    // NgControl cannot be injected in the constructor: it needs NG_VALIDATORS, which is this directive.
+    const control = this.injector.get(NgControl, null, { self: true, optional: true })?.control ?? null;
+    if (control === this.control) {
       return;
     }
+    this.control = control;
+    this.subscription?.unsubscribe();
+    this.subscription = control instanceof AbstractControl ? control.valueChanges.subscribe(() => this.sync()) : undefined;
+  }
+
+  /**
+   * Shows the text of the field with the mask when something else wrote it, and reads the typed characters
+   * from it. The value is not touched, so the field is not marked as dirty.
+   */
+  private sync(): void {
     const field = this.field();
-    if (field === null || field.value.length === 0) {
+    if (field === null || this.dispatching || this.tokens().length === 0 || field.value === this.shownText(this.slots())) {
       return;
     }
-    // Initial value written without format: shown with the mask without marking the field as dirty.
+    const current = this.slots();
     const next = this.absorb(field.value);
-    this.slots.set(next);
-    field.value = this.blurredText(next);
+    const same = next.length === current.length && next.every((char, index) => char === current[index]);
+    if (!same) {
+      this.slots.set(next);
+    }
+    this.committedValue = this.render(next, true);
+    field.value = this.shownText(next);
+    if (this.focused) {
+      this.placeCaret(field, same ? this.caretSlot : this.firstEmptySlot(next));
+    }
   }
 
   validate(control: AbstractControl): ValidationErrors | null {
@@ -141,11 +179,11 @@ export class CyrInputMaskDirective implements AfterViewInit, Validator, CyrField
       return;
     }
     this.focused = true;
-    this.committedValue = field.value;
     const next = this.absorb(field.value);
+    this.committedValue = this.render(next, true);
     this.slots.set(next);
     // Shows the full template while typing; the model changes only when editing.
-    field.value = this.render(next, false);
+    field.value = this.shownText(next);
     this.placeCaret(field, this.firstEmptySlot(next));
   }
 
@@ -181,12 +219,7 @@ export class CyrInputMaskDirective implements AfterViewInit, Validator, CyrField
       next = this.emptySlots();
     }
     this.slots.set(next);
-    const final = this.blurredText(next);
-    if (final === this.committedValue) {
-      field.value = final;
-      return;
-    }
-    this.write(field, final);
+    this.write(field, next);
   }
 
   handleKeyDown(event: KeyboardEvent): void {
@@ -276,32 +309,55 @@ export class CyrInputMaskDirective implements AfterViewInit, Validator, CyrField
       return;
     }
     const next = this.absorb(field.value);
+    // The field already read the raw text in this event, so the value is sent again.
+    this.committedValue = field.value;
     this.commit(field, next, this.firstEmptySlot(next));
+    if (field !== this.host.nativeElement || field.value !== this.shownText(next)) {
+      return;
+    }
+    // On a native input the form reads the text in this same event, after this handler: it finds the
+    // value, and the template comes back when the event ends.
+    this.dispatching = true;
+    field.value = this.render(next, true);
+    queueMicrotask(() => {
+      this.dispatching = false;
+      this.sync();
+    });
   }
 
   private commit(field: HTMLInputElement, next: readonly string[], caretSlot: number): void {
     const wasComplete = this.isComplete(this.slots());
     this.slots.set(next);
-    this.write(field, this.render(next, false));
+    this.caretSlot = caretSlot;
+    this.write(field, next);
     this.placeCaret(field, caretSlot);
     if (!wasComplete && this.isComplete(next)) {
       this.onComplete.emit({ value: this.render(next, true), unmaskedValue: this.unmaskedValue() });
     }
   }
 
-  /** Writes the value and notifies the field with an input event, as if the user had typed it. */
-  private write(field: HTMLInputElement, value: string): void {
-    if (field.value === value && value === this.committedValue) {
-      return;
+  /**
+   * Gives the field its value (without the empty positions) with an input event, as if the user had typed
+   * it, and then shows the text with the mask.
+   */
+  private write(field: HTMLInputElement, slots: readonly string[]): void {
+    const value = this.render(slots, true);
+    if (value !== this.committedValue) {
+      field.value = value;
+      this.committedValue = value;
+      this.dispatching = true;
+      try {
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      } finally {
+        this.dispatching = false;
+      }
+      if (field.value !== value) {
+        // The form answered with another value.
+        this.sync();
+        return;
+      }
     }
-    field.value = value;
-    this.committedValue = value;
-    this.dispatching = true;
-    try {
-      field.dispatchEvent(new Event('input', { bubbles: true }));
-    } finally {
-      this.dispatching = false;
-    }
+    field.value = this.shownText(slots);
   }
 
   private field(): HTMLInputElement | null {
@@ -371,13 +427,18 @@ export class CyrInputMaskDirective implements AfterViewInit, Validator, CyrField
     return slots;
   }
 
+  /** What the field shows: the full template while it is being edited. */
+  private shownText(slots: readonly string[]): string {
+    return this.focused ? this.render(slots, false) : this.blurredText(slots);
+  }
+
   /** Text when not focused: without trailing empty positions, unless `showMask` is set. */
   private blurredText(slots: readonly string[]): string {
     const typed = slots.some((char) => char.length > 0);
     return this.render(slots, !(this.showMask() && typed));
   }
 
-  /** `trim` removes what follows the last typed position (for display when not focused). */
+  /** `trim` removes what follows the last typed position (for the value, and for display when not focused). */
   private render(slots: readonly string[], trim: boolean): string {
     const tokens = this.tokens();
     if (slots.every((char) => char.length === 0) && trim) {
@@ -413,6 +474,9 @@ export class CyrInputMaskDirective implements AfterViewInit, Validator, CyrField
 
   private isComplete(slots: readonly string[]): boolean {
     const required = this.requiredCount();
+    if (slots.length < required) {
+      return false;
+    }
     if (required === 0) {
       return slots.some((char) => char.length > 0);
     }

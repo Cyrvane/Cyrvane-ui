@@ -24,6 +24,12 @@ import { resolveFieldLabelClass } from '../utils/field-label';
 import { injectCyrFormField, joinCyrIds, nextCyrFieldId } from '../utils/form-field';
 import { type SliderChangeEvent, type SliderOrientation, type SliderSlideEndEvent, type SliderValue } from './slider.models';
 
+/** Decimal places of a number, also in exponent notation. */
+function decimalsOf(value: number): number {
+  const [digits, exponent] = String(value).split('e');
+  return Math.min(100, Math.max(0, (digits.split('.')[1] ?? '').length - Number(exponent ?? 0)));
+}
+
 @Component({
   selector: 'cyr-slider',
   exportAs: 'cyrSlider',
@@ -416,12 +422,12 @@ export class CyrSliderComponent implements ControlValueAccessor, AfterViewInit {
       let end = this.endValue();
       if (handle === 'start') {
         if (next > end - gap) {
-          next = end - gap;
+          next = this.clean(end - gap, end);
         }
         start = next;
       } else {
         if (next < start + gap) {
-          next = start + gap;
+          next = this.clean(start + gap, start);
         }
         end = next;
       }
@@ -461,7 +467,7 @@ export class CyrSliderComponent implements ControlValueAccessor, AfterViewInit {
   private snap(value: number): number {
     const step = this.step();
     const steps = Math.round((value - this.min()) / step);
-    let next = this.min() + steps * step;
+    let next = this.clean(this.min() + steps * step, this.min());
     if (next < this.min()) {
       next = this.min();
     }
@@ -469,6 +475,11 @@ export class CyrSliderComponent implements ControlValueAccessor, AfterViewInit {
       next = this.max();
     }
     return next;
+  }
+
+  /** Without the binary remainder of adding decimal steps: 0.2 + 0.1 is 0.3. */
+  private clean(value: number, from: number): number {
+    return Number(value.toFixed(Math.max(decimalsOf(from), decimalsOf(this.step()))));
   }
 
   private percent(value: number): number {

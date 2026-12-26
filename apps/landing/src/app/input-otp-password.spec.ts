@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CyrInputOtpComponent, CyrInputPasswordComponent } from '@cyrvane/ui';
 
 @Component({
@@ -82,7 +82,50 @@ describe('cyr-input-otp', () => {
     key(first, 'Backspace');
     fixture.detectChanges();
     // Only the character in the box is deleted, not the whole code.
-    expect(host.code()).toBe(' 23456');
+    expect(host.code()).toBe('23456');
+    expect(Array.from(codeEl.querySelectorAll('input'), (input) => input.value)).toEqual(['', '2', '3', '4', '5', '6']);
+  });
+});
+
+describe('cyr-input-otp: gaps', () => {
+  @Component({
+    imports: [ReactiveFormsModule, CyrInputOtpComponent],
+    template: `<cyr-input-otp label="Code" [formControl]="code" />`,
+  })
+  class Host {
+    readonly code = new FormControl('123456', { validators: Validators.minLength(6) });
+  }
+
+  async function setup() {
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const inputs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('input'));
+    return { fixture, inputs, code: fixture.componentInstance.code, shown: () => inputs.map((input) => input.value).join('|') };
+  }
+
+  it('a box emptied in the middle does not count as a character', async () => {
+    const { fixture, inputs, code, shown } = await setup();
+    key(inputs[2], 'Backspace');
+    fixture.detectChanges();
+    expect(code.value).toBe('12456');
+    expect(code.valid).toBe(false);
+    expect(shown()).toBe('1|2||4|5|6');
+    inputs[2].value = '9';
+    inputs[2].dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '9' }));
+    fixture.detectChanges();
+    expect(code.value).toBe('129456');
+    expect(code.valid).toBe(true);
+  });
+
+  it('a value from the form fills the boxes from the first one', async () => {
+    const { fixture, inputs, code, shown } = await setup();
+    key(inputs[0], 'Delete');
+    code.setValue('');
+    code.setValue('23456');
+    fixture.detectChanges();
+    expect(shown()).toBe('2|3|4|5|6|');
   });
 });
 

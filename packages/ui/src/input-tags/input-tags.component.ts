@@ -35,7 +35,7 @@ import {
   cyrInputVariantClass,
 } from '../utils/classes';
 import { cn } from '../utils/cn';
-import { CyrOverlayRef, cyrFlipInside } from '../overlay/overlay';
+import { CyrOverlayRef, cyrFlipInside, cyrNextLayer } from '../overlay/overlay';
 import { toMinHeight } from '../utils/min-height';
 import { CyrFieldIconComponent } from '../icon/field-icon.component';
 import {
@@ -236,6 +236,7 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
   private readonly destroyRef = inject(DestroyRef);
   private readonly formDisabled = signal(false);
   private readonly focused = signal(false);
+  private readonly layer = signal(0);
   readonly query = signal('');
   readonly open = signal(false);
   readonly highlighted = signal(-1);
@@ -358,9 +359,7 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
 
   constructor() {
     this.destroyRef.onDestroy(() => {
-      if (this.queryTimer !== undefined) {
-        clearTimeout(this.queryTimer);
-      }
+      this.cancelSearch();
       this.unmountPortal();
     });
     effect(() => {
@@ -421,7 +420,7 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
   }
 
   panelZIndex(): number {
-    return 50;
+    return this.layer();
   }
 
   focus(): void {
@@ -448,6 +447,15 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
   onInputKeydown(event: KeyboardEvent): void {
     // Enter, Escape and the arrows belong to the input method while it composes a character.
     if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
+    if (event.key === 'Escape') {
+      const visible = this.overlay.attached;
+      this.closePanel();
+      if (visible) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
       return;
     }
     if (event.key === 'Enter') {
@@ -528,7 +536,7 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
   }
 
   onPaste(event: ClipboardEvent): void {
-    if (!this.addOnPaste()) {
+    if (!this.addOnPaste() || this.isDisabled() || this.readonly()) {
       return;
     }
     const clipboard = event.clipboardData;
@@ -548,7 +556,14 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
     if (separator !== undefined) {
       pattern = separator;
     }
-    this.addMany(this.splitByDelimiter(text, pattern), event);
+    // What was typed stays, except the part that was selected, which a paste replaces.
+    let rest = this.query();
+    const field = this.inputElement()?.nativeElement;
+    if (field !== undefined) {
+      const start = field.selectionStart ?? field.value.length;
+      rest = field.value.slice(0, start) + field.value.slice(field.selectionEnd ?? start);
+    }
+    this.addMany(this.splitByDelimiter(text, pattern), event, rest);
   }
 
   choose(event: Event, option: TOption): void {
@@ -619,7 +634,7 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
       return;
     }
     if (!this.allowDuplicate() && this.value().includes(text)) {
-      this.query.set('');
+      this.setQuery('');
       return;
     }
     const limit = this.max();
@@ -627,15 +642,11 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
       return;
     }
     this.commit([...this.value(), text]);
-    this.query.set('');
-    const inputRef = this.inputElement();
-    if (inputRef !== undefined) {
-      inputRef.nativeElement.value = '';
-    }
+    this.setQuery('');
     void event;
   }
 
-  private addMany(parts: readonly string[], event: Event): void {
+  private addMany(parts: readonly string[], event: Event, rest = ''): void {
     let next = [...this.value()];
     for (const part of parts) {
       const text = part.trim();
@@ -652,12 +663,18 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
       next = [...next, text];
     }
     this.commit(next);
-    this.query.set('');
-    const inputRef = this.inputElement();
-    if (inputRef !== undefined) {
-      inputRef.nativeElement.value = '';
-    }
+    this.setQuery(rest);
     void event;
+  }
+
+  /** Text left in the field after adding tags. The suggestions of the text that was there close. */
+  private setQuery(text: string): void {
+    this.query.set(text);
+    const field = this.inputElement()?.nativeElement;
+    if (field !== undefined && field.value !== text) {
+      field.value = text;
+    }
+    this.closePanel();
   }
 
   private commit(next: string[]): void {
@@ -666,9 +683,7 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
   }
 
   private search(query: string, event: Event): void {
-    if (this.queryTimer !== undefined) {
-      clearTimeout(this.queryTimer);
-    }
+    this.cancelSearch();
     if (!this.typeahead() && this.suggestions() === undefined) {
       this.closePanel();
       return;
@@ -678,6 +693,7 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
       return;
     }
     this.queryTimer = setTimeout(() => {
+      this.queryTimer = undefined;
       this.completeMethod.emit({ originalEvent: event, query });
       this.openPanel();
     }, this.delay());
@@ -688,6 +704,7 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
       return;
     }
     if (!this.open()) {
+      this.layer.set(cyrNextLayer());
       this.onShow.emit();
     }
     this.open.set(true);
@@ -698,7 +715,16 @@ export class CyrInputTagsComponent<TOption = string> implements ControlValueAcce
     this.highlighted.set(-1);
   }
 
+  private cancelSearch(): void {
+    if (this.queryTimer !== undefined) {
+      clearTimeout(this.queryTimer);
+      this.queryTimer = undefined;
+    }
+  }
+
   private closePanel(): void {
+    // A search still waiting for its delay would open the panel again.
+    this.cancelSearch();
     if (!this.open()) {
       return;
     }
