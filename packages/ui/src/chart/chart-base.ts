@@ -20,7 +20,23 @@ import {
 import { cn } from '../utils/cn';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import { CYR_CHART_SYNC } from './chart-sync';
-import { areaPath, linePath, linearScale, niceDomain, ticksWithin, timeTickLabel, timeTicks, type CyrLinearScale } from './chart-scale';
+import {
+  areaPath,
+  axisDigits,
+  extent,
+  finite,
+  isTime,
+  linePath,
+  linearScale,
+  niceDomain,
+  ticksWithin,
+  timeOf,
+  timeTickLabel,
+  timeTicks,
+  valueDomain,
+  type CyrLinearScale,
+} from './chart-scale';
+import { CyrLegendMemory } from './legend-memory';
 import type {
   CyrChartAnnotation,
   CyrChartDash,
@@ -100,6 +116,9 @@ interface Callout {
 /** Approximate width of a text in the 12px font of the ticks. */
 const textWidth = (text: string, size = 12) => text.length * size * 0.56;
 
+/** The numbers of a value that place it or give it its size. */
+const MEASURES = ['y', 'low', 'high', 'open', 'close', 'size'] as const;
+
 function toDatum(value: CyrChartValue | undefined): CyrChartDatum | null {
   if (value === null || value === undefined) {
     return null;
@@ -109,20 +128,26 @@ function toDatum(value: CyrChartValue | undefined): CyrChartDatum | null {
   if (typeof value === 'number') {
     return Number.isFinite(value) ? { y: value } : null;
   }
-  const finite = (n: number | null | undefined) => n === null || n === undefined || Number.isFinite(n);
-  if (finite(value.y) && finite(value.low) && finite(value.high)) {
-    return value;
-  }
-  return { ...value, y: finite(value.y) ? value.y : null, low: finite(value.low) ? value.low : undefined, high: finite(value.high) ? value.high : undefined };
+  const wrong = MEASURES.filter((key) => value[key] !== undefined && !Number.isFinite(value[key]) && !(key === 'y' && value.y === null));
+  return wrong.length === 0 ? value : { ...value, ...Object.fromEntries(wrong.map((key) => [key, undefined])) };
+}
+
+/** Values of a waterfall, where a total without a value takes the one the steps before it add up to. */
+function withTotals(data: readonly (CyrChartDatum | null)[]): (CyrChartDatum | null)[] {
+  let running = 0;
+  return data.map((datum) => {
+    if (!datum) {
+      return datum;
+    }
+    running = datum.total ? (datum.y ?? running) : running + (datum.y ?? 0);
+    return datum.total && datum.y !== running ? { ...datum, y: running } : datum;
+  });
 }
 
 /** A range to draw an axis with: without valid values (no data, a date that is not one) it is 0 to 1. */
-function finiteRange(min: number, max: number): [number, number] {
-  return Number.isFinite(min) && Number.isFinite(max) ? [min, max] : [0, 1];
+function rangeOf(min: number | null | undefined, max: number | null | undefined): [number, number] {
+  return typeof min === 'number' && typeof max === 'number' ? [min, max] : [0, 1];
 }
-
-const timeOf = (value: unknown): number =>
-  value instanceof Date ? value.getTime() : typeof value === 'number' ? value : Date.parse(String(value));
 
 /** Template shared by the cartesian charts. */
 export const CYR_CHART_TEMPLATE = `
@@ -511,8 +536,9 @@ export abstract class CyrChartBase {
   private readonly frame = viewChild.required<ElementRef<HTMLElement>>('frame');
 
   private readonly size = signal({ width: 640, height: 320 });
-  /** Visibility per series index; the legend toggles it. */
-  private readonly visibility = linkedSignal(() => this.series().map((series) => !series.hidden));
+  private readonly toggled = new CyrLegendMemory();
+  /** Visibility per series index; the legend toggles it, and new data keeps what it shows and hides. */
+  private readonly visibility = linkedSignal(() => this.toggled.apply(this.series()));
   /** Active slot (index mode) or active point key (scatter mode). */
   protected readonly active = signal<number | null>(null);
   private readonly activePoint = signal<{ series: number; index: number } | null>(null);
@@ -573,7 +599,7 @@ export abstract class CyrChartBase {
       type: source.type ?? this.defaultType,
       color: source.color ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length],
       axis: source.axis ?? 'left',
-      data: source.data.map(toDatum),
+      data: (source.type ?? this.defaultType) === 'waterfall' ? withTotals(source.data.map(toDatum)) : source.data.map(toDatum),
       visible: visibility[index] ?? true,
     }));
   });
@@ -583,7 +609,7 @@ export abstract class CyrChartBase {
     if (configured) {
       return configured;
     }
-    const first = this.labels()[0];
+    const first = this.labels().find((label) => label !== null && label !== undefined);
     if (first instanceof Date) {
       return 'time';
     }
@@ -604,11 +630,17 @@ export abstract class CyrChartBase {
     Math.max(this.labels().length, ...this.normalized().map((series) => series.data.length), 0),
   );
 
-  private format(value: number, format: CyrChartFormat | undefined): string {
+  private format(value: number, format: CyrChartFormat | undefined, digits = 2): string {
     if (typeof format === 'function') {
       return format(value);
     }
-    return new Intl.NumberFormat(this.i18n.locale(), format ?? { maximumFractionDigits: 2 }).format(value);
+    return new Intl.NumberFormat(this.i18n.locale(), format ?? { maximumFractionDigits: digits }).format(value);
+  }
+
+  /** Number of a value of the X axis, or NaN when it has none (a date that is not one). */
+  private xOf(value: unknown): number {
+    const x = timeOf(value);
+    return this.xType() !== 'time' || isTime(x) ? x : NaN;
   }
 
   /** Bottom and top of each value: stacks add up, waterfalls run a total. */
@@ -694,12 +726,10 @@ export abstract class CyrChartBase {
     }
     for (const note of this.annotations()) {
       const onAxis = (note.axis ?? 'y') === (axis === 'left' ? 'y' : 'y2');
-      if (note.type === 'line' && onAxis && typeof note.value === 'number') {
-        min = Math.min(min, note.value);
-        max = Math.max(max, note.value);
-      } else if (note.type === 'point' && (note.axis ?? 'y') === (axis === 'left' ? 'y' : 'y2')) {
-        min = Math.min(min, note.y);
-        max = Math.max(max, note.y);
+      const value = note.type === 'line' ? note.value : note.type === 'point' ? note.y : null;
+      if (onAxis && typeof value === 'number' && Number.isFinite(value)) {
+        min = Math.min(min, value);
+        max = Math.max(max, value);
       }
     }
     if (min === Infinity) {
@@ -707,12 +737,14 @@ export abstract class CyrChartBase {
       max = 1;
     }
     const count = config.ticks ?? Math.max(2, Math.min(8, Math.round(plotHeight / 56)));
-    if (config.min !== undefined || config.max !== undefined) {
-      const low = config.min ?? min;
-      const high = config.max ?? max;
+    const from = finite(config.min);
+    const to = finite(config.max);
+    if (from !== null || to !== null) {
+      const low = from ?? min;
+      const high = to ?? (max === low ? low + 1 : max);
       return { domain: [low, high], ticks: ticksWithin(low, high, count) };
     }
-    return niceDomain(min, max, count);
+    return valueDomain(min, max, count);
   }
 
   protected readonly view = computed(() => {
@@ -732,8 +764,9 @@ export abstract class CyrChartBase {
     const roughPlot = height - 40;
     const left = this.domainFor('left', yAxis, roughPlot) ?? niceDomain(0, 1);
     const right = this.domainFor('right', y2Axis, roughPlot);
-    const leftTexts = left.ticks.map((tick) => this.format(tick, yAxis.format));
-    const rightTexts = right?.ticks.map((tick) => this.format(tick, y2Axis.format)) ?? [];
+    const digits = { left: axisDigits(left), right: right ? axisDigits(right) : 2, x: 2 };
+    const leftTexts = left.ticks.map((tick) => this.format(tick, yAxis.format, digits.left));
+    const rightTexts = right?.ticks.map((tick) => this.format(tick, y2Axis.format, digits.right)) ?? [];
 
     const marginLeft = Math.ceil(Math.max(0, ...leftTexts.map((text) => textWidth(text)))) + 14 + (yAxis.title ? 20 : 0);
     // Tags of line annotations sit right of the plot, so they take room there.
@@ -765,39 +798,42 @@ export abstract class CyrChartBase {
     let xTicks: { x: number; text: string; anchor: 'start' | 'middle' | 'end' }[] = [];
     let timeUnit: ReturnType<typeof timeTicks>['unit'] = 'day';
     const pad = slot / 2;
+    const given = (value: number | Date | undefined) => (value === undefined ? null : finite(this.xOf(value)));
     if (xType === 'time') {
-      const times = labels.map(timeOf).filter(Number.isFinite);
-      const [min, max] = finiteRange(
-        xAxis.min !== undefined ? timeOf(xAxis.min) : Math.min(...times),
-        xAxis.max !== undefined ? timeOf(xAxis.max) : Math.max(...times),
-      );
+      // A point without a label can bring its own date.
+      const dates = series.flatMap((item) => item.data.map((datum, i) => labels[i] ?? datum?.x));
+      const times = extent([...labels, ...dates].map((date) => this.xOf(date)));
+      const [min, max] = rangeOf(given(xAxis.min) ?? times?.[0], given(xAxis.max) ?? times?.[1]);
       const hasBars = visible.some((item) => item.type === 'bar' || item.type === 'waterfall' || item.type === 'candle');
       xScale = linearScale([min, max], hasBars ? [plot.left + pad, plot.right - pad] : [plot.left, plot.right]);
       const ticks = timeTicks(min, max, Math.max(2, Math.floor(plotWidth / 110)));
       timeUnit = ticks.unit;
       xTicks = ticks.ticks.map((tick) => ({ x: xScale!(tick), text: timeTickLabel(tick, ticks.unit, locale), anchor: 'middle' as const }));
     } else if (xType === 'linear') {
-      const values = series.flatMap((item) => item.data.map((datum, i) => datum?.x ?? labels[i])).map(timeOf).filter(Number.isFinite);
-      const [min, max] = finiteRange(
-        xAxis.min !== undefined ? timeOf(xAxis.min) : Math.min(...values),
-        xAxis.max !== undefined ? timeOf(xAxis.max) : Math.max(...values),
-      );
-      const nice = xAxis.min !== undefined || xAxis.max !== undefined ? { domain: [min, max] as [number, number], ticks: ticksWithin(min, max, Math.max(2, Math.floor(plotWidth / 90))) } : niceDomain(min, max, Math.max(2, Math.floor(plotWidth / 90)));
+      const values = extent(series.flatMap((item) => item.data.map((datum, i) => this.xOf(datum?.x ?? labels[i]))));
+      const [min, max] = rangeOf(given(xAxis.min) ?? values?.[0], given(xAxis.max) ?? values?.[1]);
+      const nice = given(xAxis.min) !== null || given(xAxis.max) !== null ? { domain: [min, max] as [number, number], ticks: ticksWithin(min, max, Math.max(2, Math.floor(plotWidth / 90))) } : niceDomain(min, max, Math.max(2, Math.floor(plotWidth / 90)));
       xScale = linearScale(nice.domain, [plot.left, plot.right]);
-      xTicks = nice.ticks.map((tick) => ({ x: xScale!(tick), text: this.format(tick, xAxis.format), anchor: 'middle' as const }));
+      digits.x = axisDigits(nice);
+      xTicks = nice.ticks.map((tick) => ({ x: xScale!(tick), text: this.format(tick, xAxis.format, digits.x), anchor: 'middle' as const }));
     } else {
       const every = tilt ? 1 : Math.max(1, Math.ceil((widestCategory + 12) / Math.max(1, slot)));
       xTicks = categoryTexts
         .map((text, i) => ({ x: plot.left + slot * (i + 0.5), text, anchor: tilt ? ('end' as const) : ('middle' as const) }))
         .filter((_, i) => i % every === 0);
     }
-    const xAt = (item: Series | null, i: number): number => {
+    /** Middle of a slot or a point, or null when its label or its x says nothing: it is not drawn. */
+    const xAt = (item: Series | null, i: number): number | null => {
       if (xType === 'category') {
         return plot.left + slot * (i + 0.5);
       }
       const datum = item?.data[i];
       const raw = xType === 'linear' ? (datum?.x ?? labels[i]) : (labels[i] ?? datum?.x);
-      return xScale!(timeOf(raw));
+      return finite(xScale!(this.xOf(raw)));
+    };
+    const pointAt = (item: Series, i: number, y: number): [number, number] | null => {
+      const x = xAt(item, i);
+      return x === null ? null : [x, y];
     };
     const slotWidth = xType === 'category' ? slot : plotWidth / Math.max(1, count);
 
@@ -822,11 +858,12 @@ export abstract class CyrChartBase {
       const values = extents.get(item.index) ?? [];
       let previous: { x: number; y: number } | null = null;
       values.forEach((extent, i) => {
-        if (!extent) {
+        const center = xAt(item, i);
+        if (!extent || center === null) {
           previous = null;
           return;
         }
-        const x = xAt(item, i) - groupWidth / 2 + column * (columnWidth + gap);
+        const x = center - groupWidth / 2 + column * (columnWidth + gap);
         const [from, to] = extent;
         const y0 = scale(from);
         const y1 = scale(to);
@@ -864,14 +901,15 @@ export abstract class CyrChartBase {
     for (const item of visible.filter((series) => series.type === 'candle')) {
       const scale = yOf(item.axis);
       item.data.forEach((datum, i) => {
-        if (!datum || datum.low === undefined || datum.high === undefined || datum.open === undefined || datum.close === undefined) {
+        const x = xAt(item, i);
+        if (!datum || x === null || datum.low === undefined || datum.high === undefined || datum.open === undefined || datum.close === undefined) {
           return;
         }
         const top = scale(Math.max(datum.open, datum.close));
         const bottom = scale(Math.min(datum.open, datum.close));
         candles.push({
           key: `c${item.index}-${i}`,
-          x: xAt(item, i),
+          x,
           y1: scale(datum.high),
           y2: scale(datum.low),
           bodyY: top,
@@ -890,7 +928,7 @@ export abstract class CyrChartBase {
     const dots: { key: string; x: number; y: number; r: number; color: string; opacity: number; bubble: boolean; series: number; index: number }[] = [];
     const gradients: { id: string; color: string; opacity: number }[] = [];
     const sizes = visible.filter((item) => item.type === 'scatter').flatMap((item) => item.data.map((datum) => datum?.size ?? 0));
-    const maxSize = Math.max(0, ...sizes);
+    const maxSize = extent(sizes)?.[1] ?? 0;
     const maxRadius = Math.max(8, Math.min(36, plotWidth / 18));
     for (const item of visible) {
       const scale = yOf(item.axis);
@@ -898,9 +936,11 @@ export abstract class CyrChartBase {
       const curve = item.source.curve ?? 'smooth';
       const dash = DASHES[item.source.dash ?? 'solid'];
       if (item.type === 'line' || item.type === 'area') {
-        const top = values.map((extent, i) => (extent ? ([xAt(item, i), scale(extent[1])] as [number, number]) : null));
+        const top = values.map((extent, i) => (extent ? pointAt(item, i, scale(extent[1])) : null));
         if (item.type === 'area') {
-          const bottom = values.map((extent, i) => (extent ? ([xAt(item, i), scale(item.source.stack ? extent[0] : Math.max(left.domain[0], Math.min(0, left.domain[1])))] as [number, number]) : null));
+          // From zero, or from the end of its own axis that is closer to it.
+          const base = Math.max(scale.domain[0], Math.min(0, scale.domain[1]));
+          const bottom = values.map((extent, i) => (extent ? pointAt(item, i, scale(item.source.stack ? extent[0] : base)) : null));
           const gradient = `${this.id}-g${item.index}`;
           gradients.push({ id: gradient, color: item.color, opacity: item.source.opacity ?? 0.35 });
           areas.push({ key: `a${item.index}`, d: areaPath(top, bottom, curve), fill: `url(#${gradient})` });
@@ -914,20 +954,21 @@ export abstract class CyrChartBase {
           });
         }
       } else if (item.type === 'range') {
-        const high = values.map((extent, i) => (extent ? ([xAt(item, i), scale(extent[1])] as [number, number]) : null));
-        const low = values.map((extent, i) => (extent ? ([xAt(item, i), scale(extent[0])] as [number, number]) : null));
+        const high = values.map((extent, i) => (extent ? pointAt(item, i, scale(extent[1])) : null));
+        const low = values.map((extent, i) => (extent ? pointAt(item, i, scale(extent[0])) : null));
         areas.push({ key: `r${item.index}`, d: areaPath(high, low, curve), fill: `color-mix(in oklab, ${item.color} ${Math.round((item.source.opacity ?? 0.28) * 100)}%, transparent)` });
         lines.push({ key: `rh${item.index}`, d: linePath(high, curve), color: item.color, width: 1, dash: null });
         lines.push({ key: `rl${item.index}`, d: linePath(low, curve), color: item.color, width: 1, dash: null });
       } else if (item.type === 'scatter') {
         item.data.forEach((datum, i) => {
-          if (!datum || datum.y === null || datum.y === undefined) {
+          const x = xAt(item, i);
+          if (!datum || x === null || datum.y === null || datum.y === undefined) {
             return;
           }
-          const r = maxSize > 0 && datum.size !== undefined ? Math.max(4, Math.sqrt(datum.size / maxSize) * maxRadius) : 6;
+          const r = maxSize > 0 && datum.size !== undefined ? Math.max(4, Math.sqrt(Math.max(0, datum.size) / maxSize) * maxRadius) : 6;
           dots.push({
             key: `s${item.index}-${i}`,
-            x: xAt(item, i),
+            x,
             y: scale(datum.y),
             r,
             color: datum.color ?? item.color,
@@ -942,15 +983,19 @@ export abstract class CyrChartBase {
     // Small bubbles on top of big ones.
     dots.sort((a, b) => Number(a.bubble && b.bubble) * (b.r - a.r));
 
-    // Annotations.
+    // Annotations. The ones outside of the plot are left out: a date before the window, a category or
+    // an axis that is not there. NaN is the position of a value that has none.
     const xValue = (value: number | Date | string, edge: 'start' | 'center' | 'end' = 'center'): number => {
       if (xType === 'category') {
         const index = typeof value === 'number' ? value : labels.findIndex((labelValue) => String(labelValue) === String(value) || (labelValue instanceof Date && value instanceof Date && labelValue.getTime() === value.getTime()));
         const offset = edge === 'start' ? 0 : edge === 'end' ? 1 : 0.5;
-        return plot.left + slot * (Math.max(0, index) + offset);
+        return typeof value !== 'number' && index < 0 ? NaN : plot.left + slot * (index + offset);
       }
       return xScale!(timeOf(value));
     };
+    const yValue = (axis: string, value: unknown): number => (axis === 'y2' ? yRight : yLeft)(value === null ? NaN : Number(value));
+    const across = (x: number) => x >= plot.left - 0.5 && x <= plot.right + 0.5;
+    const down = (y: number) => y >= plot.top - 0.5 && y <= plot.bottom + 0.5;
     const bands: { x: number; y: number; width: number; height: number; color: string; label?: string; labelY: number }[] = [];
     const rules: { x1: number; x2: number; y1: number; y2: number; color: string; dash: string | null; label?: string; labelX: number; labelY: number; anchor: 'start' | 'end' | 'middle' }[] = [];
     const tags: { x: number; y: number; width: number; label: string; color: string }[] = [];
@@ -958,34 +1003,53 @@ export abstract class CyrChartBase {
     for (const note of this.annotations()) {
       const color = note.color ?? 'var(--color-muted-foreground)';
       const axis = note.axis ?? (note.type === 'point' ? 'y' : note.type === 'band' ? 'x' : 'y');
+      if (axis === 'y2' && !right) {
+        continue;
+      }
       if (note.type === 'band') {
         if (axis === 'x') {
           const x1 = Math.max(plot.left, xValue(note.from, 'start'));
           const x2 = Math.min(plot.right, xValue(note.to, 'end'));
-          bands.push({ x: x1, y: plot.top, width: Math.max(0, x2 - x1), height: plot.bottom - plot.top, color, label: note.label, labelY: plot.top + 14 });
+          if (x1 <= x2) {
+            bands.push({ x: x1, y: plot.top, width: x2 - x1, height: plot.bottom - plot.top, color, label: note.label, labelY: plot.top + 14 });
+          }
         } else {
-          const scale = axis === 'y2' ? yRight : yLeft;
-          const y1 = scale(Number(note.to));
-          const y2 = scale(Number(note.from));
-          bands.push({ x: plot.left, y: Math.min(y1, y2), width: plotWidth, height: Math.abs(y2 - y1), color, label: note.label, labelY: Math.min(y1, y2) + 14 });
+          const ends = [yValue(axis, note.to), yValue(axis, note.from)];
+          const y1 = Math.max(plot.top, Math.min(...ends));
+          const y2 = Math.min(plot.bottom, Math.max(...ends));
+          if (y1 <= y2) {
+            bands.push({ x: plot.left, y: y1, width: plotWidth, height: y2 - y1, color, label: note.label, labelY: y1 + 14 });
+          }
         }
       } else if (note.type === 'line') {
         const dash = DASHES[note.dash ?? 'dashed'];
         if (axis === 'x') {
           const x = xValue(note.value);
+          if (!across(x)) {
+            continue;
+          }
           rules.push({ x1: x, x2: x, y1: plot.top, y2: plot.bottom, color, dash, label: note.label, labelX: x + 4, labelY: plot.top + 12, anchor: 'start' });
         } else {
-          const y = (axis === 'y2' ? yRight : yLeft)(Number(note.value));
+          const y = yValue(axis, note.value);
+          if (Number.isNaN(y)) {
+            continue;
+          }
           if (note.tag && note.label) {
-            rules.push({ x1: plot.left, x2: plot.right, y1: y, y2: y, color, dash: DASHES[note.dash ?? 'dotted'], labelX: 0, labelY: 0, anchor: 'end' });
+            if (down(y)) {
+              rules.push({ x1: plot.left, x2: plot.right, y1: y, y2: y, color, dash: DASHES[note.dash ?? 'dotted'], labelX: 0, labelY: 0, anchor: 'end' });
+            }
+            // The tag of a value out of range stays at the edge it is past.
             tags.push({ x: plot.right + 4, y: Math.max(plot.top, Math.min(plot.bottom, y)), width: textWidth(note.label, 11) + 20, label: note.label, color });
-          } else {
+          } else if (down(y)) {
             rules.push({ x1: plot.left, x2: plot.right, y1: y, y2: y, color, dash, label: note.label, labelX: plot.right - 4, labelY: y - 6, anchor: 'end' });
           }
         }
       } else {
         const x = xValue(note.x);
-        const y = (note.axis === 'y2' ? yRight : yLeft)(note.y);
+        const y = yValue(axis, note.y);
+        if (!across(x) || !down(y)) {
+          continue;
+        }
         const boxWidth = Math.max(textWidth(note.label, 12), textWidth(note.detail ?? '', 11)) + 32;
         const boxHeight = note.detail ? 42 : 26;
         const boxX = x + 14 + boxWidth > plot.right ? x - 14 - boxWidth : x + 14;
@@ -1028,6 +1092,7 @@ export abstract class CyrChartBase {
       xAt,
       xType,
       timeUnit,
+      digits,
       yLeft,
       yRight,
       yTicks: left.ticks.map((tick, i) => ({ y: yLeft(tick), text: leftTexts[i] })),
@@ -1051,11 +1116,8 @@ export abstract class CyrChartBase {
   /** Text of a slot: the label, or the formatted date. */
   private labelText(index: number, long = false): string {
     const value = this.labels()[index];
-    if (value === undefined) {
-      return String(index + 1);
-    }
-    if (value instanceof Date || this.xType() === 'time') {
-      const time = timeOf(value);
+    const time = value instanceof Date || this.xType() === 'time' ? timeOf(value) : NaN;
+    if (isTime(time)) {
       const unit = this.xType() === 'time' ? this.view().timeUnit : 'day';
       if (!long) {
         return timeTickLabel(time, unit, this.i18n.locale());
@@ -1063,22 +1125,36 @@ export abstract class CyrChartBase {
       const options = this.xAxis().dateFormat ?? (unit === 'hour' || unit === 'minute' || unit === 'second' ? { dateStyle: 'medium', timeStyle: 'short' } : { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
       return new Intl.DateTimeFormat(this.i18n.locale(), options).format(time);
     }
-    if (typeof value === 'number') {
+    if (typeof value === 'number' && Number.isFinite(value)) {
       return this.format(value, this.xAxis().format);
     }
-    return value;
+    // Without a label, or with one that is not a date or a number, the slot goes by its position.
+    return typeof value === 'string' ? value : String(index + 1);
   }
 
-  private valueText(item: Series, datum: CyrChartDatum): string {
-    const format = item.axis === 'right' ? this.y2Axis().format : this.yAxis().format;
-    if (item.type === 'range' && datum.low !== undefined && datum.high !== undefined) {
-      return `${this.format(datum.low, format)} – ${this.format(datum.high, format)}`;
+  /** A value of an axis as text. */
+  private axisText(axis: 'left' | 'right', value: number): string {
+    return this.format(value, axis === 'right' ? this.y2Axis().format : this.yAxis().format, this.view().digits[axis]);
+  }
+
+  /** The value of a series as text, or null when it has none. */
+  private valueText(item: Series, datum: CyrChartDatum): string | null {
+    if (item.type === 'range') {
+      return datum.low === undefined || datum.high === undefined ? null : `${this.axisText(item.axis, datum.low)} – ${this.axisText(item.axis, datum.high)}`;
     }
-    if (item.type === 'candle') {
-      return this.format(datum.close ?? 0, format);
+    const value = item.type === 'candle' ? datum.close : datum.y;
+    if (value === undefined || value === null) {
+      return null;
     }
-    const value = this.format(datum.y ?? 0, format);
-    return item.type === 'waterfall' && !datum.total && (datum.y ?? 0) > 0 ? `+${value}` : value;
+    return `${item.type === 'waterfall' && !datum.total && value > 0 ? '+' : ''}${this.axisText(item.axis, value)}`;
+  }
+
+  /** The x of a point as text; empty when it has none. */
+  private xText(x: number | Date | null | undefined): string {
+    if (x === undefined || x === null || !Number.isFinite(timeOf(x))) {
+      return '';
+    }
+    return typeof x === 'number' ? this.format(x, this.xAxis().format, this.view().digits.x) : String(x);
   }
 
   private rowsAt(index: number, only?: number): CyrChartTooltipRow[] {
@@ -1087,12 +1163,11 @@ export abstract class CyrChartBase {
       .filter((item) => item.visible && (only === undefined || item.index === only))
       .flatMap((item) => {
         const datum = item.data[index];
-        const spread = item.type === 'range' || item.type === 'candle';
-        if (!datum || (!spread && (datum.y === null || datum.y === undefined)) || (item.type === 'candle' && datum.close === undefined)) {
+        const value = datum ? this.valueText(item, datum) : null;
+        if (!datum || value === null) {
           return [];
         }
         const extent = extents.get(item.index)?.[index];
-        const format = item.axis === 'right' ? this.y2Axis().format : this.yAxis().format;
         let color = item.type === 'waterfall' && !datum.total && !datum.color ? ((datum.y ?? 0) >= 0 ? POSITIVE : NEGATIVE) : (datum.color ?? item.color);
         let raw = datum;
         if (item.type === 'candle') {
@@ -1100,9 +1175,9 @@ export abstract class CyrChartBase {
           color = datum.color ?? ((datum.close ?? 0) >= (datum.open ?? 0) ? POSITIVE : NEGATIVE);
           // Open, high and low go to the detail rows; the row itself shows the close.
           const prices: Record<string, string> = {};
-          for (const [key, value] of [[texts.open, datum.open], [texts.high, datum.high], [texts.low, datum.low]] as const) {
-            if (value !== undefined) {
-              prices[key] = this.format(value, format);
+          for (const [key, price] of [[texts.open, datum.open], [texts.high, datum.high], [texts.low, datum.low]] as const) {
+            if (price !== undefined) {
+              prices[key] = this.axisText(item.axis, price);
             }
           }
           raw = { ...datum, details: { ...prices, ...datum.details } };
@@ -1111,9 +1186,9 @@ export abstract class CyrChartBase {
           {
             name: item.type === 'candle' ? `${datum.label ?? item.source.name} · ${this.texts().close}` : (datum.label ?? item.source.name),
             color,
-            value: this.valueText(item, datum),
+            value,
             raw,
-            total: item.type === 'waterfall' && !datum.total && extent ? this.format(extent[1], format) : undefined,
+            total: item.type === 'waterfall' && !datum.total && extent ? this.axisText(item.axis, extent[1]) : undefined,
           },
         ];
       });
@@ -1122,8 +1197,9 @@ export abstract class CyrChartBase {
   protected details(datum: CyrChartDatum): [string, string][] {
     const rows: [string, string][] = [];
     if (this.pointMode()) {
-      if (datum.x !== undefined) {
-        rows.push([this.xAxis().title ?? 'x', typeof datum.x === 'number' ? this.format(datum.x, this.xAxis().format) : String(datum.x)]);
+      const x = this.xText(datum.x);
+      if (x) {
+        rows.push([this.xAxis().title ?? 'x', x]);
       }
       if (datum.size !== undefined) {
         rows.push([this.texts().size, this.format(datum.size, undefined)]);
@@ -1155,10 +1231,11 @@ export abstract class CyrChartBase {
       .filter((item) => item.visible && (item.type === 'line' || item.type === 'area'))
       .flatMap((item) => {
         const extent = extents.get(item.index)?.[index];
-        if (!extent) {
+        const x = view.xAt(item, index);
+        if (!extent || x === null) {
           return [];
         }
-        return [{ key: item.index, x: view.xAt(item, index), y: (item.axis === 'right' ? view.yRight : view.yLeft)(extent[1]), r: 4.5, color: item.color }];
+        return [{ key: item.index, x, y: (item.axis === 'right' ? view.yRight : view.yLeft)(extent[1]), r: 4.5, color: item.color }];
       });
     return { x: view.xAt(null, index), dots };
   });
@@ -1189,7 +1266,7 @@ export abstract class CyrChartBase {
         return null;
       }
       context = { $implicit: this.labelText(index, true), rows, index };
-      const center = view.xAt(null, index);
+      const center = view.xAt(null, index) ?? view.left;
       const bars = view.bars.filter((bar) => bar.index === index);
       const candles = view.candles.filter((candle) => candle.index === index);
       const tops = [...bars.map((bar) => bar.y), ...candles.map((candle) => candle.y1), ...(this.hover()?.dots.map((dot) => dot.y) ?? [])];
@@ -1243,12 +1320,13 @@ export abstract class CyrChartBase {
       .flatMap((item) => {
         const extent = extents.get(item.index)?.[index];
         const datum = item.data[index];
-        if (!extent || !datum) {
+        const dotX = view.xAt(item, index);
+        if (!extent || !datum || dotX === null) {
           return [];
         }
-        const text = `${datum.label ?? item.source.name}: ${this.valueText(item, datum)}`;
+        const text = `${datum.label ?? item.source.name}: ${this.valueText(item, datum) ?? ''}`;
         const y = (item.axis === 'right' ? view.yRight : view.yLeft)(extent[1]);
-        return [{ key: item.index, color: item.color, text, width: textWidth(text, 11) + 24, dotX: view.xAt(item, index), dotY: y, y }];
+        return [{ key: item.index, color: item.color, text, width: textWidth(text, 11) + 24, dotX, dotY: y, y }];
       })
       .sort((a, b) => a.dotY - b.dotY);
     const gap = 24;
@@ -1260,7 +1338,7 @@ export abstract class CyrChartBase {
     for (let i = labels.length - 1; i >= 0; i--) {
       labels[i].y = Math.min(labels[i].y, i === labels.length - 1 ? bottom : labels[i + 1].y - gap);
     }
-    const x = view.xAt(null, index);
+    const x = view.xAt(null, index) ?? view.left;
     const flip = x + 14 + Math.max(0, ...labels.map((label) => label.width)) > view.width;
     return labels.map((label) => {
       const left = flip ? x - 14 - label.width : x + 14;
@@ -1276,9 +1354,12 @@ export abstract class CyrChartBase {
       return null;
     }
     const view = this.view();
+    const center = view.xAt(null, index);
+    if (center === null) {
+      return null;
+    }
     const text = this.labelText(index, true);
     const width = textWidth(text, 11) + 16;
-    const center = view.xAt(null, index);
     const x = { text, width, left: Math.max(0, Math.min(view.width - width, center - width / 2)) };
     const pointer = this.pointerY();
     if (pointer === null || this.remote() || pointer < view.top || pointer > view.bottom) {
@@ -1289,7 +1370,7 @@ export abstract class CyrChartBase {
     const value = d0 + ((pointer - r0) / (r1 - r0 || 1)) * (d1 - d0);
     // As many decimals as the ticks need: 174 on an axis by 50, 2.35 on an axis by 0.5.
     const step = Math.abs(d1 - d0) / Math.max(1, view.yTicks.length - 1);
-    const decimals = Math.max(0, Math.min(4, Math.ceil(-Math.log10(step / 10))));
+    const decimals = Math.max(0, Math.min(20, Math.ceil(-Math.log10(step / 10))));
     const rounded = Math.round(value * 10 ** decimals) / 10 ** decimals;
     const format = this.yAxis().format;
     const valueText = this.format(rounded, format ?? { maximumFractionDigits: decimals });
@@ -1326,7 +1407,7 @@ export abstract class CyrChartBase {
       const rows = series.flatMap((item) =>
         item.data.flatMap((datum) =>
           datum && datum.y !== null && datum.y !== undefined
-            ? [[datum.label ?? item.source.name, datum.x !== undefined ? String(typeof datum.x === 'number' ? this.format(datum.x, this.xAxis().format) : datum.x) : '', this.format(datum.y, this.yAxis().format), datum.size !== undefined ? this.format(datum.size, undefined) : '']]
+            ? [[datum.label ?? item.source.name, this.xText(datum.x), this.axisText(item.axis, datum.y), datum.size !== undefined ? this.format(datum.size, undefined) : '']]
             : [],
         ),
       );
@@ -1337,7 +1418,7 @@ export abstract class CyrChartBase {
       this.labelText(i, true),
       ...series.map((item) => {
         const datum = item.data[i];
-        return datum ? this.valueText(item, datum) : '';
+        return (datum && this.valueText(item, datum)) ?? '';
       }),
     ]);
     return { head, rows };
@@ -1349,6 +1430,7 @@ export abstract class CyrChartBase {
 
   toggle(index: number): void {
     this.visibility.update((current) => current.map((value, i) => (i === index ? !value : value)));
+    this.toggled.keep(this.series(), index, this.visibility()[index]);
   }
 
   protected onPointer(event: PointerEvent): void {
@@ -1377,16 +1459,16 @@ export abstract class CyrChartBase {
       this.active.set(null);
       return;
     }
-    let nearest = 0;
+    let nearest: number | null = null;
     let distance = Infinity;
     for (let i = 0; i < this.count(); i++) {
-      const d = Math.abs(view.xAt(null, i) - x);
+      const d = Math.abs((view.xAt(null, i) ?? Infinity) - x);
       if (d < distance) {
         distance = d;
         nearest = i;
       }
     }
-    this.active.set(this.count() > 0 ? nearest : null);
+    this.active.set(nearest);
   }
 
   private readonly pointerX = signal<number | null>(null);
@@ -1470,6 +1552,10 @@ export abstract class CyrChartBase {
     this.remote.set(false);
     const keys = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
     if (event.key === 'Escape') {
+      if (this.active() !== null) {
+        // Used to hide the values: a dialog that holds the chart does not close too.
+        event.preventDefault();
+      }
       this.clearActive();
       return;
     }

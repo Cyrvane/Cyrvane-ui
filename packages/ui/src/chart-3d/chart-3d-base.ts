@@ -14,9 +14,10 @@ import {
   viewChild,
   type Signal,
 } from '@angular/core';
-import { niceDomain, ticksWithin } from '../chart/chart-scale';
+import { axisDigits, extent, finite, niceDomain, ticksWithin } from '../chart/chart-scale';
 import { CyrChartShell } from '../chart/chart-shell';
 import type { CyrChartFormat } from '../chart/chart.models';
+import { GlContextLost } from '../viewer-3d/gl-context';
 import { lookAt, multiply, perspective, type Mat4, type Vec3 } from '../viewer-3d/math';
 import type { CyrChart3dAxis } from './chart-3d.models';
 import { CyrChart3dRenderer, type CyrChart3dDrawing, type CyrChart3dLines } from './chart-3d-renderer';
@@ -145,18 +146,29 @@ function hex(color: string): Rgba | null {
 }
 
 /** Axis of numbers: the user range, or a round one around the values. */
-export function chart3dNumberAxis(axis: CyrChart3dAxis | undefined, values: readonly number[], fallback: string, format: (value: number, format?: CyrChartFormat) => string): Chart3dAxisView {
-  const finite = values.filter(Number.isFinite);
-  const low = axis?.min ?? (finite.length ? Math.min(...finite) : 0);
-  const high = axis?.max ?? (finite.length ? Math.max(...finite) : 1);
-  const fixed = axis?.min !== undefined && axis?.max !== undefined && high > low;
+export function chart3dNumberAxis(
+  axis: CyrChart3dAxis | undefined,
+  values: readonly (number | null | undefined)[],
+  fallback: string,
+  format: (value: number, format?: CyrChartFormat, digits?: number) => string,
+): Chart3dAxisView {
+  const range = extent(values);
+  const min = finite(axis?.min);
+  const max = finite(axis?.max);
+  const low = min ?? range?.[0] ?? 0;
+  const high = max ?? range?.[1] ?? 1;
+  const fixed = min !== null && max !== null && high > low;
   const nice = fixed ? { domain: [low, high] as [number, number], ticks: ticksWithin(low, high, 5) } : niceDomain(low, high, 5);
-  const domain: [number, number] = [axis?.min ?? nice.domain[0], axis?.max ?? nice.domain[1]];
+  const domain: [number, number] = [min ?? nice.domain[0], max ?? nice.domain[1]];
+  const digits = axisDigits(nice);
+  // The ticks are rounded to the decimals of their step, so the room for the ends follows it.
+  const slack = (domain[1] - domain[0]) * 1e-9;
   return {
     title: axis?.title ?? fallback,
     domain,
-    ticks: nice.ticks.filter((tick) => tick >= domain[0] - 1e-9 && tick <= domain[1] + 1e-9),
-    label: (value) => format(value, axis?.format),
+    ticks: nice.ticks.filter((tick) => tick >= domain[0] - slack && tick <= domain[1] + slack),
+    // A value that is not a number is read as an empty cell.
+    label: (value) => (finite(value) === null ? '' : format(value, axis?.format, digits)),
   };
 }
 
@@ -453,12 +465,21 @@ export abstract class CyrChart3dBase extends CyrChartShell {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       const canvas = this.canvas().nativeElement;
-      try {
-        this.renderer = new CyrChart3dRenderer(canvas);
-      } catch {
-        this.unsupported.set(true);
+      if (!this.start(canvas)) {
         return;
       }
+      // The browser can take the context away (a page with many canvases, the graphics card restarting)
+      // and give it back empty: the chart is drawn again then.
+      const lost = (event: Event) => {
+        event.preventDefault();
+        this.renderer = null;
+      };
+      const restored = () => {
+        this.start(canvas);
+        this.redraw();
+      };
+      canvas.addEventListener('webglcontextlost', lost);
+      canvas.addEventListener('webglcontextrestored', restored);
       const document = canvas.ownerDocument;
       this.paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       // A theme change repaints with the new colors.
@@ -472,16 +493,13 @@ export abstract class CyrChart3dBase extends CyrChartShell {
       const scheme = view?.matchMedia?.('(prefers-color-scheme: dark)');
       scheme?.addEventListener('change', refresh);
       destroyRef.onDestroy(() => {
+        canvas.removeEventListener('webglcontextlost', lost);
+        canvas.removeEventListener('webglcontextrestored', restored);
         observer?.disconnect();
         scheme?.removeEventListener('change', refresh);
       });
       refresh();
-      untracked(() => {
-        this.renderer?.setDrawing(this.drawing());
-        this.renderer?.setGuides(this.guides());
-      });
-      this.startGrow();
-      this.schedule();
+      this.redraw();
     });
     effect(() => {
       const drawing = this.drawing();
@@ -511,6 +529,29 @@ export abstract class CyrChart3dBase extends CyrChartShell {
       this.renderer?.dispose();
       this.renderer = null;
     });
+  }
+
+  /** Makes the renderer of the canvas. False where there is no WebGL2; true also while its context is lost. */
+  private start(canvas: HTMLCanvasElement): boolean {
+    try {
+      this.renderer = new CyrChart3dRenderer(canvas);
+    } catch (error) {
+      if (!(error instanceof GlContextLost)) {
+        this.unsupported.set(true);
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Gives a new renderer everything there is to draw. */
+  private redraw(): void {
+    untracked(() => {
+      this.renderer?.setDrawing(this.drawing());
+      this.renderer?.setGuides(this.guides());
+    });
+    this.startGrow();
+    this.schedule();
   }
 
   /** Color of a CSS value as RGBA from 0 to 1; it follows the theme. */

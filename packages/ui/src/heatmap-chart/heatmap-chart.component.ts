@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, numberAttribute } from '@angular/core';
 import { CYR_CHART_PALETTE } from '../chart/chart-base';
+import { extent, finite, stepDigits } from '../chart/chart-scale';
 import { cyrChartShell, CyrChartShell, CYR_CHART_SHELL_STYLES, type CyrChartLegendEntry } from '../chart/chart-shell';
 import type { CyrChartFormat, CyrChartItemEvent, CyrChartTooltipContext, CyrHeatmapRange } from '../chart/chart.models';
 
@@ -117,15 +118,20 @@ export class CyrHeatmapChartComponent extends CyrChartShell {
 
   private readonly flat = computed(() => {
     const cols = this.cols();
-    return this.yLabels().flatMap((_, row) => this.xLabels().map((__, col) => this.data()[row]?.[col] ?? null)).slice(0, cols * this.yLabels().length);
+    return this.yLabels().flatMap((_, row) => this.xLabels().map((__, col) => finite(this.data()[row]?.[col]))).slice(0, cols * this.yLabels().length);
   });
 
   private readonly bounds = computed(() => {
-    const values = this.flat().filter((value): value is number => value !== null);
-    const low = this.min() ?? Math.min(...values, 0);
-    const high = this.max() ?? Math.max(...values, low + 1);
+    const [smallest, largest] = extent(this.flat()) ?? [0, 0];
+    const low = finite(this.min()) ?? Math.min(smallest, 0);
+    const high = finite(this.max()) ?? largest;
     return { low, high: high > low ? high : low + 1 };
   });
+  private readonly digits = computed(() => stepDigits((this.bounds().high - this.bounds().low) / 5));
+
+  private valueText(value: number): string {
+    return this.format(value, this.valueFormat(), this.digits());
+  }
 
   /** Band of a value, or -1 without bands. */
   private bandOf(value: number): number {
@@ -155,6 +161,8 @@ export class CyrHeatmapChartComponent extends CyrChartShell {
   protected readonly legendEntries = computed<CyrChartLegendEntry[]>(() =>
     this.ranges().map((range, i) => ({ name: range.label ?? this.rangeText(i), color: range.color })),
   );
+  /** A band goes by where it ends: its name changes with the data when it has no label. */
+  protected override readonly legendNames = computed(() => this.ranges().map((range) => ({ name: String(range.to) })));
   protected readonly navigable = computed(() => this.flat().flatMap((value, i) => (this.shown(value) ? [i] : [])));
 
   protected readonly activeRow = computed(() => {
@@ -169,7 +177,7 @@ export class CyrHeatmapChartComponent extends CyrChartShell {
   private rangeText(band: number): string {
     const ranges = this.ranges();
     const from = band === 0 ? this.bounds().low : ranges[band - 1].to;
-    return `${this.format(from, this.valueFormat())} – ${this.format(ranges[band].to, this.valueFormat())}`;
+    return `${this.valueText(from)} – ${this.valueText(ranges[band].to)}`;
   }
 
   protected readonly view = computed(() => {
@@ -185,7 +193,7 @@ export class CyrHeatmapChartComponent extends CyrChartShell {
     const cellHeight = (bottom - top) / Math.max(1, rows.length);
     const gap = Math.max(0, Math.min(this.gap(), cellWidth / 3, cellHeight / 3));
     const mode = this.values();
-    const widest = Math.max(0, ...this.flat().map((value) => (value === null ? 0 : textWidth(this.format(value, this.valueFormat())))));
+    const widest = Math.max(0, ...this.flat().map((value) => (value === null ? 0 : textWidth(this.valueText(value)))));
     const writeValues = mode === 'always' || (mode === 'auto' && cellWidth - gap >= widest + 8 && cellHeight - gap >= 18);
     const cells = this.flat().map((value, index) => {
       const row = Math.floor(index / cols);
@@ -199,7 +207,7 @@ export class CyrHeatmapChartComponent extends CyrChartShell {
         height: Math.max(1, cellHeight - gap),
         fill: shown ? this.colorOf(value) : 'transparent',
         empty: !shown,
-        text: shown && writeValues ? this.format(value, this.valueFormat()) : '',
+        text: shown && writeValues ? this.valueText(value) : '',
       };
     });
     const every = Math.max(1, Math.ceil((Math.max(0, ...this.xLabels().map(textWidth)) + 8) / cellWidth));
@@ -219,8 +227,8 @@ export class CyrHeatmapChartComponent extends CyrChartShell {
         width: barWidth,
         low: this.colors()[0],
         high: this.colors()[1],
-        min: this.format(low, this.valueFormat()),
-        max: this.format(high, this.valueFormat()),
+        min: this.valueText(low),
+        max: this.valueText(high),
         marker: value === null || value === undefined ? null : x + Math.max(0, Math.min(1, (value - low) / (high - low))) * barWidth,
       };
     }
@@ -243,8 +251,8 @@ export class CyrHeatmapChartComponent extends CyrChartShell {
     rows: this.yLabels().map((label, row) => [
       label,
       ...this.xLabels().map((_, col) => {
-        const value = this.data()[row]?.[col] ?? null;
-        return value === null ? '' : this.format(value, this.valueFormat());
+        const value = finite(this.data()[row]?.[col]);
+        return value === null ? '' : this.valueText(value);
       }),
     ]),
   }));
@@ -261,7 +269,7 @@ export class CyrHeatmapChartComponent extends CyrChartShell {
     }
     const band = this.bandOf(value!);
     const name = band === -1 ? this.texts().value : (this.ranges()[band].label ?? this.texts().value);
-    return { $implicit: this.cellLabel(index), index, rows: [{ name, color: this.colorOf(value!), value: this.format(value!, this.valueFormat()), raw: {} }] };
+    return { $implicit: this.cellLabel(index), index, rows: [{ name, color: this.colorOf(value!), value: this.valueText(value!), raw: {} }] };
   }
 
   protected anchorAt(index: number): { x: number; y: number } {

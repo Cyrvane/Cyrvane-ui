@@ -199,3 +199,80 @@ describe('3D charts and function plot', () => {
     expect(live(root, 'bars')).toBe('Two · A. Value: 3');
   });
 });
+
+describe('WebGL context of the 3D charts', () => {
+  /** How many times each function of the graphics context was called. */
+  let calls: Record<string, number>;
+
+  beforeEach(() => {
+    calls = {};
+    const count = (name: string) => (calls[name] = (calls[name] ?? 0) + 1);
+    const context = new Proxy(
+      {},
+      {
+        get: (_, name) =>
+          typeof name !== 'string' || /^[A-Z0-9_]+$/.test(name)
+            ? name
+            : () => {
+                count(name);
+                if (name === 'getImageData') return { data: [0, 0, 0, 255] };
+                if (name === 'getExtension') return { loseContext: () => count('loseContext') };
+                return /^create|^getUniformLocation/.test(name) ? { name } : name === 'getAttribLocation' ? 0 : /Parameter$/.test(name) ? true : undefined;
+              },
+      },
+    );
+    vi.stubGlobal('WebGL2RenderingContext', class {});
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => context) as never);
+    TestBed.configureTestingModule({ providers: [provideCyrvaneUi({ texts: CYR_TEXTS_EN, locale: 'en' })] });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 60));
+
+  async function show() {
+    const fixture = TestBed.createComponent(CyrBar3dChartComponent);
+    for (const [name, value] of Object.entries({ columns: ['A', 'B'], rows: ['One'], values: [[1, 2]], animate: false })) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    await wait();
+    fixture.detectChanges();
+    return { fixture, root: fixture.nativeElement as HTMLElement };
+  }
+
+  it('gives the context back when the chart is removed, and not when it is moved', async () => {
+    const { fixture, root } = await show();
+    expect(calls['drawElementsInstanced']).toBeGreaterThan(0);
+    const place = document.createElement('section');
+    document.body.append(place);
+    place.append(root);
+    await wait();
+    expect(calls['loseContext']).toBeUndefined();
+    fixture.destroy();
+    await wait();
+    expect(calls['loseContext']).toBe(1);
+    place.remove();
+  });
+
+  it('draws again when the browser takes the context away and gives it back', async () => {
+    const { fixture, root } = await show();
+    const canvas = root.querySelector('canvas')!;
+    const lost = new Event('webglcontextlost', { cancelable: true });
+    canvas.dispatchEvent(lost);
+    expect(lost.defaultPrevented).toBe(true);
+    const before = calls['drawElementsInstanced'];
+    fixture.componentRef.setInput('values', [[4, 5]]);
+    fixture.detectChanges();
+    await wait();
+    expect(calls['drawElementsInstanced']).toBe(before);
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    await wait();
+    expect(calls['createProgram']).toBe(4);
+    expect(calls['drawElementsInstanced']).toBeGreaterThan(before);
+    expect(root.querySelector('[role="status"]')!.textContent).toBe('');
+  });
+});

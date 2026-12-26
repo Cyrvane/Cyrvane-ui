@@ -7,6 +7,24 @@ export interface CyrLinearScale {
   (value: number): number;
 }
 
+/** A number to draw, or null when there is none: a missing value, or one that is not a number (NaN, Infinity). */
+export function finite(value: number | null | undefined): number | null {
+  return value !== null && value !== undefined && Number.isFinite(+value) ? +value : null;
+}
+
+/** The smallest and the largest of the numbers of a list, or null without any. */
+export function extent(values: Iterable<number | null | undefined>): [number, number] | null {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      min = Math.min(min, value);
+      max = Math.max(max, value);
+    }
+  }
+  return min <= max ? [min, max] : null;
+}
+
 export function linearScale(domain: readonly [number, number], range: readonly [number, number]): CyrLinearScale {
   const [d0, d1] = domain;
   const [r0, r1] = range;
@@ -44,6 +62,22 @@ export function niceDomain(min: number, max: number, count = 5): { domain: [numb
   return { domain: [start, end], ticks: stepsBetween(start, end + step / 2, step) };
 }
 
+/** Domain of an axis of values. Values that are all zero stand on its base, from 0 to 1, and not in its middle. */
+export function valueDomain(min: number, max: number, count = 5): { domain: [number, number]; ticks: number[] } {
+  return niceDomain(min, min === 0 && max === 0 ? 1 : max, count);
+}
+
+/** Decimals that tell apart the values of an axis whose ticks are `step` apart: two, and more for small steps. */
+export function stepDigits(step: number): number {
+  return step > 0 && Number.isFinite(step) ? Math.min(20, Math.max(2, 1 - Math.floor(Math.log10(step) + 1e-9))) : 2;
+}
+
+/** The decimals for the values of an axis, by the distance between its ticks. */
+export function axisDigits(axis: { readonly domain: readonly [number, number]; readonly ticks: readonly number[] }): number {
+  const [first, second] = axis.ticks;
+  return stepDigits(second === undefined ? (axis.domain[1] - axis.domain[0]) / 5 : second - first);
+}
+
 /** Ticks of a domain that is kept as it is (user min and max): round values inside it. */
 export function ticksWithin(min: number, max: number, count = 5): number[] {
   if (!Number.isFinite(min) || !Number.isFinite(max)) {
@@ -72,6 +106,32 @@ function stepsBetween(start: number, end: number, step: number): number[] {
   }
   return ticks;
 }
+
+/**
+ * Time of a date, a timestamp or a text, or NaN when it is not one. A text with only a date
+ * (2026-01-05, 2026-01 or 2026) is that day here, not midnight in UTC, which is the day before to the west.
+ */
+export function timeOf(value: unknown): number {
+  if (value instanceof Date) {
+    return value.getTime();
+  }
+  if (typeof value === 'number') {
+    return value;
+  }
+  const text = String(value).trim();
+  const day = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(text);
+  if (!day) {
+    return Date.parse(text);
+  }
+  const [year, month, date] = [Number(day[1]), Number(day[2] ?? 1) - 1, Number(day[3] ?? 1)];
+  const local = new Date(2000, 0, 1);
+  local.setFullYear(year, month, date);
+  // February 30 is not a date, and must not become March 2.
+  return local.getMonth() === month && local.getDate() === date ? local.getTime() : NaN;
+}
+
+/** Whether a time can be shown as a date: a Date reaches some 270,000 years to each side. */
+export const isTime = (time: number): boolean => Math.abs(time) <= 8.64e15;
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;

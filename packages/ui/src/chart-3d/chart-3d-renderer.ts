@@ -3,6 +3,7 @@
  * with a color per vertex (surfaces) and lines (grid, axes, wireframes). Simple, readable light:
  * ambient, diffuse from above the camera and a small highlight.
  */
+import { closeGl, openGl } from '../viewer-3d/gl-context';
 import type { Mat4, Vec3 } from '../viewer-3d/math';
 
 const MESH_VERTEX = `#version 300 es
@@ -182,10 +183,10 @@ export class CyrChart3dRenderer {
   private data: { instances?: Drawn & { shape: 'sphere' | 'box' }; mesh?: Drawn; lines?: Drawn } = {};
   private guides?: Drawn;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(private readonly canvas: HTMLCanvasElement) {
     // Without WebGL2 there is no context to ask for (and some test environments complain if asked).
     const view = canvas.ownerDocument.defaultView as (Window & { WebGL2RenderingContext?: unknown }) | null;
-    const gl = view?.WebGL2RenderingContext ? canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false }) : null;
+    const gl = view?.WebGL2RenderingContext ? openGl(canvas, { antialias: true, alpha: true, premultipliedAlpha: false }) : null;
     if (!gl) {
       throw new Error('WebGL2 is not available');
     }
@@ -381,5 +382,6 @@ export class CyrChart3dRenderer {
     }
     this.gl.deleteProgram(this.mesh);
     this.gl.deleteProgram(this.line);
+    closeGl(this.canvas, this.gl);
   }
 }

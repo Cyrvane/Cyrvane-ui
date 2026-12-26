@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, numberAttribute } from '@angular/core';
 import { CYR_CHART_PALETTE } from '../chart/chart-base';
-import { niceDomain } from '../chart/chart-scale';
+import { extent, finite, stepDigits, valueDomain } from '../chart/chart-scale';
 import { polar, sectorPath, cyrChartShell, CyrChartShell, CYR_CHART_SHELL_STYLES, type CyrChartLegendEntry } from '../chart/chart-shell';
 import type { CyrChartFormat, CyrChartItemEvent, CyrChartSeries, CyrChartTooltipContext } from '../chart/chart.models';
 
@@ -74,7 +74,7 @@ export class CyrPolarChartComponent extends CyrChartShell {
       source: series,
       index,
       color: series.color ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length],
-      values: series.data.map((value) => (value === null ? 0 : typeof value === 'number' ? value : (value.y ?? 0))),
+      values: series.data.map((value) => finite(typeof value === 'object' ? value?.y : value) ?? 0),
     })),
   );
 
@@ -83,6 +83,19 @@ export class CyrPolarChartComponent extends CyrChartShell {
 
   private totalAt(index: number): number {
     return this.items().reduce((sum, item) => sum + (this.isVisible(item.index) ? Math.max(0, item.values[index] ?? 0) : 0), 0);
+  }
+
+  private readonly top = computed(() => {
+    const configured = finite(this.max());
+    if (configured !== null && configured > 0) {
+      return configured;
+    }
+    return valueDomain(0, extent(this.labels().map((_, i) => this.totalAt(i)))?.[1] ?? 0, this.levels()).domain[1];
+  });
+  private readonly digits = computed(() => stepDigits(this.top() / Math.max(1, this.levels())));
+
+  private valueText(value: number): string {
+    return this.format(value, this.valueFormat(), this.digits());
   }
 
   protected readonly view = computed(() => {
@@ -95,8 +108,7 @@ export class CyrPolarChartComponent extends CyrChartShell {
     const cx = width / 2;
     const cy = height / 2;
     const inner = Math.max(0, Math.min(0.8, this.innerRadius())) * radius;
-    const totals = labels.map((_, i) => this.totalAt(i));
-    const top = this.max() ?? niceDomain(0, Math.max(1, ...totals), this.levels()).domain[1];
+    const top = this.top();
     const scale = (value: number) => inner + (Math.min(value, top) / top) * (radius - inner);
     const corner = Math.max(0, this.cornerRadius());
     const pad = this.padAngle() * DEG;
@@ -137,7 +149,7 @@ export class CyrPolarChartComponent extends CyrChartShell {
       const active = this.active();
       const size = Math.max(14, Math.min(28, inner * 0.42));
       if (active !== null) {
-        center = { value: this.format(totals[active] ?? 0, this.valueFormat()), label: labels[active] ?? '', size };
+        center = { value: this.valueText(this.totalAt(active)), label: labels[active] ?? '', size };
       } else if (this.centerValue()) {
         center = { value: this.centerValue()!, label: this.centerLabel() ?? '', size };
       }
@@ -149,8 +161,8 @@ export class CyrPolarChartComponent extends CyrChartShell {
     head: ['', ...this.items().map((item) => item.source.name), this.texts().total],
     rows: this.labels().map((label, i) => [
       label,
-      ...this.items().map((item) => this.format(item.values[i] ?? 0, this.valueFormat())),
-      this.format(this.totalAt(i), this.valueFormat()),
+      ...this.items().map((item) => this.valueText(item.values[i] ?? 0)),
+      this.valueText(this.totalAt(i)),
     ]),
   }));
 
@@ -161,8 +173,8 @@ export class CyrPolarChartComponent extends CyrChartShell {
     }
     const rows = this.items()
       .filter((item) => this.isVisible(item.index))
-      .map((item) => ({ name: item.source.name, color: item.color, value: this.format(item.values[index] ?? 0, this.valueFormat()), raw: {} }));
-    rows.push({ name: this.texts().total, color: 'transparent', value: this.format(this.totalAt(index), this.valueFormat()), raw: {} });
+      .map((item) => ({ name: item.source.name, color: item.color, value: this.valueText(item.values[index] ?? 0), raw: {} }));
+    rows.push({ name: this.texts().total, color: 'transparent', value: this.valueText(this.totalAt(index)), raw: {} });
     return { $implicit: label, rows, index };
   }
 

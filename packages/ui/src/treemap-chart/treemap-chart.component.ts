@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, numberAttribute } from '@angular/core';
 import { CYR_CHART_PALETTE } from '../chart/chart-base';
+import { finite } from '../chart/chart-scale';
 import { cyrChartShell, CyrChartShell, CYR_CHART_SHELL_STYLES, type CyrChartLegendEntry } from '../chart/chart-shell';
 import type { CyrChartFormat, CyrChartItemEvent, CyrChartTooltipContext, CyrTreemapNode } from '../chart/chart.models';
 
@@ -69,7 +70,7 @@ function squarify<T extends { value: number }>(items: readonly T[], area: Rect):
 }
 
 const sumOf = (node: CyrTreemapNode): number =>
-  node.children?.length ? node.children.reduce((sum, child) => sum + sumOf(child), 0) : Math.max(0, node.value ?? 0);
+  node.children?.length ? node.children.reduce((sum, child) => sum + sumOf(child), 0) : Math.max(0, finite(node.value) ?? 0);
 
 const textWidth = (text: string, size = 12) => text.length * size * 0.56;
 

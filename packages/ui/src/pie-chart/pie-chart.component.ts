@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, numberAttribute } from '@angular/core';
 import { CYR_CHART_PALETTE } from '../chart/chart-base';
+import { finite } from '../chart/chart-scale';
 import { insetSectorPath, polar, cyrChartShell, CyrChartShell, CYR_CHART_SHELL_STYLES, type CyrChartLegendEntry } from '../chart/chart-shell';
 import type { CyrChartFormat, CyrChartItemEvent, CyrChartTooltipContext, CyrPieSlice } from '../chart/chart.models';
 
@@ -72,13 +73,20 @@ export class CyrPieChartComponent extends CyrChartShell {
   /** Angle where the first slice starts, in degrees from the top, clockwise. */
   readonly startAngle = input(0, { transform: numberAttribute });
 
+  /** The slices; one whose value is not a number has nothing to draw or to read. */
   private readonly slices = computed(() =>
-    this.data().map((slice, index) => ({ ...slice, index, color: slice.color ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length] })),
+    this.data().map((slice, index) => ({
+      ...slice,
+      value: finite(slice.value) ?? 0,
+      known: finite(slice.value) !== null,
+      index,
+      color: slice.color ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length],
+    })),
   );
   private readonly total = computed(() => this.slices().reduce((sum, slice, i) => sum + (this.isVisible(i) ? Math.max(0, slice.value) : 0), 0));
 
   protected readonly legendEntries = computed<CyrChartLegendEntry[]>(() => this.slices().map((slice) => ({ name: slice.label, color: slice.color })));
-  protected readonly navigable = computed(() => this.slices().filter((slice) => this.isVisible(slice.index)).map((slice) => slice.index));
+  protected readonly navigable = computed(() => this.slices().filter((slice) => slice.known && this.isVisible(slice.index)).map((slice) => slice.index));
 
   private percent(value: number): string {
     const total = this.total();
@@ -137,7 +145,7 @@ export class CyrPieChartComponent extends CyrChartShell {
     head: ['', this.centerLabel() ?? this.texts().total, this.texts().share],
     rows: this.slices()
       .filter((slice) => this.isVisible(slice.index))
-      .map((slice) => [slice.label, this.format(slice.value, this.valueFormat()), this.percent(slice.value)]),
+      .map((slice) => (slice.known ? [slice.label, this.format(slice.value, this.valueFormat()), this.percent(slice.value)] : [slice.label, '', ''])),
   }));
 
   protected contextAt(index: number): CyrChartTooltipContext | null {

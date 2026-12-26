@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, booleanAttribute, Component, computed, input, numberAttribute, signal } from '@angular/core';
+import { finite, stepDigits } from '../chart/chart-scale';
 import { arcPath, polar, cyrChartShell, CyrChartShell, CYR_CHART_SHELL_STYLES, type CyrChartLegendEntry } from '../chart/chart-shell';
 import type { CyrChartFormat, CyrChartItemEvent, CyrChartTooltipContext, CyrGaugeThreshold } from '../chart/chart.models';
 
@@ -96,21 +97,38 @@ export class CyrGaugeChartComponent extends CyrChartShell {
   protected readonly navigable = computed<number[]>(() => []);
   protected readonly table = computed(() => ({ head: [] as string[], rows: [] as string[][] }));
 
-  private readonly clamped = computed(() => Math.max(this.min(), Math.min(this.max(), this.value())));
-  private readonly zone = computed(() => this.thresholds().find((zone) => this.clamped() <= zone.to) ?? this.thresholds().at(-1));
+  /** Ends of the scale; one that is not a number (it is still loading) takes its default. */
+  private readonly low = computed(() => finite(this.min()) ?? 0);
+  private readonly high = computed(() => finite(this.max()) ?? 100);
+  /** The value inside the scale; without a value, its start. */
+  private readonly clamped = computed(() => Math.max(this.low(), Math.min(this.high(), finite(this.value()) ?? this.low())));
+  private readonly limits = computed(() => this.thresholds().filter((zone) => !Number.isNaN(Number(zone.to))));
+  private readonly zone = computed(() =>
+    finite(this.value()) === null ? undefined : (this.limits().find((zone) => this.clamped() <= zone.to) ?? this.limits().at(-1)),
+  );
   private readonly stateText = computed(() => this.status() ?? this.zone()?.label ?? '');
 
+  private valueText(value: number): string {
+    return this.format(value, this.valueFormat(), stepDigits((this.high() - this.low()) / 5));
+  }
+
+  /** The value as text, or a dash when there is none. */
+  private readonly readout = computed(() => {
+    const value = finite(this.value());
+    return value === null ? '–' : this.valueText(value);
+  });
+
   protected override readonly meter = computed(() => {
-    const text = this.format(this.value(), this.valueFormat());
-    return { min: this.min(), max: this.max(), now: this.clamped(), text: this.stateText() ? `${text}, ${this.stateText()}` : text };
+    const text = this.readout();
+    return { min: this.low(), max: this.high(), now: this.clamped(), text: this.stateText() ? `${text}, ${this.stateText()}` : text };
   });
 
   protected readonly view = computed(() => {
     const { width, height } = this.size();
     const start = this.startAngle() * DEG;
     const end = Math.max(start + 0.1, this.endAngle() * DEG);
-    const min = this.min();
-    const max = this.max() > min ? this.max() : min + 1;
+    const min = this.low();
+    const max = this.high() > min ? this.high() : min + 1;
     const angleOf = (value: number) => start + ((Math.max(min, Math.min(max, value)) - min) / (max - min)) * (end - start);
     const bottom = Math.max(0, -Math.cos(start), -Math.cos(end), start <= Math.PI && end >= Math.PI ? 1 : 0);
     const barSpace = this.scale() ? 52 : 0;
@@ -133,7 +151,7 @@ export class CyrGaugeChartComponent extends CyrChartShell {
     const zones: { d: string; color: string }[] = [];
     const outer = radius + thickness / 2 + 7;
     let from = min;
-    for (const zone of this.thresholds()) {
+    for (const zone of this.limits()) {
       const to = Math.min(max, zone.to);
       if (to > from) {
         zones.push({ d: arcPath(cx, cy, outer, angleOf(from) + 0.02, angleOf(to) - 0.02), color: zone.color });
@@ -143,11 +161,11 @@ export class CyrGaugeChartComponent extends CyrChartShell {
     const ticks: { x1: number; y1: number; x2: number; y2: number; color: string; major: boolean }[] = [];
     const tickLabels: { x: number; y: number; text: string; anchor: 'start' | 'middle' | 'end' }[] = [];
     if (this.ticks()) {
-      const majors = [min, ...this.thresholds().map((zone) => zone.to).filter((value) => value > min && value < max), max];
+      const majors = [min, ...this.limits().map((zone) => zone.to).filter((value) => value > min && value < max), max];
       for (let i = 0; i <= 40; i++) {
         const value = min + ((max - min) * i) / 40;
         const angle = angleOf(value);
-        const inZone = this.thresholds().find((zone) => value <= zone.to);
+        const inZone = this.limits().find((zone) => value <= zone.to);
         const [x1, y1] = polar(cx, cy, outer + 6, angle);
         const [x2, y2] = polar(cx, cy, outer + (i % 5 === 0 ? 13 : 9), angle);
         ticks.push({ x1, y1, x2, y2, color: value <= this.clamped() ? (inZone?.color ?? color) : 'var(--color-border)', major: i % 5 === 0 });
@@ -156,7 +174,7 @@ export class CyrGaugeChartComponent extends CyrChartShell {
         const angle = angleOf(value);
         const [x, y] = polar(cx, cy, outer + 24, angle);
         const sin = Math.sin(angle);
-        tickLabels.push({ x, y, text: this.format(value, this.valueFormat()), anchor: Math.abs(sin) < 0.2 ? 'middle' : sin > 0 ? 'start' : 'end' });
+        tickLabels.push({ x, y, text: this.valueText(value), anchor: Math.abs(sin) < 0.2 ? 'middle' : sin > 0 ? 'start' : 'end' });
       }
     }
     let bar: { y: number; marker: number; segments: { x: number; width: number; color: string }[]; labels: { x: number; text: string; anchor: 'start' | 'middle' | 'end' }[] } | null = null;
@@ -165,19 +183,19 @@ export class CyrGaugeChartComponent extends CyrChartShell {
       const x0 = cx - barWidth / 2;
       const xOf = (value: number) => x0 + ((value - min) / (max - min)) * barWidth;
       const segments: { x: number; width: number; color: string }[] = [];
-      const labels: { x: number; text: string; anchor: 'start' | 'middle' | 'end' }[] = [{ x: x0, text: this.format(min, this.valueFormat()), anchor: 'start' }];
+      const labels: { x: number; text: string; anchor: 'start' | 'middle' | 'end' }[] = [{ x: x0, text: this.valueText(min), anchor: 'start' }];
       let previous = min;
-      for (const zone of this.thresholds()) {
+      for (const zone of this.limits()) {
         const to = Math.min(max, zone.to);
         if (to > previous) {
           segments.push({ x: xOf(previous) + 1, width: Math.max(1, xOf(to) - xOf(previous) - 2), color: zone.color });
-          labels.push({ x: xOf(to), text: this.format(to, this.valueFormat()), anchor: to >= max ? 'end' : 'middle' });
+          labels.push({ x: xOf(to), text: this.valueText(to), anchor: to >= max ? 'end' : 'middle' });
         }
         previous = to;
       }
       if (segments.length === 0) {
         segments.push({ x: x0, width: barWidth, color });
-        labels.push({ x: x0 + barWidth, text: this.format(max, this.valueFormat()), anchor: 'end' });
+        labels.push({ x: x0 + barWidth, text: this.valueText(max), anchor: 'end' });
       }
       bar = { y: height - 40, marker: xOf(shown), segments, labels };
     }
@@ -196,7 +214,7 @@ export class CyrGaugeChartComponent extends CyrChartShell {
       ticks,
       tickLabels,
       bar,
-      value: this.format(this.value(), this.valueFormat()),
+      value: this.readout(),
       valueSize,
       // An arc open at the bottom keeps its readout inside the arc, above the center.
       valueY: bottom < 0.35 ? cy - (this.stateText() ? 26 : 4) : cy + valueSize * 0.3,

@@ -23,7 +23,7 @@ import {
 } from '@angular/core';
 import { cn } from '../utils/cn';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
-import { anchor, center, edgePath, facingSide, markerInset, markerShape, NORMALS, routePath, type Box, type Controls, type Elbow, type MarkerShape, type Point } from './diagram-geometry';
+import { anchor, center, edgePath, EdgeRouter, facingSide, markerInset, markerShape, NORMALS, type Box, type Controls, type Elbow, type MarkerShape, type Point } from './diagram-geometry';
 import { cyrDiagramLayout, type CyrDiagramLayoutOptions } from './diagram-layout';
 import type {
   CyrDiagramConnection,
@@ -795,6 +795,10 @@ export class CyrDiagramComponent {
         measureFrame();
       }
       this.listenForSpace();
+      this.destroyRef.onDestroy(() => {
+        clearTimeout(this.smoothTimer);
+        cancelAnimationFrame(this.animation);
+      });
       if (typeof ResizeObserver === 'undefined') {
         return;
       }
@@ -807,8 +811,6 @@ export class CyrDiagramComponent {
       this.destroyRef.onDestroy(() => {
         frameObserver.disconnect();
         this.nodeObserver?.disconnect();
-        clearTimeout(this.smoothTimer);
-        cancelAnimationFrame(this.animation);
       });
     });
     effect(() => {
@@ -1037,6 +1039,8 @@ export class CyrDiagramComponent {
     return port?.visible ? 7 : 0;
   }
 
+  private readonly router = new EdgeRouter();
+
   protected readonly edgeViews = computed<EdgeView[]>(() => {
     const selected = new Set(this.selectedEdges());
     const highlight = this.highlightSet();
@@ -1045,6 +1049,9 @@ export class CyrDiagramComponent {
     const reconnecting = this.reconnecting()?.edge;
     // Routing around the nodes is skipped in very large diagrams, where it would cost too much.
     const avoid = this.route() && boxes.size <= 200;
+    if (avoid) {
+      this.router.begin(boxes);
+    }
     // Connections between the same two nodes and ports, in either direction, run side by side.
     const pairOf = (edge: CyrDiagramEdge) => {
       const a = `${edge.source}|${edge.sourcePort ?? ''}`;
@@ -1087,23 +1094,16 @@ export class CyrDiagramComponent {
       };
       const start = push(shift(from.point, n1), n1, this.portGap(source, edge.sourcePort));
       const end = push(shift(to.point, n2), n2, this.portGap(target, edge.targetPort));
-      const obstacles = avoid ? [...boxes].filter(([id]) => id !== source.id && id !== target.id).map(([, box]) => box) : [];
       const pathFrom = push(start, n1, markerInset(style.startMarker));
       const pathTo = push(end, n2, markerInset(style.endMarker));
       // Without a shape of its own, a connection whose ends line up is a straight line.
       const lined = n1.x === -n2.x && n1.y === -n2.y && (n1.x !== 0 ? Math.abs(pathFrom.y - pathTo.y) < 1 : Math.abs(pathFrom.x - pathTo.x) < 1);
       const kind: CyrDiagramEdgeKind = style.kind ?? (lined && !edge.controls ? 'straight' : 'bezier');
-      const path = routePath(
-        kind,
-        pathFrom,
-        n1,
-        pathTo,
-        n2,
-        obstacles,
-        avoid ? (source === target ? [sourceBox] : [sourceBox, targetBox]) : [],
-        kind === 'bezier' ? edge.controls : undefined,
-        kind === 'step' ? edge.elbow : undefined,
-      );
+      const controls = kind === 'bezier' ? edge.controls : undefined;
+      const elbow = kind === 'step' ? edge.elbow : undefined;
+      const path = avoid
+        ? this.router.route(edge.id, source.id, target.id, { kind, s: pathFrom, n1, t: pathTo, n2, controls, elbow })
+        : edgePath(kind, pathFrom, n1, pathTo, n2, controls, elbow);
       const isSelected = selected.has(edge.id);
       const highlighted = highlight ? highlight.has(edge.id) : null;
       const route = cyrFormat(this.texts().edge, source.label, target.label);
@@ -1526,44 +1526,68 @@ export class CyrDiagramComponent {
     for (const [id, box] of this.boxes()) {
       sizes[id] = { width: box.width, height: box.height };
     }
-    const before = this.snapshot();
-    const placed = cyrDiagramLayout(this.nodes(), this.edges(), { sizes, ...options });
-    this.animateNodes(placed, () => {
+    const before: Snapshot = { nodes: this.settled(), edges: this.edges() };
+    const placed = cyrDiagramLayout(before.nodes, before.edges, { sizes, ...options });
+    // Arranged again before the nodes arrive, or already in place: there is nothing new to undo.
+    if (placed.some((node, i) => node.x !== before.nodes[i].x || node.y !== before.nodes[i].y)) {
       this.record(before);
+      this.animateNodes(placed);
+    } else if (!this.arriving) {
       this.fitView();
-    });
+    }
     this.announce(this.texts().arranged);
   }
 
-  /** Moves the nodes to new positions in a short animation, unless the user prefers less motion. */
-  private animateNodes(target: readonly CyrDiagramNode[], done: () => void): void {
-    const still = typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches || typeof requestAnimationFrame !== 'function';
-    if (still) {
-      this.nodes.set(target);
-      done();
+  /** Where the nodes of a running animation end, by id. */
+  private arriving: ReadonlyMap<string, Point> | null = null;
+
+  /** Moves the nodes to new positions in a short animation, unless the user prefers less motion, and fits the view. */
+  private animateNodes(target: readonly CyrDiagramNode[]): void {
+    cancelAnimationFrame(this.animation);
+    const ends = new Map<string, Point>(target.map((node) => [node.id, { x: node.x, y: node.y }]));
+    const from = new Map<string, Point>(this.nodes().map((node) => [node.id, { x: node.x, y: node.y }]));
+    this.arriving = ends;
+    if (typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.settle();
+      this.fitView();
       return;
     }
-    cancelAnimationFrame(this.animation);
-    const from = new Map(this.nodes().map((node) => [node.id, node]));
-    const start = performance.now();
+    let start: number | undefined;
     const step = (now: number) => {
+      start ??= now;
       const t = Math.min(1, (now - start) / 400);
       const eased = 1 - (1 - t) ** 3;
-      this.nodes.set(
-        t === 1
-          ? target
-          : target.map((node) => {
-              const old = from.get(node.id);
-              return old ? { ...node, x: old.x + (node.x - old.x) * eased, y: old.y + (node.y - old.y) * eased } : node;
-            }),
-      );
-      if (t < 1) {
-        this.animation = requestAnimationFrame(step);
-      } else {
-        done();
+      if (t === 1) {
+        this.settle();
+        this.fitView();
+        return;
       }
+      // Only the positions change: the nodes themselves may have been edited or deleted meanwhile.
+      this.nodes.update((nodes) =>
+        nodes.map((node) => {
+          const old = from.get(node.id);
+          const end = ends.get(node.id);
+          return old && end ? { ...node, x: old.x + (end.x - old.x) * eased, y: old.y + (end.y - old.y) * eased } : node;
+        }),
+      );
+      this.animation = requestAnimationFrame(step);
     };
     this.animation = requestAnimationFrame(step);
+  }
+
+  /** The nodes, with the ones an animation is moving already at their place. */
+  private settled(): readonly CyrDiagramNode[] {
+    const ends = this.arriving;
+    return ends ? this.nodes().map((node) => ({ ...node, ...ends.get(node.id) })) : this.nodes();
+  }
+
+  /** Ends a running animation: its nodes jump to their place. */
+  private settle(): void {
+    if (this.arriving) {
+      cancelAnimationFrame(this.animation);
+      this.nodes.set(this.settled());
+      this.arriving = null;
+    }
   }
 
   /**
@@ -1696,7 +1720,9 @@ export class CyrDiagramComponent {
 
   // ——— Changes ———
 
+  /** The diagram before a change. A change starts from nodes at rest: a running animation ends here. */
   private snapshot(): Snapshot {
+    this.settle();
     return { nodes: this.nodes(), edges: this.edges() };
   }
 
@@ -1716,7 +1742,8 @@ export class CyrDiagramComponent {
     if (past.length === 0) {
       return;
     }
-    this.future.update((future) => [...future, this.snapshot()]);
+    const now = this.snapshot();
+    this.future.update((future) => [...future, now]);
     this.past.set(past.slice(0, -1));
     this.restore(past[past.length - 1]);
     this.announce(this.texts().undone);
@@ -1727,7 +1754,8 @@ export class CyrDiagramComponent {
     if (future.length === 0) {
       return;
     }
-    this.past.update((past) => [...past, this.snapshot()]);
+    const now = this.snapshot();
+    this.past.update((past) => [...past, now]);
     this.future.set(future.slice(0, -1));
     this.restore(future[future.length - 1]);
     this.announce(this.texts().redone);
@@ -2012,6 +2040,7 @@ export class CyrDiagramComponent {
     if (event.button > 2 || target.closest('[role="toolbar"], [data-editor]')) {
       return;
     }
+    this.settle();
     const point = this.local(event);
     if (event.button === 2) {
       // Held down and dragged, the right button moves the view.
@@ -2023,13 +2052,17 @@ export class CyrDiagramComponent {
     if (event.pointerType === 'touch') {
       this.touches.set(event.pointerId, point);
       if (this.touches.size === 2) {
-        if (this.gesture?.kind === 'drag' && this.gesture.moved) {
-          this.record(this.gesture.before);
+        // What the first finger was doing ends here: its changes stay, and a line it was pulling is dropped.
+        if (this.gesture) {
+          this.commit(this.gesture);
         }
         const [a, b] = [...this.touches.values()];
         this.marquee.set(null);
         this.linking.set(null);
+        this.reconnecting.set(null);
         this.guideLines.set([]);
+        this.minimapHold.set(null);
+        this.grabbing.set(false);
         this.gesture = { kind: 'pinch', distance: Math.hypot(a.x - b.x, a.y - b.y) || 1, middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, origin: this.viewport() };
         return;
       }
@@ -2368,16 +2401,7 @@ export class CyrDiagramComponent {
     if (gesture.kind === 'drag' && gesture.copy && !gesture.moved) {
       this.select(`n:${gesture.copy}`, true);
     }
-    if ((gesture.kind === 'drag' || gesture.kind === 'curve' || gesture.kind === 'elbow') && gesture.moved) {
-      this.record(gesture.before);
-    }
-    if (gesture.kind === 'resize' && gesture.moved) {
-      this.record(gesture.before);
-      const node = this.nodeMap().get(gesture.id);
-      if (node) {
-        this.announce(cyrFormat(this.texts().resized, node.label, String(node.width), String(node.height)));
-      }
-    }
+    this.commit(gesture);
     if (gesture.kind === 'marquee') {
       this.marquee.set(null);
     }
@@ -2404,6 +2428,18 @@ export class CyrDiagramComponent {
       } else {
         this.linking.set(null);
       }
+    }
+  }
+
+  /** Records what a gesture changed, for undo. */
+  private commit(gesture: Gesture): void {
+    if (!('before' in gesture) || !gesture.moved) {
+      return;
+    }
+    this.record(gesture.before);
+    const node = gesture.kind === 'resize' ? this.nodeMap().get(gesture.id) : undefined;
+    if (node) {
+      this.announce(cyrFormat(this.texts().resized, node.label, String(node.width), String(node.height)));
     }
   }
 
@@ -2612,9 +2648,17 @@ export class CyrDiagramComponent {
         this.deleteSelection();
         return;
       case 'Escape':
+        if (!linking && !this.reconnecting() && this.selectedNodes().length + this.selectedEdges().length === 0) {
+          // Nothing to cancel: the key is left to what holds the diagram, such as a dialog.
+          return;
+        }
         handled();
         if (linking) {
           this.linking.set(null);
+          this.announce(this.texts().cancelled);
+        } else if (this.reconnecting()) {
+          this.reconnecting.set(null);
+          this.gesture = null;
           this.announce(this.texts().cancelled);
         } else {
           this.clearSelection();

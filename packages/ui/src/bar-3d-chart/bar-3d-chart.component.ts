@@ -64,7 +64,7 @@ export class CyrBar3dChartComponent extends CyrChart3dBase {
       if (row >= this.rows().length) {
         return;
       }
-      line.forEach((value, column) => {
+      line?.forEach((value, column) => {
         if (column < columns && value !== null && Number.isFinite(value) && this.isVisible(row)) {
           out.push({ index: row * columns + column, row, column, value });
         }
@@ -79,10 +79,11 @@ export class CyrBar3dChartComponent extends CyrChart3dBase {
   protected readonly navigable = computed(() => this.bars().map((_, i) => i));
 
   protected readonly axes = computed(() => {
-    const values = this.values().flat().filter((value): value is number => value !== null);
-    const format = (value: number, style?: CyrChartFormat) => this.format(value, style);
-    // Bars stand on zero, so zero is always in the range.
-    const range = chart3dNumberAxis(this.valueAxis(), [...values, 0], this.texts().value, format);
+    const values = this.values().flat();
+    const format = (value: number, style?: CyrChartFormat, digits?: number) => this.format(value, style, digits);
+    // Bars stand on zero, so zero is always in the range; with nothing else in it, it goes up to 1.
+    const flat = !values.some((value) => value && Number.isFinite(value));
+    const range = chart3dNumberAxis(this.valueAxis(), [...values, 0, flat ? 1 : 0], this.texts().value, format);
     return [chart3dCategoryAxis(this.columns(), this.columnsTitle()), chart3dCategoryAxis(this.rows(), this.rowsTitle()), range] as const;
   });
 

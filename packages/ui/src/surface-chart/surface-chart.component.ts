@@ -9,6 +9,10 @@ import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cyrMathErrorText } from '../math-expression/math-error-text';
 import { cyrTryParseMath } from '../math-expression/math-expression';
 
+/** The two ends of an axis, or the default ones when they are missing or are not numbers. */
+const endsOf = (domain: readonly number[] | undefined, fallback: readonly [number, number]): readonly number[] =>
+  domain && domain.length >= 2 && domain.every(Number.isFinite) ? domain : fallback;
+
 interface Grid {
   readonly columns: number;
   readonly rows: number;
@@ -59,8 +63,8 @@ export class CyrSurfaceChartComponent extends CyrChart3dBase {
       const variables = this.variables();
       const parsed = cyrTryParseMath(source, ['x', 'y', ...Object.keys(variables)]);
       const cells = Math.round(Math.max(4, Math.min(120, this.resolution())));
-      const [x0, x1] = this.xDomain() ?? [-3, 3];
-      const [y0, y1] = this.yDomain() ?? [-3, 3];
+      const [x0, x1] = endsOf(this.xDomain(), [-3, 3]);
+      const [y0, y1] = endsOf(this.yDomain(), [-3, 3]);
       const xs = Array.from({ length: cells + 1 }, (_, i) => x0 + ((x1 - x0) * i) / cells);
       const ys = Array.from({ length: cells + 1 }, (_, j) => y0 + ((y1 - y0) * j) / cells);
       const z = new Float64Array(xs.length * ys.length).fill(NaN);
@@ -80,8 +84,8 @@ export class CyrSurfaceChartComponent extends CyrChart3dBase {
     const values = this.values();
     const rows = values.length;
     const columns = rows ? Math.max(...values.map((line) => line.length)) : 0;
-    const [x0, x1] = this.xDomain() ?? [0, Math.max(1, columns - 1)];
-    const [y0, y1] = this.yDomain() ?? [0, Math.max(1, rows - 1)];
+    const [x0, x1] = endsOf(this.xDomain(), [0, Math.max(1, columns - 1)]);
+    const [y0, y1] = endsOf(this.yDomain(), [0, Math.max(1, rows - 1)]);
     const xs = Array.from({ length: columns }, (_, i) => (columns > 1 ? x0 + ((x1 - x0) * i) / (columns - 1) : x0));
     const ys = Array.from({ length: rows }, (_, j) => (rows > 1 ? y0 + ((y1 - y0) * j) / (rows - 1) : y0));
     const z = new Float64Array(columns * rows).fill(NaN);
@@ -109,12 +113,12 @@ export class CyrSurfaceChartComponent extends CyrChart3dBase {
 
   protected readonly axes = computed(() => {
     const { xs, ys, z } = this.data();
-    const format = (value: number, style?: CyrChartFormat) => this.format(value, style);
+    const format = (value: number, style?: CyrChartFormat, digits?: number) => this.format(value, style, digits);
     const span = (values: readonly number[]) => (values.length ? [values[0], values[values.length - 1]] : []);
     return [
       chart3dNumberAxis({ min: xs[0], max: xs[xs.length - 1], ...this.xAxis() }, span(xs), 'x', format),
       chart3dNumberAxis({ min: ys[0], max: ys[ys.length - 1], ...this.yAxis() }, span(ys), 'y', format),
-      chart3dNumberAxis(this.zAxis(), [...z].filter((value) => !Number.isNaN(value)), 'z', format),
+      chart3dNumberAxis(this.zAxis(), [...z], 'z', format),
     ] as const;
   });
 

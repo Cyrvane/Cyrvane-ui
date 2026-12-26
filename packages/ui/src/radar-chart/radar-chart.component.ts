@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { booleanAttribute, Component, computed, input, numberAttribute } from '@angular/core';
 import { CYR_CHART_PALETTE } from '../chart/chart-base';
-import { niceDomain } from '../chart/chart-scale';
+import { extent, finite, stepDigits, valueDomain } from '../chart/chart-scale';
 import { polar, sectorPath, cyrChartShell, CyrChartShell, CYR_CHART_SHELL_STYLES, type CyrChartLegendEntry } from '../chart/chart-shell';
 import type { CyrChartFormat, CyrChartItemEvent, CyrChartSeries, CyrChartTooltipContext } from '../chart/chart.models';
 
@@ -75,7 +75,7 @@ export class CyrRadarChartComponent extends CyrChartShell {
       source: series,
       index,
       color: series.color ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length],
-      values: series.data.map((value) => (value === null ? null : typeof value === 'number' ? value : (value.y ?? null))),
+      values: series.data.map((value) => finite(typeof value === 'object' ? value?.y : value)),
     })),
   );
 
@@ -85,13 +85,18 @@ export class CyrRadarChartComponent extends CyrChartShell {
   protected readonly navigable = computed(() => this.axes().map((_, i) => i));
 
   private readonly top = computed(() => {
-    const configured = this.max();
-    if (configured !== undefined) {
+    const configured = finite(this.max());
+    if (configured !== null && configured > 0) {
       return configured;
     }
-    const values = this.items().flatMap((item) => (this.isVisible(item.index) ? item.values.filter((value): value is number => value !== null) : []));
-    return niceDomain(0, Math.max(1, ...values), this.levels()).domain[1];
+    const values = this.items().flatMap((item) => (this.isVisible(item.index) ? item.values : []));
+    return valueDomain(0, Math.max(0, extent(values)?.[1] ?? 0), this.levels()).domain[1];
   });
+  private readonly digits = computed(() => stepDigits(this.top() / Math.max(1, this.levels())));
+
+  private valueText(value: number): string {
+    return this.format(value, this.valueFormat(), this.digits());
+  }
 
   protected readonly view = computed(() => {
     const { width, height } = this.size();
@@ -107,7 +112,7 @@ export class CyrRadarChartComponent extends CyrChartShell {
     const ring = (r: number) => Array.from({ length: count }, (_, i) => polar(cx, cy, r, i * step)).map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join('') + 'Z';
     const levels = Array.from({ length: levelCount }, (_, i) => {
       const r = (radius * (i + 1)) / levelCount;
-      return { r, d: ring(r), text: this.format((top * (i + 1)) / levelCount, this.valueFormat()) };
+      return { r, d: ring(r), text: this.valueText((top * (i + 1)) / levelCount) };
     });
     const axisView = axes.map((label, index) => {
       const angle = index * step;
@@ -150,7 +155,7 @@ export class CyrRadarChartComponent extends CyrChartShell {
 
   protected readonly table = computed(() => ({
     head: ['', ...this.items().map((item) => item.source.name)],
-    rows: this.axes().map((axis, i) => [axis, ...this.items().map((item) => (item.values[i] === null ? '' : this.format(item.values[i] ?? 0, this.valueFormat())))]),
+    rows: this.axes().map((axis, i) => [axis, ...this.items().map((item) => (item.values[i] === null ? '' : this.valueText(item.values[i] ?? 0)))]),
   }));
 
   protected contextAt(index: number): CyrChartTooltipContext | null {
@@ -160,7 +165,7 @@ export class CyrRadarChartComponent extends CyrChartShell {
     }
     const rows = this.items()
       .filter((item) => this.isVisible(item.index) && item.values[index] !== null && item.values[index] !== undefined)
-      .map((item) => ({ name: item.source.name, color: item.color, value: this.format(item.values[index] ?? 0, this.valueFormat()), raw: {} }));
+      .map((item) => ({ name: item.source.name, color: item.color, value: this.valueText(item.values[index] ?? 0), raw: {} }));
     return rows.length ? { $implicit: label, rows, index } : null;
   }
 

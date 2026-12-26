@@ -18,6 +18,7 @@ import {
 import { cn } from '../utils/cn';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import type { CyrChartDatum, CyrChartFormat, CyrChartItemEvent, CyrChartLegendPosition, CyrChartTooltipContext } from './chart.models';
+import { CyrLegendMemory } from './legend-memory';
 
 let nextId = 0;
 
@@ -107,9 +108,11 @@ export function insetSectorPath(
       continue;
     }
     const rim = `L${at(o1.onSide)}${fillet(c, o1.onCircle)}A${fixed(outer)},${fixed(outer)} 0 ${o2.angle - o1.angle > Math.PI ? 1 : 0} 1 ${at(o2.onCircle)}${fillet(c, o2.onSide)}`;
-    // Where the two sides meet, on the middle line of the slice.
+    // Where the two sides meet, on the middle line of the slice. Past half the circle they do not:
+    // they run along the other slices, one on each side of the center.
+    const wide = span > Math.PI;
     const apex = side / Math.sin(span / 2);
-    if (inner > apex) {
+    if (wide || inner > apex) {
       const ci = Math.min(innerCorner, c);
       const i1 = bend(inner, start, 1, false, ci);
       const i2 = bend(inner, end, -1, false, ci);
@@ -120,11 +123,13 @@ export function insetSectorPath(
         );
       }
     }
+    if (wide) {
+      return `M${at(polar(cx, cy, side, start + Math.PI / 2))}${rim}L${at(polar(cx, cy, side, end - Math.PI / 2))}Z`;
+    }
     if (apex < outer) {
       const ci = Math.min(innerCorner, c);
       const middle = start + span / 2;
-      // A rounded tip: a circle that touches both sides, on the middle line. A slice past half the
-      // circle has its tip turned inward, and keeps it sharp.
+      // A rounded tip: a circle that touches both sides, on the middle line.
       const reach = (side + ci) / Math.sin(span / 2);
       if (ci > 0 && span < Math.PI && reach < outer - c) {
         const [px, py] = polar(cx, cy, reach, middle);
@@ -372,8 +377,11 @@ export abstract class CyrChartShell {
   protected abstract anchorAt(index: number): { x: number; y: number };
   protected abstract itemEvent(index: number): CyrChartItemEvent | null;
 
-  /** Legend visibility per entry. */
-  protected readonly visibility = linkedSignal(() => this.legendEntries().map(() => true));
+  /** What each legend entry goes by when the data changes: its name. */
+  protected readonly legendNames: Signal<readonly { readonly name: string }[]> = computed(() => this.legendEntries());
+  private readonly toggled = new CyrLegendMemory();
+  /** Legend visibility per entry; new data keeps what the user hid. */
+  protected readonly visibility = linkedSignal(() => this.toggled.apply(this.legendNames()));
 
   constructor() {
     afterNextRender(() => {
@@ -409,11 +417,12 @@ export abstract class CyrChartShell {
     return this.visibility()[index] ?? true;
   }
 
-  protected format(value: number, format: CyrChartFormat | undefined): string {
+  /** A value as text; `digits` are its decimals when there is no format. */
+  protected format(value: number, format: CyrChartFormat | undefined, digits = 2): string {
     if (typeof format === 'function') {
       return format(value);
     }
-    return new Intl.NumberFormat(this.i18n.locale(), format ?? { maximumFractionDigits: 2 }).format(value);
+    return new Intl.NumberFormat(this.i18n.locale(), format ?? { maximumFractionDigits: digits }).format(value);
   }
 
   protected details(datum: CyrChartDatum): [string, string][] {
@@ -450,6 +459,7 @@ export abstract class CyrChartShell {
 
   toggle(index: number): void {
     this.visibility.update((current) => current.map((value, i) => (i === index ? !value : value)));
+    this.toggled.keep(this.legendNames(), index, this.visibility()[index]);
   }
 
   /** Pointer over an item: makes it active and follows the pointer with the tooltip. */
@@ -483,6 +493,10 @@ export abstract class CyrChartShell {
       return;
     }
     if (event.key === 'Escape') {
+      if (this.active() !== null) {
+        // Used to hide the values: a dialog that holds the chart does not close too.
+        event.preventDefault();
+      }
       this.clearActive();
       return;
     }

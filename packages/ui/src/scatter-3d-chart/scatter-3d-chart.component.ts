@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, numberAttribute } from '@angular/core';
 import { CYR_CHART_PALETTE } from '../chart/chart-base';
+import { extent } from '../chart/chart-scale';
 import { cyrChartShell, CYR_CHART_SHELL_STYLES, type CyrChartLegendEntry } from '../chart/chart-shell';
 import type { CyrChartFormat, CyrChartItemEvent, CyrChartTooltipContext } from '../chart/chart.models';
 import { chart3dNumberAxis, CYR_CHART_3D_BODY, CYR_CHART_3D_SCALE, CyrChart3dBase, type Chart3dColorScale } from '../chart-3d/chart-3d-base';
@@ -15,7 +16,12 @@ interface Item {
   readonly series: number;
   readonly point: CyrScatter3dPoint;
   readonly color: string;
+  /** False when a coordinate is not a number: the point keeps its place in the list, but is not drawn. */
+  readonly placed: boolean;
 }
+
+/** Stands for a point of the data that is missing. */
+const NOWHERE: CyrScatter3dPoint = { x: NaN, y: NaN, z: NaN };
 
 /**
  * Points in three dimensions, drawn as shaded spheres with WebGL2. Drag to turn it, wheel or the
@@ -42,7 +48,10 @@ export class CyrScatter3dChartComponent extends CyrChart3dBase {
   private readonly all = computed<Item[]>(() =>
     this.series().flatMap((series, index) => {
       const color = series.color ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length];
-      return series.data.map((point) => ({ series: index, point, color }));
+      return series.data.map((given) => {
+        const point = given ?? NOWHERE;
+        return { series: index, point, color, placed: [point.x, point.y, point.z].every(Number.isFinite) };
+      });
     }),
   );
   /** Points of the visible series, in the order of the data. */
@@ -51,11 +60,11 @@ export class CyrScatter3dChartComponent extends CyrChart3dBase {
   protected readonly legendEntries = computed<CyrChartLegendEntry[]>(() =>
     this.colorBy() === 'series' ? this.series().map((series, index) => ({ name: series.name, color: series.color ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length] })) : [],
   );
-  protected readonly navigable = computed(() => this.shown().map((_, index) => index));
+  protected readonly navigable = computed(() => this.shown().flatMap((item, index) => (item.placed ? [index] : [])));
 
   protected readonly axes = computed(() => {
     const items = this.all();
-    const format = (value: number, style?: CyrChartFormat) => this.format(value, style);
+    const format = (value: number, style?: CyrChartFormat, digits?: number) => this.format(value, style, digits);
     return [
       chart3dNumberAxis(this.xAxis(), items.map((item) => item.point.x), 'x', format),
       chart3dNumberAxis(this.yAxis(), items.map((item) => item.point.y), 'y', format),
@@ -64,9 +73,9 @@ export class CyrScatter3dChartComponent extends CyrChart3dBase {
   });
 
   private readonly radii = computed(() => {
-    const largest = Math.max(0, ...this.all().map((item) => item.point.size ?? 0));
+    const largest = extent(this.all().map((item) => item.point.size))?.[1] ?? 0;
     const base = BASE_RADIUS * Math.max(0.1, this.pointSize());
-    return (point: CyrScatter3dPoint) => (largest > 0 && point.size !== undefined ? base * (0.6 + 1.4 * Math.sqrt(Math.max(0, point.size) / largest)) : base);
+    return ({ size }: CyrScatter3dPoint) => (largest > 0 && size !== undefined && Number.isFinite(size) ? base * (0.6 + 1.4 * Math.sqrt(Math.max(0, size) / largest)) : base);
   });
 
   protected override readonly valueScale = computed<Chart3dColorScale | null>(() => {
@@ -78,7 +87,7 @@ export class CyrScatter3dChartComponent extends CyrChart3dBase {
   });
 
   protected readonly drawing = computed<CyrChart3dDrawing>(() => {
-    const items = this.shown();
+    const items = this.shown().filter((item) => item.placed);
     const place = this.place();
     const radius = this.radii();
     const [, , az] = this.axes();
@@ -101,8 +110,9 @@ export class CyrScatter3dChartComponent extends CyrChart3dBase {
     const radius = this.radii();
     const out = new Float32Array(items.length * 7);
     items.forEach((item, i) => {
-      const point = place.point(item.point.x, item.point.y, item.point.z);
-      out.set([...point, ...point, radius(item.point)], i * 7);
+      const point = item.placed ? place.point(item.point.x, item.point.y, item.point.z) : [0, 0, 0];
+      // A negative radius keeps the pointer off a point that is not drawn.
+      out.set([...point, ...point, item.placed ? radius(item.point) : -100], i * 7);
     });
     return out;
   });
@@ -123,7 +133,7 @@ export class CyrScatter3dChartComponent extends CyrChart3dBase {
 
   protected contextAt(index: number): CyrChartTooltipContext | null {
     const item = this.shown()[index];
-    if (!item) {
+    if (!item?.placed) {
       return null;
     }
     const [ax, ay, az] = this.axes();
@@ -134,7 +144,7 @@ export class CyrScatter3dChartComponent extends CyrChart3dBase {
       { name: ay.title, color, value: ay.label(item.point.y) },
       { name: az.title, color, value: az.label(item.point.z) },
     ];
-    if (item.point.size !== undefined) {
+    if (item.point.size !== undefined && Number.isFinite(item.point.size)) {
       rows.push({ name: this.texts().size, color, value: this.format(item.point.size, undefined) });
     }
     return {
