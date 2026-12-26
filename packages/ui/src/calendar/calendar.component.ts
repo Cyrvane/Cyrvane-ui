@@ -9,6 +9,7 @@ import {
   booleanAttribute,
   computed,
   contentChild,
+  effect,
   inject,
   input,
   model,
@@ -46,6 +47,8 @@ interface Placed {
   height: number;
   left: number;
   width: number;
+  /** It ends in this column: an event of several days is resized from the last one. */
+  ends: boolean;
 }
 
 interface Drag {
@@ -59,23 +62,42 @@ interface Drag {
   /** Minutes between the event start and the pointer, so the event does not jump. */
   offset: number;
   moved: boolean;
+  /** Taken with a finger, which is shown before it moves. */
+  held?: boolean;
+}
+
+/** A finger on the grid, which may be the start of a scroll, a tap or a long press. */
+interface Press {
+  pointerId: number;
+  x: number;
+  y: number;
+  drag: Drag;
+  timer: ReturnType<typeof setTimeout> | undefined;
 }
 
 const SLOT_PX = 40;
 const DAY_MS = 86_400_000;
+/** How long a finger stays still to choose time or take an event, and how far it can go meanwhile. */
+const HOLD_MS = 400;
+const HOLD_PX = 10;
 let nextId = 0;
 
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
-const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, date.getHours(), date.getMinutes());
+const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds());
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 const minuteOf = (date: Date) => date.getHours() * 60 + date.getMinutes();
+/** Minutes from the start of a day to a date, by the clock: the next day starts at 1440, also when the clock changes. */
+const minutesFrom = (day: Date, date: Date) => Math.round((startOfDay(date).getTime() - startOfDay(day).getTime()) / DAY_MS) * 1440 + minuteOf(date);
+/** Whether a timed event takes some of a day. One that ends at midnight does not reach the day that starts then. */
+const takes = (event: CyrCalendarEvent, day: Date) => sameDay(event.start, day) || (event.start < day && event.end > day);
 const atMinute = (day: Date, minute: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minute);
 const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 
 /**
  * A schedule of events by day, week or month, optionally split by people or rooms in the day view.
  * Free time is chosen by clicking or dragging (or Enter), and editable events move and resize with the
- * pointer or with Alt and the arrows. It reports the changes and leaves `events` to the page.
+ * pointer or with Alt and the arrows. With a finger the grid scrolls: a tap chooses a slot, and a long
+ * press starts the drag. It reports the changes and leaves `events` to the page.
  */
 @Component({
   selector: 'cyr-calendar',
@@ -129,7 +151,7 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
                   [class.text-primary-foreground]="isToday(day)"
                   [class.text-muted-foreground]="outside && !isToday(day)"
                   [class.hover:bg-accent]="!isToday(day)"
-                  [attr.tabindex]="sameDay(day, cursorDay()) ? 0 : -1"
+                  [attr.tabindex]="sameDay(day, tabDay()) ? 0 : -1"
                   [attr.aria-label]="longDate(day) + (items.length ? ', ' + format(t().eventCount, items.length) : '')"
                   [attr.data-day]="dayKey(day)"
                   (click)="openDay(day)"
@@ -147,7 +169,7 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
                         @if (eventTemplate(); as tpl) {
                           <ng-container *ngTemplateOutlet="tpl; context: context(event, true)" />
                         } @else {
-                          @if (!event.allDay) { <span class="font-normal">{{ shortTime(event.start) }} </span> }<span class="font-medium">{{ event.title }}</span>
+                          @if (!event.allDay && sameDay(event.start, day)) { <span class="font-normal">{{ shortTime(event.start) }} </span> }<span class="font-medium">{{ event.title }}</span>
                         }
                         <span class="sr-only">, {{ eventDetail(event) }}</span>
                       </button>
@@ -266,13 +288,15 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
             </div>
             <div
               #cols
-              class="relative col-span-full col-start-2 grid touch-none select-none"
+              class="relative col-span-full col-start-2 grid touch-pan-y touch-pinch-zoom select-none"
               [style.grid-template-columns]="'repeat(' + columns().length + ', minmax(0, 1fr))'"
               [style.height.px]="bodyHeight()"
               (pointerdown)="down($event)"
               (pointermove)="moveDrag($event)"
               (pointerup)="up($event)"
-              (pointercancel)="drag.set(null)"
+              (pointercancel)="cancelDrag()"
+              (click)="tap()"
+              (contextmenu)="keepPress($event)"
             >
               @for (column of columns(); track column.key; let c = $index) {
                 <div class="relative min-w-0 border-l border-border" role="group" [attr.aria-label]="column.label + (column.sub ? ', ' + column.sub : '')">
@@ -283,7 +307,7 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
                     <div class="pointer-events-none absolute inset-x-0 border-t" [class.border-border]="line % 60 === 0" [class.border-border/40]="line % 60 !== 0" [style.top.px]="line * ppm()"></div>
                   }
                   @for (item of placed()[c]; track item.event.id) {
-                    @let ghost = drag()?.event?.id === item.event.id && drag()?.moved;
+                    @let ghost = drag()?.event?.id === item.event.id && (drag()?.moved || drag()?.held);
                     <div
                       class="absolute z-10 flex flex-col overflow-hidden rounded-md border-l-4 px-ui-1 py-0.5 text-ui-xs shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       [class.opacity-40]="ghost"
@@ -307,7 +331,7 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
                         @if (item.height >= 36) { <span class="truncate">{{ timeRange(item.event.start, item.event.end) }}</span> }
                       }
                       <span class="sr-only">, {{ eventDetail(item.event) }}</span>
-                      @if (canEdit(item.event)) {
+                      @if (canEdit(item.event) && item.ends) {
                         <span class="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize" data-resize="true" aria-hidden="true"></span>
                       }
                     </div>
@@ -337,9 +361,9 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
                 role="button"
                 [attr.aria-label]="cursorLabel()"
                 [attr.aria-describedby]="hintId"
-                [style.top.px]="cursorSlot().row * slotMinutes() * ppm()"
+                [style.top.px]="cursorAt().row * slotMinutes() * ppm()"
                 [style.height.px]="slotMinutes() * ppm()"
-                [style.left]="'calc(' + cursorSlot().column + ' * 100% / ' + columns().length + ')'"
+                [style.left]="'calc(' + cursorAt().column + ' * 100% / ' + columns().length + ')'"
                 [style.width]="'calc(100% / ' + columns().length + ')'"
                 (keydown)="cursorKey($event)"
               ></div>
@@ -399,6 +423,9 @@ export class CyrCalendarComponent {
   protected readonly cursorSlot = signal({ column: 0, row: 2 });
   protected readonly cursorDay = signal(startOfDay(new Date()));
   private readonly now = signal(new Date());
+  private press: Press | undefined;
+  /** What a finger pressed and released, until its click comes. */
+  private tapped: Drag | undefined;
 
   protected readonly viewItems = computed(() => [
     ...this.views().map((value) => ({ label: this.t()[value], icon: value === this.view() ? 'check' : 'circle', itemClass: value === this.view() ? '' : '[&_cyr-builtin-icon]:invisible', command: () => this.view.set(value) })),
@@ -412,6 +439,12 @@ export class CyrCalendarComponent {
   protected readonly slotLines = computed(() => {
     const total = (this.endHour() - this.startHour()) * 60;
     return Array.from({ length: total / this.slotMinutes() }, (_, i) => i * this.slotMinutes()).slice(1);
+  });
+  private readonly rows = computed(() => Math.max(1, Math.floor(((this.endHour() - this.startHour()) * 60) / this.slotMinutes())));
+  /** The slot with the focus, which stays inside the grid when another view has fewer columns. */
+  protected readonly cursorAt = computed(() => {
+    const { column, row } = this.cursorSlot();
+    return { column: Math.max(0, Math.min(this.columns().length - 1, column)), row: Math.min(this.rows() - 1, row) };
   });
   protected readonly gridColumns = computed(() => `3.5rem repeat(${this.columns().length}, minmax(0, 1fr))`);
   protected readonly nowMinute = computed(() => minuteOf(this.now()));
@@ -467,6 +500,13 @@ export class CyrCalendarComponent {
     return Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d)).filter(this.isShown));
   });
 
+  /** The day of the month view that Tab reaches: the last one visited, or one of the month shown. */
+  protected readonly tabDay = computed(() => {
+    const date = this.date();
+    const days = this.monthWeeks().flat().filter((day) => day.getMonth() === date.getMonth());
+    return days.find((day) => sameDay(day, this.cursorDay())) ?? days.find((day) => sameDay(day, date)) ?? days[0];
+  });
+
   protected readonly title = computed(() => {
     const date = this.date();
     const locale = this.locale();
@@ -488,14 +528,15 @@ export class CyrCalendarComponent {
 
   protected readonly hasAllDay = computed(() => this.columns().some((column) => this.allDayIn(column).length));
 
-  /** Timed events of each column, with their place and the lanes they share when they overlap. */
+  /** Timed events of each column, cut to its day and to the hours shown, and the lanes they share when they overlap. */
   protected readonly placed = computed<Placed[][]>(() => {
     const ppm = this.ppm();
     const dayStart = this.startHour() * 60;
     const dayEnd = this.endHour() * 60;
     return this.columns().map((column) => {
       const list = this.events()
-        .filter((event) => !event.allDay && sameDay(event.start, column.date) && (!column.resource || event.resource === column.resource))
+        .filter((event) => !event.allDay && takes(event, column.date) && (!column.resource || event.resource === column.resource))
+        .filter((event) => minutesFrom(column.date, event.start) < dayEnd && Math.max(minutesFrom(column.date, event.start) + 1, minutesFrom(column.date, event.end)) > dayStart)
         .sort((a, b) => a.start.getTime() - b.start.getTime() || b.end.getTime() - a.end.getTime());
       const result: Placed[] = [];
       let cluster: { event: CyrCalendarEvent; lane: number }[] = [];
@@ -503,9 +544,12 @@ export class CyrCalendarComponent {
       const flush = () => {
         const lanes = Math.max(1, ...cluster.map((item) => item.lane + 1));
         for (const { event, lane } of cluster) {
-          const from = Math.max(dayStart, minuteOf(event.start));
-          const to = Math.min(dayEnd, Math.max(from + 15, minuteOf(event.end) || 24 * 60));
-          result.push({ event, top: (from - dayStart) * ppm, height: Math.max(18, (to - from) * ppm - 2), left: lane / lanes, width: 1 / lanes });
+          const end = minutesFrom(column.date, event.end);
+          const from = Math.max(dayStart, minutesFrom(column.date, event.start));
+          const to = Math.min(dayEnd, Math.max(from + 15, end));
+          const height = Math.max(18, (to - from) * ppm - 2);
+          const top = Math.min((from - dayStart) * ppm, (dayEnd - dayStart) * ppm - height);
+          result.push({ event, top, height, left: lane / lanes, width: 1 / lanes, ends: end <= 24 * 60 });
         }
         cluster = [];
       };
@@ -528,29 +572,42 @@ export class CyrCalendarComponent {
   /** The box drawn while choosing time or moving an event. */
   protected readonly preview = computed(() => {
     const drag = this.drag();
-    if (!drag || !drag.moved) {
+    if (!drag || !(drag.moved || drag.held)) {
       return null;
     }
     const range = this.dragRange(drag);
     const dayStart = this.startHour() * 60;
     const column = this.columns()[range.column];
+    // Of an event of several days, the part that falls in the column.
+    const from = Math.max(dayStart, range.start);
+    const to = Math.min(this.endHour() * 60, range.end);
     return {
       column: range.column,
-      top: (range.start - dayStart) * this.ppm(),
-      height: Math.max(18, (range.end - range.start) * this.ppm() - 2),
+      top: (from - dayStart) * this.ppm(),
+      height: Math.max(18, (to - from) * this.ppm() - 2),
       label: `${drag.event?.title ? drag.event.title + ' · ' : ''}${this.timeRange(atMinute(column.date, range.start), atMinute(column.date, range.end))}`,
     };
   });
 
   protected readonly cursorLabel = computed(() => {
-    const column = this.columns()[Math.min(this.cursorSlot().column, this.columns().length - 1)];
+    const column = this.columns()[this.cursorAt().column];
     if (!column) return '';
-    const start = atMinute(column.date, this.startHour() * 60 + this.cursorSlot().row * this.slotMinutes());
+    const start = atMinute(column.date, this.startHour() * 60 + this.cursorAt().row * this.slotMinutes());
     const where = column.resource ? `${column.label}, ` : '';
     return cyrFormat(this.t().slot, `${where}${this.longDate(column.date)}`, this.shortTime(start));
   });
 
   constructor() {
+    // A finger that drags must not scroll the grid too, and only a listener that is not passive can tell so.
+    effect((onCleanup) => {
+      const grid = this.cols()?.nativeElement;
+      const stop = (event: TouchEvent) => {
+        if (this.drag() && event.cancelable) event.preventDefault();
+      };
+      grid?.addEventListener('touchmove', stop, { passive: false });
+      onCleanup(() => grid?.removeEventListener('touchmove', stop));
+    });
+    this.destroyRef.onDestroy(() => this.endPress());
     afterNextRender(() => {
       const timer = setInterval(() => this.now.set(new Date()), 60_000);
       this.destroyRef.onDestroy(() => clearInterval(timer));
@@ -594,7 +651,7 @@ export class CyrCalendarComponent {
 
   protected eventsOn(day: Date): CyrCalendarEvent[] {
     return this.events()
-      .filter((event) => (event.allDay ? startOfDay(event.start) <= day && day < (sameDay(event.start, event.end) ? addDays(startOfDay(event.end), 1) : event.end) : sameDay(event.start, day)))
+      .filter((event) => (event.allDay ? startOfDay(event.start) <= day && day < (sameDay(event.start, event.end) ? addDays(startOfDay(event.end), 1) : event.end) : takes(event, day)))
       .sort((a, b) => Number(!!b.allDay) - Number(!!a.allDay) || a.start.getTime() - b.start.getTime());
   }
 
@@ -671,28 +728,69 @@ export class CyrCalendarComponent {
   // Pointer
 
   protected down(event: PointerEvent): void {
+    this.tapped = undefined;
     if (event.button !== 0) return;
+    const drag = this.dragFrom(event);
+    if (!drag) return;
+    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') {
+      this.drag.set(drag);
+      this.cols()?.nativeElement.setPointerCapture(event.pointerId);
+      return;
+    }
+    this.cancelDrag();
+    // A second finger zooms the page.
+    if (!event.isPrimary) return;
+    const movable = !drag.event || this.canEdit(drag.event);
+    this.press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, drag, timer: movable ? setTimeout(() => this.hold(), HOLD_MS) : undefined };
+  }
+
+  /** The finger stayed still: it drags from now on, and what it took is shown at once. */
+  private hold(): void {
+    const press = this.press;
+    if (!press) return;
+    this.press = undefined;
+    this.drag.set({ ...press.drag, held: true });
+    this.cols()?.nativeElement.setPointerCapture(press.pointerId);
+  }
+
+  private endPress(): void {
+    clearTimeout(this.press?.timer);
+    this.press = undefined;
+  }
+
+  /** The browser took the gesture, to scroll or to zoom. */
+  protected cancelDrag(): void {
+    this.endPress();
+    this.drag.set(null);
+  }
+
+  /** A long press opens the menu of the browser on some systems, which would end the drag. */
+  protected keepPress(event: Event): void {
+    if (this.press || this.drag()) event.preventDefault();
+  }
+
+  /** What a press takes: free time, an event or its bottom edge. */
+  private dragFrom(event: PointerEvent): Drag | null {
     const target = event.target as HTMLElement;
     const eventEl = target.closest<HTMLElement>('[data-event]');
     const point = this.pointAt(event);
-    if (!point) return;
+    if (!point) return null;
     if (eventEl) {
       const found = this.events().find((item) => String(item.id) === eventEl.dataset['event']);
-      if (!found) return;
-      if (!this.canEdit(found)) {
-        this.drag.set({ kind: 'move', column: point.column, toColumn: point.column, from: point.minute, to: point.minute, event: found, offset: 0, moved: false });
-        return;
-      }
-      const resize = !!target.closest('[data-resize]');
-      this.drag.set({ kind: resize ? 'resize' : 'move', column: point.column, toColumn: point.column, from: point.minute, to: point.minute, event: found, offset: point.minute - minuteOf(found.start), moved: false });
-    } else {
-      const snapped = this.snap(point.minute, 'floor');
-      this.drag.set({ kind: 'select', column: point.column, toColumn: point.column, from: snapped, to: snapped, event: undefined, offset: 0, moved: false });
+      if (!found) return null;
+      const kind = this.canEdit(found) && target.closest('[data-resize]') ? 'resize' : 'move';
+      const offset = point.minute - minutesFrom(this.columns()[point.column].date, found.start);
+      return { kind, column: point.column, toColumn: point.column, from: point.minute, to: point.minute, event: found, offset, moved: false };
     }
-    this.cols()?.nativeElement.setPointerCapture(event.pointerId);
+    const snapped = this.snap(point.minute, 'floor');
+    return { kind: 'select', column: point.column, toColumn: point.column, from: snapped, to: snapped, event: undefined, offset: 0, moved: false };
   }
 
   protected moveDrag(event: PointerEvent): void {
+    // The finger moved before the long press: it scrolls.
+    if (this.press && Math.hypot(event.clientX - this.press.x, event.clientY - this.press.y) > HOLD_PX) {
+      this.endPress();
+    }
     const drag = this.drag();
     if (!drag) return;
     const point = this.pointAt(event);
@@ -703,12 +801,25 @@ export class CyrCalendarComponent {
   }
 
   protected up(event: PointerEvent): void {
+    this.tapped = this.press?.drag;
+    this.endPress();
     const drag = this.drag();
     this.drag.set(null);
     if (!drag) return;
     this.cols()?.nativeElement.releasePointerCapture(event.pointerId);
+    this.finish(drag);
+  }
+
+  /** A tap waits for its click: the browser does not send it when the finger only stopped a scroll. */
+  protected tap(): void {
+    const drag = this.tapped;
+    this.tapped = undefined;
+    if (drag) this.finish(drag);
+  }
+
+  private finish(drag: Drag): void {
     if (drag.event && !drag.moved) {
-      this.eventClick.emit(drag.event);
+      if (!drag.held) this.eventClick.emit(drag.event);
       return;
     }
     const range = this.dragRange(drag);
@@ -732,8 +843,30 @@ export class CyrCalendarComponent {
   }
 
   private snap(minute: number, mode: 'round' | 'floor' = 'round'): number {
-    const step = this.slotMinutes() >= 30 ? 15 : this.slotMinutes();
-    return (mode === 'floor' ? Math.floor(minute / this.slotMinutes()) * this.slotMinutes() : Math.round(minute / step) * step);
+    const step = this.moveStep();
+    if (mode === 'floor') {
+      const first = this.startHour() * 60;
+      return first + Math.floor((minute - first) / this.slotMinutes()) * this.slotMinutes();
+    }
+    return Math.round(minute / step) * step;
+  }
+
+  /** Minutes an event moves at a time. */
+  private moveStep(): number {
+    return this.slotMinutes() >= 30 ? 15 : this.slotMinutes();
+  }
+
+  /**
+   * First and last minute of the day where an event can start: inside the hours shown, and also ending in
+   * them if it did. One that is already outside can stay where it is.
+   */
+  private startLimits(event: CyrCalendarEvent): { first: number; last: number } {
+    const min = this.startHour() * 60;
+    const max = this.endHour() * 60;
+    const start = minuteOf(event.start);
+    const end = minutesFrom(event.start, event.end);
+    const last = start >= min && end <= max ? max - Math.max(0, end - start) : max - this.moveStep();
+    return { first: Math.min(min, start), last: Math.max(last, start) };
   }
 
   private dragRange(drag: Drag): { column: number; start: number; end: number } {
@@ -745,13 +878,20 @@ export class CyrCalendarComponent {
       return { column: drag.column, start: Math.max(min, a), end: Math.min(max, b) };
     }
     const event = drag.event!;
-    const length = minuteOf(event.end) - minuteOf(event.start);
-    if (drag.kind === 'resize') {
-      const end = Math.max(minuteOf(event.start) + 15, Math.min(max, this.snap(drag.to)));
-      return { column: drag.column, start: minuteOf(event.start), end };
+    // Counted from the day that was pressed, which can be a later one than the day the event starts.
+    const day = this.columns()[drag.column].date;
+    const from = minutesFrom(day, event.start);
+    const to = minutesFrom(day, event.end);
+    if (!drag.moved) {
+      return { column: drag.column, start: from, end: to };
     }
-    const start = Math.max(min, Math.min(max - length, this.snap(drag.to - drag.offset)));
-    return { column: drag.toColumn, start, end: start + length };
+    if (drag.kind === 'resize') {
+      return { column: drag.column, start: from, end: Math.max(from + 15, Math.min(max, this.snap(drag.to))) };
+    }
+    const limits = this.startLimits(event);
+    const startDay = from - minuteOf(event.start);
+    const start = startDay + Math.max(limits.first, Math.min(limits.last, this.snap(drag.to - drag.offset) - startDay));
+    return { column: drag.toColumn, start, end: start + Math.max(0, to - from) };
   }
 
   private change(event: CyrCalendarEvent, start: Date, end: Date, resource?: string): void {
@@ -763,8 +903,8 @@ export class CyrCalendarComponent {
   // Keyboard
 
   protected cursorKey(event: KeyboardEvent): void {
-    const rows = ((this.endHour() - this.startHour()) * 60) / this.slotMinutes();
-    const { column, row } = this.cursorSlot();
+    const rows = this.rows();
+    const { column, row } = this.cursorAt();
     const moves: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
     if (moves[event.key]) {
       event.preventDefault();
@@ -778,6 +918,7 @@ export class CyrCalendarComponent {
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       const target = this.columns()[column];
+      if (!target) return;
       const start = atMinute(target.date, this.startHour() * 60 + row * this.slotMinutes());
       this.slotSelect.emit({ start, end: new Date(start.getTime() + this.slotMinutes() * 60_000), resource: target.resource, allDay: false });
     }
@@ -790,17 +931,22 @@ export class CyrCalendarComponent {
       return;
     }
     if (!event.altKey || !this.canEdit(item)) return;
-    const step = this.slotMinutes() >= 30 ? 15 : this.slotMinutes();
+    const step = this.moveStep();
     let start = item.start;
     let end = item.end;
     let resource = item.resource;
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-      const by = (event.key === 'ArrowUp' ? -step : step) * 60_000;
+      event.preventDefault();
+      const by = event.key === 'ArrowUp' ? -step : step;
       if (event.shiftKey) {
-        end = new Date(Math.max(start.getTime() + step * 60_000, end.getTime() + by));
+        end = new Date(Math.max(start.getTime() + step * 60_000, end.getTime() + by * 60_000));
+        if (by > 0 && (minuteOf(end) || 1440) > this.endHour() * 60) return;
       } else {
-        start = new Date(start.getTime() + by);
-        end = new Date(end.getTime() + by);
+        const limits = this.startLimits(item);
+        const minute = minuteOf(start) + by;
+        if (minute < limits.first || minute > limits.last) return;
+        start = new Date(start.getTime() + by * 60_000);
+        end = new Date(end.getTime() + by * 60_000);
       }
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       const by = event.key === 'ArrowLeft' ? -1 : 1;
@@ -809,14 +955,13 @@ export class CyrCalendarComponent {
         if (index < 0 || index >= this.resources().length) return;
         resource = this.resources()[index].id;
       } else {
-        start = new Date(start.getTime() + by * DAY_MS);
-        end = new Date(end.getTime() + by * DAY_MS);
+        start = addDays(start, by);
+        end = addDays(end, by);
       }
     } else {
       return;
     }
     event.preventDefault();
-    if (minuteOf(start) < this.startHour() * 60 || (minuteOf(end) || 1440) > this.endHour() * 60) return;
     this.change(item, start, end, resource);
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`[data-event="${item.id}"]`)?.focus(), { injector: this.injector });
   }
@@ -827,7 +972,8 @@ export class CyrCalendarComponent {
     const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
     if (!(event.key in moves)) return;
     event.preventDefault();
-    const next = addDays(day, moves[event.key]);
+    let next = addDays(day, moves[event.key]);
+    while (!this.isShown(next)) next = addDays(next, Math.sign(moves[event.key]));
     this.cursorDay.set(next);
     if (next.getMonth() !== this.date().getMonth()) {
       this.date.set(next);
