@@ -88,6 +88,11 @@ export function lookAt(eye: Vec3, target: Vec3, up: Vec3): Mat4 {
   return out;
 }
 
+/** Determinant of the upper 3x3: how much it scales a volume, negative when it mirrors it. */
+export function determinant(m: ArrayLike<number>): number {
+  return m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]);
+}
+
 /** Inverse transpose of the upper 3x3, for normals. */
 export function normalMatrix(m: ArrayLike<number>): Float32Array {
   const a00 = m[0], a01 = m[1], a02 = m[2];

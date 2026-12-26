@@ -1,5 +1,6 @@
-import { invert, transformDirection, transformPoint, type Mat4, type Vec3 } from './math';
+import { determinant, invert, transformDirection, transformPoint, type Mat4, type Vec3 } from './math';
 import type { CyrGltfModel } from './gltf-loader';
+import { nodesUnder } from './tree';
 
 /** Where a ray meets the model. */
 export interface CyrRayHit {
@@ -57,13 +58,11 @@ function boxEntry(origin: Vec3, dir: Vec3, min: Vec3, max: Vec3): number {
 export function cyrRaycast(model: CyrGltfModel, origin: Vec3, dir: Vec3, options: CyrRayOptions = {}): CyrRayHit | null {
   let best: CyrRayHit | null = null;
   let limit = options.maxDistance ?? Infinity;
-  const stack = [...model.roots];
-  while (stack.length) {
-    const index = stack.pop()!;
-    if (options.hidden?.has(index) || options.ignore?.has(index)) continue;
+  const left = (index: number) => !!options.hidden?.has(index) || !!options.ignore?.has(index);
+  for (const index of nodesUnder(model, model.roots, left)) {
     const node = model.nodes[index];
-    stack.push(...node.children);
-    if (node.mesh === undefined) continue;
+    // A node flattened to nothing (scale 0) has no inside to look at, and nothing on the screen.
+    if (node.mesh === undefined || !determinant(node.world)) continue;
     const inverse = inverseOf(model, index);
     // In the space of the mesh the parameter t keeps measuring scene distance.
     const o = transformPoint(inverse, origin[0], origin[1], origin[2]);
@@ -87,12 +86,13 @@ export function cyrRaycast(model: CyrGltfModel, origin: Vec3, dir: Vec3, options
         const inv = 1 / det;
         const tx = o[0] - p[ia], ty = o[1] - p[ia + 1], tz = o[2] - p[ia + 2];
         const u = (tx * px + ty * py + tz * pz) * inv;
-        if (u < 0 || u > 1) continue;
+        // Written so that a vertex that is not a number is a miss.
+        if (!(u >= 0 && u <= 1)) continue;
         const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
         const v = (d[0] * qx + d[1] * qy + d[2] * qz) * inv;
-        if (v < 0 || u + v > 1) continue;
+        if (!(v >= 0 && u + v <= 1)) continue;
         const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
-        if (t <= 1e-6 || t >= limit) continue;
+        if (!(t > 1e-6 && t < limit)) continue;
         best = { distance: t, point: [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t], node: index };
         if (options.any) return best;
         limit = t;
@@ -106,11 +106,8 @@ export function cyrRaycast(model: CyrGltfModel, origin: Vec3, dir: Vec3, options
 export function cyrNodeBounds(model: CyrGltfModel, node: number): { min: Vec3; max: Vec3 } | null {
   const min: Vec3 = [Infinity, Infinity, Infinity];
   const max: Vec3 = [-Infinity, -Infinity, -Infinity];
-  const stack = [node];
-  while (stack.length) {
-    const index = stack.pop()!;
+  for (const index of nodesUnder(model, [node])) {
     const current = model.nodes[index];
-    stack.push(...current.children);
     if (current.mesh === undefined) continue;
     for (const primitive of model.meshes[current.mesh].primitives) {
       for (let corner = 0; corner < 8; corner++) {
@@ -132,12 +129,5 @@ export function cyrNodeBounds(model: CyrGltfModel, node: number): { min: Vec3; m
 
 /** Indices of a node and all of its children. */
 export function cyrNodeBranch(model: CyrGltfModel, node: number): Set<number> {
-  const branch = new Set<number>();
-  const stack = [node];
-  while (stack.length) {
-    const index = stack.pop()!;
-    branch.add(index);
-    stack.push(...model.nodes[index].children);
-  }
-  return branch;
+  return new Set(nodesUnder(model, [node]));
 }

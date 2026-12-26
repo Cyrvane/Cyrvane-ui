@@ -1,6 +1,9 @@
 import type { CyrGltfMaterial, CyrGltfModel, CyrGltfTextureRef } from './gltf-loader';
-import { lookAt, ortho, perspective, multiply, transformPoint, type Mat4, type Vec3 } from './math';
+import { determinant, lookAt, ortho, perspective, multiply, transformPoint, type Mat4, type Vec3 } from './math';
 import type { CyrEnvironment } from './environment';
+import { closeGl, openGl } from './gl-context';
+import { cyrNodeBranch } from './raycast';
+import { nodesUnder } from './tree';
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 aPosition;
@@ -344,7 +347,7 @@ export class CyrGltfRenderer {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
+    const gl = openGl(canvas, { antialias: true, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
     if (!gl) {
       throw new Error('WebGL2 is not available');
     }
@@ -418,12 +421,22 @@ export class CyrGltfRenderer {
     const radius = Math.hypot(model.max[0] - model.min[0], model.max[1] - model.min[1], model.max[2] - model.min[2]) / 2 || 1;
     this.bounds = { center, radius, floor: model.min[1] };
     this.createGround();
-    const upload = (data: ArrayBufferView, target: number): WebGLBuffer => {
+    // Primitives that share their data share its copy in the graphics card.
+    const uploaded = new Map<number, Map<ArrayBufferView, WebGLBuffer>>([
+      [gl.ARRAY_BUFFER, new Map()],
+      [gl.ELEMENT_ARRAY_BUFFER, new Map()],
+    ]);
+    const upload = (data: ArrayBufferView, target: number): void => {
+      const known = uploaded.get(target)!.get(data);
+      if (known) {
+        gl.bindBuffer(target, known);
+        return;
+      }
       const buffer = gl.createBuffer()!;
       gl.bindBuffer(target, buffer);
       gl.bufferData(target, data, gl.STATIC_DRAW);
+      uploaded.get(target)!.set(data, buffer);
       this.buffers.push(buffer);
-      return buffer;
     };
     this.meshes = model.meshes.map((mesh) =>
       mesh.primitives.map((primitive) => {
@@ -541,20 +554,16 @@ export class CyrGltfRenderer {
     // Collect what to draw, with the selected branch marked.
     const opaque: { node: number; primitive: GpuPrimitive; selected: boolean; depth: number }[] = [];
     const blended: typeof opaque = [];
-    const walk = (index: number, selected: boolean): void => {
-      if (options.hidden.has(index)) return;
+    const branch = options.selected === null ? null : cyrNodeBranch(model, options.selected);
+    for (const index of this.visible(model, options)) {
       const node = model.nodes[index];
-      const isSelected = selected || options.selected === index;
-      if (node.mesh !== undefined) {
-        const center = transformPoint(node.world, 0, 0, 0);
-        const depth = Math.hypot(center[0] - eye[0], center[1] - eye[1], center[2] - eye[2]);
-        for (const primitive of this.meshes[node.mesh] ?? []) {
-          (primitive.material.alphaMode === 'BLEND' ? blended : opaque).push({ node: index, primitive, selected: isSelected, depth });
-        }
+      if (node.mesh === undefined) continue;
+      const center = transformPoint(node.world, 0, 0, 0);
+      const depth = Math.hypot(center[0] - eye[0], center[1] - eye[1], center[2] - eye[2]);
+      for (const primitive of this.meshes[node.mesh] ?? []) {
+        (primitive.material.alphaMode === 'BLEND' ? blended : opaque).push({ node: index, primitive, selected: !!branch?.has(index), depth });
       }
-      node.children.forEach((child) => walk(child, isSelected));
-    };
-    model.roots.forEach((root) => walk(root, false));
+    }
     blended.sort((a, b) => b.depth - a.depth);
 
     gl.disable(gl.BLEND);
@@ -571,6 +580,11 @@ export class CyrGltfRenderer {
     for (const item of blended) this.draw(item.node, item.primitive, item.selected);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+  }
+
+  /** Nodes to draw, in the order of the file. */
+  private visible(model: CyrGltfModel, options: CyrRenderOptions): number[] {
+    return nodesUnder(model, model.roots, (index) => options.hidden.has(index));
   }
 
   /** Where the shadow light comes from, turned with the environment. */
@@ -650,6 +664,7 @@ export class CyrGltfRenderer {
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.BLEND);
     gl.depthMask(true);
+    const visible = this.visible(model, options);
     for (const target of [this.shadowMap, this.topMap]) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
       gl.viewport(0, 0, target.size, target.size);
@@ -658,26 +673,22 @@ export class CyrGltfRenderer {
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(target === this.shadowMap ? 2 : 0, target === this.shadowMap ? 4 : 0);
       gl.uniformMatrix4fv(this.uniform('uViewProjection', this.depthProgram), false, target.matrix);
-      const walk = (index: number): void => {
-        if (options.hidden.has(index)) return;
+      for (const index of visible) {
         const node = model.nodes[index];
-        if (node.mesh !== undefined) {
-          gl.uniformMatrix4fv(this.uniform('uModel', this.depthProgram), false, node.world);
-          for (const primitive of this.meshes[node.mesh] ?? []) {
-            // Glass lets the light through.
-            if (primitive.material.alphaMode === 'BLEND') continue;
-            const mask = primitive.material.alphaMode === 'MASK';
-            gl.uniform1i(this.uniform('uMask', this.depthProgram), mask ? 1 : 0);
-            gl.uniform1f(this.uniform('uAlphaCutoff', this.depthProgram), primitive.material.alphaCutoff);
-            this.bindTexture(0, mask ? primitive.material.baseColorTexture : undefined);
-            gl.bindVertexArray(primitive.vao);
-            if (primitive.indexType === null) gl.drawArrays(gl.TRIANGLES, 0, primitive.count);
-            else gl.drawElements(gl.TRIANGLES, primitive.count, primitive.indexType, 0);
-          }
+        if (node.mesh === undefined) continue;
+        gl.uniformMatrix4fv(this.uniform('uModel', this.depthProgram), false, node.world);
+        for (const primitive of this.meshes[node.mesh] ?? []) {
+          // Glass lets the light through.
+          if (primitive.material.alphaMode === 'BLEND') continue;
+          const mask = primitive.material.alphaMode === 'MASK';
+          gl.uniform1i(this.uniform('uMask', this.depthProgram), mask ? 1 : 0);
+          gl.uniform1f(this.uniform('uAlphaCutoff', this.depthProgram), primitive.material.alphaCutoff);
+          this.bindTexture(0, mask ? primitive.material.baseColorTexture : undefined);
+          gl.bindVertexArray(primitive.vao);
+          if (primitive.indexType === null) gl.drawArrays(gl.TRIANGLES, 0, primitive.count);
+          else gl.drawElements(gl.TRIANGLES, primitive.count, primitive.indexType, 0);
         }
-        node.children.forEach(walk);
-      };
-      model.roots.forEach(walk);
+      }
       gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     gl.bindVertexArray(null);
@@ -766,6 +777,8 @@ export class CyrGltfRenderer {
     ];
     gl.uniform4iv(this.uniform('uSets'), sets);
     gl.uniform1i(this.uniform('uOcclusionSet'), this.bindTexture(3, material.occlusionTexture));
+    // A mirrored node turns its triangles around: their front is the other side.
+    gl.frontFace(determinant(node.world) < 0 ? gl.CW : gl.CCW);
     if (material.doubleSided) gl.disable(gl.CULL_FACE);
     else gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(primitive.vao);
@@ -774,7 +787,8 @@ export class CyrGltfRenderer {
     gl.bindVertexArray(null);
   }
 
-  private clear(): void {
+  /** Forgets the model: the next frame is empty. */
+  clear(): void {
     const gl = this.gl;
     for (const mesh of this.meshes) for (const primitive of mesh) gl.deleteVertexArray(primitive.vao);
     for (const buffer of this.buffers) gl.deleteBuffer(buffer);
@@ -802,6 +816,6 @@ export class CyrGltfRenderer {
     }
     if (this.envTexture) gl.deleteTexture(this.envTexture);
     gl.deleteTexture(this.white);
-    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    closeGl(this.canvas, gl);
   }
 }

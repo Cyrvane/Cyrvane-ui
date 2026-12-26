@@ -23,6 +23,7 @@ import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { cn } from '../utils/cn';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import { cyrLoadGltf, type CyrGltfModel, type CyrGltfNode } from './gltf-loader';
+import { GlContextLost } from './gl-context';
 import { CyrGltfRenderer, type CyrOrbit } from './renderer';
 import type { Vec3 } from './math';
 import { cyrNodeBounds, cyrNodeBranch, cyrRaycast } from './raycast';
@@ -84,6 +85,9 @@ interface ResolvedPoint {
 }
 
 const ease = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+/** Children a node can have and still start open in the inspector: opening thousands of rows freezes the page. */
+const MAX_OPEN_CHILDREN = 500;
 
 /** Counter for the ids of each instance, unique within the page. */
 let nextId = 0;
@@ -416,16 +420,24 @@ export class CyrViewer3dComponent {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       const canvas = this.canvas().nativeElement;
-      try {
-        this.renderer = new CyrGltfRenderer(canvas);
-      } catch (error) {
-        // Without WebGL2 there is nothing to add; a shader that fails says why.
-        const message = error instanceof Error ? error.message : '';
-        if (message !== 'WebGL2 is not available') this.errorDetail.set(message);
-        this.unsupported.set(true);
-        this.state.set('error');
-        return;
-      }
+      if (!this.start(canvas)) return;
+      this.started = true;
+      // The browser can take the context away (a page with many canvases, the graphics card restarting)
+      // and give it back empty: the model is still here to be drawn again.
+      const lost = (event: Event): void => {
+        event.preventDefault();
+        this.renderer?.clear();
+        this.renderer = null;
+      };
+      const restored = (): void => {
+        this.start(canvas);
+      };
+      canvas.addEventListener('webglcontextlost', lost);
+      canvas.addEventListener('webglcontextrestored', restored);
+      destroyRef.onDestroy(() => {
+        canvas.removeEventListener('webglcontextlost', lost);
+        canvas.removeEventListener('webglcontextrestored', restored);
+      });
       const view = canvas.ownerDocument.defaultView;
       if (view?.ResizeObserver) {
         const observer = new view.ResizeObserver(() => this.resize());
@@ -433,8 +445,6 @@ export class CyrViewer3dComponent {
         destroyRef.onDestroy(() => observer.disconnect());
       }
       this.resize();
-      studio ??= cyrStudioEnvironment();
-      this.renderer.setEnvironment(studio);
       this.useEnvironment(this.environment());
       const reduce = view?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       this.reduceMotion = reduce;
@@ -445,14 +455,14 @@ export class CyrViewer3dComponent {
     effect(() => {
       const src = this.src();
       untracked(() => {
-        if (this.renderer && this.state() !== 'loading') this.load(src);
+        if (this.started) this.load(src);
       });
     });
     // A new environment loads once the viewer is ready.
     effect(() => {
       const src = this.environment();
       untracked(() => {
-        if (this.renderer) this.useEnvironment(src);
+        if (this.started) this.useEnvironment(src);
       });
     });
     // Redraw when anything visible changes.
@@ -495,35 +505,65 @@ export class CyrViewer3dComponent {
         cancelAnimationFrame(this.frame);
       }
       this.request++;
+      this.environmentRequest++;
       clearTimeout(this.occlusionTimer);
       this.renderer?.dispose();
+      this.renderer = null;
     });
   }
 
+  /** True once the canvas has WebGL2, also while its context is lost. */
+  private started = false;
   private environmentRequest = 0;
+  private lighting: CyrEnvironment | null = null;
+
+  /** Makes the renderer of the canvas, with what there is to draw. False where there is no WebGL2. */
+  private start(canvas: HTMLCanvasElement): boolean {
+    try {
+      this.renderer = new CyrGltfRenderer(canvas);
+    } catch (error) {
+      if (error instanceof GlContextLost) return true;
+      // Without WebGL2 there is nothing to add; a shader that fails says why.
+      const message = error instanceof Error ? error.message : '';
+      if (message !== 'WebGL2 is not available') this.errorDetail.set(message);
+      this.unsupported.set(true);
+      this.state.set('error');
+      return false;
+    }
+    studio ??= cyrStudioEnvironment();
+    this.lighting ??= studio;
+    this.renderer.setEnvironment(this.lighting);
+    const model = this.model();
+    if (model) this.renderer.setModel(model, () => this.schedule());
+    this.schedule();
+    return true;
+  }
+
+  private light(environment: CyrEnvironment): void {
+    this.lighting = environment;
+    this.renderer?.setEnvironment(environment);
+    this.schedule();
+  }
 
   /** Lights with an image; the studio stays meanwhile, and also when the image fails. */
   private async useEnvironment(src: string): Promise<void> {
-    if (!this.browser || !this.renderer) return;
+    if (!this.browser) return;
     const request = ++this.environmentRequest;
     if (!src) {
       studio ??= cyrStudioEnvironment();
-      this.renderer.setEnvironment(studio);
-      this.schedule();
+      if (this.lighting !== studio) this.light(studio);
       return;
     }
     try {
       const environment = await loadEnvironment(src);
-      if (request !== this.environmentRequest || !this.renderer) return;
-      this.renderer.setEnvironment(environment);
-      this.schedule();
+      if (request === this.environmentRequest) this.light(environment);
     } catch {
       // The studio keeps lighting the model.
     }
   }
 
   private async load(src: string): Promise<void> {
-    if (!this.browser || !this.renderer) return;
+    if (!this.browser) return;
     const request = ++this.request;
     this.state.set('loading');
     this.errorDetail.set('');
@@ -533,19 +573,26 @@ export class CyrViewer3dComponent {
       this.model.set(model);
       this.selected.set(null);
       this.hidden.set(new Set());
-      this.expanded.set(new Set(model.roots));
-      this.renderer.setModel(model, () => this.schedule());
+      this.expanded.set(new Set(model.roots.filter((root) => model.nodes[root].children.length <= MAX_OPEN_CHILDREN)));
+      this.renderer?.setModel(model, () => this.schedule());
       this.frameModel(model);
       this.state.set('ready');
       this.loaded.emit(model);
     } catch (error) {
       if (request !== this.request) return;
-      this.model.set(null);
-      this.errorDetail.set(error instanceof Error ? error.message : '');
-      this.state.set('error');
-      this.failed.emit(error instanceof Error ? error : new Error(String(error)));
+      this.fail(error);
     }
     this.schedule();
+  }
+
+  /** Shows the error in place of the model, which leaves the canvas too. */
+  private fail(error: unknown): void {
+    this.model.set(null);
+    this.renderer?.clear();
+    this.tween = null;
+    this.errorDetail.set(error instanceof Error ? error.message : '');
+    this.state.set('error');
+    this.failed.emit(error instanceof Error ? error : new Error(String(error)));
   }
 
   /** Places the camera so the whole model fits. */
@@ -609,19 +656,26 @@ export class CyrViewer3dComponent {
     } else {
       this.lastTime = 0;
     }
-    this.renderer.render(this.orbit(), {
-      hidden: this.hidden(),
-      selected: this.selected(),
-      exposure: this.exposure(),
-      background: TRANSPARENT,
-      fov: (this.fov() * Math.PI) / 180,
-      shadows: this.shadows(),
-      ground: this.ground(),
-      environmentIntensity: this.environmentIntensity(),
-      environmentRotation: (this.environmentRotation() * Math.PI) / 180,
-    });
+    try {
+      this.renderer.render(this.orbit(), {
+        hidden: this.hidden(),
+        selected: this.selected(),
+        exposure: this.exposure(),
+        background: TRANSPARENT,
+        fov: (this.fov() * Math.PI) / 180,
+        shadows: this.shadows(),
+        ground: this.ground(),
+        environmentIntensity: this.environmentIntensity(),
+        environmentRotation: (this.environmentRotation() * Math.PI) / 180,
+      });
+    } catch (error) {
+      // A model that cannot be drawn would fail again on every frame.
+      this.fail(error);
+      this.schedule();
+      return;
+    }
     this.placeMarkers();
-    if (this.rotating() || this.tween) this.schedule();
+    if ((this.rotating() && this.state() === 'ready') || this.tween) this.schedule();
   }
 
   /** Projects each point to the screen and moves its marker and the open card there. */
@@ -761,13 +815,13 @@ export class CyrViewer3dComponent {
 
   protected onDoubleClick(event: MouseEvent): void {
     const model = this.model();
-    if (this.state() !== 'ready' || !model) return;
+    if (this.state() !== 'ready' || !model || !this.renderer) return;
     const canvas = this.canvas().nativeElement;
     const rect = canvas.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
     const y = 1 - ((event.clientY - rect.top) / Math.max(1, rect.height)) * 2;
     const orbit = this.orbit();
-    const { eye } = this.renderer!.camera(orbit, (this.fov() * Math.PI) / 180);
+    const { eye } = this.renderer.camera(orbit, (this.fov() * Math.PI) / 180);
     const normalize = (v: Vec3): Vec3 => {
       const length = Math.hypot(...v) || 1;
       return v.map((c) => c / length) as Vec3;

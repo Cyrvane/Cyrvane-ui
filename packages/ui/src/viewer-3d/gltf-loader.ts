@@ -112,6 +112,15 @@ export function cyrParseGlb(data: ArrayBuffer): { json: any; bin?: ArrayBuffer }
   return { json, bin };
 }
 
+/** The first `length` numbers of a list of the file, or null when it is not one. */
+function numbers(value: unknown, length: number): number[] | null {
+  const list = Array.isArray(value) ? value.slice(0, length) : [];
+  return list.length === length && list.every(Number.isFinite) ? list : null;
+}
+
+/** Whether a value of the file is a position in a list of `count` things. */
+const isIndex = (value: unknown, count: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) < count;
+
 function dataUri(uri: string): ArrayBuffer {
   const base64 = uri.slice(uri.indexOf(',') + 1);
   const text = atob(base64);
@@ -120,54 +129,88 @@ function dataUri(uri: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+type Values = Float32Array | Uint32Array | Uint16Array | Uint8Array;
+
+/** Kinds of number an accessor can hold, by their code in the file. */
+const NUMBERS = new Map<unknown, any>([
+  [5120, Int8Array],
+  [5121, Uint8Array],
+  [5122, Int16Array],
+  [5123, Uint16Array],
+  [5125, Uint32Array],
+  [5126, Float32Array],
+]);
+
 /** The most values an accessor can hold (100 million, some 400 MB as floats). */
 const MAX_ACCESSOR_VALUES = 100_000_000;
+/** Values the accessors of a model can hold together without data behind them, or reading the same data again. */
+const SPARE_VALUES = 10_000_000;
+const MAX_NODES = 250_000;
+const MAX_IMAGES = 1_000;
+/** The most primitives and vertices a model can draw in a frame, counting each node that repeats a mesh. */
+const MAX_PRIMITIVES = 50_000;
+const MAX_DRAWN_VERTICES = 100_000_000;
 
-/** Reads an accessor as a typed array, unpacking interleaved and normalized data. */
-function readAccessor(json: any, buffers: ArrayBuffer[], index: number): Float32Array | Uint32Array | Uint16Array | Uint8Array {
-  const accessor = json.accessors[index];
-  const size = COMPONENTS[accessor.type];
-  const count = accessor.count * size;
-  // The count comes from the file: one that makes no sense would ask for all the memory.
-  if (!Number.isInteger(count) || count < 0 || count > MAX_ACCESSOR_VALUES) {
+/** Reads `count` elements of `size` numbers from the buffers, checking that they are inside of them. */
+function readElements(json: any, buffers: ArrayBuffer[], source: any, count: number, size: number): any {
+  const Type = NUMBERS.get(source.componentType);
+  if (!Type) {
+    throw new Error('The model has an accessor of an unknown type');
+  }
+  if (source.bufferView === undefined) {
+    return new Type(count * size);
+  }
+  const view = json.bufferViews?.[source.bufferView];
+  const buffer = buffers[view?.buffer];
+  const unit = Type.BYTES_PER_ELEMENT;
+  const offset = (view?.byteOffset ?? 0) + (source.byteOffset ?? 0);
+  const stride = view?.byteStride ?? size * unit;
+  const end = offset + (count > 0 ? (count - 1) * stride + size * unit : 0);
+  if (!isIndex(offset, Infinity) || !Number.isInteger(stride) || stride < size * unit || !(end <= buffer?.byteLength)) {
+    throw new Error('The model has an accessor outside of its data');
+  }
+  if (stride === size * unit && offset % unit === 0) {
+    return new Type(buffer, offset, count * size);
+  }
+  const result = new Type(count * size);
+  if (stride % unit === 0 && offset % unit === 0) {
+    const values = new Type(buffer, offset, Math.floor((end - offset) / unit));
+    const step = stride / unit;
+    for (let i = 0; i < count; i++) {
+      for (let c = 0; c < size; c++) result[i * size + c] = values[i * step + c];
+    }
+    return result;
+  }
+  const bytes = new Uint8Array(result.buffer);
+  for (let i = 0; i < count; i++) {
+    bytes.set(new Uint8Array(buffer, offset + i * stride, size * unit), i * size * unit);
+  }
+  return result;
+}
+
+/** Values an accessor holds. They come from the file: a count that makes no sense would ask for all the memory. */
+function accessorValues(accessor: any): number {
+  const values = accessor.count * COMPONENTS[accessor.type];
+  if (!isIndex(values, MAX_ACCESSOR_VALUES + 1)) {
     throw new Error('The model has an accessor that is too large');
   }
-  const Type = ({ 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array } as any)[
-    accessor.componentType
-  ];
-  let result: any;
-  if (accessor.bufferView === undefined) {
-    result = new Type(count);
-  } else {
-    const view = json.bufferViews[accessor.bufferView];
-    const buffer = buffers[view.buffer];
-    const offset = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
-    const elementBytes = size * Type.BYTES_PER_ELEMENT;
-    const stride = view.byteStride ?? elementBytes;
-    if (stride === elementBytes && offset % Type.BYTES_PER_ELEMENT === 0) {
-      result = new Type(buffer, offset, count);
-    } else {
-      result = new Type(count);
-      const source = new Uint8Array(buffer);
-      const bytes = new Uint8Array(result.buffer);
-      for (let i = 0; i < accessor.count; i++) {
-        bytes.set(source.subarray(offset + i * stride, offset + i * stride + elementBytes), i * elementBytes);
-      }
-    }
-  }
+  return values;
+}
+
+/** Reads an accessor as a typed array, unpacking interleaved and normalized data. */
+function readAccessor(json: any, buffers: ArrayBuffer[], accessor: any): Values {
+  const count = accessorValues(accessor);
+  const size = COMPONENTS[accessor.type];
+  const Type = NUMBERS.get(accessor.componentType);
+  let result = readElements(json, buffers, accessor, accessor.count, size);
   if (accessor.sparse) {
     const sparse = accessor.sparse;
+    if (!isIndex(sparse.count, accessor.count + 1)) {
+      throw new Error('The model has an accessor that is too large');
+    }
     const copy = new Type(result);
-    const indices = readAccessor(
-      { accessors: [{ ...sparse.indices, type: 'SCALAR', count: sparse.count, bufferView: sparse.indices.bufferView }], bufferViews: json.bufferViews },
-      buffers,
-      0,
-    );
-    const values = readAccessor(
-      { accessors: [{ ...sparse.values, type: accessor.type, componentType: accessor.componentType, count: sparse.count }], bufferViews: json.bufferViews },
-      buffers,
-      0,
-    );
+    const indices = readElements(json, buffers, sparse.indices, sparse.count, 1);
+    const values = readElements(json, buffers, { ...sparse.values, componentType: accessor.componentType }, sparse.count, size);
     for (let i = 0; i < sparse.count; i++) {
       for (let c = 0; c < size; c++) copy[indices[i] * size + c] = values[i * size + c];
     }
@@ -191,7 +234,7 @@ function textureRef(json: any, info: any): CyrGltfTextureRef | undefined {
   if (!info) return undefined;
   const texture = json.textures?.[info.index];
   const image = texture?.source;
-  if (image === undefined) return undefined;
+  if (!isIndex(image, json.images?.length)) return undefined;
   const sampler = texture.sampler === undefined ? undefined : json.samplers?.[texture.sampler];
   return { image, texCoord: info.texCoord ?? 0, repeat: (sampler?.wrapS ?? 10497) === 10497 };
 }
@@ -199,10 +242,10 @@ function textureRef(json: any, info: any): CyrGltfTextureRef | undefined {
 function readMaterial(json: any, source: any): CyrGltfMaterial {
   const pbr = source.pbrMetallicRoughness ?? {};
   const strength = source.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1;
-  const emissive = (source.emissiveFactor ?? [0, 0, 0]).map((v: number) => v * strength);
+  const emissive = (numbers(source.emissiveFactor, 3) ?? [0, 0, 0]).map((v) => v * strength) as [number, number, number];
   return {
     name: source.name ?? '',
-    baseColor: pbr.baseColorFactor ?? [1, 1, 1, 1],
+    baseColor: (numbers(pbr.baseColorFactor, 4) ?? [1, 1, 1, 1]) as [number, number, number, number],
     baseColorTexture: textureRef(json, pbr.baseColorTexture),
     metallic: pbr.metallicFactor ?? 1,
     roughness: pbr.roughnessFactor ?? 1,
@@ -230,107 +273,196 @@ const DEFAULT_MATERIAL: CyrGltfMaterial = {
   doubleSided: false,
 };
 
+/** Box around some positions, leaving out the ones that are not numbers. */
+function boxOf(positions: Float32Array): { min: Vec3; max: Vec3 } {
+  const min: Vec3 = [Infinity, Infinity, Infinity];
+  const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i + 2 < positions.length; i += 3) {
+    for (let k = 0; k < 3; k++) {
+      const value = positions[i + k];
+      if (value < min[k] && value > -Infinity) min[k] = value;
+      if (value > max[k] && value < Infinity) max[k] = value;
+    }
+  }
+  return min.every((value, k) => value <= max[k]) ? { min, max } : { min: [0, 0, 0], max: [0, 0, 0] };
+}
+
+/** Remembers what a function gave for each value: many primitives can share one accessor. */
+function once<K, V>(work: (key: K) => V): (key: K) => V {
+  const done = new Map<K, V>();
+  return (key) => {
+    if (!done.has(key)) done.set(key, work(key));
+    return done.get(key)!;
+  };
+}
+
 /**
- * Builds a model from the JSON of a glTF and its buffers. `images` are resolved by `resolve`,
- * which turns a relative URI into a URL.
+ * Builds a model from the JSON of a glTF and its buffers. The file is not trusted: its nodes come out
+ * as a tree, and every index of the model points to something that is there. `images` are resolved by
+ * `resolve`, which turns a relative URI into a URL.
  */
 export function cyrBuildGltfModel(json: any, buffers: ArrayBuffer[], resolve: (uri: string) => string): CyrGltfModel {
   const materials = (json.materials ?? []).map((m: any) => readMaterial(json, m));
   materials.push(DEFAULT_MATERIAL);
   const fallback = materials.length - 1;
 
+  // A value takes a byte at least, so a file that is right holds fewer values than bytes. A small one
+  // that names the same bytes again and again would grow without end.
+  let room = SPARE_VALUES + buffers.reduce((sum, buffer) => sum + buffer.byteLength, 0) * 2;
+  const read = once((index: number): Values => {
+    const accessor = json.accessors?.[index];
+    if (!accessor) {
+      throw new Error('The model names an accessor it does not have');
+    }
+    room -= accessorValues(accessor);
+    if (room < 0) {
+      throw new Error('The model is too large');
+    }
+    return readAccessor(json, buffers, accessor);
+  });
+  const floats = once((index: number) => toFloat(read(index)));
+  const largest = once((indices: Values) => {
+    let max = 0;
+    for (let i = 0; i < indices.length; i++) if (indices[i] > max) max = indices[i];
+    return max;
+  });
+  const boxes = once(boxOf);
+  const blank = once((length: number) => new Float32Array(length));
+
+  let parts = 0;
+  const readPrimitive = (p: any): CyrGltfPrimitive | null => {
+    if (++parts > MAX_PRIMITIVES) {
+      throw new Error('The model is too large');
+    }
+    const positions = floats(p.attributes.POSITION);
+    if (json.accessors[p.attributes.POSITION].type !== 'VEC3') {
+      throw new Error('The model has positions that are not points');
+    }
+    const vertices = positions.length / 3;
+    const attribute = (name: string, type: 'VEC2' | 'VEC3'): Float32Array | undefined => {
+      const index = p.attributes[name];
+      const values = index === undefined ? undefined : floats(index);
+      // Without a value for each vertex, the graphics card would refuse the whole primitive.
+      return values && json.accessors[index].type === type && values.length === vertices * COMPONENTS[type] ? values : undefined;
+    };
+    const uvs: Float32Array[] = [];
+    for (let set = 0; p.attributes[`TEXCOORD_${set}`] !== undefined; set++) {
+      uvs.push(attribute(`TEXCOORD_${set}`, 'VEC2') ?? blank(vertices * 2));
+    }
+    const indices = p.indices === undefined ? undefined : read(p.indices);
+    if (indices && (indices instanceof Float32Array || (indices.length > 0 && largest(indices) >= vertices))) {
+      return null;
+    }
+    return { positions, normals: attribute('NORMAL', 'VEC3'), uvs, indices, material: isIndex(p.material, fallback) ? p.material : fallback, ...boxes(positions) };
+  };
   const meshes: CyrGltfMesh[] = (json.meshes ?? []).map((mesh: any) => ({
     name: mesh.name ?? '',
     primitives: mesh.primitives
       .filter((p: any) => (p.mode ?? 4) === 4 && p.attributes.POSITION !== undefined)
-      .map((p: any): CyrGltfPrimitive => {
-        const uvs: Float32Array[] = [];
-        for (let set = 0; p.attributes[`TEXCOORD_${set}`] !== undefined; set++) {
-          uvs.push(toFloat(readAccessor(json, buffers, p.attributes[`TEXCOORD_${set}`])));
-        }
-        const accessor = json.accessors[p.attributes.POSITION];
-        return {
-          positions: toFloat(readAccessor(json, buffers, p.attributes.POSITION)),
-          normals: p.attributes.NORMAL === undefined ? undefined : toFloat(readAccessor(json, buffers, p.attributes.NORMAL)),
-          uvs,
-          indices: p.indices === undefined ? undefined : (readAccessor(json, buffers, p.indices) as Uint32Array | Uint16Array | Uint8Array),
-          material: p.material ?? fallback,
-          min: accessor.min ?? [0, 0, 0],
-          max: accessor.max ?? [0, 0, 0],
-        };
-      }),
+      .map(readPrimitive)
+      .filter((p: CyrGltfPrimitive | null) => p !== null),
   }));
 
+  if (json.nodes?.length > MAX_NODES) {
+    throw new Error('The model is too large');
+  }
   const nodes: CyrGltfNode[] = (json.nodes ?? []).map((node: any, index: number) => ({
     index,
-    name: node.name ?? `Node ${index}`,
-    children: node.children ?? [],
-    mesh: node.mesh,
+    name: typeof node.name === 'string' ? node.name : `Node ${index}`,
+    children: [],
+    mesh: isIndex(node.mesh, meshes.length) ? node.mesh : undefined,
     local: node.matrix
-      ? Float32Array.from(node.matrix)
-      : fromTrs(node.translation ?? [0, 0, 0], node.rotation ?? [0, 0, 0, 1], node.scale ?? [1, 1, 1]),
+      ? Float32Array.from(numbers(node.matrix, 16) ?? identity())
+      : fromTrs(numbers(node.translation, 3) ?? [0, 0, 0], numbers(node.rotation, 4) ?? [0, 0, 0, 1], numbers(node.scale, 3) ?? [1, 1, 1]),
     world: identity(),
   }));
-  const scene = json.scenes?.[json.scene ?? 0];
-  const roots: number[] = scene?.nodes ?? nodes.map((n) => n.index).filter((i) => !nodes.some((n) => n.children.includes(i)));
 
   const min: Vec3 = [Infinity, Infinity, Infinity];
   const max: Vec3 = [-Infinity, -Infinity, -Infinity];
-  // The nodes of a file are a tree; one that names itself, or a node that is not there, is skipped.
-  const visited = new Set<number>();
-  const visit = (index: number, parent: Mat4): void => {
-    const node = nodes[index];
-    if (node === undefined || visited.has(index)) return;
-    visited.add(index);
-    node.world = multiply(parent, node.local);
-    if (node.mesh !== undefined) {
-      for (const primitive of meshes[node.mesh]?.primitives ?? []) {
-        const [a, b] = [primitive.min, primitive.max];
-        for (const corner of [
-          [a[0], a[1], a[2]], [b[0], a[1], a[2]], [a[0], b[1], a[2]], [a[0], a[1], b[2]],
-          [b[0], b[1], a[2]], [b[0], a[1], b[2]], [a[0], b[1], b[2]], [b[0], b[1], b[2]],
-        ]) {
-          const p = transformPoint(node.world, corner[0], corner[1], corner[2]);
-          for (let k = 0; k < 3; k++) {
-            min[k] = Math.min(min[k], p[k]);
-            max[k] = Math.max(max[k], p[k]);
-          }
+  let triangles = 0;
+  let vertices = 0;
+  let primitives = 0;
+  let drawn = 0;
+  /** Places a node of the scene: its part of the box and of the counts. */
+  const place = (node: CyrGltfNode): void => {
+    for (const primitive of node.mesh === undefined ? [] : meshes[node.mesh].primitives) {
+      const count = primitive.indices?.length ?? primitive.positions.length / 3;
+      primitives++;
+      vertices += primitive.positions.length / 3;
+      triangles += count / 3;
+      drawn += count;
+      if (primitives > MAX_PRIMITIVES || drawn > MAX_DRAWN_VERTICES) {
+        throw new Error('The model is too large');
+      }
+      const [a, b] = [primitive.min, primitive.max];
+      for (const corner of [
+        [a[0], a[1], a[2]], [b[0], a[1], a[2]], [a[0], b[1], a[2]], [a[0], a[1], b[2]],
+        [b[0], b[1], a[2]], [b[0], a[1], b[2]], [a[0], b[1], b[2]], [b[0], b[1], b[2]],
+      ]) {
+        const p = transformPoint(node.world, corner[0], corner[1], corner[2]);
+        if (!p.every(Number.isFinite)) continue;
+        for (let k = 0; k < 3; k++) {
+          min[k] = Math.min(min[k], p[k]);
+          max[k] = Math.max(max[k], p[k]);
         }
       }
     }
-    for (const child of node.children) visit(child, node.world);
   };
-  for (const root of roots) visit(root, identity());
+
+  // The nodes of a file should be a tree. Here they become one: each node keeps the first parent that
+  // names it, so a node inside itself, one with two parents and one that is not there are left out.
+  const taken = new Set<number>();
+  const plant = (starts: readonly unknown[], roots: number[] | null): void => {
+    const stack: { index: unknown; parent: CyrGltfNode | null }[] = [];
+    const add = (list: unknown, parent: CyrGltfNode | null): void => {
+      if (!Array.isArray(list)) return;
+      for (let i = list.length - 1; i >= 0; i--) stack.push({ index: list[i], parent });
+    };
+    add(starts, null);
+    while (stack.length > 0) {
+      const { index, parent } = stack.pop()!;
+      if (!isIndex(index, nodes.length) || taken.has(index)) continue;
+      taken.add(index);
+      const node = nodes[index];
+      if (parent) parent.children.push(index);
+      else roots?.push(index);
+      if (roots) {
+        node.world = multiply(parent?.world ?? identity(), node.local);
+        place(node);
+      }
+      add(json.nodes[index].children, node);
+    }
+  };
+  const scene = json.scenes?.[json.scene ?? 0];
+  const roots: number[] = [];
+  if (scene) plant(scene.nodes ?? [], roots);
+  // Without a scene everything is in it. With one, the rest is not drawn, but an annotation can name it.
+  const inside = new Set<unknown>();
+  for (const node of json.nodes ?? []) {
+    if (Array.isArray(node.children)) for (const child of node.children) inside.add(child);
+  }
+  const all = nodes.map((node) => node.index);
+  plant(all.filter((index) => !inside.has(index)), scene ? null : roots);
+  // What is left has no start: a loop.
+  plant(all, scene ? null : roots);
   if (min[0] === Infinity) {
     min.fill(-1);
     max.fill(1);
   }
 
+  if (json.images?.length > MAX_IMAGES) {
+    throw new Error('The model is too large');
+  }
+  const bytesOf = once((index: number) => {
+    const view = json.bufferViews[index];
+    return new Uint8Array(buffers[view.buffer], view.byteOffset ?? 0, view.byteLength).slice();
+  });
   const images: (Blob | string)[] = (json.images ?? []).map((image: any) => {
     if (image.uri !== undefined) {
       return image.uri.startsWith('data:') ? image.uri : resolve(image.uri);
     }
-    const view = json.bufferViews[image.bufferView];
-    const bytes = new Uint8Array(buffers[view.buffer], view.byteOffset ?? 0, view.byteLength);
-    return new Blob([bytes.slice()], { type: image.mimeType ?? 'image/png' });
+    return new Blob([bytesOf(image.bufferView)], { type: image.mimeType ?? 'image/png' });
   });
-
-  let triangles = 0;
-  let vertices = 0;
-  let primitives = 0;
-  const counted = new Set<number>();
-  const countNode = (index: number): void => {
-    const node = nodes[index];
-    if (node === undefined || counted.has(index)) return;
-    counted.add(index);
-    for (const primitive of node.mesh === undefined ? [] : (meshes[node.mesh]?.primitives ?? [])) {
-      primitives++;
-      vertices += primitive.positions.length / 3;
-      triangles += (primitive.indices?.length ?? primitive.positions.length / 3) / 3;
-    }
-    node.children.forEach(countNode);
-  };
-  roots.forEach(countNode);
 
   return {
     nodes,
