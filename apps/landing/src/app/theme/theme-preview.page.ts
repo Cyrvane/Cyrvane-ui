@@ -420,12 +420,12 @@ npm run build</pre>
     /* Cards of different heights, one under the other in as many columns as fit. */
     .sheet {
       columns: 21rem;
-      column-gap: 1rem;
+      column-gap: calc(var(--spacing) * 4);
     }
 
     .sheet > * {
       display: block;
-      margin-bottom: 1rem;
+      margin-bottom: calc(var(--spacing) * 4);
       break-inside: avoid;
     }
   `,
