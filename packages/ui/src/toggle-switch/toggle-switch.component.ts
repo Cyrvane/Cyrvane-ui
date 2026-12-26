@@ -257,11 +257,11 @@ export class CyrToggleSwitchComponent<TValue = boolean>
     const rawSize = this.controlSize();
     const checked = this.isChecked();
     // The thumb stays 2px from the edge in both states: track width - thumb - 2px.
-    let sizeAndOffset = checked ? 'size-5 translate-x-[22px]' : 'size-5 translate-x-0.5';
+    let sizeAndOffset = checked ? 'size-5 translate-x-5.5' : 'size-5 translate-x-0.5';
     if (rawSize === 'small' || rawSize === 'sm') {
-      sizeAndOffset = checked ? 'size-4 translate-x-[18px]' : 'size-4 translate-x-0.5';
+      sizeAndOffset = checked ? 'size-4 translate-x-4.5' : 'size-4 translate-x-0.5';
     } else if (rawSize === 'large' || rawSize === 'lg') {
-      sizeAndOffset = checked ? 'size-6 translate-x-[26px]' : 'size-6 translate-x-0.5';
+      sizeAndOffset = checked ? 'size-6 translate-x-6.5' : 'size-6 translate-x-0.5';
     }
     return cn(
       'inline-flex items-center justify-center rounded-full bg-background shadow-sm ring-1 ring-black/5 transition-transform',
