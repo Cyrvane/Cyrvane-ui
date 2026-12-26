@@ -57,14 +57,14 @@ import type {
 
 /** Palette for series without a color: distinct hues that keep contrast in light and dark themes. */
 export const CYR_CHART_PALETTE: readonly string[] = [
-  'var(--ui-chart-1, #e0560f)',
-  'var(--ui-chart-2, #1d8296)',
-  'var(--ui-chart-3, #b0862a)',
-  'var(--ui-chart-4, #7c5cc4)',
-  'var(--ui-chart-5, #3f9061)',
-  'var(--ui-chart-6, #c43d6b)',
-  'var(--ui-chart-7, #3f78c9)',
-  'var(--ui-chart-8, #9a7454)',
+  'var(--ui-chart-1, var(--chart-1, var(--primary, #e0560f)))',
+  'var(--ui-chart-2, var(--chart-2, #1d8296))',
+  'var(--ui-chart-3, var(--chart-3, #b0862a))',
+  'var(--ui-chart-4, var(--chart-4, #7c5cc4))',
+  'var(--ui-chart-5, var(--chart-5, #3f9061))',
+  'var(--ui-chart-6, var(--chart-6, #c43d6b))',
+  'var(--ui-chart-7, var(--chart-7, #3f78c9))',
+  'var(--ui-chart-8, var(--chart-8, #9a7454))',
 ];
 const POSITIVE = 'var(--ui-chart-positive, #2f9a62)';
 const NEGATIVE = 'var(--ui-chart-negative, #d0433a)';

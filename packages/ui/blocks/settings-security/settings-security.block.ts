@@ -37,7 +37,7 @@ interface Passkey {
 
 const TABS = ['Profile', 'Security', 'Notifications', 'Billing', 'Team', 'API'];
 const KEY = 'settings-security';
-const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const DESTRUCTIVE = 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90';
 
 const SESSIONS: Session[] = [
   { id: 1, device: 'laptop', name: 'Browser on macOS', place: 'Portland, United States', ip: '203.0.113.24', active: 'Active now', current: true },

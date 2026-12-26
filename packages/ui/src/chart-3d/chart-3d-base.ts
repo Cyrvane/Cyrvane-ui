@@ -32,10 +32,11 @@ const MAX_PITCH = 88 * DEG;
 
 /** Default ramp of the charts colored by value: blue, teal, green, amber, orange. */
 export const CYR_CHART_3D_SCALE: readonly string[] = [
-  'var(--ui-chart-7, #3f78c9)',
-  'var(--ui-chart-2, #1d8296)',
-  'var(--ui-chart-5, #3f9061)',
-  'var(--ui-chart-3, #b0862a)',
+  'var(--ui-chart-7, var(--chart-7, #3f78c9))',
+  'var(--ui-chart-2, var(--chart-2, #1d8296))',
+  'var(--ui-chart-5, var(--chart-5, #3f9061))',
+  'var(--ui-chart-3, var(--chart-3, #b0862a))',
+  // The warm end of the ramp: `--chart-1` is the primary color by default, which can be gray.
   'var(--ui-chart-1, #e0560f)',
 ];
 

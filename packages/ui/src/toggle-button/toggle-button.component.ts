@@ -282,7 +282,7 @@ export class CyrToggleButtonComponent implements ControlValueAccessor, Validator
       fluidClass = 'w-full';
     }
     return cn(
-      'cursor-pointer inline-flex items-center justify-center gap-ui-2 rounded-md border font-ui transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
+      'cursor-pointer inline-flex items-center justify-center gap-ui-2 rounded-md border font-ui shadow-field transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
       sizeClass,
       stateClass,
       invalidClass,

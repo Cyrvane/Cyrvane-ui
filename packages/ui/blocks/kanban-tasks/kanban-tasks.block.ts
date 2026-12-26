@@ -890,7 +890,7 @@ export class KanbanTasksBlock {
       acceptLabel: 'Delete',
       rejectLabel: 'Cancel',
       acceptButtonClass:
-        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+        'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90',
       accept: () => {
         this.columns.update((columns) =>
           columns.map((column) => ({

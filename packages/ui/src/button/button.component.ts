@@ -40,7 +40,7 @@ export const buttonVariants = cyrVariants(
         outline:
           'border border-border bg-background hover:bg-accent active:bg-foreground/10 hover:text-accent-foreground',
         ghost: 'hover:bg-accent active:bg-foreground/10 hover:text-accent-foreground',
-        destructive: 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 dark:bg-red-600 dark:hover:bg-red-600/90 dark:active:bg-red-600/80',
+        destructive: 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90 active:bg-destructive-solid/80',
         link: 'text-primary underline-offset-4 hover:underline active:opacity-80',
       },
       size: {
@@ -61,8 +61,8 @@ type ResolvedVisualMode = 'solid' | 'outline' | 'ghost' | 'link';
 const solidSeverityClasses: Record<ButtonSeverity, string> = {
   primary: 'bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80',
   secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/70',
-  danger: 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 dark:bg-red-600 dark:hover:bg-red-600/90 dark:active:bg-red-600/80',
-  destructive: 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 dark:bg-red-600 dark:hover:bg-red-600/90 dark:active:bg-red-600/80',
+  danger: 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90 active:bg-destructive-solid/80',
+  destructive: 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90 active:bg-destructive-solid/80',
   success: 'bg-green-700 text-white hover:bg-green-700/90 active:bg-green-700/80',
   info: 'bg-blue-600 text-white hover:bg-blue-600/90 active:bg-blue-600/80',
   warn: 'bg-amber-500 text-amber-950 hover:bg-amber-500/90 active:bg-amber-500/80 dark:bg-amber-400 dark:text-amber-950 dark:hover:bg-amber-400/90 dark:active:bg-amber-400/80',
@@ -102,7 +102,7 @@ const badgeSeverityClasses: Record<ButtonBadgeSeverity, string> = {
   info: 'bg-blue-600 text-white',
   success: 'bg-green-700 text-white',
   warn: 'bg-amber-400 text-amber-950',
-  danger: 'bg-destructive text-white dark:bg-red-600',
+  danger: 'bg-destructive-solid text-destructive-foreground',
   contrast: 'bg-foreground text-background',
 };
 
@@ -502,6 +502,8 @@ export class CyrButtonComponent implements AfterViewInit {
     let elevationClass = '';
     if (this.resolvedRaised()) {
       elevationClass = 'shadow-md';
+    } else if (this.resolveVisualMode() === 'outline') {
+      elevationClass = 'shadow-field';
     }
     let radiusClass = '';
     if (this.resolvedRounded()) {

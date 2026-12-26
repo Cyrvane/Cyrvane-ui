@@ -211,7 +211,7 @@ interface Group {
         <textarea
           #field
           rows="1"
-          class="max-h-32 min-h-9 flex-1 resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          class="max-h-32 min-h-9 flex-1 resize-none rounded-md border border-input bg-transparent shadow-field px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
           [placeholder]="placeholder() ?? texts().chat.message"
           [attr.aria-label]="placeholder() ?? texts().chat.message"
           [disabled]="disabled()"

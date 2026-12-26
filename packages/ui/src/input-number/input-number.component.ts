@@ -184,7 +184,7 @@ let inputNumberSequence = 0;
         }
 
         @if (showButtons() && buttonLayout() === 'stacked') {
-          <div class="flex flex-col self-stretch overflow-hidden rounded-e-md border border-s-0 border-input bg-background">
+          <div class="flex flex-col self-stretch overflow-hidden rounded-e-md border border-s-0 border-input bg-background shadow-field">
             <button
               type="button"
               tabindex="-1"
@@ -630,28 +630,28 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
 
   readonly horizontalIncrementClasses = computed(() =>
     cn(
-      'inline-flex cursor-pointer items-center justify-center rounded-e-md border border-s-0 border-input bg-background px-ui-3 text-ui text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
+      'inline-flex cursor-pointer items-center justify-center rounded-e-md border border-s-0 border-input bg-background shadow-field px-ui-3 text-ui text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
       this.incrementButtonClass(),
     ),
   );
 
   readonly horizontalDecrementClasses = computed(() =>
     cn(
-      'inline-flex cursor-pointer items-center justify-center rounded-s-md border border-e-0 border-input bg-background px-ui-3 text-ui text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
+      'inline-flex cursor-pointer items-center justify-center rounded-s-md border border-e-0 border-input bg-background shadow-field px-ui-3 text-ui text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
       this.decrementButtonClass(),
     ),
   );
 
   readonly verticalIncrementClasses = computed(() =>
     cn(
-      'inline-flex h-7 cursor-pointer items-center justify-center rounded-t-md border border-b-0 border-input bg-background text-ui text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
+      'inline-flex h-7 cursor-pointer items-center justify-center rounded-t-md border border-b-0 border-input bg-background shadow-field text-ui text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
       this.incrementButtonClass(),
     ),
   );
 
   readonly verticalDecrementClasses = computed(() =>
     cn(
-      'inline-flex h-7 cursor-pointer items-center justify-center rounded-b-md border border-t-0 border-input bg-background text-ui text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
+      'inline-flex h-7 cursor-pointer items-center justify-center rounded-b-md border border-t-0 border-input bg-background shadow-field text-ui text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50',
       this.decrementButtonClass(),
     ),
   );

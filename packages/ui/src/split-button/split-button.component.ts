@@ -317,6 +317,8 @@ export class CyrSplitButtonComponent {
     let shadow = '';
     if (this.raised()) {
       shadow = 'shadow-md';
+    } else if (this.outlined() || this.variant() === 'outline' || this.variant() === 'outlined') {
+      shadow = 'shadow-field';
     }
     return cn('inline-flex items-stretch', radius, shadow);
   });
@@ -753,7 +755,7 @@ export class CyrSplitButtonComponent {
       return 'bg-secondary text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/70';
     }
     if (this.variant() === 'destructive') {
-      return 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 dark:bg-red-600 dark:hover:bg-red-600/90 dark:active:bg-red-600/80';
+      return 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90 active:bg-destructive-solid/80';
     }
     if (isOutline) {
       return 'border border-border bg-background hover:bg-accent active:bg-foreground/10 hover:text-accent-foreground';
@@ -785,7 +787,7 @@ export class CyrSplitButtonComponent {
       if (isGhost) {
         return 'text-destructive hover:bg-destructive/10 active:bg-destructive/20';
       }
-      return 'bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 dark:bg-red-600 dark:hover:bg-red-600/90 dark:active:bg-red-600/80';
+      return 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90 active:bg-destructive-solid/80';
     }
     if (sev === 'success') {
       if (isOutline) {

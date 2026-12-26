@@ -6,7 +6,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, input 
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class:
-      'cyr-input-group-addon inline-flex shrink-0 items-center justify-center gap-ui-2 rounded-md border border-input bg-muted px-ui-3 text-ui text-muted-foreground',
+      'cyr-input-group-addon inline-flex shrink-0 items-center justify-center gap-ui-2 rounded-md border border-input bg-muted shadow-field px-ui-3 text-ui text-muted-foreground',
   },
   template: `<ng-content />`,
 })

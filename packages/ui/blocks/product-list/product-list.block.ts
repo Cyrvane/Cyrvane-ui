@@ -266,7 +266,7 @@ const units = (c: Colorway) => Object.values(c.stock).reduce((a, b) => a + b, 0)
               <!-- Quick add: the sizes of the shown color, over the photo on hover or focus. -->
               @if (left > 0) {
                 <div
-                  class="absolute inset-x-2 bottom-2 hidden translate-y-2 flex-wrap justify-center gap-1 rounded-md bg-background/95 p-2 opacity-0 shadow transition group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 md:flex"
+                  class="absolute inset-x-2 bottom-2 hidden translate-y-2 flex-wrap justify-center gap-1 rounded-md bg-background/95 p-2 opacity-0 shadow-sm transition group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 md:flex"
                   role="group"
                   [attr.aria-label]="'Quick add ' + product.name"
                 >

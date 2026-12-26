@@ -230,7 +230,7 @@ export class CyrMenubarComponent implements CyrMenuHost {
 
   protected readonly barClasses = computed(() =>
     cn(
-      'flex min-h-12 items-center gap-ui-2 rounded-md border border-border bg-background px-ui-2 py-ui-1 font-theme text-ui tracking-ui text-foreground',
+      'flex min-h-12 items-center gap-ui-2 rounded-md border border-border bg-background shadow-field px-ui-2 py-ui-1 font-theme text-ui tracking-ui text-foreground',
       this.menuClass(),
     ),
   );

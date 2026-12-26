@@ -226,7 +226,7 @@ interface MaskState {
         @if (showTriggerButton()) {
           <button
             type="button"
-            class="-ms-px inline-flex shrink-0 cursor-pointer items-center justify-center rounded-e-md border border-input bg-muted px-ui-3 text-foreground hover:bg-accent focus-visible:z-10 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50"
+            class="-ms-px inline-flex shrink-0 cursor-pointer items-center justify-center rounded-e-md border border-input bg-muted shadow-field px-ui-3 text-foreground hover:bg-accent focus-visible:z-10 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50"
             [attr.aria-label]="resolvedIconAriaLabel()"
             [attr.aria-expanded]="isExpanded()"
             [attr.aria-controls]="ariaControlsAttr()"
@@ -276,6 +276,7 @@ interface MaskState {
         [attr.data-motion-disabled]="isMotionDisabled()"
         [class]="panelClasses()"
         [style.z-index]="computedZIndex()"
+        [style.--ui-datepicker-month]="monthWidth()"
         [style.--ui-datepicker-duration]="motionDuration()"
         [style.--ui-datepicker-easing]="motionEasing()"
         (keydown)="onPanelKeydown($event)"
@@ -287,7 +288,7 @@ interface MaskState {
           <div class="mb-ui-3 flex items-center justify-between gap-ui-2">
             <button
               type="button"
-              class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md hover:bg-accent"
+              class="inline-flex size-ui-control-sm shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-accent"
               [attr.aria-label]="previousAriaLabel()"
               [disabled]="isDisabled()"
               (click)="shiftHeader($event, -1)"
@@ -309,7 +310,7 @@ interface MaskState {
             </button>
             <button
               type="button"
-              class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md hover:bg-accent"
+              class="inline-flex size-ui-control-sm shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-accent"
               [attr.aria-label]="nextAriaLabel()"
               [disabled]="isDisabled()"
               (click)="shiftHeader($event, 1)"
@@ -324,9 +325,9 @@ interface MaskState {
         }
 
         @if (!timeOnly() && currentView() === 'date') {
-          <div data-calendar-days class="flex flex-wrap gap-ui-4">
+          <div data-calendar-days class="flex flex-wrap justify-center gap-ui-4">
             @for (month of monthViews(); track month.iso) {
-              <div class="w-64">
+              <div [class]="monthClass()">
                 @if (effectiveMonthCount() > 1) {
                   <div class="mb-ui-2 text-center text-ui font-ui first-letter:uppercase">{{ month.title }}</div>
                 }
@@ -384,7 +385,7 @@ interface MaskState {
         @if (!timeOnly() && currentView() === 'month') {
           <div
             data-month-grid
-            class="grid auto-rows-fr grid-cols-3 gap-ui-2"
+            class="grid max-w-full auto-rows-fr grid-cols-3 gap-ui-2"
             role="grid"
             [attr.aria-label]="texts().datepicker.months"
             [style.width.px]="lockedSize()?.width"
@@ -413,7 +414,7 @@ interface MaskState {
           } @else {
             <div
               data-year-grid
-              class="grid auto-rows-fr grid-cols-3 gap-ui-2"
+              class="grid max-w-full auto-rows-fr grid-cols-3 gap-ui-2"
               role="grid"
               [attr.aria-label]="headerLabel()"
               [style.width.px]="lockedSize()?.width"
@@ -1530,11 +1531,25 @@ export class CyrDatepickerComponent<TValue = string>
     return cn('absolute top-full left-0 z-50 mt-ui-1', this.matchFieldWidth() ? 'w-full' : 'w-max');
   }
 
+  /**
+   * The months fill the panel, which can be wider than them: inline it takes the width of its container, like the
+   * field. From three on they keep their width, so one alone in the last row is not wider than the rest.
+   */
+  monthClass(): string {
+    return cn('w-(--ui-datepicker-month) max-w-full', this.effectiveMonthCount() <= 2 ? 'grow' : '');
+  }
+
   gridClass(): string {
     if (this.showWeek()) {
-      return 'grid grid-cols-8 gap-ui-1';
+      return 'grid grid-cols-[calc(var(--spacing)*6)_repeat(7,minmax(0,1fr))] gap-ui-1';
     }
     return 'grid grid-cols-7 gap-ui-1';
+  }
+
+  /** Width of a month: seven days a little wider than tall, with their gaps, so they keep their shape in every theme. */
+  monthWidth(): string {
+    const days = 'var(--ui-control-sm) * 7.25 + var(--ui-space-1) * 6';
+    return this.showWeek() ? `calc(${days} + var(--spacing) * 6 + var(--ui-space-1))` : `calc(${days})`;
   }
 
   panelClasses(): string {
@@ -1556,6 +1571,7 @@ export class CyrDatepickerComponent<TValue = string>
       motionClass,
       touchClass,
       this.matchFieldWidth() ? 'w-full' : '',
+      this.inline() ? '' : 'max-w-[calc(100vw-2rem)]',
       this.isDisabled() ? 'opacity-50 [&_button:disabled]:pointer-events-none' : '',
       enterClass,
     );

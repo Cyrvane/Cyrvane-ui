@@ -16,7 +16,7 @@ const fillClass: Record<CyrStatusSeverity, string> = {
   success: 'bg-green-700 text-white',
   info: 'bg-blue-600 text-white',
   warn: 'bg-amber-400 text-amber-950',
-  danger: 'bg-destructive text-white dark:bg-red-600',
+  danger: 'bg-destructive-solid text-destructive-foreground',
   contrast: 'bg-foreground text-background',
 };
 

@@ -133,7 +133,7 @@ function ask(customer: string, text: string, when: string): Message {
             class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums"
             [class]="
               ticket.left < 60
-                ? 'bg-destructive text-white dark:bg-red-600'
+                ? 'bg-destructive-solid text-destructive-foreground'
                 : 'bg-muted text-muted-foreground'
             "
           >

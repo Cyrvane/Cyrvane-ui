@@ -239,7 +239,7 @@ export class CyrSliderComponent implements ControlValueAccessor, AfterViewInit {
     }
     // before: extends the touch area to 24px without changing the visible size.
     return cn(
-      "absolute size-4 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none rounded-full border bg-background outline-none transition-shadow before:absolute before:-inset-1 before:rounded-full before:content-[''] focus-visible:ring-[3px] active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50",
+      "absolute size-4 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none rounded-full border bg-background shadow-thumb outline-none transition-shadow before:absolute before:-inset-1 before:rounded-full before:content-[''] focus-visible:ring-[3px] active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50",
       borderClass,
       ringClass,
     );

@@ -324,12 +324,12 @@ export class CyrCheckboxComponent<TValue = boolean>
       dimension = 'size-5';
     }
     const active = this.isChecked() || this.indeterminate();
-    let stateClass = 'border-input bg-background text-transparent';
+    let stateClass = 'border-input bg-background text-transparent shadow-field';
     if (this.resolvedVariant() === 'filled' && !active) {
       stateClass = 'border-transparent bg-muted text-transparent';
     }
     if (active) {
-      stateClass = 'border-primary bg-primary text-primary-foreground';
+      stateClass = 'border-primary bg-primary text-primary-foreground shadow-field';
     }
     // Hover over the whole control (box or text): primary color border.
     let interactiveClass = '';

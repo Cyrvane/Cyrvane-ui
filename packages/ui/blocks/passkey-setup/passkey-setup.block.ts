@@ -172,7 +172,7 @@ export class PasskeySetupBlock {
       message: 'You can no longer sign in with it. Remove it from the device too, so it does not keep offering it.',
       acceptLabel: 'Remove',
       rejectLabel: 'Cancel',
-      acceptButtonClass: 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+      acceptButtonClass: 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90',
       accept: () => {
         this.passkeys.update((list) => list.filter((item) => item.id !== passkey.id));
         this.announcement.set(`The passkey ${passkey.name} was removed.`);

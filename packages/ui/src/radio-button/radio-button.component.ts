@@ -419,12 +419,12 @@ export class CyrRadioButtonComponent<TValue = string>
       dimension = 'size-5';
     }
     const checked = this.isChecked();
-    let stateClass = 'border-input bg-background';
+    let stateClass = 'border-input bg-background shadow-field';
     if (this.effectiveVariant() === 'filled' && !checked) {
       stateClass = 'border-transparent bg-muted';
     }
     if (checked) {
-      stateClass = 'border-primary bg-background';
+      stateClass = 'border-primary bg-background shadow-field';
     }
     let invalidClass = '';
     if (this.isInvalid()) {

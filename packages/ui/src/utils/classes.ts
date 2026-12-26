@@ -7,13 +7,13 @@ export const cyrFieldDisabledStateClass =
   'cursor-not-allowed opacity-70 text-muted-foreground';
 
 export const cyrFieldClass =
-  `flex h-ui-control-md w-full cursor-text rounded-md border border-input bg-background px-ui-3 text-ui text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 ${cyrFieldDisabledClass}`;
+  `flex h-ui-control-md w-full cursor-text rounded-md border border-input bg-background shadow-field px-ui-3 text-ui text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 ${cyrFieldDisabledClass}`;
 
 export const cyrTextareaClass =
-  `flex min-h-24 w-full cursor-text rounded-md border border-input bg-background px-ui-3 py-ui-2 text-ui text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 ${cyrFieldDisabledClass}`;
+  `flex min-h-24 w-full cursor-text rounded-md border border-input bg-background shadow-field px-ui-3 py-ui-2 text-ui text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 ${cyrFieldDisabledClass}`;
 
 export const cyrInputVariantClass: Record<InputVariant, string> = {
-  outlined: 'border-input bg-background',
+  outlined: 'border-input bg-background shadow-field',
   filled: 'border-transparent bg-muted focus-visible:bg-background focus-visible:border-input',
 };
 
@@ -69,6 +69,6 @@ export const cyrSolidSeverityClass: Record<CyrStatusSeverity, string> = {
   success: 'bg-green-700 text-white',
   info: 'bg-blue-600 text-white',
   warn: 'bg-amber-400 text-amber-950',
-  danger: 'bg-destructive text-white dark:bg-red-600',
+  danger: 'bg-destructive-solid text-destructive-foreground',
   contrast: 'bg-foreground text-background',
 };

@@ -239,7 +239,7 @@ export class CyrSelectButtonComponent<TValue = string, TOption = CyrOption>
     if (this.resolvedFluid()) {
       widthClass = 'flex w-full';
     }
-    return cn('overflow-hidden rounded-md border', borderClass, widthClass);
+    return cn('overflow-hidden rounded-md border shadow-field', borderClass, widthClass);
   });
 
   ngAfterViewInit(): void {

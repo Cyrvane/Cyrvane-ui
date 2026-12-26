@@ -484,7 +484,7 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
       'w-full overflow-hidden rounded-md border bg-background transition-[color,border-color,box-shadow] focus-within:ring-[3px]',
       this.isInvalid()
         ? 'border-destructive focus-within:ring-destructive/25'
-        : 'border-input focus-within:border-ring focus-within:ring-ring/25',
+        : 'border-input shadow-field focus-within:border-ring focus-within:ring-ring/25',
       this.editable() && !this.isInvalid() ? 'hover:border-ring/60' : '',
       this.isDisabled() ? cyrFieldDisabledStateClass : '',
     ),

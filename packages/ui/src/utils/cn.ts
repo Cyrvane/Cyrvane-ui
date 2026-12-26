@@ -100,7 +100,7 @@ keywords('filter', ['filter', 'filter-none']);
 const TEXT_SIZES = new Set([
   'xs', '2xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl', '8xl', '9xl', 'ui', 'ui-xs',
 ]);
-const SHADOW_SIZES = new Set(['', '2xs', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', 'none', 'inner']);
+const SHADOW_SIZES = new Set(['', '2xs', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', 'none', 'inner', 'field', 'thumb']);
 const FONT_WEIGHTS = new Set([
   'thin', 'extralight', 'light', 'normal', 'medium', 'semibold', 'bold', 'extrabold', 'black', 'ui',
 ]);

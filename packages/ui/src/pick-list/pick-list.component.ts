@@ -126,7 +126,7 @@ interface DropState {
           <div class="relative px-ui-2 pt-ui-2">
             <input
               type="search"
-              class="h-ui-control-md w-full rounded-md border border-input bg-background pl-ui-3 pr-9 text-ui text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              class="h-ui-control-md w-full rounded-md border border-input bg-background shadow-field pl-ui-3 pr-9 text-ui text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               [placeholder]="filterPlaceholder(side)"
               [attr.aria-label]="filterPlaceholder(side)"
               [attr.aria-controls]="listId(side)"

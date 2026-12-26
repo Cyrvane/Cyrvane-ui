@@ -56,7 +56,7 @@ const COLUMNS: { name: string; cards: Card[] }[] = [
       </div>
 
       <figure class="mt-4 w-full max-w-4xl" aria-label="The Acme board with planned, in progress and done work">
-        <div class="overflow-hidden rounded-xl border border-border bg-card text-left shadow-2xl shadow-primary/10">
+        <div class="overflow-hidden rounded-xl border border-border bg-card text-left shadow-[0_25px_50px_-12px] shadow-primary/10">
           <div class="flex items-center gap-1.5 border-b border-border px-4 py-2.5" aria-hidden="true">
             <span class="size-2.5 rounded-full bg-red-400"></span><span class="size-2.5 rounded-full bg-amber-400"></span><span class="size-2.5 rounded-full bg-green-400"></span>
             <span class="ml-3 text-xs text-muted-foreground">Website relaunch · Board</span>

@@ -485,7 +485,7 @@ export class DataTableOrdersBlock {
       acceptLabel: count === 1 ? 'Cancel order' : 'Cancel orders',
       rejectLabel: 'Keep',
       acceptButtonClass:
-        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+        'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90',
       accept: () => {
         const ids = new Set(cancellable.map((order) => order.id));
         this.update(ids, (order) => ({

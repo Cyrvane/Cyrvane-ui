@@ -562,9 +562,9 @@ export class CyrInputColorComponent implements ControlValueAccessor, AfterViewIn
     { value: 'oklch', label: 'OKLCH' },
   ];
   readonly eyeDropperClass =
-    'inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md border border-input bg-background text-muted-foreground transition-colors hover:border-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md border border-input bg-background shadow-field text-muted-foreground transition-colors hover:border-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50';
   readonly valueInputClass =
-    'h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-ui-3 text-ui text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25 aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-50';
+    'h-10 min-w-0 flex-1 rounded-md border border-input bg-background shadow-field px-ui-3 text-ui text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25 aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-50';
   readonly alphaPercent = computed(() => Math.round(this.color().a * 100));
   readonly alphaText = computed(() => cyrFormat(this.texts().color.alphaValue, this.alphaPercent()));
   private readonly checker =

@@ -320,7 +320,7 @@ export class ApprovalsBlock {
       case 'done':
         return 'border-green-600 bg-green-600 text-white';
       case 'rejected':
-        return 'border-destructive bg-destructive text-white';
+        return 'border-destructive-solid bg-destructive-solid text-destructive-foreground';
       case 'current':
         return 'border-primary text-primary';
       default:

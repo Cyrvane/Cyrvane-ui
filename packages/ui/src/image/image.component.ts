@@ -75,7 +75,7 @@ const MAX_ZOOM = 5;
           @if (preview()) {
             <button
               type="button"
-              class="absolute end-ui-2 bottom-ui-2 inline-flex size-8 cursor-pointer items-center justify-center rounded-md bg-background/90 text-foreground shadow outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              class="absolute end-ui-2 bottom-ui-2 inline-flex size-8 cursor-pointer items-center justify-center rounded-md bg-background/90 text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               [attr.aria-label]="texts().image.preview + ': ' + alt()"
               (click)="open()"
             >
@@ -89,7 +89,7 @@ const MAX_ZOOM = 5;
             [attr.aria-label]="texts().image.preview + ': ' + alt()"
             (click)="open()"
           >
-            <span class="inline-flex size-8 items-center justify-center rounded-md bg-background/90 text-foreground shadow" aria-hidden="true">
+            <span class="inline-flex size-8 items-center justify-center rounded-md bg-background/90 text-foreground shadow-sm" aria-hidden="true">
               <cyr-builtin-icon icon="maximize" sizeClass="size-4" />
             </span>
           </button>

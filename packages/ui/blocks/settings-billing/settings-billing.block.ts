@@ -57,7 +57,7 @@ interface Invoice {
 
 const TABS = ['Profile', 'Security', 'Notifications', 'Billing', 'Team', 'API'];
 const KEY = 'settings-billing';
-const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const DESTRUCTIVE = 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90';
 const SEATS_USED = 8;
 const ANNUAL_OFF = 0.2;
 

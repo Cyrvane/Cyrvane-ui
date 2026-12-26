@@ -51,7 +51,7 @@ interface Message {
 }
 
 const KEY = 'support-inbox';
-const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const DESTRUCTIVE = 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90';
 const ME = 'Avery Chen';
 const AGENTS = ['Unassigned', 'Avery Chen', 'Jordan Blake', 'Priya Nair'];
 

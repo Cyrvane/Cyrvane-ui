@@ -77,7 +77,7 @@ let nextId = 0;
           <div class="border-b border-border p-2">
             <input
               type="search"
-              class="h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              class="h-8 w-full rounded-md border border-input bg-transparent shadow-field px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               [placeholder]="filterPlaceholder() ?? texts().pickList.filter"
               [attr.aria-label]="filterPlaceholder() ?? texts().pickList.filter"
               [attr.aria-controls]="id + '-list'"

@@ -41,7 +41,7 @@ interface Invoice {
 }
 
 const KEY = 'invoice-list';
-const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const DESTRUCTIVE = 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90';
 const TODAY = new Date(2026, 11, 15);
 
 const INVOICES: Invoice[] = [

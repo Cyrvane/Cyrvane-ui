@@ -499,7 +499,7 @@ export class DataTableUsersBlock {
       acceptLabel: 'Suspend',
       rejectLabel: 'Cancel',
       acceptButtonClass:
-        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+        'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90',
       accept: () => this.setState(targets, 'Suspended'),
     });
   }
@@ -523,7 +523,7 @@ export class DataTableUsersBlock {
       acceptLabel: revoke ? 'Revoke' : 'Remove',
       rejectLabel: 'Cancel',
       acceptButtonClass:
-        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+        'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90',
       accept: () => {
         const ids = new Set(targets.map((member) => member.id));
         this.members.update((all) => all.filter((member) => !ids.has(member.id)));

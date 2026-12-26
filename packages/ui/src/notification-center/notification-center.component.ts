@@ -66,7 +66,7 @@ let centerSequence = 0;
     >
       <cyr-builtin-icon icon="bell" sizeClass="size-5" />
       @if (unread() > 0) {
-        <span class="absolute end-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[0.625rem] font-semibold leading-none text-white" aria-hidden="true">
+        <span class="absolute end-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive-solid px-1 text-[0.625rem] font-semibold leading-none text-destructive-foreground" aria-hidden="true">
           {{ unread() > 99 ? '99+' : unread() }}
         </span>
       }

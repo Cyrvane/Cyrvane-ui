@@ -763,7 +763,7 @@ export class AiChatBlock {
       message: `“${chat.title}” and its shared link are deleted for good.`,
       acceptLabel: 'Delete',
       rejectLabel: 'Cancel',
-      acceptButtonClass: 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+      acceptButtonClass: 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90',
       accept: () => {
         if (this.active?.chatId === chat.id) this.stop();
         this.conversations.update((list) => list.filter((item) => item.id !== chat.id));

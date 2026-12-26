@@ -184,7 +184,7 @@ export class CyrSignaturePadComponent implements ControlValueAccessor, Validator
   protected readonly boxClass = computed(() =>
     cn(
       'relative w-full overflow-hidden rounded-md border bg-background transition-colors',
-      this.isInvalid() ? 'border-destructive' : 'border-input',
+      this.isInvalid() ? 'border-destructive' : 'border-input shadow-field',
       this.isDisabled() && 'cursor-not-allowed opacity-50',
     ),
   );
