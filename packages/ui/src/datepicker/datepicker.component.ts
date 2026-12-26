@@ -125,6 +125,15 @@ type TimePart = 'hour' | 'minute' | 'second';
 
 let datepickerSequence = 0;
 
+/** What a value is made of. `undefined` when it is empty. */
+function dataTypeOf(value: unknown): DatePickerDataType | undefined {
+  const first: unknown = Array.isArray(value) ? value.find((item) => item !== null && item !== undefined && item !== '') : value;
+  if (first instanceof Date) {
+    return 'date';
+  }
+  return typeof first === 'string' && first.length > 0 ? 'string' : undefined;
+}
+
 type MaskToken = 'dd' | 'mm' | 'yy' | 'yyyy';
 
 interface MaskSegment {
@@ -618,6 +627,10 @@ export class CyrDatepickerComponent<TValue = string>
   readonly showWeek = input(false, { transform: booleanAttribute });
   readonly startWeekFromFirstDayOfYear = input(false, { transform: booleanAttribute });
   readonly showClear = input(false, { transform: booleanAttribute });
+  /**
+   * Whether the value is made of dates or is text written with `dateFormat`. Without it the value stays as it is:
+   * text while it is text (also an empty one), and dates when it starts as `null`, `undefined` or `[]`.
+   */
   readonly dataType = input<DatePickerDataType | undefined>(undefined);
   readonly selectionMode = input<DatePickerSelectionMode>('single');
   readonly maxDateCount = input<number | undefined, unknown>(undefined, {
@@ -735,6 +748,8 @@ export class CyrDatepickerComponent<TValue = string>
   private readonly draftText = signal('');
   /** The draft has something typed that the value may not have yet. */
   private typed = false;
+  /** Whether the last value with something was dates or text: an emptied field goes on with the same. */
+  private lastDataType: DatePickerDataType | undefined;
   private readonly formDisabled = signal(false);
   private readonly layerIndex = signal(0);
   private readonly viewportWidth = signal(0);
@@ -1033,6 +1048,10 @@ export class CyrDatepickerComponent<TValue = string>
 
     effect(() => {
       this.currentView.set(this.view());
+    });
+
+    effect(() => {
+      this.lastDataType = dataTypeOf(this.value()) ?? this.lastDataType;
     });
 
     // Inside a modal dialog the calendar hanging below the field would stretch the dialog: it
@@ -1677,9 +1696,10 @@ export class CyrDatepickerComponent<TValue = string>
   }
 
   writeValue(value: TValue | null | undefined): void {
+    this.lastDataType = dataTypeOf(value) ?? dataTypeOf(this.value()) ?? this.lastDataType ?? (value === '' ? 'string' : undefined);
     // A form control without a value, or a model not set yet, writes undefined.
     if (value === null || value === undefined) {
-      this.value.set(this.emptyValue());
+      this.value.set(this.emptyValue(null));
     } else {
       this.value.set(value);
     }
@@ -2227,32 +2247,15 @@ export class CyrDatepickerComponent<TValue = string>
     return this.formatSelection(dates) as unknown as TValue;
   }
 
-  private emptyValue(): TValue {
-    if (this.resolvedDataType() === 'date' && this.selectionMode() !== 'single') {
-      return [] as unknown as TValue;
+  private emptyValue(current: unknown = this.value()): TValue {
+    if (this.resolvedDataType(current) === 'string') {
+      return '' as unknown as TValue;
     }
-    if (this.resolvedDataType() === 'date') {
-      return null as unknown as TValue;
-    }
-    return '' as unknown as TValue;
+    return (this.selectionMode() === 'single' ? null : []) as unknown as TValue;
   }
 
-  private resolvedDataType(): DatePickerDataType {
-    const explicit = this.dataType();
-    if (explicit === 'date' || explicit === 'string') {
-      return explicit;
-    }
-    const current: unknown = this.value();
-    if (current instanceof Date) {
-      return 'date';
-    }
-    if (Array.isArray(current)) {
-      const first = current[0];
-      if (first instanceof Date) {
-        return 'date';
-      }
-    }
-    return 'string';
+  private resolvedDataType(current: unknown = this.value()): DatePickerDataType {
+    return this.dataType() ?? dataTypeOf(current) ?? this.lastDataType ?? (current === '' ? 'string' : 'date');
   }
 
   /**

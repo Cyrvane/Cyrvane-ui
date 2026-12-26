@@ -150,7 +150,7 @@ export class CyrHoverCardComponent {
     this.position.set({ top: 0, left: 0, ready: false });
     afterNextRender(() => this.place(), { injector: this.injector });
     this.stopListening = cyrListenOverlay(this.host.nativeElement.ownerDocument, {
-      inside: () => [],
+      inside: () => [this.host.nativeElement],
       viewportChange: () => this.place(),
     });
   }

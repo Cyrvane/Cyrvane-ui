@@ -3162,7 +3162,7 @@ import { CyrDatepickerComponent } from '@cyrvane/ui';
 | `nextIcon` | `string \| undefined` | undefined | Icon for next navigation. |
 | `incrementIcon` | `string \| undefined` | undefined | Icon for increment. |
 | `decrementIcon` | `string \| undefined` | undefined | Icon for decrement. |
-| `dataType` | `'date' \| 'string' \| undefined` | undefined | Model value type: date or string. |
+| `dataType` | `'date' \| 'string' \| undefined` | undefined | Model value type: date or string. Without it the value keeps the type it has, and one that starts as null or as an empty list gives dates. |
 | `selectionMode` | `'single' \| 'multiple' \| 'range'` | 'single' | Selection mode: single, multiple, or range. |
 | `maxDateCount` | `number \| undefined` | undefined | Maximum number of dates in multiple mode. |
 | `showButtonBar` | `boolean` | false | Shows the Today and Clear buttons. |
@@ -5239,7 +5239,7 @@ import { CyrInputNumberComponent } from '@cyrvane/ui';
 | `incrementButtonIcon` | `string \| undefined` | undefined | Icon of the increment button. |
 | `decrementButtonIcon` | `string \| undefined` | undefined | Icon of the decrement button. |
 | `allowEmpty` | `boolean` | true | Allows leaving the field empty. |
-| `locale` | `string \| undefined` | undefined | Locale used to format the number. |
+| `locale` | `string \| undefined` | undefined | Locale used to format and read the number. Without it, the app's, and then the browser's. |
 | `localeMatcher` | `'lookup' \| 'best fit' \| undefined` | undefined | Locale matching algorithm: lookup or best fit. |
 | `mode` | `'decimal' \| 'currency' \| 'percent' \| 'unit'` | 'decimal' | Format mode: decimal, currency, percent, or unit. |
 | `currency` | `string \| undefined` | undefined | ISO 4217 currency code for currency mode. |
@@ -5289,7 +5289,7 @@ Full code with get_example.
 
 - `basic`: Basic. Essential usage with value binding and a label.
 - `numerals`: Numerals. useGrouping toggles thousands separators, minFractionDigits and maxFractionDigits control decimals, and min/max bound the value.
-- `locale`: Locale. locale changes separators and grouping; by default the browser locale is used.
+- `locale`: Locale. locale changes separators and grouping; without it, the locale of the app is used, and then the browser's.
 - `currency`: Currency. mode="currency" with an ISO 4217 currency formats amounts; currencyDisplay chooses symbol, code or name.
 - `prefixSuffix`: Prefix and suffix. prefix and suffix add text around the value without changing the model.
 - `buttons`: Buttons. showButtons adds increment and decrement buttons; buttonLayout places them stacked, horizontal or vertical, and step sets the increment.
@@ -7115,7 +7115,7 @@ Full code with get_example.
 - `selectionLimit`: Selection limit. selectionLimit caps the number of selected options; the rest become disabled until one is removed.
 - `template`: Template. item customizes each option and footer adds content below the list; selecteditems replaces the content of the field.
 - `clearIcon`: Clear icon. showClear displays a button to clear the selection.
-- `loading`: Loading. loading shows a spinner and keeps the panel closed.
+- `loading`: Loading. loading shows a spinner and keeps the panel closed, unless the filter is being written in.
 - `size`: Size. Provides small and large sizes as alternatives to the standard.
 - `filled`: Filled. Set the variant property to filled for higher visual emphasis than the default outlined style.
 - `invalid`: Invalid. The invalid state is applied using the invalid property to indicate failed validation, which can be integrated with Angular Forms. invalidText shows a fixed error message below the control while it is invalid.
@@ -9523,7 +9523,7 @@ Full code with get_example.
 - `countryFlags`: Country flags. countryFlags shows the flag of each option from its countryCodeField (ISO-2 by default; countryCodeFormat also accepts iso3). The cyrCountryFlag directive renders a flag anywhere; with an img, flagAlt sets its alternative text, otherwise the flag is decorative.
 - `filter`: Filter. filter adds a search input to the panel; filterBy, filterMatchMode and filterLocale control how options are matched.
 - `clearIcon`: Clear icon. showClear displays a button to clear the value when there is a selection.
-- `loading`: Loading. loading shows a spinner and keeps the panel closed while the options are fetched; loadingText is announced to screen readers.
+- `loading`: Loading. loading shows a spinner and keeps the panel closed while the options are fetched, unless the filter is being written in; loadingText is announced to screen readers.
 - `virtualScroll`: Virtual scroll. virtualScroll renders only the visible options, for lists with thousands of items.
 - `size`: Size. Provides small and large sizes as alternatives to the standard.
 - `filled`: Filled. Set the variant property to filled for higher visual emphasis than the default outlined style.
@@ -10295,7 +10295,7 @@ import { CyrSpreadsheetComponent, type CyrSpreadsheetData } from '@cyrvane/ui';
 | `focus` | `` | Moves the focus to the grid. |
 | `undo` | `` | Undoes the last change. |
 | `redo` | `` | Redoes the last undone change. |
-| `toCsv` | `options?: { escapeFormulas?: boolean }` | Returns the sheet on show as CSV text. A text that a spreadsheet program would run as a formula gets an apostrophe before it; escapeFormulas: false leaves it as it is. |
+| `toCsv` | `options?: { escapeFormulas?: boolean }` | Returns the sheet on show as CSV text. A text that a spreadsheet program would run as a formula gets an apostrophe before it; escapeFormulas: false leaves it as it is. It throws when the sheet has more cells than a text can hold. |
 | `exportCsv` | `options?: { escapeFormulas?: boolean }` | Downloads the sheet on show as a CSV file, with the same options as toCsv. |
 | `exportXlsx` | `` | Downloads the whole workbook as an XLSX file, with formulas, formats, widths, merged cells and frozen panes. |
 | `importCsv` | `text: string` | Replaces the sheet on show with CSV text. The change can be undone. |
@@ -10332,6 +10332,7 @@ A cell.
 | `style` | `CyrSpreadsheetCellStyle \| undefined` | Text style, colors, alignment, number format and borders. |
 | `readonly` | `boolean \| undefined` | Blocks editing of this cell. |
 | `validation` | `CyrSpreadsheetValidation \| undefined` | Rule for what the cell accepts: a list of options, a number range or a date range. |
+| `imported` | `{ array?: readonly [number, number]; reads?: readonly string[] } \| undefined` | Set on a formula of an XLSX file that this component cannot calculate. The cell shows the value of the file until a cell the formula reads changes; then it shows an error. The formula goes back to the file as it came. |
 
 ## CyrSpreadsheetCellStyle
 

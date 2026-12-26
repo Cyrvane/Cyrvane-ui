@@ -67,7 +67,7 @@ export class CyrPanelComponent {
   protected readonly toggleLabel = computed(() => this.toggleAriaLabel().replace('{header}', this.header()));
   protected readonly hostClasses = computed(() =>
     cn(
-      'block overflow-hidden rounded-md border border-border bg-card font-theme text-ui text-card-foreground cyr-chrome [&_[cyrPanelFooter]]:border-t [&_[cyrPanelFooter]]:border-border [&_[cyrPanelFooter]]:px-ui-4 [&_[cyrPanelFooter]]:py-ui-2',
+      'block overflow-hidden has-[.cyr-overlay-panel,[aria-haspopup][aria-expanded=true]]:overflow-visible rounded-md border border-border bg-card font-theme text-ui text-card-foreground cyr-chrome [&_[cyrPanelFooter]]:border-t [&_[cyrPanelFooter]]:border-border [&_[cyrPanelFooter]]:px-ui-4 [&_[cyrPanelFooter]]:py-ui-2',
       this.class(),
     ),
   );

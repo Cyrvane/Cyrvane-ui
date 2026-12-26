@@ -94,7 +94,7 @@ export interface CyrFormFieldState {
 
 type CyrValidationTexts = CyrTexts['validation'];
 
-function errorParam(context: unknown, ...keys: readonly string[]): string | number | undefined {
+function errorParam(context: unknown, locale: string | undefined, ...keys: readonly string[]): string | number | undefined {
   if (context === null || typeof context !== 'object') {
     return undefined;
   }
@@ -105,32 +105,37 @@ function errorParam(context: unknown, ...keys: readonly string[]): string | numb
       return value;
     }
     if (value instanceof Date) {
-      return value.toLocaleDateString();
+      return value.toLocaleDateString(locale);
     }
   }
   return undefined;
 }
 
-function knownErrorMessage(kind: string, context: unknown, texts: CyrValidationTexts): string | null {
+function knownErrorMessage(
+  kind: string,
+  context: unknown,
+  texts: CyrValidationTexts,
+  locale: string | undefined,
+): string | null {
   switch (kind) {
     case 'required':
       return texts.required;
     case 'minlength':
     case 'minLength': {
-      const length = errorParam(context, 'requiredLength', 'minLength');
+      const length = errorParam(context, locale, 'requiredLength', 'minLength');
       return length === undefined ? null : cyrFormat(texts.minLength, length);
     }
     case 'maxlength':
     case 'maxLength': {
-      const length = errorParam(context, 'requiredLength', 'maxLength');
+      const length = errorParam(context, locale, 'requiredLength', 'maxLength');
       return length === undefined ? null : cyrFormat(texts.maxLength, length);
     }
     case 'min': {
-      const min = errorParam(context, 'min');
+      const min = errorParam(context, locale, 'min');
       return min === undefined ? null : cyrFormat(texts.min, min);
     }
     case 'max': {
-      const max = errorParam(context, 'max');
+      const max = errorParam(context, locale, 'max');
       return max === undefined ? null : cyrFormat(texts.max, max);
     }
     case 'email':
@@ -150,9 +155,13 @@ function knownErrorMessage(kind: string, context: unknown, texts: CyrValidationT
  * Message for the errors of a control. For each error, in order: its own `message`
  * (Signal Forms validators, or a custom validator that returns `{ kind: 'text' }` or
  * `{ kind: { message } }`), then the default text for the known validators. Returns `null`
- * without errors or when no error has a message.
+ * without errors or when no error has a message. The dates are written with `locale` (the browser's by default).
  */
-export function resolveCyrErrorMessage(errors: ValidationErrors | null, texts: CyrValidationTexts): string | null {
+export function resolveCyrErrorMessage(
+  errors: ValidationErrors | null,
+  texts: CyrValidationTexts,
+  locale?: string,
+): string | null {
   if (errors === null) {
     return null;
   }
@@ -170,12 +179,17 @@ export function resolveCyrErrorMessage(errors: ValidationErrors | null, texts: C
         return message;
       }
     }
-    const known = knownErrorMessage(kind, context, texts);
+    const known = knownErrorMessage(kind, context, texts, locale);
     if (known !== null) {
       return known;
     }
   }
   return null;
+}
+
+/** The error of a control is shown once it has been touched or modified. */
+function isShownInvalid(control: Pick<AbstractControl, 'invalid' | 'touched' | 'dirty'>): boolean {
+  return control.invalid === true && (control.touched === true || control.dirty === true);
 }
 
 /**
@@ -218,8 +232,22 @@ export function injectCyrFormField(): CyrFormFieldState {
   // The first effect runs on the first change detection, when the host directives already exist
   // and have received their inputs; it also runs on the server.
   effect(() => untracked(connect));
-  // The directive does not tell when its control is replaced: it is compared after each render.
-  const checking = afterEveryRender({ read: connect });
+  // Two things are not told, and are compared after each render: the directive with another control, and a
+  // change made with `emitEvent: false`.
+  const checking = afterEveryRender({
+    read: () => {
+      connect();
+      const current = untracked(control);
+      if (
+        current instanceof AbstractControl &&
+        (isShownInvalid(current) !== untracked(invalid) ||
+          current.errors !== untracked(errors) ||
+          current.hasValidator(Validators.required) !== untracked(required))
+      ) {
+        version.update((n) => n + 1);
+      }
+    },
+  });
   destroyRef.onDestroy(() => {
     checking.destroy();
     subscription?.unsubscribe();
@@ -228,7 +256,7 @@ export function injectCyrFormField(): CyrFormFieldState {
   const invalid = computed(() => {
     version();
     const current = control();
-    return current !== null && current.invalid === true && (current.touched === true || current.dirty === true);
+    return current !== null && isShownInvalid(current);
   });
   const required = computed(() => {
     version();
@@ -238,7 +266,7 @@ export function injectCyrFormField(): CyrFormFieldState {
     version();
     return control()?.errors ?? null;
   });
-  const errorMessage = computed(() => resolveCyrErrorMessage(errors(), i18n.texts().validation));
+  const errorMessage = computed(() => resolveCyrErrorMessage(errors(), i18n.texts().validation, i18n.locale()));
   const invalidMessage = (fixed: string): string => {
     const message = errorMessage();
     if (message !== null) {

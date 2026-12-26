@@ -4,6 +4,10 @@ import { CYR_CHART_PALETTE } from '../chart/chart-base';
 import { extent, finite, stepDigits } from '../chart/chart-scale';
 import { cyrChartShell, CyrChartShell, CYR_CHART_SHELL_STYLES, type CyrChartLegendEntry } from '../chart/chart-shell';
 import type { CyrChartFormat, CyrChartItemEvent, CyrChartTooltipContext, CyrHeatmapRange } from '../chart/chart.models';
+import { cyrSafeColor } from '../utils/css-color';
+
+/** Ends of the scale of colors. */
+const DEFAULT_COLORS: readonly [string, string] = ['var(--color-muted)', CYR_CHART_PALETTE[0]];
 
 export type CyrHeatmapValues = 'auto' | 'always' | 'never';
 
@@ -62,7 +66,7 @@ const CYR_CHART_FADE = `
             [attr.opacity]="active() !== null && active() !== cell.index ? 0.55 : 1"
             (pointermove)="hover(cell.index, $event)"
             (pointerleave)="clearActive()"
-            (click)="select(cell.index)"
+            (click)="press(cell.index, $event)"
           />
           @if (cell.text) {
             <text
@@ -103,7 +107,7 @@ export class CyrHeatmapChartComponent extends CyrChartShell {
   /** Color bands; the legend toggles them. Without bands, a scale from the first color to the second. */
   readonly ranges = input<readonly CyrHeatmapRange[]>([]);
   /** Colors of the lowest and the highest value of the scale. */
-  readonly colors = input<readonly [string, string]>(['var(--color-muted)', CYR_CHART_PALETTE[0]]);
+  readonly colors = input<readonly [string, string]>(DEFAULT_COLORS);
   /** Ends of the scale. Default: the smallest and the largest value. */
   readonly min = input<number | undefined>(undefined);
   readonly max = input<number | undefined>(undefined);
@@ -143,14 +147,20 @@ export class CyrHeatmapChartComponent extends CyrChartShell {
     return index === -1 ? ranges.length - 1 : index;
   }
 
+  private rangeColor(range: CyrHeatmapRange): string {
+    return cyrSafeColor(range.color) ?? DEFAULT_COLORS[0];
+  }
+
+  private readonly ends = computed(() => DEFAULT_COLORS.map((color, i) => cyrSafeColor(this.colors()[i]) ?? color));
+
   private colorOf(value: number): string {
     const band = this.bandOf(value);
     if (band !== -1) {
-      return this.ranges()[band].color;
+      return this.rangeColor(this.ranges()[band]);
     }
     const { low, high } = this.bounds();
     const share = Math.round(Math.max(0, Math.min(1, (value - low) / (high - low))) * 100);
-    const [from, to] = this.colors();
+    const [from, to] = this.ends();
     return `color-mix(in oklab, ${to} ${share}%, ${from})`;
   }
 
@@ -159,7 +169,7 @@ export class CyrHeatmapChartComponent extends CyrChartShell {
   }
 
   protected readonly legendEntries = computed<CyrChartLegendEntry[]>(() =>
-    this.ranges().map((range, i) => ({ name: range.label ?? this.rangeText(i), color: range.color })),
+    this.ranges().map((range, i) => ({ name: range.label ?? this.rangeText(i), color: this.rangeColor(range) })),
   );
   /** A band goes by where it ends: its name changes with the data when it has no label. */
   protected override readonly legendNames = computed(() => this.ranges().map((range) => ({ name: String(range.to) })));
@@ -225,8 +235,8 @@ export class CyrHeatmapChartComponent extends CyrChartShell {
         x,
         y: bottom + 28,
         width: barWidth,
-        low: this.colors()[0],
-        high: this.colors()[1],
+        low: this.ends()[0],
+        high: this.ends()[1],
         min: this.valueText(low),
         max: this.valueText(high),
         marker: value === null || value === undefined ? null : x + Math.max(0, Math.min(1, (value - low) / (high - low))) * barWidth,

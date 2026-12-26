@@ -8,6 +8,7 @@ import { chart3dNumberAxis, CYR_CHART_3D_BODY, CYR_CHART_3D_SCALE, CyrChart3dBas
 import type { CyrChart3dAxis, CyrChart3dColorBy, CyrScatter3dPoint, CyrScatter3dSeries } from '../chart-3d/chart-3d.models';
 import type { CyrChart3dDrawing } from '../chart-3d/chart-3d-renderer';
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
+import { cyrSafeColor } from '../utils/css-color';
 
 /** Radius of a point at size 1, in world units (the floor is 2 wide). */
 const BASE_RADIUS = 0.032;
@@ -47,7 +48,7 @@ export class CyrScatter3dChartComponent extends CyrChart3dBase {
 
   private readonly all = computed<Item[]>(() =>
     this.series().flatMap((series, index) => {
-      const color = series.color ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length];
+      const color = cyrSafeColor(series.color) ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length];
       return series.data.map((given) => {
         const point = given ?? NOWHERE;
         return { series: index, point, color, placed: [point.x, point.y, point.z].every(Number.isFinite) };
@@ -58,7 +59,7 @@ export class CyrScatter3dChartComponent extends CyrChart3dBase {
   private readonly shown = computed(() => this.all().filter((item) => this.isVisible(item.series)));
 
   protected readonly legendEntries = computed<CyrChartLegendEntry[]>(() =>
-    this.colorBy() === 'series' ? this.series().map((series, index) => ({ name: series.name, color: series.color ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length] })) : [],
+    this.colorBy() === 'series' ? this.series().map((series, index) => ({ name: series.name, color: cyrSafeColor(series.color) ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length] })) : [],
   );
   protected readonly navigable = computed(() => this.shown().flatMap((item, index) => (item.placed ? [index] : [])));
 

@@ -22,6 +22,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { cn } from '../utils/cn';
+import { cyrSafeColor } from '../utils/css-color';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import { anchor, center, edgePath, EdgeRouter, facingSide, markerInset, markerShape, NORMALS, type Box, type Controls, type Elbow, type MarkerShape, type Point } from './diagram-geometry';
 import { cyrDiagramLayout, type CyrDiagramLayoutOptions } from './diagram-layout';
@@ -213,6 +214,20 @@ const ICONS = {
 
 let nextId = 0;
 
+/** Controls of a node that are used by dragging too: to select their text, or to move their value. */
+const FIELD =
+  'textarea, select, input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"]), ' +
+  '[contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"], [role="spinbutton"], [role="slider"]';
+/** Any control of a node. */
+const CONTROL = `${FIELD}, input, button, a[href], label, summary, [tabindex]`;
+
+/** Element that matches a selector inside a node or a connection, around the target; the node itself does not count. */
+function within(target: EventTarget | null, selector: string): Element | null {
+  const item = target instanceof Element ? target.closest('[data-key]') : null;
+  const found = item ? (target as Element).closest(selector) : null;
+  return found && found !== item && item!.contains(found) ? found : null;
+}
+
 /**
  * Canvas of nodes joined by connections: move the view and zoom, drag the nodes, join them from
  * their ports and undo the changes. Every action also works with the keyboard. The nodes are
@@ -346,7 +361,8 @@ let nextId = 0;
             [attr.aria-describedby]="view.description ? id + '-node-' + index : null"
             [attr.aria-pressed]="view.selected"
             (focus)="focusKey.set(view.key)"
-            (dblclick)="nodeActivate.emit(view.node)"
+            (click)="onNodeClick($event)"
+            (dblclick)="onNodeDoubleClick($event, view.node)"
           >
             <ng-container *ngTemplateOutlet="view.template; context: view.context" />
             @for (port of view.ports; track port.id + $index) {
@@ -472,7 +488,7 @@ let nextId = 0;
             <div role="group" class="flex items-center gap-0.5" [attr.aria-label]="texts().type">
               @for (type of edgeTypes(); track type.id) {
                 <button type="button" [class]="toolClasses" [attr.aria-label]="type.name" [attr.title]="type.name" [disabled]="!bar.active" [attr.aria-pressed]="bar.active && bar.type === type.id" (click)="setEdgeType(type.id)">
-                  <span class="size-3 rounded-full" [style.background]="type.color ?? 'var(--color-muted-foreground)'" aria-hidden="true"></span>
+                  <span class="size-3 rounded-full" [style.background]="typeColor(type)" aria-hidden="true"></span>
                 </button>
               }
             </div>
@@ -758,6 +774,8 @@ export class CyrDiagramComponent {
   protected readonly spaceDown = signal(false);
   protected readonly grabbing = signal(false);
   protected hovering = false;
+  /** The last press was on a control of a node, not on the node. */
+  private pressedControl = false;
   private spacePanned = false;
   private pendingToggle: string | null = null;
   /** Last pointer position over the canvas, to move the view while Space is held. */
@@ -832,8 +850,9 @@ export class CyrDiagramComponent {
     const control = (target: EventTarget | null) => target instanceof Element && !!target.closest('button, a');
     const down = (event: KeyboardEvent) => {
       const frame = this.frame().nativeElement;
-      // Over the canvas, Space moves the view even if a button has the focus; elsewhere the button keeps it.
-      if (event.key !== ' ' || typing(event.target) || (!this.hovering && (!frame.contains(doc.activeElement) || control(event.target)))) {
+      // Over the canvas, Space moves the view even if a button has the focus; elsewhere the button keeps it,
+      // and so does a control inside a node.
+      if (event.key !== ' ' || typing(event.target) || within(event.target, '*') || (!this.hovering && (!frame.contains(doc.activeElement) || control(event.target)))) {
         return;
       }
       event.preventDefault();
@@ -1015,6 +1034,10 @@ export class CyrDiagramComponent {
     return { point: anchor(box, side, port && 'offset' in port ? (port.offset ?? 0.5) : 0.5), side };
   }
 
+  protected typeColor(type: CyrDiagramEdgeType): string {
+    return cyrSafeColor(type.color) ?? 'var(--color-muted-foreground)';
+  }
+
   /** Look of a connection: its own values, then its type's, then `edgeDefaults`. */
   protected styleOf(edge: CyrDiagramEdge): Required<Pick<CyrDiagramEdgeType, 'startMarker' | 'endMarker' | 'dashed' | 'animated'>> & {
     kind: CyrDiagramEdgeKind | null;
@@ -1027,7 +1050,7 @@ export class CyrDiagramComponent {
       kind: edge.kind ?? preset?.kind ?? defaults.kind ?? null,
       startMarker: edge.startMarker ?? preset?.startMarker ?? defaults.startMarker ?? 'none',
       endMarker: edge.endMarker ?? preset?.endMarker ?? defaults.endMarker ?? 'arrow',
-      color: edge.color ?? preset?.color ?? defaults.color,
+      color: cyrSafeColor(edge.color) ?? cyrSafeColor(preset?.color) ?? cyrSafeColor(defaults.color),
       dashed: edge.dashed ?? preset?.dashed ?? defaults.dashed ?? false,
       animated: edge.animated ?? preset?.animated ?? defaults.animated ?? false,
     };
@@ -2037,7 +2060,9 @@ export class CyrDiagramComponent {
 
   protected onPointerDown(event: PointerEvent): void {
     const target = event.target as Element;
-    if (event.button > 2 || target.closest('[role="toolbar"], [data-editor]')) {
+    const field = within(target, FIELD);
+    this.pressedControl = within(target, CONTROL) !== null;
+    if (event.button > 2 || target.closest('[role="toolbar"], [data-editor]') || (event.button === 2 && field)) {
       return;
     }
     this.settle();
@@ -2146,6 +2171,13 @@ export class CyrDiagramComponent {
         this.linking.set(null);
         return;
       }
+      if (event.defaultPrevented || (field && tool !== 'connect')) {
+        // The press is for the content: writing, selecting a text or moving a value does not move the node.
+        if (!additive && !this.selectedNodes().includes(id)) {
+          this.select(`n:${id}`, false);
+        }
+        return;
+      }
       if (this.editable() && node?.connectable !== false && (portElement || tool === 'connect')) {
         const port = portElement?.dataset['portId'] || undefined;
         this.linking.set({ source: id, sourcePort: port, pointer: this.toDiagram(point) });
@@ -2242,6 +2274,13 @@ export class CyrDiagramComponent {
       this.moveFromMinimap(event);
       return;
     }
+    const point = this.local(event);
+    const dx = point.x - gesture.x;
+    const dy = point.y - gesture.y;
+    if (gesture.kind === 'drag' && !gesture.moved && Math.hypot(dx, dy) < 3) {
+      // Not a drag yet: a hand that shakes a little still clicks a button of the node.
+      return;
+    }
     // Captured on the first move, so that mousedown still focuses the node under the pointer.
     const frame = this.frame().nativeElement;
     if (frame.hasPointerCapture && !frame.hasPointerCapture(event.pointerId)) {
@@ -2251,9 +2290,6 @@ export class CyrDiagramComponent {
         // The pointer is gone (or synthetic): the gesture goes on without capture.
       }
     }
-    const point = this.local(event);
-    const dx = point.x - gesture.x;
-    const dy = point.y - gesture.y;
     switch (gesture.kind) {
       case 'pan':
         if (!gesture.moved && Math.hypot(dx, dy) < 3) {
@@ -2402,6 +2438,10 @@ export class CyrDiagramComponent {
       this.select(`n:${gesture.copy}`, true);
     }
     this.commit(gesture);
+    if (gesture.kind === 'drag' && gesture.moved && !this.pressedControl && within(frame.ownerDocument.activeElement, '*')) {
+      // Safari gives the focus back to a field with a selected text when its node moves.
+      this.focusItem(this.focusKey(), false);
+    }
     if (gesture.kind === 'marquee') {
       this.marquee.set(null);
     }
@@ -2540,6 +2580,10 @@ export class CyrDiagramComponent {
   // ——— Keyboard ———
 
   protected onKeydown(event: KeyboardEvent): void {
+    if (within(event.target, '*')) {
+      // A control inside a node: its keys are its own.
+      return;
+    }
     const key = this.tabStop();
     const command = event.ctrlKey || event.metaKey;
     const lower = event.key.toLowerCase();
@@ -2730,8 +2774,26 @@ export class CyrDiagramComponent {
 
   /** The right button moves the view, so the browser's menu stays closed over the canvas. */
   protected onContextMenu(event: MouseEvent): void {
-    if (this.editable() && !(event.target as Element).closest('[data-editor]')) {
+    if (this.editable() && !(event.target as Element).closest('[data-editor]') && !within(event.target, FIELD)) {
       event.preventDefault();
+    }
+  }
+
+  /**
+   * Safari gives no focus to a button or a box that is clicked, and the node around it takes it: the next
+   * keys would act on the diagram, and Backspace would delete the node.
+   */
+  protected onNodeClick(event: MouseEvent): void {
+    const control = within(event.target, CONTROL);
+    if (control instanceof HTMLElement && control.ownerDocument.activeElement === event.currentTarget) {
+      control.focus({ preventScroll: true });
+    }
+  }
+
+  /** Double click on a node; on one of its controls it is something else, such as choosing a word. */
+  protected onNodeDoubleClick(event: MouseEvent, node: CyrDiagramNode): void {
+    if (!within(event.target, CONTROL)) {
+      this.nodeActivate.emit(node);
     }
   }
 

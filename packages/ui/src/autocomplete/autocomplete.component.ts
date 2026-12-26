@@ -20,6 +20,7 @@ import {
   numberAttribute,
   output,
   signal,
+  untracked,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -574,7 +575,23 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
   /** Text the options are filtered by: the one of the field, or the one of the last search. */
   private readonly searchText = linkedSignal<string>(() => this.query());
   readonly open = signal(false);
-  readonly highlightedIndex = signal(-1);
+  /** The highlight follows its option when the list changes, and goes away with it. */
+  readonly highlightedIndex = linkedSignal<readonly NormalizedAutoEntry<TOption>[], number>({
+    source: () => this.selectableEntries(),
+    computation: (list, previous) => {
+      const before = previous?.source[previous.value];
+      return before === undefined ? -1 : list.findIndex((entry) => this.valuesEqual(entry.value, before.value));
+    },
+  });
+  /** A typed text waits for `delay` before it is searched. */
+  private readonly waiting = signal(false);
+  /** The `suggestions` there were when the text was typed: while they are the same, it has no answer yet. */
+  private readonly outdated = signal<readonly TOption[] | undefined>(undefined);
+  /** The list is the one of the search before, or it is not shown: the keyboard does not choose from it. */
+  private readonly searching = computed(() => this.loading() || (this.waiting() && this.suggestions() !== undefined));
+  private readonly unanswered = computed(() => this.suggestions() !== undefined && this.suggestions() === this.outdated());
+  /** The arrows were used while searching: Enter is meant for the list, not for the form. */
+  private arrowed = false;
   private readonly formDisabled = signal(false);
   private readonly focused = signal(false);
   private readonly layerIndex = signal(0);
@@ -905,7 +922,7 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
   });
 
   readonly activeDescendantAttr = computed<string | null>(() => {
-    if (!this.open()) {
+    if (!this.open() || this.searching()) {
       return null;
     }
     const idx = this.highlightedIndex();
@@ -931,6 +948,9 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
   });
 
   readonly liveStatusText = computed(() => {
+    if (this.open() && this.loading()) {
+      return this.resolvedLoadingText();
+    }
     if (this.open()) {
       return (this.searchMessage() ?? this.texts().options.resultsAvailable).replace('{0}', String(this.selectableEntries().length));
     }
@@ -1108,10 +1128,11 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
       }
     });
     effect(() => {
-      const list = this.selectableEntries();
-      if (this.open() && (this.autoHighlight() || this.autoOptionFocus()) && list.length > 0) {
-        const firstEnabled = list.findIndex((entry) => !entry.disabled);
-        this.highlightedIndex.set(firstEnabled);
+      this.selectableEntries();
+      this.searching();
+      this.unanswered();
+      if (this.open() && this.highlightsFirst()) {
+        untracked(() => this.resetHighlight());
       }
     });
 
@@ -1169,11 +1190,9 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
       this.cvaChange(asVal);
     }
 
-    if (this.open()) {
-      // The list changes with the text: what was highlighted is another option now.
-      this.resetHighlight();
-    }
     this.clearQueryTimer();
+    this.outdated.set(this.suggestions());
+    this.arrowed = false;
     if (!this.typeahead()) {
       return;
     }
@@ -1186,12 +1205,19 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
     const waitMs = this.delay();
     if (waitMs <= 0) {
       this.triggerSearch(rawText, event);
-      return;
+    } else {
+      this.waiting.set(true);
+      this.queryTimer = setTimeout(() => {
+        this.queryTimer = undefined;
+        // The suggestions can be the late answer of a search before.
+        this.outdated.set(this.suggestions());
+        this.triggerSearch(rawText, event);
+      }, waitMs);
     }
-    this.queryTimer = setTimeout(() => {
-      this.queryTimer = undefined;
-      this.triggerSearch(rawText, event);
-    }, waitMs);
+    if (this.open()) {
+      // The list changes with the text: what was highlighted is another option now.
+      this.resetHighlight();
+    }
   }
 
   onInputKeyDown(event: KeyboardEvent): void {
@@ -1234,7 +1260,12 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
       }
     }
 
-    if (event.key === 'Enter' && this.highlightedIndex() < 0) {
+    if (event.key === 'Enter' && (this.highlightedIndex() < 0 || this.searching())) {
+      if (this.awaitsList()) {
+        // It would choose an option that is not there yet: nothing is chosen, and the form is not sent.
+        event.preventDefault();
+        return;
+      }
       this.confirmOptionName(event);
       return;
     }
@@ -1297,7 +1328,7 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
     if (event.key === 'Tab') {
       const idx = this.highlightedIndex();
       const list = this.selectableEntries();
-      if (idx >= 0 && idx < list.length) {
+      if (idx >= 0 && idx < list.length && !this.searching()) {
         const entry = list[idx];
         if (entry !== undefined && !entry.disabled) {
           this.selectOptionEntry(entry, event);
@@ -1425,7 +1456,7 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
   }
 
   onOptionMouseEnter(entry: NormalizedAutoEntry<TOption>): void {
-    if (!this.focusOnHover() || entry.disabled) {
+    if (!this.focusOnHover() || entry.disabled || this.searching()) {
       return;
     }
     const idx = this.selectableEntries().findIndex((e) => e.domId === entry.domId);
@@ -1630,17 +1661,38 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
     this.onShow.emit();
   }
 
+  private highlightsFirst(): boolean {
+    return this.autoHighlight() || this.autoOptionFocus();
+  }
+
   private resetHighlight(): void {
     let index = -1;
-    if (this.autoHighlight() || this.autoOptionFocus()) {
-      index = this.selectableEntries().findIndex((entry) => !entry.disabled);
+    if (this.highlightsFirst() && !this.searching()) {
+      // Of a list from before the typed text, only an option that has it.
+      const text = this.unanswered() ? this.normalizeSearchString(this.query().trim()) : '';
+      index = this.selectableEntries().findIndex(
+        (entry) => !entry.disabled && this.normalizeSearchString(entry.label).includes(text),
+      );
     }
     this.highlightedIndex.set(index);
+  }
+
+  /** Enter was meant for the list, and the list is not yet the one of the typed text. */
+  private awaitsList(): boolean {
+    if (!this.open()) {
+      return false;
+    }
+    if (this.searching() && (this.arrowed || this.highlightedIndex() >= 0)) {
+      return true;
+    }
+    return this.highlightsFirst() && this.selectableEntries().length > 0 && (this.searching() || this.unanswered());
   }
 
   private closeOverlay(): void {
     // A search still waiting for its delay would open the panel again.
     this.clearQueryTimer();
+    this.outdated.set(undefined);
+    this.arrowed = false;
     if (!this.open()) {
       return;
     }
@@ -1754,6 +1806,10 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
   }
 
   private moveHighlight(dir: 1 | -1, event: Event): void {
+    if (this.searching()) {
+      this.arrowed = true;
+      return;
+    }
     const list = this.selectableEntries();
     if (list.length === 0) {
       return;
@@ -1775,6 +1831,9 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
   }
 
   private jumpHighlight(edge: 'first' | 'last', event: Event): void {
+    if (this.searching()) {
+      return;
+    }
     const list = this.selectableEntries();
     if (list.length === 0) {
       return;
@@ -1914,6 +1973,7 @@ export class CyrAutocompleteComponent<TValue = string, TOption = CyrOption>
   }
 
   private clearQueryTimer(): void {
+    this.waiting.set(false);
     if (this.queryTimer !== undefined) {
       clearTimeout(this.queryTimer);
       this.queryTimer = undefined;

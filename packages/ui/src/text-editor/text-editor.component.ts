@@ -36,7 +36,8 @@ import { injectCyrFormField, joinCyrIds, nextCyrFieldId, cyrRequiredError } from
 import { CyrI18n } from '../utils/i18n';
 import { CyrInputColorComponent } from '../input-color/input-color.component';
 import { CyrSelectComponent } from '../select/select.component';
-import { cleanEditorElement, cleanEditorHtml, isSafeEditorUrl } from './text-editor-html';
+import { type EditorEditKind, EditorHistory, type EditorSelection, findSelection, readSelection, writeHtml } from './text-editor-history';
+import { cleanEditorElement, cleanEditorHtml, cleanEditorStyles, isSafeEditorUrl } from './text-editor-html';
 import {
   type TextEditorAlign,
   type TextEditorBlock,
@@ -138,6 +139,9 @@ const EMPTY_FORMATS: TextEditorFormats = {
   block: 'p',
   align: 'left',
 };
+
+/** Edits that only write or delete text. The browser may bring in elements and attributes with the rest. */
+const TEXT_INPUT = /^(?:insertText|insertCompositionText|insertFromComposition|insertParagraph|insertLineBreak|delete)/;
 
 let textEditorSequence = 0;
 
@@ -329,7 +333,9 @@ const TOOL_BUTTON_CLASS =
           [attr.aria-readonly]="readonly() || null"
           [attr.aria-disabled]="isDisabled() || null"
           [class]="contentClass()"
+          (beforeinput)="onEditorBeforeInput()"
           (input)="onEditorInput($event)"
+          (compositionstart)="compositionStarted = false"
           (keydown)="onEditorKeydown($event)"
           (click)="onEditorClick($event)"
           (paste)="onPaste($event)"
@@ -434,6 +440,15 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
   private renderedHtml: string | null = null;
   private savedRange: Range | null = null;
   private colorPicked = false;
+  private readonly history = new EditorHistory();
+  /** Selection before the change under way, for the undo to put it back. */
+  private selectionBefore: EditorSelection | null = null;
+  private lastInputType = '';
+  /** A command of the editor is running; the event the browser sends meanwhile goes with the finished change. */
+  private commandRunning = false;
+  private commandEvent: Event | undefined;
+  /** The composition under way already has a step: the rest of its text belongs to it. */
+  protected compositionStarted = false;
 
   private cvaChange: (value: string) => void = () => undefined;
   private cvaTouched: () => void = () => undefined;
@@ -623,11 +638,10 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
         this.exec('unlink');
         break;
       case 'undo':
-        this.exec('undo');
-        break;
       case 'redo':
-        this.exec('redo');
-        break;
+        this.restoreSelection();
+        this.travel(tool);
+        return;
       default:
         return;
     }
@@ -740,6 +754,7 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     if (range === null || range.collapsed || !this.editable()) {
       return false;
     }
+    this.rememberSelection();
     const wrapper = this.document.createElement(tag);
     for (const [name, value] of Object.entries(attributes)) {
       if (/^data-[a-z0-9-]+$/.test(name) || name === 'title') {
@@ -770,6 +785,8 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     if (!this.editable() || !item.hasAttribute('data-checked')) {
       return;
     }
+    this.rememberSelection();
+    this.history.close();
     item.setAttribute('data-checked', item.getAttribute('data-checked') === 'true' ? 'false' : 'true');
     this.sync();
   }
@@ -842,6 +859,7 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     this.restoreSelection();
     const anchor = this.currentAnchor();
     if (anchor !== null) {
+      this.rememberSelection();
       anchor.setAttribute('href', url);
     } else if (this.document.getSelection()?.isCollapsed ?? true) {
       const safe = escapeHtml(url);
@@ -876,24 +894,44 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
 
   // --- editor
 
+  onEditorBeforeInput(): void {
+    this.selectionBefore = readSelection(this.editorElement()?.nativeElement as Node, this.liveRange());
+  }
+
   onEditorInput(event: Event): void {
-    if ((event as InputEvent).inputType === 'insertFromDrop') {
-      // What is dragged into the editor is inserted by the browser, not by the paste handler:
-      // it is cleaned in place, like pasted content.
-      const element = this.editorElement()?.nativeElement;
-      if (element !== undefined) {
-        cleanEditorElement(element);
-        this.removeInsertStyles();
-      }
+    if (this.commandRunning) {
+      // The content is still half done: a list inside its paragraph, for example.
+      this.commandEvent = event;
+      return;
     }
-    if ((event as InputEvent).inputType === 'insertParagraph') {
+    const type = (event as InputEvent).inputType ?? '';
+    if (type === 'historyUndo' || type === 'historyRedo') {
+      // From the menu of the browser, a gesture or a script: the step is one of the editor,
+      // whatever the browser wrote.
+      this.travel(type === 'historyUndo' ? 'undo' : 'redo', event);
+      return;
+    }
+    const element = this.editorElement()?.nativeElement;
+    if (element !== undefined && !TEXT_INPUT.test(type)) {
+      // What is dragged into the editor, for example, is inserted by the browser and not by the
+      // paste handler: it is cleaned in place, like pasted content.
+      cleanEditorElement(element);
+      this.removeInsertStyles();
+    }
+    if (type === 'insertParagraph') {
       // A new line of a task list copies the attributes of the previous one: it starts unchecked.
       const item = this.liveClosest('li[data-checked]');
       if (item !== null && (item.textContent ?? '').length === 0) {
         item.setAttribute('data-checked', 'false');
       }
+      // A new line starts a step.
+      this.history.close();
     }
-    this.sync(event);
+    const composing = (event as InputEvent).isComposing === true || /Composition/.test(type);
+    const joins = composing ? this.compositionStarted : type === 'insertFromDrop' && this.lastInputType === 'deleteByDrag';
+    this.compositionStarted ||= composing;
+    this.lastInputType = type;
+    this.sync(event, editKind(type), joins);
   }
 
   onEditorClick(event: MouseEvent): void {
@@ -928,7 +966,14 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
         return;
       }
     }
-    if (mod && ['b', 'i', 'u', 'z', 'y'].includes(event.key.toLowerCase())) {
+    const step = this.historyKey(event);
+    if (step !== null && this.editable() && !event.defaultPrevented && !event.isComposing) {
+      event.preventDefault();
+      this.travel(step, event);
+      return;
+    }
+    if (mod && ['b', 'i', 'u'].includes(event.key.toLowerCase())) {
+      this.history.close();
       // The browser applies the format; the toolbar state is updated afterwards.
       queueMicrotask(() => {
         this.updateFormats();
@@ -1036,15 +1081,20 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     element.innerHTML = value.length > 0 ? cleanEditorHtml(value, this.document) : '';
     this.renderedHtml = value;
     this.isEmpty.set(isEditorEmpty(element));
+    this.history.reset(element.innerHTML);
   }
 
-  private sync(event?: Event): void {
+  private sync(event?: Event, kind?: EditorEditKind, joins = false): void {
     const element = this.editorElement()?.nativeElement;
     if (element === undefined) {
       return;
     }
+    cleanEditorStyles(element);
+    const content = element.innerHTML;
+    this.history.record(content, { before: this.selectionBefore, after: readSelection(element, this.liveRange()), kind, joins });
+    this.selectionBefore = null;
     // The value stays empty while there is no text, even if an empty list is shown.
-    const html = hasContent(element) ? element.innerHTML : '';
+    const html = hasContent(element) ? content : '';
     this.isEmpty.set(isEditorEmpty(element));
     if (html === this.renderedHtml) {
       return;
@@ -1056,8 +1106,50 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
   }
 
   private afterCommand(event?: Event): void {
+    const source = event ?? this.commandEvent;
+    this.commandEvent = undefined;
     this.updateFormats();
-    this.sync(event);
+    this.sync(source);
+  }
+
+  /** Goes back or forward one step, with the content and the selection it had. */
+  private travel(direction: 'undo' | 'redo', event?: Event): void {
+    const element = this.editorElement()?.nativeElement;
+    if (element === undefined) {
+      return;
+    }
+    // A browser can undo in a field that is now disabled: the content it had is written again.
+    const step = this.editable() ? this.history.move(direction) : null;
+    writeHtml(element, step?.html ?? this.history.html());
+    this.history.settle(element.innerHTML);
+    if (step !== null && step.selection !== null && this.document.activeElement === element) {
+      const range = findSelection(element, step.selection);
+      this.selectRange(range);
+      const node = range.startContainer;
+      (node instanceof Element ? node : node.parentElement)?.scrollIntoView?.({ block: 'nearest' });
+    }
+    this.selectionBefore = null;
+    this.afterCommand(event);
+  }
+
+  /** Step of the history a key asks for. In Apple systems Ctrl+Y belongs to the text, and Command does this. */
+  private historyKey(event: KeyboardEvent): 'undo' | 'redo' | null {
+    const apple = /Mac|iPhone|iPad/.test(this.document.defaultView?.navigator.platform ?? '');
+    if (event.altKey || !(apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) {
+      return null;
+    }
+    const key = event.key.toLowerCase();
+    if (key === 'z') {
+      return event.shiftKey ? 'redo' : 'undo';
+    }
+    return key === 'y' && !apple && !event.shiftKey ? 'redo' : null;
+  }
+
+  private rememberSelection(): void {
+    const element = this.editorElement()?.nativeElement;
+    if (element !== undefined) {
+      this.selectionBefore ??= readSelection(element, this.currentRange());
+    }
   }
 
   private exec(command: string, arg?: string): void {
@@ -1066,12 +1158,58 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     }
     if (command !== 'styleWithCSS' && command !== 'defaultParagraphSeparator') {
       this.restoreSelection();
+      this.rememberSelection();
+      this.history.close();
     }
+    // Some browsers take the caret to the start of the line when it becomes a list, or stops being one.
+    const range = /^insert(?:Uno|O)rderedList$/.test(command) ? this.currentRange() : null;
+    const start = range && this.textPlace(range.startContainer, range.startOffset);
+    const end = range && this.textPlace(range.endContainer, range.endOffset);
+    this.commandRunning = true;
     try {
       this.document.execCommand(command, false, arg);
     } catch {
       // Command not supported by the browser: ignored.
+    } finally {
+      this.commandRunning = false;
     }
+    const from = start && this.findPlace(start);
+    const to = end && this.findPlace(end);
+    if (from && to) {
+      const selection = this.document.createRange();
+      selection.setStart(...from);
+      selection.setEnd(...to);
+      this.selectRange(selection);
+    }
+  }
+
+  /**
+   * Place of a point of a text, counted in characters from the start of the content. A list changes the elements
+   * around its lines, and even the text nodes, but not what they say. `null` when the point is not in a text.
+   */
+  private textPlace(node: Node, offset: number): { at: number; first: boolean } | null {
+    const element = this.editorElement()?.nativeElement;
+    if (element === undefined || node.nodeType !== 3 || !element.contains(node)) {
+      return null;
+    }
+    const before = this.document.createRange();
+    before.setStart(element, 0);
+    before.setEnd(node, offset);
+    return { at: before.toString().length, first: offset === 0 };
+  }
+
+  /** Text node and offset of a place. Between two lines, the end of the first or the start of the second. */
+  private findPlace({ at, first }: { at: number; first: boolean }): [Text, number] | null {
+    const texts = this.document.createTreeWalker(this.editorElement()?.nativeElement as Node, NodeFilter.SHOW_TEXT);
+    let start = 0;
+    for (let text = texts.nextNode() as Text | null; text !== null; text = texts.nextNode() as Text | null) {
+      const end = start + text.length;
+      if (first ? at >= start && at < end : at > start && at <= end) {
+        return [text, at - start];
+      }
+      start = end;
+    }
+    return null;
   }
 
   /**
@@ -1093,12 +1231,45 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
   /** Some browsers leave the list inside the paragraph (`<p><ul>`), which is not valid HTML. */
   private unwrapListsFromParagraphs(): void {
     const element = this.editorElement()?.nativeElement;
+    const range = this.currentRange();
+    let start: [Node, number] | null = range === null ? null : [range.startContainer, range.startOffset];
+    let end: [Node, number] | null = range === null ? null : [range.endContainer, range.endOffset];
+    let moved = false;
     element?.querySelectorAll('p > ul, p > ol').forEach((list) => {
       const paragraph = list.parentElement;
-      if (paragraph !== null) {
-        paragraph.replaceWith(...Array.from(paragraph.childNodes));
+      const parent = paragraph?.parentNode ?? null;
+      if (paragraph === null || parent === null || paragraph.tagName !== 'P') {
+        return;
       }
+      const children = Array.from(paragraph.childNodes);
+      const index = Array.from(parent.childNodes).indexOf(paragraph);
+      // Moving the nodes takes the selection out of them: it is put back in the same place.
+      const place = ([node, offset]: [Node, number]): [Node, number] =>
+        node === paragraph
+          ? [parent, index + offset]
+          : node === parent && offset > index
+            ? [parent, offset + children.length - 1]
+            : [node, offset];
+      start = start === null ? null : place(start);
+      end = end === null ? null : place(end);
+      paragraph.replaceWith(...children);
+      moved = true;
     });
+    if (range?.collapsed === true) {
+      // In an empty editor the caret can stay before the new list: it goes in the line.
+      let line: Node | undefined = start?.[0].childNodes[start[1]];
+      while (line instanceof HTMLElement && /^(?:UL|OL|LI)$/.test(line.tagName)) {
+        start = end = [line, 0];
+        moved = true;
+        line = line.childNodes[0];
+      }
+    }
+    if (moved && start !== null && end !== null) {
+      const selection = this.document.createRange();
+      selection.setStart(...(start as [Node, number]));
+      selection.setEnd(...(end as [Node, number]));
+      this.selectRange(selection);
+    }
   }
 
   private queryState(command: string): boolean {
@@ -1135,15 +1306,22 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
     });
   }
 
+  /** Selection of the page, when it is inside the editor. */
+  private liveRange(): Range | null {
+    const selection = this.document.getSelection();
+    const range = selection !== null && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+    return range !== null && this.editorElement()?.nativeElement.contains(range.startContainer) === true ? range : null;
+  }
+
   /** Live selection inside the editor, or the last one saved while it had the focus. */
   private currentRange(): Range | null {
     const element = this.editorElement()?.nativeElement;
     if (element === undefined) {
       return null;
     }
-    const selection = this.document.getSelection();
-    if (selection !== null && selection.rangeCount > 0 && element.contains(selection.getRangeAt(0).startContainer)) {
-      return selection.getRangeAt(0);
+    const live = this.liveRange();
+    if (live !== null) {
+      return live;
     }
     return this.savedRange !== null && element.contains(this.savedRange.startContainer) ? this.savedRange : null;
   }
@@ -1277,6 +1455,13 @@ export class CyrTextEditorComponent implements ControlValueAccessor, Validator, 
   private setToolbarTabindex(controls: readonly HTMLElement[], active: number): void {
     controls.forEach((el, index) => el.setAttribute('tabindex', index === active ? '0' : '-1'));
   }
+}
+
+function editKind(inputType: string): EditorEditKind | undefined {
+  if (inputType === 'deleteByCut' || inputType === 'deleteByDrag') {
+    return undefined;
+  }
+  return /^delete(?!Composition)/.test(inputType) ? 'delete' : TEXT_INPUT.test(inputType) ? 'type' : undefined;
 }
 
 function hasContent(element: HTMLElement): boolean {

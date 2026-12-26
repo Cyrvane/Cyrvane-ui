@@ -539,6 +539,7 @@
 
 .cyr-accordion-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 0fr;
   opacity: 0;
   transition:
@@ -549,6 +550,12 @@
 .cyr-accordion-panel.cyr-accordion-open {
   grid-template-rows: 1fr;
   opacity: 1;
+}
+
+/* The content is clipped so that it can open and close, but not while the list or the calendar of a
+   field inside it is open: it hangs over the edge, where it has to be seen and pressed. */
+.cyr-accordion-panel.cyr-accordion-open > :has(.cyr-overlay-panel, [aria-haspopup][aria-expanded='true']) {
+  overflow: visible;
 }
 
 @media (prefers-reduced-motion: reduce) {

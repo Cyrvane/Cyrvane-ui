@@ -1,4 +1,5 @@
 import { cyrComputeOverlayPlacement, cyrHideWithAnchor, cyrLinkOverlay, cyrNextLayer } from '../overlay/overlay';
+import { cyrMoveToTopModal } from '../overlay/modal-stack';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
@@ -191,6 +192,7 @@ export class CyrMenuPanelComponent {
   /** Asks the parent to close this panel, after Escape or Arrow Left. */
   readonly closed = output<void>();
 
+  readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly host = inject(CYR_MENU_HOST);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
@@ -241,6 +243,14 @@ export class CyrMenuPanelComponent {
         }
         const panel = this.panel().nativeElement;
         panel.style.setProperty('--ui-layer', `${cyrNextLayer()}`);
+        // A submenu is inside the panel that opened it: only the first one can be out of the dialog.
+        const modal = cyrMoveToTopModal(this.element.nativeElement);
+        if (modal !== null) {
+          this.element.nativeElement.setAttribute('data-moved', '');
+          const close = () => this.host.closeAll(false);
+          modal.addEventListener('close', close);
+          this.destroyRef.onDestroy(() => modal.removeEventListener('close', close));
+        }
         panel.showPopover?.();
         this.place();
         // Follow the anchor while any container scrolls.
@@ -434,7 +444,8 @@ export class CyrMenuPanelComponent {
         }
         return;
       case 'Tab':
-        this.host.closeAll(false);
+        // Moved into a dialog it is at its end: the focus goes on from the element that opened it.
+        this.host.closeAll(target.closest('[data-moved]') !== null);
         return;
       default:
         if (event.key.length === 1 && /\S/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {

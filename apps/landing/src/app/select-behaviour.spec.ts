@@ -309,7 +309,9 @@ for (const [name, field] of [
     });
 
     it('gives the focus back to the field when loading closes the panel', async () => {
-      const { host, trigger, refresh, expanded } = await open();
+      const { host, trigger, panel, refresh, expanded } = await open();
+      // The filter keeps the panel open while it is being written in.
+      panel().querySelector<HTMLElement>('[role="listbox"]')!.focus();
       host.loading.set(true);
       await refresh();
       expect(expanded()).toBe('false');

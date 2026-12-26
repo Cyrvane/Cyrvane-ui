@@ -261,7 +261,7 @@ describe('cyr-calendar: keyboard', () => {
     }
     host.view.set('day');
     fixture.detectChanges();
-    expect(cursor().style.left).toContain('calc(0');
+    expect(cursor().style.getPropertyValue('inset-inline-start')).toContain('calc(0');
     key(cursor(), 'Enter');
     expect(host.slots.map((slot) => slot.start)).toEqual([at(16, 9)]);
   });

@@ -1,11 +1,13 @@
 import { Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
+  CyrTableCellDirective,
   CyrTableComponent,
   CyrTableExpansionDirective,
   type CyrTableCellEditEvent,
   type CyrTableColumn,
   type CyrTableEditMode,
+  type CyrTableFilters,
   type CyrTableRowEditEvent,
   type CyrTableSort,
 } from '@cyrvane/ui';
@@ -317,6 +319,76 @@ describe('cyr-table with collapsed groups', () => {
     host.collapsed.set(['A', 'C']);
     await settle(fixture);
     expect(stops()).toEqual(['3']);
+  });
+});
+
+describe('cyr-table with controls in its rows', () => {
+  @Component({
+    imports: [CyrTableComponent, CyrTableCellDirective],
+    template: `
+      <cyr-table selectionMode="multiple" [columns]="columns" [rows]="rows" [(selection)]="selection" [(filters)]="filters" (rowClick)="clicked.push($event['id'])">
+        <ng-template cyrTableCell="name" let-row="row">
+          <span class="text">{{ $any(row).name }}</span>
+          <button class="menu" type="button"><span class="icon">…</span></button>
+          <label class="check"><input type="checkbox" /></label>
+          <dialog class="panel"><p class="in-panel">Details</p></dialog>
+        </ng-template>
+      </cyr-table>
+    `,
+  })
+  class HostComponent {
+    readonly columns: CyrTableColumn<Row>[] = [
+      { key: 'id', header: 'Id', filter: 'number' },
+      { key: 'name', header: 'Name' },
+    ];
+    readonly rows: Row[] = [{ id: 1, name: 'Ana' }, { id: 2, name: 'Bea' }];
+    readonly selection = signal<Row[]>([]);
+    readonly filters = signal<CyrTableFilters>({});
+    readonly clicked: unknown[] = [];
+  }
+
+  async function setup() {
+    const fixture = TestBed.createComponent(HostComponent);
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    return { fixture, host: fixture.componentInstance, root };
+  }
+
+  it('a press on a button, a field or a dialog of the row is not a click on the row', async () => {
+    const { fixture, host, root } = await setup();
+    for (const selector of ['.menu', '.icon', '.check', '.in-panel']) {
+      root.querySelector<HTMLElement>(selector)!.click();
+      await settle(fixture);
+    }
+    expect(host.selection()).toEqual([]);
+    expect(host.clicked).toEqual([]);
+    root.querySelector<HTMLElement>('.text')!.click();
+    await settle(fixture);
+    expect(host.selection()).toEqual([host.rows[0]]);
+    expect(host.clicked).toEqual([1]);
+  });
+
+  it('keeps a number filter while a decimal is half typed', async () => {
+    const { fixture, host, root } = await setup();
+    const field = root.querySelector<HTMLInputElement>('thead input[type=number]')!;
+    const type = async (value: string, badInput: boolean) => {
+      Object.defineProperty(field, 'validity', { configurable: true, value: { badInput } });
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle(fixture);
+    };
+    await type('1', false);
+    expect(host.filters()['id']?.value).toBe('1');
+    // "1." reads as empty in some browsers.
+    await type('', true);
+    expect(host.filters()['id']?.value).toBe('1');
+    await type('1.5', false);
+    expect(host.filters()['id']?.value).toBe('1.5');
+    await type('', true);
+    field.dispatchEvent(new Event('blur'));
+    expect(field.value).toBe('1.5');
+    await type('', false);
+    expect(host.filters()).toEqual({});
   });
 });
 

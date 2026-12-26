@@ -2477,7 +2477,7 @@
         "showOnFocus": "Opens the calendar when the input is focused.",
         "showWeek": "Shows the week number.",
         "startWeekFromFirstDayOfYear": "Counts weeks from the first day of the year.",
-        "dataType": "Model value type: date or string.",
+        "dataType": "Model value type: date or string. Without it the value keeps the type it has, and one that starts as null or as an empty list gives dates.",
         "selectionMode": "Selection mode: single, multiple, or range.",
         "maxDateCount": "Maximum number of dates in multiple mode.",
         "showButtonBar": "Shows the Today and Clear buttons.",
@@ -3029,7 +3029,7 @@
         "incrementButtonIcon": "Icon of the increment button.",
         "decrementButtonIcon": "Icon of the decrement button.",
         "allowEmpty": "Allows leaving the field empty.",
-        "locale": "Locale used to format the number.",
+        "locale": "Locale used to format and read the number. Without it, the app's, and then the browser's.",
         "localeMatcher": "Locale matching algorithm: lookup or best fit.",
         "mode": "Format mode: decimal, currency, percent, or unit.",
         "currency": "ISO 4217 currency code for currency mode.",
@@ -3055,7 +3055,7 @@
         },
         "locale": {
           "title": "Locale",
-          "description": "locale changes separators and grouping; by default the browser locale is used."
+          "description": "locale changes separators and grouping; without it, the locale of the app is used, and then the browser's."
         },
         "currency": {
           "title": "Currency",
@@ -4109,7 +4109,7 @@
         },
         "loading": {
           "title": "Loading",
-          "description": "loading shows a spinner and keeps the panel closed while the options are fetched; loadingText is announced to screen readers."
+          "description": "loading shows a spinner and keeps the panel closed while the options are fetched, unless the filter is being written in; loadingText is announced to screen readers."
         },
         "virtualScroll": {
           "title": "Virtual scroll",
@@ -4300,7 +4300,7 @@
         "focus": "Moves the focus to the grid.",
         "undo": "Undoes the last change.",
         "redo": "Redoes the last undone change.",
-        "toCsv": "Returns the sheet on show as CSV text. A text that a spreadsheet program would run as a formula gets an apostrophe before it; escapeFormulas: false leaves it as it is.",
+        "toCsv": "Returns the sheet on show as CSV text. A text that a spreadsheet program would run as a formula gets an apostrophe before it; escapeFormulas: false leaves it as it is. It throws when the sheet has more cells than a text can hold.",
         "exportCsv": "Downloads the sheet on show as a CSV file, with the same options as toCsv.",
         "exportXlsx": "Downloads the whole workbook as an XLSX file, with formulas, formats, widths, merged cells and frozen panes.",
         "importCsv": "Replaces the sheet on show with CSV text. The change can be undone.",
@@ -4329,7 +4329,8 @@
           "formula": "A formula starting with =, such as =SUM(A1:A10).",
           "style": "Text style, colors, alignment, number format and borders.",
           "readonly": "Blocks editing of this cell.",
-          "validation": "Rule for what the cell accepts: a list of options, a number range or a date range."
+          "validation": "Rule for what the cell accepts: a list of options, a number range or a date range.",
+          "imported": "Set on a formula of an XLSX file that this component cannot calculate. The cell shows the value of the file until a cell the formula reads changes; then it shows an error. The formula goes back to the file as it came."
         },
         "style": {
           "description": "How a cell looks.",
@@ -5971,7 +5972,7 @@
         },
         "loading": {
           "title": "Loading",
-          "description": "loading shows a spinner and keeps the panel closed."
+          "description": "loading shows a spinner and keeps the panel closed, unless the filter is being written in."
         }
       },
       "templates": {

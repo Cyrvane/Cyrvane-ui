@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Image editor: `cropChange` gives the crop frame each time it moves or changes size, and null when it is applied or cancelled, to show what is inside it elsewhere, such as a live preview.
 - Overlay: `cyrLinkOverlay` and `cyrOverlayContains` say which panel was opened from inside another, and `cyrNextLayer` gives the next `z-index`, one sequence for every floating panel of the library.
 - PDF viewer: the engine gets an `AbortSignal` as the second argument of `load`, to stop reading a document that is no longer needed. Existing engines keep working.
+- Spreadsheet: formulas read whole columns and rows (`B:B`, `$1:3`) and sheet names with accents without quotes (`Nómina!B2`).
+- Spreadsheet: `imported` in a cell of the data marks a formula of an XLSX file that the component cannot calculate, so a saved workbook keeps it.
 
 ### Changed
 
@@ -39,6 +41,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Charts: the entries hidden in the legend stay hidden after new data, texts with only a date (`2026-01-05`) are local days, notes outside the plot are not drawn, and heatmap, radar and polar scales end at the largest value instead of at 1 or more.
 - Spreadsheet: `filters` in `dataChange` holds the values without format (`10`, not `$10.00`), so a saved filter works in any language and currency; the ones saved by 0.5.0 are converted when they load. Pasted cells keep the allowed values and the read-only mark of where they land, and the ones that break a rule are skipped. Sorting, merging and deleting rows are refused when they would change read-only cells.
 - Blocks: the point of sale, the checkout, the returns, the contract, the chat, the settings and the spreadsheets were corrected (see Fixed). Copy again the ones you use.
+- Date picker: without `dataType`, a field that starts as `null`, `undefined` or `[]` gives dates, as its documentation says; before, it gave text. A field that is emptied goes on with the kind of value it had. **Breaking:** an app that expected text from a field that starts as `null` has to set `dataType="string"`.
+- Input number: without `locale`, it uses the locale of the app (`provideCyrvaneUi`) before the one of the browser.
+- Table and tree table: a click on a button, a link or a field inside a row does not select the row, and in the table it does not emit `rowClick`.
+- Select and multi select: with `loading`, the panel stays open while the filter is being written in, without options to choose until they arrive.
+- Cascade select: long lists scroll, and the submenus stay inside the window.
+- Text editor: it keeps its own undo history, which starts again when a new value arrives from outside, and each tool emits one change. After an undo, the Redo of the menu of the browser can be disabled; the keys and the toolbar work.
+- 3D viewer: the inspector shows long lists in parts, and the textures past a memory limit are left out.
+- Spreadsheet: a command that changes the sheets, the rows, the order or the data confirms the open edit first; when its cell does not accept it, the command does not run and the editor stays open. Undo while typing takes back only what was typed.
+- Spreadsheet: a merged cell counts as one for the keyboard, the clipboard, the fill handle and the formulas, and `setCell` on a cell it covers writes the merged one. A click on a column header selects that column alone, also under a merged title.
+- Spreadsheet: XLSX files over 128 MB once inflated, or with more than about 2.4 million cells, are refused, and `toCsv()` throws past 50 million fields.
 
 ### Security
 
@@ -48,6 +60,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Spreadsheet: the colors and the alignment of a cell are applied as single properties, so a saved workbook cannot add styles or make requests to another server.
 - 3D viewer: a model whose nodes form a loop, point to missing ones or claim impossible sizes shows the error state or loads what is valid, instead of freezing the page.
 - Table and spreadsheet: exporting a CSV with a long text of spaces after a sign took seconds.
+- Text editor: undoing and redoing a drop brought back what the cleaning had removed (form fields, remote images, fixed positions), and it stayed in the value. **If you copied this component with the CLI, copy it again.**
+- PDF viewer: a small file that claims millions of pages froze the page. A document of more than 20,000 pages shows the error state.
+- 3D viewer: a small model could ask for any amount of memory for its images, or freeze the page with its inspector. Each image is decoded once, a few at a time and up to a limit.
+- Calendar, charts and diagram: a color of the data could make the browser ask another server for a picture. Only colors are applied.
+- Stack trace: a very long error text froze the page.
+- Spreadsheet: small XLSX files made for it (nested texts, thousands of sums over whole columns, millions of empty cells, very long number formats) froze the page. The work of a calculation has one limit for all its formulas (`#NUM!` past it), and ranges cost only the cells in use.
 
 ### Fixed
 
@@ -84,6 +102,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Spreadsheet blocks: prices and hours stay with their record after sorting or deleting rows. Contract block: suggestions that overlap are accepted and rejected without breaking the text. Chat block: changing the chat while it answers, and stopping the dictation, work.
 - Blocks with destructive actions (delete an appointment or a card, refund, remove a passkey or the text messages) ask first, as the others do.
 - CLI: on Windows the packages are installed with their version range, and a name that does not exist is always reported as such. MCP server: `list_blocks` with a category counts the blocks it lists.
+- Every field: its error follows the changes made with `emitEvent: false`.
+- Input number: a field entered with Tab stays selected, so what is typed replaces the number instead of being added to it ($95.00, then 50, gave $9,550.00).
+- Autocomplete: while the suggestions of the typed text have not arrived, Enter, Tab and the arrows do not choose one of the search before.
+- Menu, tiered menu and context menu: declared outside the dialog that opens them, the presses went through them to the dialog.
+- Accordion, collapsible, panel and fieldset: the list or the calendar of a field inside them is no longer cut.
+- Table and tree table: in Safari, decimals can be typed in a number filter.
+- Charts: the first click or tap gives the value that was pressed, not the first one.
+- Diagram: the fields and buttons inside a node can be used, with their keys; Backspace in a field deleted the node.
+- Text editor: undoing a list deleted its text, and what was typed after making one went to its start.
+- Calendar: in right-to-left pages, a click, a drag and the arrow keys act on the day they point at.
+- Spreadsheet, XLSX files: a formula that cannot be calculated here shows the value of the file, and goes back to the file as it came. Before, common files opened with `#ERROR!`.
+- Spreadsheet: adding, copying or deleting a sheet, inserting rows or sorting while a cell was being edited wrote its text in another cell, over other data.
+- Spreadsheet: the cells covered by a merged one took values that nobody saw and formulas added up.
+- Spreadsheet: the commands of the menu opened with a right click on a header act on that column or row, not on the one of the active cell.
+- Spreadsheet: in right-to-left pages the grid went blank when it was scrolled, and the rows had no numbers.
 
 ## [0.5.0] - 2026-12-21
 

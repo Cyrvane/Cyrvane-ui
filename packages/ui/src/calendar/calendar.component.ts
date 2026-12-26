@@ -21,6 +21,7 @@ import {
 import { CyrBuiltinIconComponent } from '../icon/builtin-icon.component';
 import { CyrMenuComponent } from '../menu/menu.component';
 import { cn } from '../utils/cn';
+import { cyrSafeColor } from '../utils/css-color';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import {
   type CyrCalendarBusinessHours,
@@ -45,7 +46,8 @@ interface Placed {
   event: CyrCalendarEvent;
   top: number;
   height: number;
-  left: number;
+  /** Share of the column before it, from the side where the text starts. */
+  start: number;
   width: number;
   /** It ends in this column: an event of several days is resized from the last one. */
   ends: boolean;
@@ -109,12 +111,12 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
         <div class="flex items-center gap-ui-1">
           <button type="button" class="h-ui-control-md rounded-md border border-border px-ui-3 text-ui font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" (click)="goToday()">{{ t().today }}</button>
           <button type="button" class="grid size-ui-control-md place-items-center rounded-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" [attr.aria-label]="common().previous" (click)="shift(-1)">
-            <cyr-builtin-icon icon="chevron-left" />
+            <cyr-builtin-icon icon="chevron-left" class="rtl:-scale-x-100" />
           </button>
           <button type="button" class="grid size-ui-control-md place-items-center rounded-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" [attr.aria-label]="common().next" (click)="shift(1)">
-            <cyr-builtin-icon icon="chevron-right" />
+            <cyr-builtin-icon icon="chevron-right" class="rtl:-scale-x-100" />
           </button>
-          <h2 class="ml-ui-2 text-ui-lg font-semibold" aria-live="polite">{{ title() }}</h2>
+          <h2 class="ms-ui-2 text-ui-lg font-semibold" aria-live="polite">{{ title() }}</h2>
         </div>
         @if (views().length > 1) {
           <div>
@@ -143,7 +145,7 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
             @for (day of week; track day.getTime()) {
               @let items = eventsOn(day);
               @let outside = day.getMonth() !== date().getMonth();
-              <div class="min-h-24 min-w-0 border-l border-border p-ui-1 first:border-l-0" [class.bg-muted/40]="outside" role="gridcell" (dblclick)="selectDay(day)">
+              <div class="min-h-24 min-w-0 border-s border-border p-ui-1 first:border-s-0" [class.bg-muted/40]="outside" role="gridcell" (dblclick)="selectDay(day)">
                 <button
                   type="button"
                   class="mb-ui-1 grid size-7 place-items-center rounded-full text-ui-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -162,7 +164,7 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
                     <li>
                       <button
                         type="button"
-                        class="block w-full truncate rounded px-ui-1 text-left text-ui-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        class="block w-full truncate rounded px-ui-1 text-start text-ui-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         [style.background]="tint(event)"
                         (click)="eventClick.emit(event)"
                       >
@@ -231,7 +233,7 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
                 <li>
                   <button
                     type="button"
-                    class="flex w-full flex-wrap items-center gap-x-ui-3 rounded-md px-ui-2 py-ui-1 text-left text-ui hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="flex w-full flex-wrap items-center gap-x-ui-3 rounded-md px-ui-2 py-ui-1 text-start text-ui hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     [attr.data-event]="event.id"
                     (click)="eventClick.emit(event)"
                   >
@@ -259,7 +261,7 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
         <div class="grid border-b border-border bg-muted/50" [style.grid-template-columns]="gridColumns()">
           <div></div>
           @for (column of columns(); track column.key) {
-            <div class="min-w-0 border-l border-border px-ui-2 py-ui-1 text-center">
+            <div class="min-w-0 border-s border-border px-ui-2 py-ui-1 text-center">
               <p class="truncate text-ui-sm font-medium" [class.text-primary]="column.today">{{ column.label }}</p>
               @if (column.sub) { <p class="truncate text-ui-xs text-muted-foreground">{{ column.sub }}</p> }
             </div>
@@ -268,11 +270,11 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
 
         @if (hasAllDay()) {
           <div class="grid border-b border-border" [style.grid-template-columns]="gridColumns()">
-            <div class="px-ui-1 py-ui-1 text-right text-ui-xs text-muted-foreground">{{ t().allDay }}</div>
+            <div class="px-ui-1 py-ui-1 text-end text-ui-xs text-muted-foreground">{{ t().allDay }}</div>
             @for (column of columns(); track column.key) {
-              <div class="grid min-w-0 gap-0.5 border-l border-border p-0.5">
+              <div class="grid min-w-0 gap-0.5 border-s border-border p-0.5">
                 @for (event of allDayIn(column); track event.id) {
-                  <button type="button" class="truncate rounded px-ui-1 text-left text-ui-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" [style.background]="tint(event)" (click)="eventClick.emit(event)">{{ event.title }}<span class="sr-only">, {{ eventDetail(event) }}</span></button>
+                  <button type="button" class="truncate rounded px-ui-1 text-start text-ui-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" [style.background]="tint(event)" (click)="eventClick.emit(event)">{{ event.title }}<span class="sr-only">, {{ eventDetail(event) }}</span></button>
                 }
               </div>
             }
@@ -283,7 +285,7 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
           <div class="grid" [style.grid-template-columns]="gridColumns()">
             <div class="relative" [style.height.px]="bodyHeight()" aria-hidden="true">
               @for (hour of hours(); track hour) {
-                <span class="absolute right-ui-1 -translate-y-1/2 text-ui-xs text-muted-foreground" [style.top.px]="(hour - startHour()) * 60 * ppm()">{{ hourLabel(hour) }}</span>
+                <span class="absolute end-ui-1 -translate-y-1/2 text-ui-xs text-muted-foreground" [style.top.px]="(hour - startHour()) * 60 * ppm()">{{ hourLabel(hour) }}</span>
               }
             </div>
             <div
@@ -299,7 +301,7 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
               (contextmenu)="keepPress($event)"
             >
               @for (column of columns(); track column.key; let c = $index) {
-                <div class="relative min-w-0 border-l border-border" role="group" [attr.aria-label]="column.label + (column.sub ? ', ' + column.sub : '')">
+                <div class="relative min-w-0 border-s border-border" role="group" [attr.aria-label]="column.label + (column.sub ? ', ' + column.sub : '')">
                   @for (block of offHours(column); track $index) {
                     <div class="pointer-events-none absolute inset-x-0 bg-muted/60" [style.top.px]="block.top" [style.height.px]="block.height"></div>
                   }
@@ -309,12 +311,12 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
                   @for (item of placed()[c]; track item.event.id) {
                     @let ghost = drag()?.event?.id === item.event.id && (drag()?.moved || drag()?.held);
                     <div
-                      class="absolute z-10 flex flex-col overflow-hidden rounded-md border-l-4 px-ui-1 py-0.5 text-ui-xs shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      class="absolute z-10 flex flex-col overflow-hidden rounded-md border-s-4 px-ui-1 py-0.5 text-ui-xs shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       [class.opacity-40]="ghost"
                       [class.cursor-grab]="canEdit(item.event)"
                       [style.top.px]="item.top"
                       [style.height.px]="item.height"
-                      [style.left]="'calc(' + item.left * 100 + '% + 1px)'"
+                      [style.inset-inline-start]="'calc(' + item.start * 100 + '% + 1px)'"
                       [style.width]="'calc(' + item.width * 100 + '% - 3px)'"
                       [style.background]="tint(item.event)"
                       [style.border-color]="color(item.event)"
@@ -338,7 +340,7 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
                   }
                   @if (column.today && nowMinute() >= startHour() * 60 && nowMinute() <= endHour() * 60) {
                     <div class="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-red-500" [style.top.px]="(nowMinute() - startHour() * 60) * ppm()" aria-hidden="true">
-                      <span class="absolute -left-1 -top-1.5 size-2.5 rounded-full bg-red-500"></span>
+                      <span class="absolute -start-1 -top-1.5 size-2.5 rounded-full bg-red-500"></span>
                     </div>
                   }
                 </div>
@@ -349,7 +351,7 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
                   class="pointer-events-none absolute z-30 rounded-md border-2 border-primary bg-primary/15 px-ui-1 text-ui-xs font-medium"
                   [style.top.px]="box.top"
                   [style.height.px]="box.height"
-                  [style.left]="'calc(' + box.column + ' * 100% / ' + columns().length + ')'"
+                  [style.inset-inline-start]="'calc(' + box.column + ' * 100% / ' + columns().length + ')'"
                   [style.width]="'calc(100% / ' + columns().length + ')'"
                 >{{ box.label }}</div>
               }
@@ -363,7 +365,7 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.
                 [attr.aria-describedby]="hintId"
                 [style.top.px]="cursorAt().row * slotMinutes() * ppm()"
                 [style.height.px]="slotMinutes() * ppm()"
-                [style.left]="'calc(' + cursorAt().column + ' * 100% / ' + columns().length + ')'"
+                [style.inset-inline-start]="'calc(' + cursorAt().column + ' * 100% / ' + columns().length + ')'"
                 [style.width]="'calc(100% / ' + columns().length + ')'"
                 (keydown)="cursorKey($event)"
               ></div>
@@ -549,7 +551,7 @@ export class CyrCalendarComponent {
           const to = Math.min(dayEnd, Math.max(from + 15, end));
           const height = Math.max(18, (to - from) * ppm - 2);
           const top = Math.min((from - dayStart) * ppm, (dayEnd - dayStart) * ppm - height);
-          result.push({ event, top, height, left: lane / lanes, width: 1 / lanes, ends: end <= 24 * 60 });
+          result.push({ event, top, height, start: lane / lanes, width: 1 / lanes, ends: end <= 24 * 60 });
         }
         cluster = [];
       };
@@ -675,7 +677,7 @@ export class CyrCalendarComponent {
   }
 
   protected color(event: CyrCalendarEvent): string {
-    return event.color ?? 'var(--color-primary)';
+    return cyrSafeColor(event.color) ?? 'var(--color-primary)';
   }
 
   protected tint(event: CyrCalendarEvent): string {
@@ -837,7 +839,9 @@ export class CyrCalendarComponent {
     const box = this.cols()?.nativeElement.getBoundingClientRect();
     if (!box) return null;
     const count = this.columns().length;
-    const column = Math.max(0, Math.min(count - 1, Math.floor(((event.clientX - box.left) / box.width) * count)));
+    // The first column is on the side where the text starts.
+    const across = this.isRtl() ? box.right - event.clientX : event.clientX - box.left;
+    const column = Math.max(0, Math.min(count - 1, Math.floor((across / box.width) * count)));
     const minute = this.startHour() * 60 + Math.max(0, Math.min(box.height, event.clientY - box.top)) / this.ppm();
     return { column, minute };
   }
@@ -902,10 +906,19 @@ export class CyrCalendarComponent {
 
   // Keyboard
 
+  private isRtl(): boolean {
+    return getComputedStyle(this.host.nativeElement).direction === 'rtl';
+  }
+
+  /** Days a sideways arrow moves: to the side it points, which in right-to-left pages is the previous day for Right. */
+  private daysOf(key: 'ArrowLeft' | 'ArrowRight'): 1 | -1 {
+    return (key === 'ArrowRight') !== this.isRtl() ? 1 : -1;
+  }
+
   protected cursorKey(event: KeyboardEvent): void {
     const rows = this.rows();
     const { column, row } = this.cursorAt();
-    const moves: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+    const moves: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [this.daysOf('ArrowLeft'), 0], ArrowRight: [this.daysOf('ArrowRight'), 0] };
     if (moves[event.key]) {
       event.preventDefault();
       const [dc, dr] = moves[event.key];
@@ -949,7 +962,7 @@ export class CyrCalendarComponent {
         end = new Date(end.getTime() + by * 60_000);
       }
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      const by = event.key === 'ArrowLeft' ? -1 : 1;
+      const by = this.daysOf(event.key);
       if (this.view() === 'day' && this.resources().length) {
         const index = this.resources().findIndex((r) => r.id === item.resource) + by;
         if (index < 0 || index >= this.resources().length) return;
@@ -969,7 +982,7 @@ export class CyrCalendarComponent {
   private readonly injector = inject(Injector);
 
   protected monthKey(event: KeyboardEvent, day: Date): void {
-    const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    const moves: Record<string, number> = { ArrowLeft: this.daysOf('ArrowLeft'), ArrowRight: this.daysOf('ArrowRight'), ArrowUp: -7, ArrowDown: 7 };
     if (!(event.key in moves)) return;
     event.preventDefault();
     let next = addDays(day, moves[event.key]);

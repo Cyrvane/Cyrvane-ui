@@ -4,6 +4,7 @@ import { CYR_CHART_PALETTE } from '../chart/chart-base';
 import { extent, finite, stepDigits, valueDomain } from '../chart/chart-scale';
 import { polar, sectorPath, cyrChartShell, CyrChartShell, CYR_CHART_SHELL_STYLES, type CyrChartLegendEntry } from '../chart/chart-shell';
 import type { CyrChartFormat, CyrChartItemEvent, CyrChartSeries, CyrChartTooltipContext } from '../chart/chart.models';
+import { cyrSafeColor } from '../utils/css-color';
 
 const DEG = Math.PI / 180;
 
@@ -39,7 +40,7 @@ const DEG = Math.PI / 180;
         }
       </g>
       @for (sector of view().sectors; track sector.index) {
-        <path class="cursor-pointer" fill="transparent" [attr.d]="sector.hit" (pointermove)="hover(sector.index, $event)" (pointerleave)="clearActive()" (click)="select(sector.index)" />
+        <path class="cursor-pointer" fill="transparent" [attr.d]="sector.hit" (pointermove)="hover(sector.index, $event)" (pointerleave)="clearActive()" (click)="press(sector.index, $event)" />
       }
       @if (view().center; as center) {
         <text class="pointer-events-none font-bold tabular-nums" fill="var(--color-primary)" [attr.font-size]="center.size" [attr.x]="view().cx" [attr.y]="view().cy + (center.label ? 0 : center.size * 0.35)" text-anchor="middle">{{ center.value }}</text>
@@ -73,7 +74,7 @@ export class CyrPolarChartComponent extends CyrChartShell {
     this.series().map((series, index) => ({
       source: series,
       index,
-      color: series.color ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length],
+      color: cyrSafeColor(series.color) ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length],
       values: series.data.map((value) => finite(typeof value === 'object' ? value?.y : value) ?? 0),
     })),
   );

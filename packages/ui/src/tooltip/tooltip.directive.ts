@@ -1,4 +1,4 @@
-import { cyrComputeOverlayPlacement, cyrFixedOrigin, cyrHideWithAnchor, cyrLinkOverlay, cyrModalOf, cyrNextLayer } from '../overlay/overlay';
+import { cyrComputeOverlayPlacement, cyrFixedOrigin, cyrFollowMotion, cyrHideWithAnchor, cyrLinkOverlay, cyrModalOf, cyrNextLayer } from '../overlay/overlay';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   Directive,
@@ -146,6 +146,7 @@ export class CyrTooltipDirective implements OnDestroy {
   private lifeTimer: ReturnType<typeof setTimeout> | undefined;
   private pointerInside = false;
   private listening = false;
+  private stopFollowing: (() => void) | undefined;
   private currentAutoZIndex = 1100;
 
   constructor() {
@@ -612,6 +613,8 @@ export class CyrTooltipDirective implements OnDestroy {
     }
     window.addEventListener('scroll', this.onViewport, true);
     window.addEventListener('resize', this.onViewport);
+    // Shown on the first button of a dialog that is still opening, it goes with it.
+    this.stopFollowing = cyrFollowMotion(this.document, () => [this.host.nativeElement], this.onViewport);
     this.listening = true;
   }
 
@@ -621,6 +624,8 @@ export class CyrTooltipDirective implements OnDestroy {
     }
     window.removeEventListener('scroll', this.onViewport, true);
     window.removeEventListener('resize', this.onViewport);
+    this.stopFollowing?.();
+    this.stopFollowing = undefined;
     this.listening = false;
   }
 

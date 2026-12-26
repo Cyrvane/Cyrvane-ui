@@ -2,6 +2,7 @@ import type { CyrGltfMaterial, CyrGltfModel, CyrGltfTextureRef } from './gltf-lo
 import { determinant, lookAt, ortho, perspective, multiply, transformPoint, type Mat4, type Vec3 } from './math';
 import type { CyrEnvironment } from './environment';
 import { closeGl, openGl } from './gl-context';
+import { IMAGE_HEADER_BYTES, cyrImagePixels } from './image-size';
 import { cyrNodeBranch } from './raycast';
 import { nodesUnder } from './tree';
 
@@ -313,6 +314,14 @@ interface DepthTarget {
   matrix: Mat4;
 }
 
+/**
+ * Pixels the textures of a model can add up to: 24 of 4096 x 4096, some 2 GB with their smaller copies.
+ * A plain image of that size takes a few KB in the file, and a file can hold a thousand.
+ */
+const MAX_TEXTURE_PIXELS = 24 * 4096 * 4096;
+/** Images read and decoded at the same time. */
+const IMAGES_AT_ONCE = 6;
+
 const SHADOW_SIZE = 2048;
 const TOP_SIZE = 512;
 /** Light of the key that casts shadows: strong with the studio, softer over a photo that has its own sun. */
@@ -475,36 +484,85 @@ export class CyrGltfRenderer {
       }),
     );
 
-    // Color textures are sRGB; the others hold data.
-    const srgb = new Set<number>();
-    for (const material of model.materials) {
-      if (material.baseColorTexture) srgb.add(material.baseColorTexture.image);
-      if (material.emissiveTexture) srgb.add(material.emissiveTexture.image);
-    }
     this.textures = model.images.map(() => null);
-    model.images.forEach(async (source, index) => {
-      try {
-        const blob = typeof source === 'string' ? await (await fetch(source)).blob() : source;
-        const bitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
-        if (this.model !== model) return;
-        const texture = gl.createTexture()!;
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-        gl.texImage2D(gl.TEXTURE_2D, 0, srgb.has(index) ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
-        if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+    this.loadTextures(model, onTexture);
+  }
+
+  /** Decodes the images of the materials, each file once and a few at a time, up to the pixels a model can take. */
+  private loadTextures(model: CyrGltfModel, onTexture: () => void): void {
+    // Color textures are sRGB; the others hold data.
+    const color = new Set<number>();
+    const data = new Set<number>();
+    for (const material of model.materials) {
+      for (const ref of [material.baseColorTexture, material.emissiveTexture]) if (ref) color.add(ref.image);
+      for (const ref of [material.metallicRoughnessTexture, material.normalTexture, material.occlusionTexture]) if (ref) data.add(ref.image);
+    }
+    // Images that share a file, by the format of their texture. The color ones go first: they matter
+    // the most when there is no room for all.
+    const files = new Map<Blob | string, Map<boolean, number[]>>();
+    for (const index of new Set([...color, ...data])) {
+      const source = model.images[index];
+      const formats = files.get(source) ?? new Map<boolean, number[]>();
+      const srgb = color.has(index);
+      files.set(source, formats.set(srgb, [...(formats.get(srgb) ?? []), index]));
+    }
+
+    let room = MAX_TEXTURE_PIXELS;
+    let unmeasured: Promise<void> = Promise.resolve();
+    const load = async (source: Blob | string, formats: ReadonlyMap<boolean, number[]>): Promise<void> => {
+      const blob = typeof source === 'string' ? await (await fetch(source)).blob() : source;
+      const pixels = cyrImagePixels(await blob.slice(0, IMAGE_HEADER_BYTES).arrayBuffer());
+      const decode = async (): Promise<void> => {
+        let taken = (pixels ?? 0) * formats.size;
+        if (this.model !== model || taken > room) return;
+        room -= taken;
+        let bitmap: ImageBitmap;
+        try {
+          bitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
+        } catch (error) {
+          room += taken;
+          throw error;
+        }
+        // What the file did not say, or said wrong.
+        const more = bitmap.width * bitmap.height * formats.size - taken;
+        if (this.model === model && !(more > room)) {
+          taken += more;
+          room -= more;
+          for (const [srgb, indices] of formats) {
+            const texture = this.createTexture(bitmap, srgb);
+            for (const index of indices) this.textures[index] = texture;
+          }
+          // Masked materials cut holes in the shadows once their image is here.
+          this.depthKey = '';
+          onTexture();
+        }
         bitmap.close();
-        this.textures[index] = texture;
-        // Masked materials cut holes in the shadows once their image is here.
-        this.depthKey = '';
-        onTexture();
-      } catch {
-        // A missing image leaves the material with its factors only.
+      };
+      // An image of unknown size is decoded with no other of its kind, so at most one is too large.
+      await (pixels === null ? (unmeasured = unmeasured.then(decode, decode)) : decode());
+    };
+    const queue = [...files];
+    const next = async (): Promise<void> => {
+      for (let file = queue.shift(); file && this.model === model; file = queue.shift()) {
+        // A missing image, or one with no room left, leaves the material with its factors only.
+        await load(...file).catch(() => undefined);
       }
-    });
+    };
+    for (let i = 0; i < IMAGES_AT_ONCE; i++) void next();
+  }
+
+  private createTexture(bitmap: ImageBitmap, srgb: boolean): WebGLTexture {
+    const gl = this.gl;
+    const texture = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+    return texture;
   }
 
   /** Camera position and matrices for an orbit. */

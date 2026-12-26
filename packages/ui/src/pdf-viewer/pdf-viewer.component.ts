@@ -55,6 +55,22 @@ const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 const PADDING = 32;
 const THUMB_WIDTH = 112;
 const DEFAULT_SIZE: CyrPdfPageSize = { width: 612, height: 792 };
+/** Pages a document can have: a file of a few bytes can say it has millions. */
+const MAX_PAGES = 20_000;
+/** Pages measured before letting the app go on. */
+const PAGE_BATCH = 250;
+
+/** Leaves room for the events of the app. A timer would take a second for each step in a tab in the background. */
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+}
 
 let nextId = 0;
 
@@ -335,7 +351,7 @@ export class CyrPdfViewerComponent {
       return 1;
     }
     // Fit the widest page, so that no page needs sideways scrolling.
-    const widest = Math.max(page.width, ...this.sizes().map((size) => this.turned(size).width));
+    const widest = this.sizes().reduce((width, size) => Math.max(width, this.turned(size).width), page.width);
     const byWidth = (width - PADDING) / (zoom === 'fit-width' ? widest : page.width);
     return zoom === 'fit-width' ? byWidth : Math.min(byWidth, (height - PADDING) / page.height);
   });
@@ -497,7 +513,7 @@ export class CyrPdfViewerComponent {
         return;
       }
       this.document = document;
-      const sizes = await Promise.all(Array.from({ length: document.pageCount }, (_, i) => document.pageSize(i + 1)));
+      const sizes = await this.readSizes(document, signal);
       if (signal.aborted) {
         // `release` already closed this one.
         return;
@@ -528,6 +544,23 @@ export class CyrPdfViewerComponent {
       this.status.set('error');
       this.loadError.emit(error);
     }
+  }
+
+  /** Size of every page, a few at a time, so that the app keeps answering while a long document opens. */
+  private async readSizes(document: CyrPdfDocument, signal: AbortSignal): Promise<CyrPdfPageSize[]> {
+    if (document.pageCount > MAX_PAGES) {
+      throw new RangeError(`A document of ${document.pageCount} pages cannot be shown: the limit is ${MAX_PAGES}.`);
+    }
+    const sizes: CyrPdfPageSize[] = [];
+    while (sizes.length < document.pageCount && !signal.aborted) {
+      if (sizes.length > 0) {
+        await nextTask();
+      }
+      const first = sizes.length + 1;
+      const count = Math.min(PAGE_BATCH, document.pageCount - sizes.length);
+      sizes.push(...(await Promise.all(Array.from({ length: count }, (_, i) => document.pageSize(first + i)))));
+    }
+    return sizes;
   }
 
   private release(): void {

@@ -5,9 +5,11 @@ import {
   DestroyRef,
   ElementRef,
   type EmbeddedViewRef,
+  Injector,
   PLATFORM_ID,
   TemplateRef,
   ViewContainerRef,
+  afterNextRender,
   booleanAttribute,
   computed,
   contentChild,
@@ -68,6 +70,9 @@ let nextId = 0;
 
 /** What a press on the panel is left to focus: fields to write in. */
 const WRITABLE = 'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable]';
+
+/** Space between a level and the edges of the viewport. */
+const VIEWPORT_MARGIN = 8;
 
 @Component({
   selector: 'cyr-cascade-select',
@@ -173,11 +178,14 @@ const WRITABLE = 'input:not([type="checkbox"], [type="radio"]), textarea, select
       </div>
     </ng-template>
 
-    <!-- Each open level is shown as a floating panel next to its parent item. -->
+    <!--
+      Each open level is shown as a floating panel next to its parent item. A long list scrolls: the panel of the
+      next level is inside it but hangs from the panel around it, so it is not cut. The item must not be positioned.
+    -->
     <ng-template #nodeList let-nodes let-level="level">
-      <ul [attr.role]="level === 0 ? 'none' : 'group'" class="flex flex-col gap-px p-ui-1">
+      <ul [attr.role]="level === 0 ? 'none' : 'group'" class="flex min-h-0 flex-col gap-px overflow-y-auto p-ui-1">
         @for (node of nodes; track node.label; let index = $index) {
-          <li role="none" class="relative">
+          <li role="none">
             <button
               data-cyr-ripple="item"
               type="button"
@@ -194,7 +202,7 @@ const WRITABLE = 'input:not([type="checkbox"], [type="radio"]), textarea, select
               [attr.aria-setsize]="nodes.length"
               [disabled]="node.disabled"
               (click)="activate($event, node, level)"
-              (mouseenter)="hover(node, level)"
+              (mouseenter)="onItemMouseEnter(node, level)"
             >
               <span class="flex min-w-0 flex-1 items-center gap-ui-2">
                 @if (optionTemplate(); as optionTpl) {
@@ -219,7 +227,7 @@ const WRITABLE = 'input:not([type="checkbox"], [type="radio"]), textarea, select
             @if (node.children.length > 0 && expandedAttr(node) === true) {
               <div
                 data-cascade-submenu
-                class="cyr-overlay-panel absolute top-[calc(-0.25rem-1px)] left-full z-10 ml-ui-1 min-w-48 origin-top-left rounded-md border border-border bg-popover shadow-md data-flip:right-full data-flip:left-auto data-flip:mr-ui-1 data-flip:ml-0 data-flip:origin-top-right"
+                class="cyr-overlay-panel absolute top-0 left-full z-10 flex min-w-48 origin-top-left flex-col rounded-md border border-border bg-popover shadow-md data-flip:right-full data-flip:left-auto data-flip:origin-top-right"
               >
                 <ng-container *ngTemplateOutlet="nodeList; context: { $implicit: node.children, level: level + 1 }" />
               </div>
@@ -330,8 +338,12 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
     template: () => this.panelPortalTemplate(),
     anchor: () => this.triggerElement()?.nativeElement,
     container: () => this.resolveAppendContainer(),
-    placement: () => ({ matchWidth: 'min' }),
+    placement: () => {
+      this.limitHeight();
+      return { matchWidth: 'min' };
+    },
     place: (panel, anchor, container) => this.placeInside(panel, anchor, container),
+    placed: () => this.placeSubmenus(),
     inside: () => [this.hostRef.nativeElement],
     outside: (event) => this.handleOutside(event),
   });
@@ -342,6 +354,9 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
   }
 
   private portalGeneration = 0;
+  private readonly injector = inject(Injector);
+  /** The keyboard was the last to move: the list can scroll under a mouse that is still. */
+  private usingKeyboard = false;
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -352,11 +367,11 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
         untracked(() => this.close());
       }
     });
-    // Whenever the open path changes, submenus that do not fit open to the left.
+    // Whenever the open path changes, the submenus are placed next to their item.
     effect(() => {
       this.activePath();
       if (this.open() && isPlatformBrowser(this.platformId)) {
-        setTimeout(() => this.placeSubmenus());
+        afterNextRender(() => this.placeSubmenus(), { injector: this.injector });
       }
     });
     // On close, submenus return to their initial state.
@@ -610,6 +625,7 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
 
   onTreeKey(event: KeyboardEvent): void {
     const key = event.key;
+    this.usingKeyboard = true;
     if (key === 'Tab') {
       // No preventDefault: focus returns to the combobox and native Tab moves to the previous/next element.
       // The panel becomes inert right away, before native Tab computes the next focus.
@@ -717,6 +733,25 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
     this.close();
   }
 
+  onItemMouseEnter(node: CascadeNode<TOption>, level: number): void {
+    if (!this.usingKeyboard) {
+      this.hover(node, level);
+    }
+  }
+
+  /** The mouse takes over again when it moves, from the item where it is. */
+  private followMouse(panel: HTMLElement): void {
+    panel.addEventListener('mousemove', (event) => {
+      // Some engines send it too when what is under the mouse scrolls.
+      if (!this.usingKeyboard || (event.movementX === 0 && event.movementY === 0)) {
+        return;
+      }
+      this.usingKeyboard = false;
+      const item = event.target instanceof Element ? event.target.closest('[role="treeitem"]') : null;
+      item?.dispatchEvent(new MouseEvent('mouseenter'));
+    });
+  }
+
   /** On hover, the item's submenu opens and deeper levels close. */
   hover(node: CascadeNode<TOption>, level: number): void {
     if (node.disabled) {
@@ -783,34 +818,86 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
   }
 
   /**
-   * If any submenu overflows the viewport on the right, the whole open chain unfolds
-   * to the left (each level next to its parent), unless that side clips more.
+   * The list takes at most the larger side of the field, and scrolls: it hangs from the field, or floats over the
+   * page or a dialog, where nothing else would scroll to its last options.
+   */
+  private limitHeight(): void {
+    const panel = this.portalRootEl;
+    const field = this.triggerWrap()?.nativeElement;
+    if (panel === undefined || field === undefined) {
+      return;
+    }
+    const height = this.document.documentElement.clientHeight;
+    const { top, bottom } = field.getBoundingClientRect();
+    const room = Math.max(top, height - bottom) - VIEWPORT_MARGIN - 4;
+    panel.style.maxHeight = `${Math.max(160, Math.min(room, height - VIEWPORT_MARGIN * 2))}px`;
+  }
+
+  /**
+   * Each submenu starts at its item, and goes up or scrolls when it does not fit below. If any overflows the
+   * viewport on the right, the whole open chain unfolds to the left (each level next to its parent), unless that
+   * side clips more. On a screen too narrow for both, they go over the level before.
    */
   private placeSubmenus(): void {
     const root = this.portalRootEl;
     if (root === undefined) {
       return;
     }
-    const margin = 8;
-    const viewport = this.document.documentElement.clientWidth;
+    // From the outside in: each one is inside the one before.
     const menus = Array.from(root.querySelectorAll<HTMLElement>('[data-cascade-submenu]'));
     if (menus.length === 0) {
       return;
     }
-    const setFlip = (flip: boolean): void => {
+    const { clientWidth, clientHeight } = this.document.documentElement;
+    // The enter animation scales what is on the screen, from the top center, but not the sizes of the layout.
+    const rootRect = root.getBoundingClientRect();
+    const rootLeft = rootRect.left + (rootRect.width - root.offsetWidth) / 2;
+
+    /** Goes through the submenus with the left edge of each, and gives the edges of them all. */
+    const unfold = (flip: boolean, each?: (menu: HTMLElement, left: number) => number): { left: number; right: number } => {
+      const edges = { left: Infinity, right: -Infinity };
+      let parent = root;
+      let left = rootLeft;
       for (const menu of menus) {
         menu.toggleAttribute('data-flip', flip);
+        left += parent.clientLeft + menu.offsetLeft;
+        left += each?.(menu, left) ?? 0;
+        edges.left = Math.min(edges.left, left);
+        edges.right = Math.max(edges.right, left + menu.offsetWidth);
+        parent = menu;
       }
+      return edges;
     };
-    setFlip(false);
-    const overflowRight = Math.max(...menus.map((menu) => menu.getBoundingClientRect().right)) - (viewport - margin);
-    if (overflowRight <= 0) {
-      return;
-    }
-    setFlip(true);
-    const overflowLeft = margin - Math.min(...menus.map((menu) => menu.getBoundingClientRect().left));
-    if (overflowLeft > overflowRight) {
-      setFlip(false);
+    const limit = clientWidth - VIEWPORT_MARGIN;
+    const overflowRight = unfold(false).right - limit;
+    const flip = overflowRight > 0 && VIEWPORT_MARGIN - unfold(true).left <= overflowRight;
+    unfold(flip, (menu, left) => {
+      const shift = Math.max(VIEWPORT_MARGIN, Math.min(left, limit - menu.offsetWidth)) - left;
+      menu.style.translate = shift === 0 ? '' : `${shift}px`;
+      return shift;
+    });
+
+    let parent = root;
+    let parentTop = rootRect.top;
+    for (const menu of menus) {
+      const item = menu.parentElement;
+      const list = menu.firstElementChild;
+      if (item === null || list === null) {
+        return;
+      }
+      menu.style.maxHeight = `${clientHeight - VIEWPORT_MARGIN * 2}px`;
+      const height = menu.offsetHeight;
+      const parentRect = parent.getBoundingClientRect();
+      const scale = parentRect.width / parseFloat(getComputedStyle(parent).width) || 1;
+      const itemTop = (item.getBoundingClientRect().top - parentRect.top) / scale - parent.clientTop;
+      // Its first item is at the height of the parent item.
+      const offset = itemTop - menu.clientTop - (parseFloat(getComputedStyle(list).paddingTop) || 0);
+      const start = parentTop + parent.clientTop + offset;
+      // Up to fit in the viewport, but not away from its item, which can be out of it.
+      const top = Math.min(start, Math.max(VIEWPORT_MARGIN, clientHeight - VIEWPORT_MARGIN - height, start + item.offsetHeight - height));
+      menu.style.top = `${offset + top - start}px`;
+      parent = menu;
+      parentTop = top;
     }
   }
 
@@ -828,6 +915,7 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
 
   /** Opens the panel with focus on the selected option (expanding its parents) or on the first one. */
   private openWithFocus(): void {
+    this.usingKeyboard = true;
     const path = this.findPath(this.roots(), this.value());
     const leaf = path?.[path.length - 1];
     if (path !== undefined && leaf !== undefined) {
@@ -877,9 +965,25 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
         return;
       }
       this.overlay.view?.detectChanges();
+      this.revealPath();
       const index = (this.columns()[current.level] ?? []).indexOf(current.node);
       this.document.getElementById(this.itemId(current.level, index))?.focus();
     });
+  }
+
+  /** The focus scrolls the list of its item; the lists of the levels before show the item it comes from. */
+  private revealPath(): void {
+    this.portalRootEl?.querySelectorAll<HTMLElement>('[data-cascade-submenu]').forEach((menu) => {
+      const item = menu.parentElement;
+      const list = item?.parentElement;
+      if (item === null || list === null || list === undefined) {
+        return;
+      }
+      const top = item.offsetTop - list.offsetTop;
+      const last = top + item.offsetHeight - list.clientHeight;
+      list.scrollTop = Math.max(last, Math.min(top, list.scrollTop));
+    });
+    this.placeSubmenus();
   }
 
   private focusTrigger(): void {
@@ -993,7 +1097,10 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
       return;
     }
     this.layer.set(cyrNextLayer());
-    this.overlay.attach();
+    const panel = this.overlay.attach();
+    if (panel !== undefined) {
+      this.followMouse(panel);
+    }
   }
 
   private unmountPortal(): void {
@@ -1006,6 +1113,7 @@ export class CyrCascadeSelectComponent<TValue = string, TOption = CyrOption> imp
       return false;
     }
     const field = anchor.parentElement ?? anchor;
+    this.limitHeight();
     const hostRect = this.hostRef.nativeElement.getBoundingClientRect();
     panel.style.top = `${field.getBoundingClientRect().bottom - hostRect.top}px`;
     panel.style.left = '0px';

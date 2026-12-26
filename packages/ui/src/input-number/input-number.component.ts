@@ -335,7 +335,10 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
 
   private readonly inputElement = viewChild<ElementRef<HTMLInputElement>>('inputEl');
   private readonly platformId = inject(PLATFORM_ID);
-  protected readonly texts = inject(CyrI18n).texts;
+  private readonly i18n = inject(CyrI18n);
+  protected readonly texts = this.i18n.texts;
+  /** Its own `locale`, or the one of the app. Without them, the browser's. */
+  private readonly resolvedLocale = computed(() => this.locale() ?? this.i18n.locale());
   private readonly formDisabled = signal(false);
   private readonly focused = signal(false);
   private readonly draftText = signal('');
@@ -785,13 +788,32 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
   handleFocus(event: FocusEvent): void {
     this.draftText.set(this.draftOf(this.value()));
     this.focused.set(true);
+    this.writeText(event.target);
     this.onFocus.emit(event);
   }
 
   handleBlur(event: FocusEvent): void {
     this.focused.set(false);
+    this.writeText(event.target);
     this.onTouched();
     this.onBlur.emit(event);
+  }
+
+  /**
+   * The text with format and the one being edited are changed at once, and not when the view renders. So the
+   * browser puts the caret where the field was pressed, and a field entered with Tab stays selected: what is
+   * typed replaces the number.
+   */
+  private writeText(field: EventTarget | null): void {
+    const text = this.renderedText();
+    if (!(field instanceof HTMLInputElement) || field.value === text) {
+      return;
+    }
+    const selected = field.value.length > 0 && field.selectionStart === 0 && field.selectionEnd === field.value.length;
+    field.value = text;
+    if (selected && this.focused()) {
+      field.select();
+    }
   }
 
   markTouched(): void {
@@ -851,7 +873,7 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
 
   /** Decimal sign of the locale: the text being edited is written and read with it. */
   private readonly decimalSign = computed<',' | '.'>(() => {
-    const parts = new Intl.NumberFormat(this.locale()).formatToParts(1.5);
+    const parts = new Intl.NumberFormat(this.resolvedLocale()).formatToParts(1.5);
     return parts.find((part) => part.type === 'decimal')?.value === ',' ? ',' : '.';
   });
 
@@ -956,7 +978,7 @@ export class CyrInputNumberComponent implements ControlValueAccessor, AfterViewI
       if (modeVal === 'percent') {
         formattedNumber = num / 100;
       }
-      body = new Intl.NumberFormat(this.locale(), options).format(formattedNumber);
+      body = new Intl.NumberFormat(this.resolvedLocale(), options).format(formattedNumber);
     }
     const pre = this.prefix();
     const suf = this.suffix();

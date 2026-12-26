@@ -175,7 +175,9 @@ export class CyrTieredMenuComponent implements CyrMenuHost {
   }
 
   protected onDocumentPointerDown(event: PointerEvent): void {
-    if (event.target instanceof Node && cyrOverlayContains([this.element.nativeElement, this.trigger], event.target)) {
+    // Opened from a dialog, the panel is in it and not in this element.
+    const inside = [this.element.nativeElement, this.root()?.element.nativeElement, this.trigger];
+    if (event.target instanceof Node && cyrOverlayContains(inside, event.target)) {
       return;
     }
     this.closeAll(false);
