@@ -13,6 +13,11 @@ const DROPPED_TAGS = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'IFRAME', 'OBJECT',
 /** Style properties the editor uses: color, highlight and alignment. */
 const ALLOWED_STYLES = ['color', 'background-color', 'text-align'];
 
+/** Bold taken off a part of a heading, which is bold as a whole; other weights are written with elements. */
+function isPlainWeight(name: string, value: string): boolean {
+  return name === 'font-weight' && value === 'normal';
+}
+
 const SAFE_URL = /^(?:https?:|mailto:|tel:|\/|#|\.{0,2}\/)/i;
 
 /** Whether a URL is safe for a link (no `javascript:` or other schemes). */
@@ -71,6 +76,27 @@ export function cleanEditorElement(element: HTMLElement): void {
   cleanChildren(element);
 }
 
+/**
+ * Takes away the styles the browser copies when it joins or moves lines (`font-size`, `font-family`), which
+ * the editor does not keep. Only attributes change: the caret stays, and so does what is being typed.
+ */
+export function cleanEditorStyles(element: HTMLElement): void {
+  element.querySelectorAll<HTMLElement>('[style]').forEach((node) => {
+    // Read as text first: this runs on every key.
+    if (/^(?:(?:color|background-color|text-align): [^;]*; ?)*$/.test(node.getAttribute('style') ?? '')) {
+      return;
+    }
+    for (const name of Array.from(node.style)) {
+      if (!ALLOWED_STYLES.includes(name) && !isPlainWeight(name, node.style.getPropertyValue(name))) {
+        node.style.removeProperty(name);
+      }
+    }
+    if (node.style.length === 0) {
+      node.removeAttribute('style');
+    }
+  });
+}
+
 function cleanChildren(parent: Node): void {
   for (const node of Array.from(member(parent, 'childNodes'))) {
     const type = member(node, 'nodeType');
@@ -113,9 +139,9 @@ function cleanAttributes(element: Element): void {
       continue;
     }
     if (name === 'style' && element instanceof HTMLElement) {
-      const kept = ALLOWED_STYLES.map((prop) => [prop, element.style.getPropertyValue(prop)] as const).filter(
-        ([, value]) => value.length > 0 && !/url\(|expression\(/i.test(value),
-      );
+      const kept = [...ALLOWED_STYLES, 'font-weight']
+        .map((prop) => [prop, element.style.getPropertyValue(prop)] as const)
+        .filter(([prop, value]) => value.length > 0 && !/url\(|expression\(/i.test(value) && (prop !== 'font-weight' || isPlainWeight(prop, value)));
       element.removeAttribute('style');
       for (const [prop, value] of kept) {
         element.style.setProperty(prop, value);
