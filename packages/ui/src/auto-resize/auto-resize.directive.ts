@@ -1,4 +1,4 @@
-import { Directive, ElementRef, afterNextRender, effect, inject, input } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, afterNextRender, effect, inject, input } from '@angular/core';
 
 /** Whether the browser grows fields by itself with `field-sizing: content`. */
 function nativeSizing(): boolean {
@@ -24,9 +24,16 @@ export class CyrAutoResizeDirective {
   private native = true;
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.native = nativeSizing();
       this.resize();
+      if (!this.native && typeof ResizeObserver !== 'undefined') {
+        // Another width or another theme changes the lines and the padding.
+        const observer = new ResizeObserver(() => this.resize());
+        observer.observe(this.element);
+        destroyRef.onDestroy(() => observer.disconnect());
+      }
     });
     effect(() => {
       this.value();
