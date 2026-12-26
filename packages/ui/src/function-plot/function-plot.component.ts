@@ -43,6 +43,28 @@ function pair(range: readonly number[], fallback: readonly [number, number]): re
   return Number.isFinite(a) && Number.isFinite(b) && a !== b ? [Math.min(a, b), Math.max(a, b)] : fallback;
 }
 
+/**
+ * The round values of a range, one step apart, at most `limit`. Each one comes from its position, not from a
+ * running sum: with a step smaller than what a number that large can hold, a sum would never reach the end.
+ */
+function gridValues(range: readonly [number, number], step: number, limit: number): number[] {
+  const digits = Math.min(100, Math.max(0, -Math.floor(Math.log10(step)) + 2));
+  const start = Math.ceil(range[0] / step) * step;
+  const values: number[] = [];
+  for (let i = 0; i < limit; i++) {
+    const value = start + i * step;
+    if (!(value <= range[1] + step * 1e-6)) {
+      break;
+    }
+    const round = Number(value.toFixed(digits));
+    // Steps that small give the same number several times; it is one line of the grid.
+    if (round !== values[values.length - 1]) {
+      values.push(round);
+    }
+  }
+  return values;
+}
+
 interface Curve {
   readonly index: number;
   readonly name: string;
@@ -232,14 +254,7 @@ export class CyrFunctionPlotComponent extends CyrChartShell {
       const lead = Math.round(step / Math.pow(10, Math.floor(Math.log10(step))));
       return step / (lead === 2 ? 4 : 5);
     };
-    const values = (range: readonly [number, number], step: number) => {
-      const out: number[] = [];
-      const digits = Math.max(0, -Math.floor(Math.log10(step)) + 2);
-      for (let v = Math.ceil(range[0] / step) * step; v <= range[1] + step * 1e-6; v += step) {
-        out.push(Number(v.toFixed(digits)));
-      }
-      return out.slice(0, 400);
-    };
+    const values = (range: readonly [number, number], step: number) => gridValues(range, step, 400);
     const lines = (xs: number[], ys: number[]) =>
       xs.map((v) => `M${fixed(sx(v))},0V${height}`).join('') + ys.map((v) => `M0,${fixed(sy(v))}H${width}`).join('');
     const majorX = values(x, stepX);
@@ -346,11 +361,7 @@ export class CyrFunctionPlotComponent extends CyrChartShell {
 
   protected readonly table = computed(() => {
     const { x } = this.scales();
-    const step = niceStep(x[1] - x[0], 10);
-    const xs: number[] = [];
-    for (let v = Math.ceil(x[0] / step) * step; v <= x[1] + step * 1e-6 && xs.length < 21; v += step) {
-      xs.push(Number(v.toFixed(Math.max(0, -Math.floor(Math.log10(step)) + 2))));
-    }
+    const xs = gridValues(x, niceStep(x[1] - x[0], 10), 21);
     const curves = this.curves().filter((curve) => curve.evaluate && this.isVisible(curve.index));
     return {
       head: ['x', ...curves.map((curve) => curve.name)],
@@ -496,6 +507,10 @@ export class CyrFunctionPlotComponent extends CyrChartShell {
   }
 
   protected override onKeydown(event: KeyboardEvent): void {
+    // Ctrl and Cmd with +, - or 0 zoom the page, and Alt with an arrow goes back: they are not for the plot.
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
     const { x } = this.scales();
     const step = this.view().step;
     const pans: Record<string, [number, number]> = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] };
@@ -514,7 +529,7 @@ export class CyrFunctionPlotComponent extends CyrChartShell {
       this.pointer.set(null);
       this.cursorX.set(Math.max(x[0], Math.min(x[1], next)));
       this.active.set(0);
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' && (this.active() !== null || this.cursorX() !== null)) {
       this.clearActive();
     } else if (event.key === 'Enter' && this.cursorX() !== null) {
       this.select(0);

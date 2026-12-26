@@ -76,7 +76,10 @@ export interface CyrSpreadsheetSheet {
   conditionalFormats?: readonly CyrSpreadsheetConditionalFormat[];
   /** The range whose first row holds the headers of a filter, such as `A1:F200`. */
   filterRange?: CyrSpreadsheetRangeRef;
-  /** Values shown in each filtered column, by column letter. Other rows are hidden. */
+  /**
+   * Values shown in each filtered column, by column letter; other rows are hidden. Each value is written without
+   * its format, so it is the same in every language: `1234.5`, `46381` for a date, `TRUE`, or `''` for an empty cell.
+   */
   filters?: Readonly<Record<string, readonly string[]>>;
 }
 

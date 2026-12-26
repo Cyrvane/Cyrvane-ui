@@ -1,6 +1,7 @@
 import { cellAddress, keyPos, rangeRef } from './spreadsheet-address';
-import { CyrFormulaError } from './spreadsheet-formula';
-import type { CyrWorkbook, WbCell, WbSheet } from './spreadsheet-workbook';
+import { CyrFormulaError, formulaToXlsx } from './spreadsheet-formula';
+import { type CyrWorkbook, type WbCell, type WbSheet, safeDecimals } from './spreadsheet-workbook';
+import { MAX_COLUMN_WIDTH, MAX_ROW_HEIGHT } from './spreadsheet-xlsx-import';
 import type { CyrSpreadsheetCellStyle } from './spreadsheet.models';
 
 // ---------------------------------------------------------------- ZIP (stored, no compression)
@@ -87,8 +88,32 @@ const esc = (text: string) =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-    // Control characters are not allowed in XML 1.0.
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+    // Control characters, halves of a pair and the two last codes are not allowed in XML 1.0.
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|\p{Surrogate}/gu, '');
+
+/** The errors a cell of the format can hold; the others only exist in this component. */
+const FILE_ERRORS = new Set(['#DIV/0!', '#REF!', '#NAME?', '#VALUE!', '#N/A', '#NUM!']);
+
+/**
+ * The name of each sheet in the file: without the signs the format does not take, at most 31 characters, and
+ * each one different from the others (upper and lower case do not count).
+ */
+function fileNames(sheets: readonly WbSheet[]): Map<WbSheet, string> {
+  const clean = (name: string) => name.replace(/[\\/?*[\]:\u0000-\u001F\uFFFE\uFFFF]/g, ' ').replace(/^'+|'+$/g, ' ').slice(0, 31).trim() || 'Sheet';
+  // The names that can be kept as they are go first, so another one is not shortened into them.
+  const taken = new Set(sheets.filter((sheet) => clean(sheet.name) === sheet.name).map((sheet) => sheet.name.toLowerCase()));
+  const names = new Map<WbSheet, string>();
+  const used = new Set<string>();
+  for (const sheet of sheets) {
+    const base = clean(sheet.name);
+    let name = base;
+    const free = () => !used.has(name.toLowerCase()) && (name === sheet.name || !taken.has(name.toLowerCase()));
+    for (let n = 2; !free(); n++) name = `${base.slice(0, 31 - ` (${n})`.length).trimEnd()} (${n})`;
+    used.add(name.toLowerCase());
+    names.set(sheet, name);
+  }
+  return names;
+}
 
 /** A CSS color as the ARGB hex the format wants; null when it cannot be read. */
 function argb(color: string | undefined): string | null {
@@ -104,7 +129,7 @@ function argb(color: string | undefined): string | null {
 }
 
 function numFmt(style: CyrSpreadsheetCellStyle | undefined, currencySymbol: string): { id: number; code?: string } {
-  const decimals = style?.decimals;
+  const decimals = safeDecimals(style?.decimals);
   const zeros = (n: number) => (n > 0 ? '.' + '0'.repeat(n) : '');
   switch (style?.format) {
     case 'number':
@@ -139,8 +164,10 @@ export function workbookToXlsx(workbook: CyrWorkbook, currencySymbol = '$'): Uin
     return list.length - 1;
   };
   const styleIds = new Map<string, number>();
-  const styleOf = (cell: WbCell): number => {
-    const style = cell.style;
+  const styleOf = (sheet: WbSheet, cell: WbCell): number => {
+    // A formula without a format of its own is written with the one it is shown with: a date is not a bare number.
+    const shown = cell.formula ? workbook.shownFormat(sheet, cell) : undefined;
+    const style = shown?.format ? { ...cell.style, ...shown } : cell.style;
     if (!style) return 0;
     const key = JSON.stringify(style);
     const known = styleIds.get(key);
@@ -159,11 +186,18 @@ export function workbookToXlsx(workbook: CyrWorkbook, currencySymbol = '$'): Uin
       const existing = numFmts.findIndex((item) => item === xml);
       fmtId = 164 + (existing >= 0 ? existing : numFmts.push(xml) - 1);
     }
-    const align = style.align || style.wrap ? `<alignment${style.align ? ` horizontal="${style.align}"` : ''}${style.wrap ? ' wrapText="1"' : ''}/>` : '';
+    const horizontal = style.align && ['left', 'center', 'right'].includes(style.align) ? style.align : undefined;
+    const align = horizontal || style.wrap ? `<alignment${horizontal ? ` horizontal="${horizontal}"` : ''}${style.wrap ? ' wrapText="1"' : ''}/>` : '';
     const xf = `<xf numFmtId="${fmtId}" fontId="${index(fonts, font)}" fillId="${index(fills, fill)}" borderId="${index(borders, border)}" xfId="0"${fmtId ? ' applyNumberFormat="1"' : ''} applyFont="1" applyFill="1" applyBorder="1"${align ? ' applyAlignment="1">' + align + '</xf>' : '/>'}`;
     const id = index(xfs, xf);
     styleIds.set(key, id);
     return id;
+  };
+
+  const names = fileNames(workbook.sheets);
+  const nameInFile = (name: string) => {
+    const sheet = workbook.sheetByName(name);
+    return sheet ? names.get(sheet)! : null;
   };
 
   const sheetXml = (sheet: WbSheet): string => {
@@ -182,26 +216,30 @@ export function workbookToXlsx(workbook: CyrWorkbook, currencySymbol = '$'): Uin
         .sort((a, b) => a[0] - b[0])
         .map(([col, cell]) => {
           const ref = cellAddress(row, col);
-          const s = styleOf(cell);
+          const s = styleOf(sheet, cell);
           const sAttr = s ? ` s="${s}"` : '';
-          const value = cell.formula ? cell.computed ?? null : cell.value;
-          const f = cell.formula ? `<f>${esc(cell.formula.slice(1))}</f>` : '';
-          if (value instanceof CyrFormulaError) return `<c r="${ref}"${sAttr} t="e">${f}<v>${esc(value.code)}</v></c>`;
-          if (typeof value === 'number') return `<c r="${ref}"${sAttr}>${f}<v>${value}</v></c>`;
+          const formula = cell.formula ? formulaToXlsx(cell.formula, nameInFile) : null;
+          // A formula that cannot be read is kept as the text it was typed with.
+          const value = cell.formula ? (formula === null ? cell.formula : cell.computed ?? null) : cell.value;
+          const f = formula === null ? '' : `<f>${esc(formula)}</f>`;
+          if (value instanceof CyrFormulaError) {
+            return FILE_ERRORS.has(value.code) ? `<c r="${ref}"${sAttr} t="e">${f}<v>${value.code}</v></c>` : `<c r="${ref}"${sAttr}>${f}</c>`;
+          }
+          if (typeof value === 'number') return Number.isFinite(value) ? `<c r="${ref}"${sAttr}>${f}<v>${value}</v></c>` : `<c r="${ref}"${sAttr}/>`;
           if (typeof value === 'boolean') return `<c r="${ref}"${sAttr} t="b">${f}<v>${value ? 1 : 0}</v></c>`;
           if (typeof value === 'string' && value !== '') {
-            return cell.formula
+            return formula !== null
               ? `<c r="${ref}"${sAttr} t="str">${f}<v>${esc(value)}</v></c>`
               : `<c r="${ref}"${sAttr} t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`;
           }
           return `<c r="${ref}"${sAttr}>${f}</c>`;
         })
         .join('');
-      data.push(`<row r="${row + 1}"${height ? ` ht="${(height * 0.75).toFixed(2)}" customHeight="1"` : ''}${sheet.hiddenRows.has(row) ? ' hidden="1"' : ''}>${cells}</row>`);
+      data.push(`<row r="${row + 1}"${height ? ` ht="${Math.min(MAX_ROW_HEIGHT, height * 0.75).toFixed(2)}" customHeight="1"` : ''}${sheet.hiddenRows.has(row) ? ' hidden="1"' : ''}>${cells}</row>`);
     }
     const cols = [...sheet.colWidths]
       .sort((a, b) => a[0] - b[0])
-      .map(([col, width]) => `<col min="${col + 1}" max="${col + 1}" width="${(Math.max(0, width - 5) / 7).toFixed(2)}" customWidth="1"/>`)
+      .map(([col, width]) => `<col min="${col + 1}" max="${col + 1}" width="${Math.min(MAX_COLUMN_WIDTH, Math.max(0, width - 5) / 7).toFixed(2)}" customWidth="1"/>`)
       .join('');
     const frozen = sheet.frozenRows || sheet.frozenCols;
     const pane = frozen
@@ -223,9 +261,8 @@ export function workbookToXlsx(workbook: CyrWorkbook, currencySymbol = '$'): Uin
   };
 
   const sheets = workbook.sheets.map(sheetXml);
-  const safeName = (name: string) => esc(name.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31));
   const definedNames = workbook.sheets
-    .map((sheet, i) => (sheet.filterRange ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${safeName(sheet.name).replace(/'/g, "''")}'!${rangeRef(sheet.filterRange).replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName>` : ''))
+    .map((sheet, i) => (sheet.filterRange ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(names.get(sheet)!.replace(/'/g, "''"))}'!${rangeRef(sheet.filterRange).replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName>` : ''))
     .join('');
   const activeIndex = Math.max(0, workbook.sheets.findIndex((sheet) => sheet.id === workbook.activeId));
   const files: { name: string; text: string }[] = [
@@ -250,7 +287,7 @@ export function workbookToXlsx(workbook: CyrWorkbook, currencySymbol = '$'): Uin
       text:
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
         `<bookViews><workbookView activeTab="${activeIndex}"/></bookViews><sheets>` +
-        workbook.sheets.map((sheet, i) => `<sheet name="${safeName(sheet.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') +
+        workbook.sheets.map((sheet, i) => `<sheet name="${esc(names.get(sheet)!)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') +
         '</sheets>' +
         (definedNames ? `<definedNames>${definedNames}</definedNames>` : '') +
         '<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>',

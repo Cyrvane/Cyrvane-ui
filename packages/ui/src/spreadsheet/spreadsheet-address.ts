@@ -93,6 +93,20 @@ export function rangeSize(range: CyrCellRange): { rows: number; cols: number } {
   return { rows: range.bottom - range.top + 1, cols: range.right - range.left + 1 };
 }
 
+/**
+ * A stretch of rows or columns after `count` of them are inserted at `index` (deleted, when negative):
+ * it moves, grows or shrinks with its cells. Null when nothing of it is left.
+ */
+export function shiftSpan(start: number, end: number, index: number, count: number, limit: number): [number, number] | null {
+  if (count > 0) {
+    const first = start >= index ? start + count : start;
+    return first >= limit ? null : [first, Math.min(limit - 1, end >= index ? end + count : end)];
+  }
+  const last = index - count - 1;
+  if (start >= index && end <= last) return null;
+  return [start > last ? start + count : Math.min(start, index), end > last ? end + count : Math.min(end, index - 1)];
+}
+
 /** Internal key of a cell, faster than its address. */
 export function cellKey(row: number, col: number): number {
   return row * MAX_COLS + col;

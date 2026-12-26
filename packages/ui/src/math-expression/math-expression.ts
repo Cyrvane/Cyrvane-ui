@@ -162,8 +162,45 @@ function tokenize(source: string): Token[] {
 
 type Node = (scope: Readonly<Record<string, number>>) => number;
 
+/** The most levels an expression can nest (parentheses, signs, powers, factorials): far more than anyone writes by hand. */
+const MAX_DEPTH = 200;
+
+function operation(op: string, a: Node, b: Node): Node {
+  switch (op) {
+    case '+':
+      return (s) => a(s) + b(s);
+    case '-':
+      return (s) => a(s) - b(s);
+    case '*':
+      return (s) => a(s) * b(s);
+    case '/':
+      return (s) => a(s) / b(s);
+    default:
+      return (s) => a(s) % b(s);
+  }
+}
+
+/**
+ * Computes a run of operations from left to right. A short one is a function inside another, the fastest; a long
+ * one is a loop, because functions inside functions would run out of stack.
+ */
+function chain(first: Node, rest: readonly { op: string; node: Node }[]): Node {
+  if (rest.length <= 8) {
+    return rest.reduce((a, { op, node }) => operation(op, a, node), first);
+  }
+  return (s) => {
+    let value = first(s);
+    for (const { op, node } of rest) {
+      const next = node(s);
+      value = op === '+' ? value + next : op === '-' ? value - next : op === '*' ? value * next : op === '/' ? value / next : value % next;
+    }
+    return value;
+  };
+}
+
 class Parser {
   private index = 0;
+  private depth = 0;
   readonly names: string[] = [];
 
   constructor(
@@ -204,14 +241,13 @@ class Parser {
   }
 
   private additive(): Node {
-    let left = this.multiplicative();
+    const first = this.multiplicative();
+    const rest: { op: string; node: Node }[] = [];
     while (this.current().kind === 'op' && (this.current().text === '+' || this.current().text === '-')) {
       const op = this.next().text;
-      const right = this.multiplicative();
-      const a = left;
-      left = op === '+' ? (s) => a(s) + right(s) : (s) => a(s) - right(s);
+      rest.push({ op, node: this.multiplicative() });
     }
-    return left;
+    return chain(first, rest);
   }
 
   /** True when the next token can start a factor written right after another: `2x`, `x(1 + x)`. */
@@ -221,7 +257,8 @@ class Parser {
   }
 
   private multiplicative(): Node {
-    let left = this.unary();
+    const first = this.unary();
+    const rest: { op: string; node: Node }[] = [];
     for (;;) {
       const token = this.current();
       let op: string;
@@ -230,15 +267,23 @@ class Parser {
       } else if (this.startsFactor()) {
         op = '*';
       } else {
-        return left;
+        return chain(first, rest);
       }
-      const right = this.unary();
-      const a = left;
-      left = op === '*' ? (s) => a(s) * right(s) : op === '/' ? (s) => a(s) / right(s) : (s) => a(s) % right(s);
+      rest.push({ op, node: this.unary() });
     }
   }
 
+  /** Every way of nesting an expression goes through here, so this is where its levels are counted. */
   private unary(): Node {
+    if (++this.depth > MAX_DEPTH) {
+      this.fail();
+    }
+    const node = this.signed();
+    this.depth--;
+    return node;
+  }
+
+  private signed(): Node {
     if (this.current().kind === 'op' && (this.current().text === '-' || this.current().text === '+')) {
       const op = this.next().text;
       const operand = this.unary();
@@ -260,7 +305,10 @@ class Parser {
 
   private postfix(): Node {
     let node = this.primary();
-    while (this.current().kind === 'op' && this.current().text === '!') {
+    for (let count = 1; this.current().kind === 'op' && this.current().text === '!'; count++) {
+      if (count > MAX_DEPTH) {
+        this.fail();
+      }
       this.next();
       const inner = node;
       node = (s) => factorial(inner(s));

@@ -13,20 +13,22 @@ import {
   rangeContains,
   rangeRef,
   rangesIntersect,
+  shiftSpan,
 } from './spreadsheet-address';
 import {
   CyrFormulaError,
   type CyrScalar,
   adjustFormula,
-  dateToSerial,
-  evaluateFormula,
-  formulaReferences,
+  dateSerial,
+  formulaInputs,
   formulaReturnsDate,
   parseFormula,
   renameSheetInFormula,
   serialToDate,
   shiftFormula,
 } from './spreadsheet-formula';
+import { CyrRecalculation } from './spreadsheet-recalc';
+import { cleanNumber, textOrder } from './spreadsheet-values';
 import { cyrEscapeCsvFormula } from '../utils/csv';
 import type {
   CyrSpreadsheetCell,
@@ -63,7 +65,7 @@ export interface WbSheet {
   merges: CyrCellRange[];
   conditional: CyrSpreadsheetConditionalFormat[];
   filterRange: CyrCellRange | null;
-  /** Shown values per filtered column. */
+  /** Shown values per filtered column, as `filterKey` writes them. */
   filters: Map<number, Set<string>>;
   /** Rows hidden by the filters, recomputed after each change. */
   hiddenRows: Set<number>;
@@ -84,11 +86,57 @@ export interface WbFormat {
   currency: string;
 }
 
+/** Cells to paste, with the rows they came from when a filter hid some in between. */
+export interface WbOrigin {
+  row: number;
+  col: number;
+  rows?: readonly number[];
+}
+
 export const DEFAULT_ROWS = 1000;
 export const DEFAULT_COLS = 26;
 export { MAX_COLS, MAX_ROWS };
 
+/** The largest size of a row or a column, in pixels, and the most decimals a number shows. */
+const MAX_LINE_SIZE = 5000;
+export const MAX_DECIMALS = 30;
+/** The most merged cells read from data; each one is looked at when the cells are drawn. */
+const MAX_MERGES = 50_000;
+
 let nextSheetId = 0;
+
+/** A whole number inside some limits, whatever the data holds; `fallback` when it is not a number. */
+function whole(value: unknown, min: number, max: number, fallback: number): number {
+  const n = Math.trunc(Number(value ?? NaN));
+  return Number.isNaN(n) ? fallback : Math.max(min, Math.min(max, n));
+}
+
+/** A size in pixels, or null when the data does not hold one. */
+function lineSize(value: unknown): number | null {
+  const n = Number(value);
+  return value !== null && Number.isFinite(n) && n >= 0 ? Math.min(MAX_LINE_SIZE, n) : null;
+}
+
+/** The merged ranges of the data that can be drawn: inside the sheet and without overlaps, which other spreadsheets do not allow either. */
+function readMerges(refs: readonly string[], rowCount: number, colCount: number): CyrCellRange[] {
+  const ranges = refs
+    .slice(0, MAX_MERGES)
+    .map((ref) => (typeof ref === 'string' ? parseRange(ref) : null))
+    .filter((r): r is CyrCellRange => r !== null && r.top < rowCount && r.left < colCount)
+    .map((r) => ({ ...r, bottom: Math.min(r.bottom, rowCount - 1), right: Math.min(r.right, colCount - 1) }))
+    .filter((r) => r.top !== r.bottom || r.left !== r.right);
+  if (ranges.length < 2) return ranges;
+  // From top to bottom, each one is compared only with those that still reach its row.
+  const kept = new Set<CyrCellRange>();
+  let open: CyrCellRange[] = [];
+  for (const range of [...ranges].sort((a, b) => a.top - b.top)) {
+    open = open.filter((other) => other.bottom >= range.top);
+    if (open.some((other) => rangesIntersect(other, range))) continue;
+    open.push(range);
+    kept.add(range);
+  }
+  return ranges.filter((range) => kept.has(range));
+}
 
 function cloneMeta(sheet: WbSheet | SheetMeta): SheetMeta {
   return {
@@ -119,22 +167,43 @@ export class CyrWorkbook {
   private redoStack: UndoEntry[] = [];
   private tx: UndoEntry | null = null;
   private txTouched = new Map<string, number>();
+  /** Cells written since the last recalculation, by sheet id. */
+  private touched = new Map<string, Set<number>>();
+  private readonly recalculation: CyrRecalculation;
+  /** Lowest and highest value of each color scale, worked out once per recalculation. */
+  private readonly scales = new Map<WbSheet, Map<CyrSpreadsheetConditionalFormat, { min: number; max: number }>>();
   /** Changes of the last transaction, for `cellsChange`. */
   lastChanges: { sheet: string; changes: CyrSpreadsheetCellChange[] }[] = [];
+  /** Why the last paste or fill left some cells as they were; null when it wrote them all. */
+  lastProblem: WbProblem | null = null;
 
-  constructor(data: CyrSpreadsheetData | null, private now: () => Date = () => new Date()) {
-    this.load(data);
+  /** `format` is the one the filters of the data may have been written with. */
+  constructor(data: CyrSpreadsheetData | null, now: () => Date = () => new Date(), format?: WbFormat) {
+    this.recalculation = new CyrRecalculation(now);
+    this.load(data, format);
   }
 
   // ------------------------------------------------------------ loading and saving
 
-  load(data: CyrSpreadsheetData | null): void {
+  load(data: CyrSpreadsheetData | null, format?: WbFormat): void {
     const sheets = data?.sheets?.length ? data.sheets : [{ id: 'sheet1', name: 'Sheet1', cells: {} }];
     this.sheets = sheets.map((sheet) => this.importSheet(sheet));
+    const ids = new Set<string>();
+    for (const sheet of this.sheets) {
+      // Two sheets with one id would be read as the same sheet.
+      const { id } = sheet;
+      for (let n = 2; ids.has(sheet.id); n++) sheet.id = `${id}-${n}`;
+      ids.add(sheet.id);
+    }
     this.activeId = data?.activeSheet && this.sheets.some((s) => s.id === data.activeSheet) ? data.activeSheet : this.sheets[0].id;
     this.undoStack = [];
     this.redoStack = [];
     this.recalc();
+    for (const sheet of this.sheets) {
+      if (!sheet.filterRange || !sheet.filters.size) continue;
+      this.readFilters(sheet, format);
+      this.applyFilters(sheet);
+    }
   }
 
   private importSheet(sheet: CyrSpreadsheetSheet): WbSheet {
@@ -143,12 +212,13 @@ export class CyrWorkbook {
     let maxCol = 0;
     for (const [address, cell] of Object.entries(sheet.cells ?? {})) {
       const pos = parseAddress(address);
-      if (!pos) continue;
+      if (!pos || !cell) continue;
       maxRow = Math.max(maxRow, pos.row);
       maxCol = Math.max(maxCol, pos.col);
+      const formula = cell.formula ? String(cell.formula) : '';
       cells.set(cellKey(pos.row, pos.col), {
         value: cell.value ?? null,
-        formula: cell.formula ? (cell.formula.startsWith('=') ? cell.formula : '=' + cell.formula) : undefined,
+        formula: formula ? (formula.startsWith('=') ? formula : '=' + formula) : undefined,
         style: cell.style,
         readonly: cell.readonly,
         validation: cell.validation,
@@ -157,27 +227,34 @@ export class CyrWorkbook {
     const colWidths = new Map<number, number>();
     for (const [letters, width] of Object.entries(sheet.columnWidths ?? {})) {
       const col = columnIndex(letters);
-      if (col >= 0) colWidths.set(col, width);
+      const size = lineSize(width);
+      if (col >= 0 && col < MAX_COLS && size !== null) colWidths.set(col, size);
     }
     const rowHeights = new Map<number, number>();
-    for (const [row, height] of Object.entries(sheet.rowHeights ?? {})) rowHeights.set(Number(row) - 1, height);
+    for (const [number, height] of Object.entries(sheet.rowHeights ?? {})) {
+      const row = Number(number) - 1;
+      const size = lineSize(height);
+      if (Number.isInteger(row) && row >= 0 && row < MAX_ROWS && size !== null) rowHeights.set(row, size);
+    }
     const filters = new Map<number, Set<string>>();
     for (const [letters, shown] of Object.entries(sheet.filters ?? {})) {
       const col = columnIndex(letters);
       if (col >= 0) filters.set(col, new Set(shown));
     }
     nextSheetId++;
+    const rowCount = whole(sheet.rowCount, maxRow + 1, MAX_ROWS, Math.max(DEFAULT_ROWS, maxRow + 1));
+    const colCount = whole(sheet.columnCount, maxCol + 1, MAX_COLS, Math.max(DEFAULT_COLS, maxCol + 1));
     return {
-      id: sheet.id || `sheet-${nextSheetId}`,
-      name: sheet.name,
+      id: String(sheet.id || `sheet-${nextSheetId}`),
+      name: String(sheet.name ?? ''),
       cells,
-      rowCount: Math.min(MAX_ROWS, Math.max(sheet.rowCount ?? DEFAULT_ROWS, maxRow + 1)),
-      colCount: Math.min(MAX_COLS, Math.max(sheet.columnCount ?? DEFAULT_COLS, maxCol + 1)),
+      rowCount,
+      colCount,
       colWidths,
       rowHeights,
-      frozenRows: sheet.frozenRows ?? 0,
-      frozenCols: sheet.frozenColumns ?? 0,
-      merges: (sheet.merges ?? []).map(parseRange).filter((r): r is CyrCellRange => r !== null),
+      frozenRows: whole(sheet.frozenRows, 0, rowCount - 1, 0),
+      frozenCols: whole(sheet.frozenColumns, 0, colCount - 1, 0),
+      merges: readMerges(sheet.merges ?? [], rowCount, colCount),
       conditional: [...(sheet.conditionalFormats ?? [])],
       filterRange: sheet.filterRange ? parseRange(sheet.filterRange) : null,
       filters,
@@ -268,24 +345,24 @@ export class CyrWorkbook {
     const cell = sheet.cells.get(cellKey(row, col));
     if (!cell) return '';
     const value = cell.formula ? cell.computed ?? null : cell.value;
-    const style = cell.style;
-    let kind = style?.format;
-    let decimals = style?.decimals;
-    if (!kind && cell.formula && typeof value === 'number') {
-      const node = parseFormula(cell.formula);
-      if (formulaReturnsDate(node)) kind = 'date';
-      else {
-        // A formula without a format of its own shows its result like the first cell it reads, as other spreadsheets do.
-        const first = formulaReferences(node)[0];
-        const target = first && (first.sheet === undefined ? sheet : this.sheetByName(first.sheet));
-        const source = target ? target.cells.get(cellKey(first.t === 'ref' ? first.row : first.top, first.t === 'ref' ? first.col : first.left))?.style : undefined;
-        if (source?.format && ['currency', 'number', 'percent'].includes(source.format) && !cell.formula.includes('/') && (source.format !== 'percent' || !cell.formula.includes('*'))) {
-          kind = source.format;
-          decimals ??= source.decimals;
-        }
-      }
+    const shown = this.shownFormat(sheet, cell);
+    return formatValue(value, shown.format ?? 'general', shown.decimals, format);
+  }
+
+  /** The number format a cell is shown with: its own, or the one its formula suggests. */
+  shownFormat(sheet: WbSheet, cell: WbCell): Pick<CyrSpreadsheetCellStyle, 'format' | 'decimals'> {
+    const { format, decimals } = cell.style ?? {};
+    if (format || !cell.formula || typeof cell.computed !== 'number') return { format, decimals };
+    const node = parseFormula(cell.formula);
+    if (formulaReturnsDate(node)) return { format: 'date', decimals };
+    // A formula without a format of its own shows its result like the first cell it reads, as other spreadsheets do.
+    const first = formulaInputs(node).refs[0];
+    const target = first && (first.sheet === undefined ? sheet : this.sheetByName(first.sheet));
+    const source = target ? target.cells.get(cellKey(first.t === 'ref' ? first.row : first.top, first.t === 'ref' ? first.col : first.left))?.style : undefined;
+    if (source?.format && ['currency', 'number', 'percent'].includes(source.format) && !cell.formula.includes('/') && (source.format !== 'percent' || !cell.formula.includes('*'))) {
+      return { format: source.format, decimals: decimals ?? source.decimals };
     }
-    return formatValue(value, kind ?? 'general', decimals, format);
+    return { format, decimals };
   }
 
   /** What the editor shows: the formula, or the value as typed. */
@@ -296,15 +373,15 @@ export class CyrWorkbook {
     const value = cell.value;
     if (value === null) return '';
     if (typeof value === 'number' && (cell.style?.format === 'date' || cell.style?.format === 'datetime')) {
-      return formatValue(value, cell.style.format, undefined, format);
+      return dateEditText(value, cell.style.format, format);
     }
-    if (typeof value === 'number' && cell.style?.format === 'percent') return `${round10(value * 100)}%`;
+    const typed = (n: number) => String(cleanNumber(n)).replace('.', decimalSeparator(format.locale));
+    if (typeof value === 'number') return cell.style?.format === 'percent' ? `${typed(value * 100)}%` : typed(value);
     if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
-    if (typeof value === 'number') return String(round10(value)).replace('.', decimalSeparator(format.locale));
     if (typeof value === 'string') {
       // Text that would be read back as something else ("00123", "TRUE", "=A1", a date) keeps its
-      // apostrophe, so confirming the editor without a change leaves it as it was.
-      const again = parseInput(value, format, cell.style?.format);
+      // apostrophe, so typing it again leaves it as it was.
+      const again = readEntry(value, cell, format);
       return again.formula !== undefined || again.value !== value ? "'" + value : value;
     }
     return isError(value) ? value.code : String(value);
@@ -312,98 +389,31 @@ export class CyrWorkbook {
 
   // ------------------------------------------------------------ recalculation
 
-  /** Recomputes every formula in dependency order, without recursion, and marks circular references. */
+  /** Recomputes every formula. */
   recalc(): void {
-    const sheetOfName = new Map(this.sheets.map((sheet) => [sheet.name.toLowerCase(), sheet]));
-    const formulaKeys = new Map<WbSheet, number[]>();
-    for (const sheet of this.sheets) {
-      const keys: number[] = [];
-      for (const [key, cell] of sheet.cells) if (cell.formula) keys.push(key);
-      formulaKeys.set(sheet, keys);
-    }
-    // 1 = on the stack, 2 = done
-    const state = new Map<WbCell, 1 | 2>();
-    const inCycle = new Set<WbCell>();
-    const resolve = (sheet: WbSheet, name: string | undefined) => (name === undefined ? sheet : sheetOfName.get(name.toLowerCase()));
+    this.recalculation.all(this.sheets);
+    this.recalculated();
+  }
 
-    const dependencies = (sheet: WbSheet, cell: WbCell): WbCell[] => {
-      const deps: WbCell[] = [];
-      for (const ref of formulaReferences(parseFormula(cell.formula!))) {
-        const target = resolve(sheet, ref.sheet);
-        if (!target) continue;
-        if (ref.t === 'ref') {
-          const dep = target.cells.get(cellKey(ref.row, ref.col));
-          if (dep?.formula) deps.push(dep);
-        } else {
-          // Walk whichever is smaller: the cells of the range or the formulas of the sheet.
-          const keys = formulaKeys.get(target) ?? [];
-          const area = (ref.bottom - ref.top + 1) * (ref.right - ref.left + 1);
-          if (area < keys.length) {
-            for (let row = ref.top; row <= ref.bottom; row++) {
-              for (let col = ref.left; col <= ref.right; col++) {
-                const dep = target.cells.get(cellKey(row, col));
-                if (dep?.formula) deps.push(dep);
-              }
-            }
-          } else {
-            for (const key of keys) {
-              const { row, col } = keyPos(key);
-              if (row >= ref.top && row <= ref.bottom && col >= ref.left && col <= ref.right) deps.push(target.cells.get(key)!);
-            }
-          }
-        }
-      }
-      return deps;
-    };
-    const owner = new Map<WbCell, WbSheet>();
-    for (const [sheet, keys] of formulaKeys) for (const key of keys) owner.set(sheet.cells.get(key)!, sheet);
+  /** Recomputes the formulas that depend on the cells written since the last time. */
+  private refresh(): void {
+    this.recalculation.changed(this.sheets, this.touched);
+    this.recalculated();
+  }
 
-    const compute = (cell: WbCell) => {
-      const sheet = owner.get(cell)!;
-      if (inCycle.has(cell)) {
-        cell.computed = new CyrFormulaError('#CIRC!');
-        return;
-      }
-      cell.computed = evaluateFormula(parseFormula(cell.formula!), {
-        cell: (name, row, col) => {
-          const target = resolve(sheet, name);
-          return target ? this.value(target, row, col) : new CyrFormulaError('#REF!');
-        },
-        hasSheet: (name) => sheetOfName.has(name.toLowerCase()),
-        now: this.now,
-      });
-    };
-
-    for (const [sheet, keys] of formulaKeys) {
-      for (const key of keys) {
-        const start = sheet.cells.get(key)!;
-        if (state.get(start) === 2) continue;
-        const stack: { cell: WbCell; deps: WbCell[] | null; i: number }[] = [{ cell: start, deps: null, i: 0 }];
-        while (stack.length) {
-          const top = stack[stack.length - 1];
-          if (top.deps === null) {
-            state.set(top.cell, 1);
-            top.deps = dependencies(owner.get(top.cell)!, top.cell);
-          }
-          if (top.i < top.deps.length) {
-            const dep = top.deps[top.i++];
-            const seen = state.get(dep);
-            if (seen === 1) {
-              // Every cell on the stack from the dependency up is part of the loop.
-              const from = stack.findIndex((frame) => frame.cell === dep);
-              for (let i = from; i < stack.length; i++) inCycle.add(stack[i].cell);
-            } else if (seen === undefined) {
-              stack.push({ cell: dep, deps: null, i: 0 });
-            }
-            continue;
-          }
-          compute(top.cell);
-          state.set(top.cell, 2);
-          stack.pop();
-        }
-      }
-    }
+  private recalculated(): void {
+    this.touched.clear();
+    this.scales.clear();
     for (const sheet of this.sheets) this.applyFilters(sheet);
+  }
+
+  /** Writes a cell in its sheet (undefined deletes it), and remembers it for the recalculation. */
+  private write(sheet: WbSheet, key: number, cell: WbCell | undefined): void {
+    if (cell) sheet.cells.set(key, cell);
+    else sheet.cells.delete(key);
+    const keys = this.touched.get(sheet.id);
+    if (keys) keys.add(key);
+    else this.touched.set(sheet.id, new Set([key]));
   }
 
   // ------------------------------------------------------------ transactions and undo
@@ -428,9 +438,11 @@ export class CyrWorkbook {
         this.undoStack.push(entry);
         if (this.undoStack.length > 200) this.undoStack.shift();
         this.redoStack = [];
-        this.recalc();
+        this.refresh();
         this.collectChanges(entry, false);
       } else {
+        // A cell written outside a transaction waits for the next one to be computed.
+        if (this.touched.size) this.refresh();
         this.lastChanges = [];
       }
     }
@@ -444,8 +456,7 @@ export class CyrWorkbook {
     const before = sheet.cells.get(key);
     const normalized = cell && isEmptyCell(cell) ? undefined : cell;
     if (before === normalized) return;
-    if (normalized) sheet.cells.set(key, normalized);
-    else sheet.cells.delete(key);
+    this.write(sheet, key, normalized);
     if (this.tx) {
       const id = `${sheet.id}:${key}`;
       const at = this.txTouched.get(id);
@@ -495,14 +506,12 @@ export class CyrWorkbook {
     for (const change of list) {
       const sheet = sheetById.get(change.sheet);
       if (!sheet) continue;
-      const cell = back ? change.before : change.after;
-      if (cell) sheet.cells.set(change.key, cell);
-      else sheet.cells.delete(change.key);
+      this.write(sheet, change.key, back ? change.before : change.after);
     }
     // Sheets brought back by undo get their cells from the entry.
     this.activeId = back ? entry.activeBefore : entry.activeAfter;
     if (!this.sheetById(this.activeId)) this.activeId = this.sheets[0].id;
-    this.recalc();
+    this.refresh();
     this.collectChanges(entry, back);
   }
 
@@ -524,35 +533,55 @@ export class CyrWorkbook {
   /**
    * Sets a cell from text typed by the user. Returns an error message when the validation rejects it.
    * Formats found in the text (percent, currency, date) become the cell's format when it has none.
+   * The text the editor gave, confirmed without a change, leaves the cell as it was.
    */
   setFromInput(sheet: WbSheet, row: number, col: number, text: string, format: WbFormat): WbProblem | null {
     const current = this.cell(sheet, row, col);
     if (current?.readonly) return { kind: 'readonly', detail: [] };
-    const parsed = parseInput(text, format, current?.style?.format);
-    const problem = validate(current?.validation, parsed.formula ? null : parsed.value, format);
+    if (text === this.editText(sheet, row, col, format)) return null;
+    return this.setEntry(sheet, row, col, readEntry(text, current, format), format);
+  }
+
+  /** Sets a cell to a value as it is, without going through the way a language writes it. */
+  setValue(sheet: WbSheet, row: number, col: number, value: number | boolean, format: WbFormat): WbProblem | null {
+    const current = this.cell(sheet, row, col);
+    if (current?.readonly) return { kind: 'readonly', detail: [] };
+    // What is typed in a cell with the text format is a text.
+    if (current?.style?.format === 'text') return this.setEntry(sheet, row, col, { value: String(value) }, format);
+    return this.setEntry(sheet, row, col, listEntry(current?.validation, String(value)) ?? { value }, format);
+  }
+
+  private setEntry(sheet: WbSheet, row: number, col: number, entry: WbEntry, format: WbFormat): WbProblem | null {
+    const current = this.cell(sheet, row, col);
+    const problem = validate(current?.validation, entry.formula ? null : entry.value, format);
     if (problem) return problem;
-    const style = parsed.format && !current?.style?.format ? { ...current?.style, format: parsed.format } : current?.style;
-    this.transaction(() =>
-      this.put(sheet, row, col, { ...current, value: parsed.formula ? null : parsed.value, formula: parsed.formula, style, computed: undefined }),
-    );
+    this.transaction(() => this.put(sheet, row, col, enteredCell(current, entry)));
     return null;
   }
 
-  /** Empties the values of a range, keeping the formats. */
+  /** The rows of a range a filter does not hide. */
+  visibleRows(sheet: WbSheet, top: number, bottom: number): number[] {
+    const rows: number[] = [];
+    for (let row = top; row <= bottom; row++) if (!sheet.hiddenRows.has(row)) rows.push(row);
+    return rows;
+  }
+
+  /** Empties the values of a range, keeping the formats. Read-only cells and rows hidden by a filter stay as they are. */
   clearRange(sheet: WbSheet, range: CyrCellRange, what: 'values' | 'all' = 'values'): void {
     this.transaction(() => {
       for (const [key, cell] of [...sheet.cells]) {
         const { row, col } = keyPos(key);
-        if (!rangeContains(range, row, col) || cell.readonly) continue;
+        if (!rangeContains(range, row, col) || cell.readonly || sheet.hiddenRows.has(row)) continue;
         this.put(sheet, row, col, what === 'all' ? undefined : { ...cell, value: null, formula: undefined, computed: undefined });
       }
     });
   }
 
-  /** Applies a style change to every cell of a range. `undefined` values remove that part of the style. */
+  /** Applies a style change to every cell of a range on show. `undefined` values remove that part of the style. */
   styleRange(sheet: WbSheet, range: CyrCellRange, patch: Partial<CyrSpreadsheetCellStyle>): void {
     this.transaction(() => {
       for (let row = range.top; row <= range.bottom; row++) {
+        if (sheet.hiddenRows.has(row)) continue;
         for (let col = range.left; col <= range.right; col++) {
           const cell = this.cell(sheet, row, col);
           const style: CyrSpreadsheetCellStyle = { ...cell?.style, ...patch };
@@ -565,130 +594,202 @@ export class CyrWorkbook {
 
   // ------------------------------------------------------------ clipboard and fill
 
-  /** The cells of a range, to copy. */
+  /** The cells of a range on show, to copy. */
   copyRange(sheet: WbSheet, range: CyrCellRange): (WbCell | undefined)[][] {
-    const rows: (WbCell | undefined)[][] = [];
-    for (let row = range.top; row <= range.bottom; row++) {
+    return this.visibleRows(sheet, range.top, range.bottom).map((row) => {
       const line: (WbCell | undefined)[] = [];
       for (let col = range.left; col <= range.right; col++) line.push(this.cell(sheet, row, col));
-      rows.push(line);
-    }
-    return rows;
+      return line;
+    });
   }
 
   /**
    * Pastes cells at a position. Formulas move their relative references by the distance from where they
    * were copied; `valuesOnly` pastes what they show. Grows the sheet when the paste does not fit.
+   *
+   * With `size`, the cells are repeated to fill that many rows and columns, each copy with its own distance.
+   * Rows hidden by a filter are skipped. A cell keeps its own rule and its read-only mark: what it does not
+   * accept is left out, and `lastProblem` says why.
    */
   paste(
     sheet: WbSheet,
     at: { row: number; col: number },
     grid: (WbCell | undefined)[][],
-    origin: { row: number; col: number } | null,
-    options: { valuesOnly?: boolean; cut?: { sheet: WbSheet; range: CyrCellRange } } = {},
+    origin: WbOrigin | null,
+    options: { valuesOnly?: boolean; cut?: { sheet: WbSheet; range: CyrCellRange }; size?: { rows: number; cols: number }; format?: WbFormat } = {},
   ): CyrCellRange {
-    const target = {
-      top: at.row,
-      left: at.col,
-      bottom: Math.min(MAX_ROWS - 1, at.row + grid.length - 1),
-      right: Math.min(MAX_COLS - 1, at.col + (grid[0]?.length ?? 1) - 1),
-    };
-    this.transaction(() => {
-      if (options.cut) {
-        const { sheet: from, range } = options.cut;
-        for (let row = range.top; row <= range.bottom; row++) {
-          for (let col = range.left; col <= range.right; col++) {
+    const { valuesOnly, cut, size, format = PLAIN_FORMAT } = options;
+    const source = (r: number) => origin?.rows?.[r] ?? (origin ? origin.row + r : r);
+    this.lastProblem = null;
+    return this.place(sheet, at, grid.length && (size?.rows ?? grid.length), size?.cols ?? longest(grid), (rows) => {
+      const writes: { row: number; col: number; cell: WbCell | undefined }[] = [];
+      const kept = new Set<number>();
+      rows.forEach((row, n) => {
+        const r = n % grid.length;
+        const line = grid[r];
+        const width = size?.cols ?? line.length;
+        for (let i = 0; i < width && at.col + i < MAX_COLS; i++) {
+          const c = i % line.length;
+          const col = at.col + i;
+          const cell = line[c];
+          const target = this.cell(sheet, row, col);
+          let next: WbCell | WbProblem | undefined;
+          if (target?.readonly) next = { kind: 'readonly', detail: [] };
+          else if (!cell) next = target?.validation && { value: null, validation: target.validation };
+          else {
+            const value = cell.formula ? cell.computed ?? null : cell.value;
+            const formula = cell.formula && origin && !cut ? shiftFormula(cell.formula, row - source(r), col - (origin.col + c)) : cell.formula;
+            const copy = valuesOnly ? { value: isError(value) ? value.code : value, style: cell.style } : { ...cell, formula };
+            next = this.accepted(target, copy, format);
+          }
+          if (isProblem(next)) {
+            // A read-only cell is skipped without a word, as when it is cleared; a rule says what it accepts.
+            if (next.kind !== 'readonly') this.lastProblem ??= next;
+            kept.add(cellKey(source(r), (origin?.col ?? 0) + c));
+          } else writes.push({ row, col, cell: next });
+        }
+      });
+      if (cut) {
+        // What was past the last row or column has no place to go either.
+        const lines = origin?.rows ?? this.visibleRows(cut.sheet, cut.range.top, cut.range.bottom);
+        lines.forEach((row, r) => {
+          for (let col = cut.range.left; col <= cut.range.right; col++) {
+            const cell = this.cell(cut.sheet, row, col);
             // A read-only cell is copied, not moved; and a cell stays where it was when the place
             // it goes to cannot be written, so it is never lost.
-            if (this.cell(from, row, col)?.readonly) continue;
-            const line = grid[row - range.top];
-            const lands = line !== undefined && col - range.left < line.length;
-            if (lands && this.cell(sheet, at.row + row - range.top, at.col + col - range.left)?.readonly) continue;
-            this.put(from, row, col, undefined);
+            if (!cell || cell.readonly || r >= rows.length || at.col + col - cut.range.left >= MAX_COLS || kept.has(cellKey(row, col))) continue;
+            this.put(cut.sheet, row, col, cell.validation && { value: null, validation: cell.validation });
           }
-        }
+        });
       }
+      for (const { row, col, cell } of writes) this.put(sheet, row, col, cell);
+    });
+  }
+
+  /** Pastes text from another program: tab-separated values, one row per line, read as if they were typed in each cell. */
+  pasteText(sheet: WbSheet, at: { row: number; col: number }, text: string, format: WbFormat): CyrCellRange {
+    const lines = parseDelimited(text, '\t');
+    this.lastProblem = null;
+    return this.place(sheet, at, lines.length, longest(lines), (rows) =>
+      rows.forEach((row, r) =>
+        lines[r].forEach((raw, c) => {
+          const col = at.col + c;
+          const target = this.cell(sheet, row, col);
+          if (col >= MAX_COLS || target?.readonly) return;
+          const entry = readEntry(raw, target, format);
+          const problem = validate(target?.validation, entry.formula ? null : entry.value, format);
+          if (problem) this.lastProblem ??= problem;
+          else this.put(sheet, row, col, enteredCell(target, entry));
+        }),
+      ),
+    );
+  }
+
+  /** Makes room for a block of cells and calls `write` with its rows, the ones on show from `at` down. Returns the range it takes. */
+  private place(sheet: WbSheet, at: { row: number; col: number }, height: number, width: number, write: (rows: number[]) => void): CyrCellRange {
+    const rows: number[] = [];
+    for (let row = at.row; rows.length < height && row < MAX_ROWS; row++) if (!sheet.hiddenRows.has(row)) rows.push(row);
+    const target = {
+      top: rows[0] ?? at.row,
+      left: at.col,
+      bottom: rows[rows.length - 1] ?? at.row,
+      right: Math.min(MAX_COLS - 1, at.col + Math.max(1, width) - 1),
+    };
+    if (!rows.length || !width) return target;
+    this.transaction(() => {
       sheet.rowCount = Math.min(MAX_ROWS, Math.max(sheet.rowCount, target.bottom + 1));
       sheet.colCount = Math.min(MAX_COLS, Math.max(sheet.colCount, target.right + 1));
-      grid.forEach((line, r) =>
-        line.forEach((cell, c) => {
-          const row = at.row + r;
-          const col = at.col + c;
-          if (this.cell(sheet, row, col)?.readonly) return;
-          if (!cell) {
-            this.put(sheet, row, col, undefined);
-            return;
-          }
-          if (options.valuesOnly) {
-            const value = cell.formula ? cell.computed ?? null : cell.value;
-            this.put(sheet, row, col, { value: isError(value) ? value.code : value, style: cell.style });
-            return;
-          }
-          const formula = cell.formula && origin && !options.cut ? shiftFormula(cell.formula, row - (origin.row + r), col - (origin.col + c)) : cell.formula;
-          this.put(sheet, row, col, { ...cell, formula, computed: undefined });
-        }),
-      );
+      write(rows);
     });
     return target;
   }
 
-  /** Pastes text from another program: tab-separated values, one row per line. */
-  pasteText(sheet: WbSheet, at: { row: number; col: number }, text: string, format: WbFormat): CyrCellRange {
-    const rows = parseDelimited(text, '\t');
-    const grid = rows.map((line) =>
-      line.map((raw) => {
-        if (raw === '') return undefined;
-        const parsed = parseInput(raw, format);
-        return { value: parsed.formula ? null : parsed.value, formula: parsed.formula, style: parsed.format ? { format: parsed.format } : undefined } satisfies WbCell;
-      }),
-    );
-    return this.paste(sheet, at, grid, null);
+  /**
+   * A copied cell as another cell takes it, or why it does not: the rule and the read-only mark belong to the
+   * place, not to what is copied into it. A place without a rule takes the one of the copy.
+   */
+  private accepted(target: WbCell | undefined, cell: WbCell, format: WbFormat): WbCell | WbProblem {
+    const next: WbCell = { ...cell, readonly: undefined, validation: target?.validation ?? cell.validation, computed: undefined };
+    if (!target?.validation || next.formula || next.value === null || next.value === '') return next;
+    const value = isError(next.value) ? next.value.code : next.value;
+    const option =
+      listEntry(target.validation, String(value), next.style?.format) ??
+      listEntry(target.validation, formatValue(value, next.style?.format ?? 'general', next.style?.decimals, format), next.style?.format);
+    if (option) return { ...next, value: option.value };
+    return validate(target.validation, value, format) ?? next;
   }
 
-  /** Extends a range into a bigger one, continuing series (numbers, dates, text ending in a number, days, months). */
+  /**
+   * Extends a range into a bigger one, continuing series (numbers, dates, text ending in a number, days, months).
+   * Rows hidden by a filter are skipped, and each cell keeps its rule, as when pasting.
+   */
   fill(sheet: WbSheet, source: CyrCellRange, target: CyrCellRange, format: WbFormat): void {
     const vertical = target.left === source.left && target.right === source.right;
+    const columns = (range: CyrCellRange) => Array.from({ length: range.right - range.left + 1 }, (_, i) => range.left + i);
+    const all = vertical ? this.visibleRows(sheet, target.top, target.bottom) : columns(target);
+    const lanes = vertical ? columns(source) : this.visibleRows(sheet, source.top, source.bottom);
+    const [from, to] = vertical ? [source.top, source.bottom] : [source.left, source.right];
+    const first = all.findIndex((pos) => pos >= from && pos <= to);
+    if (first < 0) return;
+    const length = all.filter((pos) => pos >= from && pos <= to).length;
+    this.lastProblem = null;
     this.transaction(() => {
       sheet.rowCount = Math.min(MAX_ROWS, Math.max(sheet.rowCount, target.bottom + 1));
       sheet.colCount = Math.min(MAX_COLS, Math.max(sheet.colCount, target.right + 1));
-      const lanes = vertical ? source.right - source.left + 1 : source.bottom - source.top + 1;
-      for (let lane = 0; lane < lanes; lane++) {
-        const seed: { cell: WbCell | undefined; row: number; col: number }[] = [];
-        const length = vertical ? source.bottom - source.top + 1 : source.right - source.left + 1;
-        for (let i = 0; i < length; i++) {
-          const row = vertical ? source.top + i : source.top + lane;
-          const col = vertical ? source.left + lane : source.left + i;
-          seed.push({ cell: this.cell(sheet, row, col), row, col });
-        }
+      for (const lane of lanes) {
+        const place = (pos: number) => (vertical ? { row: pos, col: lane } : { row: lane, col: pos });
+        const seed = all.slice(first, first + length).map((pos) => ({ cell: this.cell(sheet, place(pos).row, place(pos).col), ...place(pos) }));
         const series = seriesOf(seed.map((item) => item.cell));
-        const total = vertical ? target.bottom - target.top + 1 : target.right - target.left + 1;
-        const start = vertical ? target.top : target.left;
-        const sourceStart = vertical ? source.top : source.left;
-        for (let i = 0; i < total; i++) {
-          const pos = start + i;
-          if (pos >= sourceStart && pos < sourceStart + length) continue;
-          const row = vertical ? pos : source.top + lane;
-          const col = vertical ? source.left + lane : pos;
-          const offset = pos - sourceStart;
-          const from = seed[((offset % length) + length) % length];
-          if (this.cell(sheet, row, col)?.readonly) continue;
-          if (series) {
-            this.put(sheet, row, col, { ...from.cell, value: series(offset), formula: undefined, computed: undefined });
-          } else if (from.cell?.formula) {
-            this.put(sheet, row, col, { ...from.cell, formula: shiftFormula(from.cell.formula, row - from.row, col - from.col), computed: undefined });
-          } else {
-            this.put(sheet, row, col, from.cell ? { ...from.cell } : undefined);
+        all.forEach((pos, i) => {
+          const offset = i - first;
+          if (offset >= 0 && offset < length) return;
+          const { row, col } = place(pos);
+          const { cell, ...at } = seed[((offset % length) + length) % length];
+          const current = this.cell(sheet, row, col);
+          if (current?.readonly) return;
+          if (!cell) {
+            this.put(sheet, row, col, current?.validation && { value: null, validation: current.validation });
+            return;
           }
-        }
+          const next = this.accepted(
+            current,
+            series
+              ? { ...cell, value: series(offset), formula: undefined }
+              : { ...cell, formula: cell.formula && shiftFormula(cell.formula, row - at.row, col - at.col) },
+            format,
+          );
+          if (isProblem(next)) this.lastProblem ??= next;
+          else this.put(sheet, row, col, next);
+        });
       }
     });
-    void format;
   }
 
   // ------------------------------------------------------------ rows and columns
 
-  /** Inserts or deletes rows or columns (negative `count` deletes), moving cells and fixing every formula. */
-  shift(sheet: WbSheet, axis: 'row' | 'col', index: number, count: number): void {
+  /**
+   * Whether deleting rows or columns (a negative `count`) would take a read-only cell that has to stay. In a table
+   * whose column is read-only (a code, a result), its cells go with the row they are part of; the ones of a title
+   * or of a total, next to cells that can be edited, do not. A column with read-only cells is never deleted.
+   */
+  locked(sheet: WbSheet, axis: 'row' | 'col', index: number, count: number): boolean {
+    if (count >= 0) return false;
+    for (const [key, cell] of sheet.cells) {
+      if (!cell.readonly) continue;
+      const { row, col } = keyPos(key);
+      const p = axis === 'row' ? row : col;
+      if (p < index || p >= index - count) continue;
+      if (axis === 'col' || !(this.cell(sheet, row - 1, col)?.readonly || this.cell(sheet, row + 1, col)?.readonly)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Inserts or deletes rows or columns (negative `count` deletes), moving cells and fixing every formula.
+   * The ones that hold a read-only cell that has to stay are not deleted: the result says so.
+   */
+  shift(sheet: WbSheet, axis: 'row' | 'col', index: number, count: number): WbProblem | null {
+    if (this.locked(sheet, axis, index, count)) return { kind: 'readonly', detail: [] };
     this.transaction(() => {
       const moved: [number, number, WbCell][] = [];
       for (const [key, cell] of [...sheet.cells]) {
@@ -702,16 +803,7 @@ export class CyrWorkbook {
       }
       for (const [row, col, cell] of moved) this.put(sheet, row, col, cell);
       // Formulas everywhere that point at this sheet.
-      for (const other of this.sheets) {
-        for (const [key, cell] of [...other.cells]) {
-          if (!cell.formula) continue;
-          const next = adjustFormula(cell.formula, other.name, sheet.name, axis, index, count);
-          if (next !== cell.formula) {
-            const { row, col } = keyPos(key);
-            this.put(other, row, col, { ...cell, formula: next, computed: undefined });
-          }
-        }
-      }
+      this.rewriteFormulas((formula, other) => adjustFormula(formula, other.name, sheet.name, axis, index, count));
       const move = (map: Map<number, number>) => {
         const next = new Map<number, number>();
         map.forEach((value, p) => {
@@ -736,26 +828,29 @@ export class CyrWorkbook {
         });
         sheet.filters = filters;
       }
-      const shiftRange = (range: CyrCellRange): CyrCellRange | null => {
-        const [a, b] = axis === 'row' ? [range.top, range.bottom] : [range.left, range.right];
-        let start = a;
-        let end = b;
-        if (count > 0) {
-          if (start >= index) start += count;
-          if (end >= index) end += count;
-        } else {
-          const last = index - count - 1;
-          if (start >= index && end <= last) return null;
-          if (start > last) start += count;
-          else if (start >= index) start = index;
-          if (end > last) end += count;
-          else if (end >= index) end = index - 1;
-        }
-        return axis === 'row' ? { ...range, top: start, bottom: end } : { ...range, left: start, right: end };
-      };
-      sheet.merges = sheet.merges.map(shiftRange).filter((r): r is CyrCellRange => r !== null && (r.top !== r.bottom || r.left !== r.right));
-      sheet.filterRange = sheet.filterRange ? shiftRange(sheet.filterRange) : null;
+      const moveRange = (range: CyrCellRange) => shiftRange(range, axis, index, count);
+      sheet.merges = sheet.merges.map(moveRange).filter((r): r is CyrCellRange => r !== null && (r.top !== r.bottom || r.left !== r.right));
+      sheet.filterRange = sheet.filterRange ? moveRange(sheet.filterRange) : null;
+      sheet.conditional = sheet.conditional.flatMap((item) => {
+        const range = parseRange(item.range);
+        const next = range && moveRange(range);
+        return range && !next ? [] : [next ? { ...item, range: rangeRef(next) } : item];
+      });
     });
+    return null;
+  }
+
+  /** Changes the formulas of every sheet; `next` gives the new text of each. */
+  private rewriteFormulas(next: (formula: string, sheet: WbSheet) => string): void {
+    for (const sheet of this.sheets) {
+      for (const [key, cell] of [...sheet.cells]) {
+        if (!cell.formula) continue;
+        const formula = next(cell.formula, sheet);
+        if (formula === cell.formula) continue;
+        const { row, col } = keyPos(key);
+        this.put(sheet, row, col, { ...cell, formula, computed: undefined });
+      }
+    }
   }
 
   resize(sheet: WbSheet, axis: 'row' | 'col', index: number, size: number | null): void {
@@ -766,17 +861,97 @@ export class CyrWorkbook {
     });
   }
 
-  /** Sorts the rows of a range by one of its columns. Formulas move their relative references with their row. */
-  sort(sheet: WbSheet, range: CyrCellRange, col: number, ascending: boolean, hasHeader: boolean): void {
-    const top = hasHeader ? range.top + 1 : range.top;
-    if (top >= range.bottom) return;
-    const rows: { from: number; cells: (WbCell | undefined)[]; key: CyrScalar }[] = [];
-    for (let row = top; row <= range.bottom; row++) {
-      const cells: (WbCell | undefined)[] = [];
-      for (let c = range.left; c <= range.right; c++) cells.push(this.cell(sheet, row, c));
-      rows.push({ from: row, cells, key: this.value(sheet, row, col) });
+  /**
+   * The block of data around a cell, bounded by empty rows and columns. Each side remembers the part of its next
+   * line it has already seen empty, so a tall block is read once and not once per row.
+   */
+  regionAround(sheet: WbSheet, row: number, col: number): CyrCellRange {
+    const range = { top: row, left: col, bottom: row, right: col };
+    const filled = (r: number, c: number) => {
+      const value = this.value(sheet, r, c);
+      return value !== null && value !== '';
+    };
+    const sides = (['top', 'bottom', 'left', 'right'] as const).map((side) => ({ side, from: 0, to: -1 }));
+    /** Whether the line next to a side has data; if so, the side takes it. */
+    const grow = (item: (typeof sides)[number]): boolean => {
+      const { side } = item;
+      const rows = side === 'top' || side === 'bottom';
+      const next = range[side] + (side === 'top' || side === 'left' ? -1 : 1);
+      if (next < 0 || next >= (rows ? sheet.rowCount : sheet.colCount)) return false;
+      const [start, end] = rows ? [range.left, range.right] : [range.top, range.bottom];
+      for (let i = start; i <= end; i++) {
+        if (i >= item.from && i <= item.to) {
+          i = item.to;
+          continue;
+        }
+        if (!(rows ? filled(next, i) : filled(i, next))) continue;
+        range[side] = next;
+        item.from = 0;
+        item.to = -1;
+        return true;
+      }
+      item.from = start;
+      item.to = end;
+      return false;
+    };
+    while (sides.map(grow).includes(true));
+    return range;
+  }
+
+  /**
+   * Whether the first row of a block of data holds its titles: the row of a filter or a frozen one, or a row of
+   * texts that is told apart from the next one by its look or by the values below.
+   */
+  hasHeader(sheet: WbSheet, range: CyrCellRange, guess = true): boolean {
+    if (range.top === range.bottom) return false;
+    if (sheet.filterRange?.top === range.top || range.top < sheet.frozenRows) return true;
+    if (!guess) return false;
+    let differs = false;
+    for (let col = range.left; col <= range.right; col++) {
+      const title = this.cell(sheet, range.top, col);
+      if (!title || title.formula || typeof title.value !== 'string' || title.value === '') return false;
+      const below = this.cell(sheet, range.top + 1, col);
+      const value = this.value(sheet, range.top + 1, col);
+      const look = (style: CyrSpreadsheetCellStyle | undefined) => `${!!style?.bold} ${style?.background ?? ''}`;
+      if ((value !== null && typeof value !== 'string') || look(title.style) !== look(below?.style)) differs = true;
     }
-    rows.sort((a, b) => {
+    return differs;
+  }
+
+  /**
+   * Sorts the rows of a range by one of its columns. Formulas move their relative references with their row, and so
+   * do merged cells: rows joined by one move together. The result says when a read-only cell stops the sort: its
+   * place can only take the read-only cell of another row, as in a read-only column.
+   */
+  sort(sheet: WbSheet, range: CyrCellRange, col: number, ascending: boolean, hasHeader: boolean): WbProblem | null {
+    const area = this.withMerges(sheet, { ...range, top: hasHeader ? range.top + 1 : range.top });
+    // The merges that go up into the titles, or above the range, stay where they are with their rows.
+    let top = area.top;
+    for (let across; (across = sheet.merges.find((m) => m.top < top && m.bottom >= top && rangesIntersect(m, area))); ) top = across.bottom + 1;
+    if (top >= area.bottom) return null;
+    const merges = sheet.merges.filter((m) => m.top >= top && rangesIntersect(m, area));
+    const joined = new Map<number, number>();
+    for (const m of merges) joined.set(m.top, Math.max(joined.get(m.top) ?? 0, m.bottom));
+
+    interface Block {
+      from: number;
+      rows: (WbCell | undefined)[][];
+      key: CyrScalar;
+    }
+    const blocks: Block[] = [];
+    for (let row = top; row <= area.bottom; ) {
+      const block: Block = { from: row, rows: [], key: null };
+      for (let end = row; row <= end; row++) {
+        end = Math.max(end, joined.get(row) ?? row);
+        const line: (WbCell | undefined)[] = [];
+        for (let c = area.left; c <= area.right; c++) line.push(this.cell(sheet, row, c));
+        block.rows.push(line);
+        if (block.key === null || block.key === '') block.key = this.value(sheet, row, col);
+      }
+      blocks.push(block);
+    }
+    const order = textOrder('base', true);
+    blocks.sort((a, b) => {
       // Empty cells go last whatever the order.
       if (a.key === null || a.key === '') return b.key === null || b.key === '' ? 0 : 1;
       if (b.key === null || b.key === '') return -1;
@@ -784,34 +959,65 @@ export class CyrWorkbook {
       const kb = isError(b.key) ? b.key.code : b.key;
       const typeA = typeof ka === 'number' ? 0 : 1;
       const typeB = typeof kb === 'number' ? 0 : 1;
-      const c = typeA !== typeB ? typeA - typeB : typeof ka === 'number' && typeof kb === 'number' ? ka - kb : String(ka).localeCompare(String(kb), undefined, { numeric: true, sensitivity: 'base' });
+      const c = typeA !== typeB ? typeA - typeB : typeof ka === 'number' && typeof kb === 'number' ? ka - kb : order.compare(String(ka), String(kb));
       return ascending ? c : -c;
     });
+
+    const writes: { row: number; col: number; cell: WbCell | undefined }[] = [];
+    const moves = new Map<number, number>();
+    let row = top;
+    for (const block of blocks) {
+      const distance = row - block.from;
+      for (let i = 0; i < block.rows.length; i++, row++) {
+        moves.set(block.from + i, distance);
+        if (!distance) continue;
+        for (let c = 0; c < block.rows[i].length; c++) {
+          const cell = block.rows[i][c];
+          if (this.cell(sheet, row, area.left + c)?.readonly && !cell?.readonly) return { kind: 'readonly', detail: [] };
+          writes.push({ row, col: area.left + c, cell: cell?.formula ? { ...cell, formula: shiftFormula(cell.formula, distance, 0), computed: undefined } : cell });
+        }
+      }
+    }
     this.transaction(() => {
-      rows.forEach((item, i) => {
-        const row = top + i;
-        item.cells.forEach((cell, c) => {
-          const col = range.left + c;
-          this.put(sheet, row, col, cell?.formula ? { ...cell, formula: shiftFormula(cell.formula, row - item.from, 0), computed: undefined } : cell);
-        });
-      });
+      for (const item of writes) this.put(sheet, item.row, item.col, item.cell);
+      const moving = new Set(merges);
+      sheet.merges = sheet.merges.map((m) => (moving.has(m) ? { ...m, top: m.top + moves.get(m.top)!, bottom: m.bottom + moves.get(m.top)! } : m));
     });
+    return null;
   }
 
-  merge(sheet: WbSheet, range: CyrCellRange): void {
-    if (range.top === range.bottom && range.left === range.right) return;
+  /** A range grown until it holds in full every merged cell it touches. */
+  private withMerges(sheet: WbSheet, range: CyrCellRange): CyrCellRange {
+    let result = range;
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const m of sheet.merges) {
+        if (!rangesIntersect(m, result) || (m.bottom <= result.bottom && m.left >= result.left && m.right <= result.right)) continue;
+        result = { top: result.top, bottom: Math.max(result.bottom, m.bottom), left: Math.min(result.left, m.left), right: Math.max(result.right, m.right) };
+        grew = true;
+      }
+    }
+    return result;
+  }
+
+  /** Joins a range into one cell, unless that would empty a read-only cell: the result says so. */
+  merge(sheet: WbSheet, range: CyrCellRange): WbProblem | null {
+    if (range.top === range.bottom && range.left === range.right) return null;
+    // Only the top-left cell keeps its value, as in other spreadsheets.
+    const covered = [...sheet.cells].filter(([key]) => {
+      const { row, col } = keyPos(key);
+      return rangeContains(range, row, col) && (row !== range.top || col !== range.left);
+    });
+    if (covered.some(([, cell]) => cell.readonly)) return { kind: 'readonly', detail: [] };
     this.transaction(() => {
       sheet.merges = sheet.merges.filter((m) => !rangesIntersect(m, range));
       sheet.merges.push({ ...range });
-      // Only the top-left cell keeps its value, as in other spreadsheets.
-      for (let row = range.top; row <= range.bottom; row++) {
-        for (let col = range.left; col <= range.right; col++) {
-          if (row === range.top && col === range.left) continue;
-          const cell = this.cell(sheet, row, col);
-          if (cell) this.put(sheet, row, col, { ...cell, value: null, formula: undefined, computed: undefined });
-        }
+      for (const [key, cell] of covered) {
+        const { row, col } = keyPos(key);
+        this.put(sheet, row, col, { ...cell, value: null, formula: undefined, computed: undefined });
       }
     });
+    return null;
   }
 
   unmerge(sheet: WbSheet, range: CyrCellRange): void {
@@ -843,25 +1049,74 @@ export class CyrWorkbook {
     });
   }
 
-  /** Distinct values shown in a column of the filter range, for its list. */
-  columnValues(sheet: WbSheet, col: number, format: WbFormat): string[] {
-    if (!sheet.filterRange) return [];
-    const values = new Set<string>();
-    for (let row = sheet.filterRange.top + 1; row <= sheet.filterRange.bottom; row++) values.add(this.display(sheet, row, col, format));
-    return [...values].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  /**
+   * Distinct values shown in a column of the filter range, for its list, with the keys of the values that look
+   * like each one: with two decimals, 1.001 and 1.002 are one entry.
+   */
+  columnValues(sheet: WbSheet, col: number, format: WbFormat): { label: string; keys: Set<string> }[] {
+    const labels = new Map<string, Set<string>>();
+    this.filterRows(sheet, (row) => {
+      const label = this.display(sheet, row, col, format);
+      const key = filterKey(this.value(sheet, row, col));
+      const keys = labels.get(label);
+      if (keys) keys.add(key);
+      else labels.set(label, new Set([key]));
+    });
+    const order = textOrder('accent', true);
+    return [...labels].map(([label, keys]) => ({ label, keys })).sort((a, b) => order.compare(a.label, b.label));
+  }
+
+  /** Calls `each` with the rows of the filter range, below its titles. */
+  private filterRows(sheet: WbSheet, each: (row: number) => void): void {
+    if (!sheet.filterRange) return;
+    for (let row = sheet.filterRange.top + 1; row <= Math.min(sheet.filterRange.bottom, sheet.rowCount - 1); row++) each(row);
   }
 
   private applyFilters(sheet: WbSheet): void {
     sheet.hiddenRows = new Set();
-    if (!sheet.filterRange || !sheet.filters.size) return;
-    const format: WbFormat = { locale: undefined, currency: 'USD' };
-    for (let row = sheet.filterRange.top + 1; row <= sheet.filterRange.bottom; row++) {
+    if (!sheet.filters.size) return;
+    this.filterRows(sheet, (row) => {
       for (const [col, shown] of sheet.filters) {
-        if (!shown.has(this.display(sheet, row, col, format))) {
-          sheet.hiddenRows.add(row);
-          break;
-        }
+        if (shown.has(filterKey(this.value(sheet, row, col)))) continue;
+        sheet.hiddenRows.add(row);
+        break;
       }
+    });
+  }
+
+  /**
+   * Reads the filters of saved data. Up to version 0.5.0 they kept the text of the cells, written with the language
+   * and the currency of whoever saved them; those are changed for the keys of the values that look that way here.
+   * A filter over numbers whose texts match nothing was written in another language: it is dropped, because
+   * showing every row is better than hiding them all.
+   */
+  private readFilters(sheet: WbSheet, format: WbFormat | undefined): void {
+    const formats = format ? [format, PLAIN_FORMAT] : [PLAIN_FORMAT];
+    for (const [col, saved] of [...sheet.filters]) {
+      const present = new Set<string>();
+      let numbers = false;
+      this.filterRows(sheet, (row) => {
+        const value = this.value(sheet, row, col);
+        present.add(filterKey(value));
+        numbers ||= typeof value === 'number';
+      });
+      const texts = new Set([...saved].filter((text) => !present.has(text)));
+      if (!texts.size || !numbers) continue;
+      const shown = new Set(saved);
+      const read = new Set<string>();
+      this.filterRows(sheet, (row) => {
+        for (const item of formats) {
+          const text = this.display(sheet, row, col, item);
+          if (!texts.has(text)) continue;
+          read.add(text);
+          shown.add(filterKey(this.value(sheet, row, col)));
+        }
+      });
+      for (const text of read) if (!present.has(text)) shown.delete(text);
+      // A number written as such ("20") is a key, even when no cell has it any more.
+      const formatted = [...saved].filter((text) => /\p{Nd}/u.test(text) && String(Number(text)) !== text);
+      if (formatted.length && !formatted.some((text) => present.has(text) || read.has(text))) sheet.filters.delete(col);
+      else sheet.filters.set(col, shown);
     }
   }
 
@@ -925,16 +1180,7 @@ export class CyrWorkbook {
     if (!name.trim() || name === from) return;
     this.transaction(() => {
       sheet.name = name;
-      for (const other of this.sheets) {
-        for (const [key, cell] of [...other.cells]) {
-          if (!cell.formula) continue;
-          const next = renameSheetInFormula(cell.formula, from, name);
-          if (next !== cell.formula) {
-            const { row, col } = keyPos(key);
-            this.put(other, row, col, { ...cell, formula: next, computed: undefined });
-          }
-        }
-      }
+      this.rewriteFormulas((formula) => renameSheetInFormula(formula, from, name));
     });
   }
 
@@ -976,7 +1222,7 @@ export class CyrWorkbook {
     if (!area) return '';
     const lines: string[] = [];
     for (let row = area.top; row <= area.bottom; row++) {
-      if (sheet.hiddenRows.has(row) && range === null) continue;
+      if (sheet.hiddenRows.has(row)) continue;
       const fields: string[] = [];
       for (let col = area.left; col <= area.right; col++) {
         let text = this.display(sheet, row, col, format);
@@ -1056,6 +1302,26 @@ export class CyrWorkbook {
     return { row: r, col: c };
   }
 
+  /** The lowest and the highest number of a color scale. */
+  private scaleOf(sheet: WbSheet, item: CyrSpreadsheetConditionalFormat, range: CyrCellRange): { min: number; max: number } {
+    // By sheet too: the copy of a sheet shares its formats, but not its numbers.
+    let known = this.scales.get(sheet);
+    if (!known) this.scales.set(sheet, (known = new Map()));
+    let scale = known.get(item);
+    if (scale) return scale;
+    scale = { min: Infinity, max: -Infinity };
+    for (const [key, cell] of sheet.cells) {
+      const value = cell.formula ? cell.computed : cell.value;
+      if (typeof value !== 'number') continue;
+      const { row, col } = keyPos(key);
+      if (!rangeContains(range, row, col)) continue;
+      scale.min = Math.min(scale.min, value);
+      scale.max = Math.max(scale.max, value);
+    }
+    known.set(item, scale);
+    return scale;
+  }
+
   /** The style a conditional format gives to a cell, merged over its own. */
   conditionalStyle(sheet: WbSheet, row: number, col: number): CyrSpreadsheetCellStyle | null {
     let result: CyrSpreadsheetCellStyle | null = null;
@@ -1065,20 +1331,12 @@ export class CyrWorkbook {
       const value = this.value(sheet, row, col);
       const rule = item.rule;
       if (rule.type === 'colorScale') {
-        if (typeof value !== 'number') continue;
-        let min = Infinity;
-        let max = -Infinity;
-        for (let r = range.top; r <= range.bottom; r++) {
-          for (let c = range.left; c <= range.right; c++) {
-            const v = this.value(sheet, r, c);
-            if (typeof v === 'number') {
-              min = Math.min(min, v);
-              max = Math.max(max, v);
-            }
-          }
-        }
+        const low = cssColor(rule.minColor);
+        const high = cssColor(rule.maxColor);
+        if (typeof value !== 'number' || !low || !high) continue;
+        const { min, max } = this.scaleOf(sheet, item, range);
         const t = max === min ? 0.5 : (value - min) / (max - min);
-        result = { ...(result ?? {}), background: `color-mix(in oklab, ${rule.maxColor} ${Math.round(t * 100)}%, ${rule.minColor})` };
+        result = { ...(result ?? {}), background: `color-mix(in oklab, ${high} ${Math.round(t * 100)}%, ${low})` };
         continue;
       }
       if (value === null || isError(value)) continue;
@@ -1086,7 +1344,7 @@ export class CyrWorkbook {
       if (rule.type === 'between') pass = typeof value === 'number' && value >= rule.min && value <= rule.max;
       else {
         const target = rule.value;
-        const c = typeof value === 'number' && typeof target === 'number' ? value - target : String(value).localeCompare(String(target), undefined, { sensitivity: 'base' });
+        const c = typeof value === 'number' && typeof target === 'number' ? value - target : textOrder('base').compare(String(value), String(target));
         pass = rule.type === 'greater' ? c > 0 : rule.type === 'less' ? c < 0 : rule.type === 'equal' ? c === 0 : c !== 0;
       }
       if (pass) result = { ...(result ?? {}), ...rule.style };
@@ -1108,11 +1366,63 @@ function isEmptyCell(cell: WbCell): boolean {
   return (cell.value === null || cell.value === undefined || cell.value === '') && !cell.formula && !cell.style && !cell.readonly && !cell.validation;
 }
 
-const round10 = (n: number) => Math.round(n * 1e10) / 1e10;
+/** The format of filters saved up to 0.5.0, whatever the one of the component was. */
+const PLAIN_FORMAT: WbFormat = { locale: undefined, currency: 'USD' };
+
+function longest(lines: readonly (readonly unknown[])[]): number {
+  let length = 0;
+  for (const line of lines) length = Math.max(length, line.length);
+  return length;
+}
+
+/** What a filter keeps of a value: the value itself, so the filter is the same in every language and currency. */
+export function filterKey(value: CyrScalar): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'number') return String(cleanNumber(value) + 0);
+  if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
+  return isError(value) ? value.code : String(value);
+}
+
+/** Moves a range with the rows or columns inserted or deleted (negative `count`) around it. */
+function shiftRange(range: CyrCellRange, axis: 'row' | 'col', index: number, count: number): CyrCellRange | null {
+  const span = axis === 'row' ? shiftSpan(range.top, range.bottom, index, count, MAX_ROWS) : shiftSpan(range.left, range.right, index, count, MAX_COLS);
+  if (!span) return null;
+  return axis === 'row' ? { ...range, top: span[0], bottom: span[1] } : { ...range, left: span[0], right: span[1] };
+}
+
+/**
+ * A color of the data that is safe to write in a style, or undefined. A workbook can come from someone else: a text
+ * with more than a color in it could add its own rules, or make the browser ask a server for a picture.
+ */
+export function cssColor(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length <= 200 && /^[\p{L}\p{N}_\s#%.,()/+*-]+$/u.test(value) && !/\/\*|(?:url|src|image|image-set|element|paint)\s*\(/i.test(value)
+    ? value
+    : undefined;
+}
+
+/** Decimals a number format can show, whatever the data asks for. */
+export function safeDecimals(decimals: unknown): number | undefined {
+  return decimals === undefined || decimals === null || !Number.isFinite(Number(decimals)) ? undefined : Math.max(0, Math.min(MAX_DECIMALS, Math.trunc(Number(decimals))));
+}
 
 // ---------------------------------------------------------------- input and display
 
-const separatorCache = new Map<string, { decimal: string; group: string; grouped: RegExp | null; order: ('day' | 'month' | 'year')[] }>();
+interface LocaleInfo {
+  decimal: string;
+  group: string;
+  grouped: RegExp | null;
+  /** How the language writes a date: the order of its parts, the sign between them, and whether a space follows it. */
+  order: ('day' | 'month' | 'year')[];
+  dateSign: string;
+  spacedDate: boolean;
+  /** Its digits from 0 to 9, when they are not the usual ones. */
+  digits: string | null;
+  /** Its words for the two halves of the day. */
+  morning: string;
+  afternoon: string;
+}
+
+const localeCache = new Map<string, LocaleInfo>();
 
 const CURRENCY_SIGNS = '$€£¥';
 
@@ -1134,15 +1444,27 @@ function moneyParts(text: string): { negative: boolean; amount: string } | null 
   return amount.length > 0 ? { negative, amount } : null;
 }
 
-function localeInfo(locale: string | undefined) {
+/** The marks that only set the direction of the text, which some languages write around dates and numbers. */
+const DIRECTION_MARKS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+function localeInfo(locale: string | undefined): LocaleInfo {
   const key = locale ?? '';
-  let info = separatorCache.get(key);
+  let info = localeCache.get(key);
   if (!info) {
     const parts = new Intl.NumberFormat(locale).formatToParts(12345.6);
-    const order = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'numeric', day: 'numeric' })
-      .formatToParts(new Date(2026, 10, 25))
+    const date = dateFormat(locale, 'date').formatToParts(new Date(Date.UTC(2026, 10, 25)));
+    const order = date
       .filter((p) => p.type === 'day' || p.type === 'month' || p.type === 'year')
       .map((p) => p.type as 'day' | 'month' | 'year');
+    const between = (date.find((p, i) => p.type === 'literal' && i > 0)?.value ?? '').replace(DIRECTION_MARKS, '');
+    const dateSign = between.trim()[0];
+    const digits = [...new Intl.NumberFormat(locale, { useGrouping: false }).format(9_876_543_210)].reverse().join('');
+    const half = (hour: number) =>
+      new Intl.DateTimeFormat(locale, { hour: 'numeric', hour12: true, timeZone: 'UTC' })
+        .formatToParts(new Date(Date.UTC(2026, 0, 1, hour)))
+        .find((p) => p.type === 'dayPeriod')
+        ?.value.trim()
+        .toLowerCase() ?? '';
     const decimal = parts.find((p) => p.type === 'decimal')?.value ?? '.';
     const group = parts.find((p) => p.type === 'group')?.value ?? ',';
     const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1152,23 +1474,61 @@ function localeInfo(locale: string | undefined) {
       // A number with its thousands in groups of three: 1.234.567,8 or 1,234,567.8. A space as the
       // separator needs no pattern, because spaces are removed before reading the number.
       grouped: /\s/.test(group) || group === '' ? null : new RegExp(`^[-+]?\\d{1,3}(?:${literal(group)}\\d{3})+(?:${literal(decimal)}\\d*)?$`),
-      order,
+      order: order.length === 3 ? order : ['year', 'month', 'day'],
+      dateSign: '/.-'.includes(dateSign ?? ' ') ? dateSign : '/',
+      spacedDate: /^\.\s/.test(between),
+      digits: digits === '0123456789' || digits.length !== 10 ? null : digits,
+      morning: half(9),
+      afternoon: half(21),
     };
-    separatorCache.set(key, info);
+    localeCache.set(key, info);
   }
   return info;
+}
+
+/** A text as it is read: with the usual digits, and without the marks that only set its direction. */
+function plainText(text: string, info: LocaleInfo): string {
+  const plain = text.replace(DIRECTION_MARKS, '');
+  return info.digits ? plain.replace(/\p{Nd}/gu, (digit) => (info.digits!.includes(digit) ? String(info.digits!.indexOf(digit)) : digit)) : plain;
 }
 
 export function decimalSeparator(locale: string | undefined): string {
   return localeInfo(locale).decimal;
 }
 
+/** What a typed text means to a cell. `format` is the one the text was written with, if any. */
+export interface WbEntry {
+  value: CyrSpreadsheetValue;
+  formula?: string;
+  format?: CyrSpreadsheetCellStyle['format'];
+}
+
+/** The option of a list that a text names, or undefined. Options are texts: "21%", "001" or "2.0" are kept as they are written. */
+function listEntry(rule: CyrSpreadsheetValidation | undefined, text: string, cellFormat?: CyrSpreadsheetCellStyle['format']): WbEntry | undefined {
+  const wanted = text.trim().toLowerCase();
+  if (rule?.type !== 'list' || wanted === '') return undefined;
+  const option = rule.options.find((item) => item.trim().toLowerCase() === wanted);
+  if (option === undefined) return undefined;
+  if (cellFormat === 'text') return { value: option };
+  // Whole options that are a number, or TRUE and FALSE, are that value, so formulas can use them.
+  if (String(Number(option)) === option && Number.isFinite(Number(option))) return { value: Number(option) };
+  const upper = option.toUpperCase();
+  return { value: upper === 'TRUE' || upper === 'FALSE' ? upper === 'TRUE' : option };
+}
+
+/** Reads a text typed in a cell: one of the options of its list, or what `parseInput` makes of it. */
+function readEntry(text: string, cell: WbCell | undefined, format: WbFormat): WbEntry {
+  return listEntry(cell?.validation, text, cell?.style?.format) ?? parseInput(text, format, cell?.style?.format);
+}
+
+/** A cell after an entry. The format of the text becomes the one of the cell when it has none. */
+function enteredCell(cell: WbCell | undefined, entry: WbEntry): WbCell {
+  const style = entry.format && !cell?.style?.format ? { ...cell?.style, format: entry.format } : cell?.style;
+  return { ...cell, value: entry.formula ? null : entry.value, formula: entry.formula, style, computed: undefined };
+}
+
 /** Reads what the user typed: a formula, a number (with the locale's separators), a percent, an amount, a date or text. */
-export function parseInput(
-  text: string,
-  format: WbFormat,
-  cellFormat?: CyrSpreadsheetCellStyle['format'],
-): { value: CyrSpreadsheetValue; formula?: string; format?: CyrSpreadsheetCellStyle['format'] } {
+export function parseInput(text: string, format: WbFormat, cellFormat?: CyrSpreadsheetCellStyle['format']): WbEntry {
   const raw = text;
   const trimmed = raw.trim();
   if (trimmed === '') return { value: null };
@@ -1195,51 +1555,111 @@ export function parseInput(
     const n = Number(normalized);
     return Number.isFinite(n) ? n : null;
   };
-  const percent = /^(.*)%$/.exec(trimmed);
-  if (percent) {
-    const n = toNumber(percent[1]);
+  const plain = plainText(trimmed, info).trim();
+  if (plain.endsWith('%') || plain.endsWith('٪')) {
+    const n = toNumber(plain.slice(0, -1));
     if (n !== null) return { value: n / 100, format: 'percent' };
   }
-  const money = moneyParts(trimmed);
+  const money = moneyParts(plain);
   if (money) {
     const n = toNumber(money.amount);
     if (n !== null) return { value: money.negative ? -n : n, format: 'currency' };
   }
-  const n = toNumber(trimmed);
+  const n = toNumber(plain);
   if (n !== null) return { value: n };
-  const date = parseDate(trimmed, info.order);
+  const date = parseDate(plain, info);
   if (date !== null) return { value: date.serial, format: date.time ? 'datetime' : 'date' };
   return { value: raw };
 }
 
-function parseDate(text: string, order: ('day' | 'month' | 'year')[]): { serial: number; time: boolean } | null {
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(text);
-  let y: number;
-  let m: number;
-  let d: number;
-  let hh = 0;
-  let mm = 0;
-  let ss = 0;
-  let time = false;
-  if (iso) {
-    [y, m, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
-    if (iso[4] !== undefined) {
-      [hh, mm, ss] = [Number(iso[4]), Number(iso[5]), Number(iso[6] ?? 0)];
-      time = true;
-    }
-  } else {
-    const local = /^(\d{1,4})[/.-](\d{1,2})[/.-](\d{1,4})$/.exec(text);
-    if (!local) return null;
-    const parts = [Number(local[1]), Number(local[2]), Number(local[3])];
-    const byType: Record<string, number> = {};
-    order.forEach((type, i) => (byType[type] = parts[i]));
-    [y, m, d] = [byType['year'], byType['month'], byType['day']];
-    if (y < 100) y += 2000;
+/** The time at the end of a date, as a fraction of a day: "10:20", "10:20:30", "10.20 PM" or "下午10:20". */
+function parseTime(text: string, info: LocaleInfo): number | null {
+  const match = /^(\D*?)(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(\D*)$/.exec(text);
+  if (!match) return null;
+  let hours = Number(match[2]);
+  const minutes = Number(match[3]);
+  const seconds = Number(match[4] ?? 0);
+  const half = (match[1] + match[5]).replace(/\s+/g, ' ').trim().toLowerCase();
+  if (half) {
+    const letters = half.replace(/[\s.]/g, '');
+    const afternoon = half === info.afternoon || letters === 'pm';
+    if ((!afternoon && half !== info.morning && letters !== 'am') || hours < 1 || hours > 12) return null;
+    hours = (hours % 12) + (afternoon ? 12 : 0);
   }
-  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
-  const date = new Date(y, m - 1, d, hh, mm, ss);
-  if (date.getMonth() !== m - 1) return null;
-  return { serial: dateToSerial(date), time };
+  return hours > 23 || minutes > 59 || seconds > 59 ? null : hours * 3600 + minutes * 60 + seconds;
+}
+
+function parseDate(text: string, info: LocaleInfo): { serial: number; time: boolean } | null {
+  // No date is longer than this, and a short text cannot be slow to read.
+  if (text.length > 60) return null;
+  let parts: [number, number, number];
+  let rest: string;
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[ T](?=\d))/.exec(text);
+  if (iso) {
+    parts = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
+    rest = text.slice(iso[0].length);
+  } else {
+    // "25. 12. 2026" is a date only where the language writes it so.
+    const local = (info.spacedDate ? /^(\d{1,4})(?:[/-]|\. ?)(\d{1,2})(?:[/-]|\. ?)(\d{1,4})\.?(?:$|[,،]? )/ : /^(\d{1,4})[/.-](\d{1,2})[/.-](\d{1,4})(?:$|[,،]? )/).exec(text.replace(/\s/g, ' '));
+    if (!local) return null;
+    const part = (type: 'day' | 'month' | 'year') => Number(local[info.order.indexOf(type) + 1]);
+    parts = [part('year'), part('month'), part('day')];
+    if (parts[0] < 100) parts[0] += 2000;
+    rest = text.slice(local[0].length);
+  }
+  const [year, month, day] = parts;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const serial = dateSerial(year, month - 1, day);
+  // The 31st of a month without one is not a date.
+  if (serialToDate(serial).getUTCMonth() !== month - 1) return null;
+  if (rest.trim() === '') return { serial, time: false };
+  const time = parseTime(rest.trim(), info);
+  return time === null ? null : { serial: dateSerial(year, month - 1, day, 0, 0, time), time: true };
+}
+
+/**
+ * A date as the editor shows it: the way the cell does, when that text can be read back as the same moment.
+ * Otherwise with the whole year and the time (languages with another calendar or other words), and as a last
+ * resort in the order every language reads: 2026-12-25 10:20:30.
+ */
+export function dateEditText(value: number, kind: 'date' | 'datetime', format: WbFormat): string {
+  const date = serialToDate(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  const info = localeInfo(format.locale);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const parts = { year: String(date.getUTCFullYear()), month: String(date.getUTCMonth() + 1), day: String(date.getUTCDate()) };
+  const seconds = date.getUTCSeconds() ? `:${two(date.getUTCSeconds())}` : '';
+  const hasTime = kind === 'datetime' || seconds !== '' || date.getUTCHours() > 0 || date.getUTCMinutes() > 0;
+  const time = hasTime ? ` ${two(date.getUTCHours())}:${two(date.getUTCMinutes())}${seconds}` : '';
+  const iso = `${parts.year.padStart(4, '0')}-${two(Number(parts.month))}-${two(Number(parts.day))}${time}`;
+  const texts = [formatValue(value, hasTime ? 'datetime' : 'date', undefined, format), info.order.map((type) => parts[type]).join(info.dateSign) + time];
+  const same = (text: string) => {
+    const again = parseInput(text, format).value;
+    // Less than a second apart: the text does not show the fractions.
+    return typeof again === 'number' && Math.abs(again - value) < 0.999 / 86_400;
+  };
+  return texts.find(same) ?? iso;
+}
+
+const formats = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>();
+
+/** A formatter, made once for each language and set of options: making one takes far longer than using it. */
+function numberFormat(locale: string | undefined, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `${locale}|${options.style}|${options.currency}|${options.minimumFractionDigits}|${options.maximumFractionDigits}|${options.useGrouping}`;
+  let formatter = formats.get(key) as Intl.NumberFormat | undefined;
+  if (!formatter) formats.set(key, (formatter = new Intl.NumberFormat(locale, options)));
+  return formatter;
+}
+
+function dateFormat(locale: string | undefined, kind: 'date' | 'datetime'): Intl.DateTimeFormat {
+  const key = `${locale}|${kind}`;
+  let formatter = formats.get(key) as Intl.DateTimeFormat | undefined;
+  if (!formatter) {
+    // Serial numbers have no time zone: they are the date and time that a clock shows.
+    const parts: Intl.DateTimeFormatOptions = kind === 'date' ? { year: 'numeric', month: 'numeric', day: 'numeric' } : { dateStyle: 'short', timeStyle: 'short' };
+    formats.set(key, (formatter = new Intl.DateTimeFormat(locale, { ...parts, timeZone: 'UTC' })));
+  }
+  return formatter;
 }
 
 /** Formats a value for display. */
@@ -1248,33 +1668,41 @@ export function formatValue(value: CyrScalar, kind: CyrSpreadsheetCellStyle['for
   if (isError(value)) return value.code;
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
   if (typeof value === 'string') return value;
-  const locale = format.locale;
+  const { locale, currency } = format;
+  const fixed = safeDecimals(decimals);
+  const places = (standard: number) => ({ minimumFractionDigits: fixed ?? standard, maximumFractionDigits: fixed ?? standard });
+  // Without the noise of binary arithmetic, and without a sign on a zero.
+  const n = cleanNumber(value) + 0;
   switch (kind) {
     case 'number':
-      return new Intl.NumberFormat(locale, { minimumFractionDigits: decimals ?? 2, maximumFractionDigits: decimals ?? 2 }).format(value);
+      return numberFormat(locale, places(2)).format(n);
     case 'currency':
-      return new Intl.NumberFormat(locale, { style: 'currency', currency: format.currency, minimumFractionDigits: decimals ?? 2, maximumFractionDigits: decimals ?? 2 }).format(value);
+      return numberFormat(locale, { style: 'currency', currency, ...places(2) }).format(n);
     case 'percent':
-      return new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: decimals ?? 0, maximumFractionDigits: decimals ?? 2 }).format(value);
+      return numberFormat(locale, { style: 'percent', minimumFractionDigits: fixed ?? 0, maximumFractionDigits: fixed ?? 2 }).format(n);
     case 'date':
-      return serialToDate(value).toLocaleDateString(locale);
-    case 'datetime':
-      return serialToDate(value).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
+    case 'datetime': {
+      const date = serialToDate(value);
+      return Number.isNaN(date.getTime()) ? String(value) : dateFormat(locale, kind).format(date);
+    }
     case 'text':
-      return String(value);
+      return String(n);
     default:
-      return decimals !== undefined
-        ? new Intl.NumberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: false }).format(value)
-        : new Intl.NumberFormat(locale, { maximumFractionDigits: 10, useGrouping: false }).format(round10(value));
+      return fixed !== undefined
+        ? numberFormat(locale, { ...places(0), useGrouping: false }).format(n)
+        : numberFormat(locale, { maximumFractionDigits: 10, useGrouping: false }).format(Number(n.toFixed(10)) + 0);
   }
 }
 
-/** Checks an entry against a cell's validation; returns the message to show, or null. */
 /** Why an entry was rejected. `message` is the rule's own text, when it has one. */
 export interface WbProblem {
   kind: 'list' | 'number' | 'integer' | 'range' | 'date' | 'readonly';
   message?: string;
   detail: string[];
+}
+
+function isProblem(value: WbCell | WbProblem | undefined): value is WbProblem {
+  return value !== undefined && 'kind' in value;
 }
 
 /** Checks an entry against a cell's validation; returns the problem, or null. */
@@ -1350,7 +1778,11 @@ function seriesOf(cells: (WbCell | undefined)[]): ((offset: number) => CyrSpread
       return cells[0]!.style?.format === 'date' ? (offset) => nums[0] + offset : null;
     }
     const step = (nums[nums.length - 1] - nums[0]) / (nums.length - 1);
-    return (offset) => round10(nums[0] + step * offset);
+    return (offset) => {
+      const n = nums[0] + step * offset;
+      // Next to the numbers it comes from, what is left of -0.3 + 0.3 is noise.
+      return Math.abs(n) < Math.abs(nums[0]) * 1e-14 ? 0 : cleanNumber(n);
+    };
   }
   if (values.every((v) => typeof v === 'string')) {
     const texts = values as string[];
@@ -1371,11 +1803,17 @@ function seriesOf(cells: (WbCell | undefined)[]): ((offset: number) => CyrSpread
         };
       }
     }
-    const numbered = texts.map((t) => /^(.*?)(\d+)$/.exec(t));
-    if (numbered.every((m) => m && m[1] === numbered[0]![1])) {
-      const nums = numbered.map((m) => Number(m![2]));
+    // Where the digits at the end start, read from the end: any text takes one pass.
+    const digitsAt = (t: string) => {
+      let at = t.length;
+      while (at > 0 && t[at - 1] >= '0' && t[at - 1] <= '9') at--;
+      return at;
+    };
+    const start = texts[0].slice(0, digitsAt(texts[0]));
+    if (texts.every((t) => digitsAt(t) < t.length && t.slice(0, digitsAt(t)) === start)) {
+      const nums = texts.map((t) => Number(t.slice(start.length)));
       const step = nums.length > 1 ? (nums[nums.length - 1] - nums[0]) / (nums.length - 1) : 1;
-      return (offset) => `${numbered[0]![1]}${nums[0] + step * offset}`;
+      return (offset) => `${start}${nums[0] + step * offset}`;
     }
   }
   return null;

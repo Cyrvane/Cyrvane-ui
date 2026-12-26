@@ -1,5 +1,6 @@
-import { cellAddress, columnName, parseAddress, parseRange } from './spreadsheet-address';
-import { shiftFormula } from './spreadsheet-formula';
+import { MAX_COLS, MAX_ROWS, cellAddress, columnName, parseAddress, parseRange } from './spreadsheet-address';
+import { dateSerial, formulaFromXlsx, shiftFormula } from './spreadsheet-formula';
+import { MAX_DECIMALS } from './spreadsheet-workbook';
 import type {
   CyrSpreadsheetCell,
   CyrSpreadsheetCellStyle,
@@ -99,12 +100,16 @@ function own(parent: Element, name: string): Element[] {
   return Array.from(parent.children).filter((child) => child.localName === name);
 }
 
+/** The most characters a cell holds in the format; one text of the file can be in thousands of cells. */
+const MAX_CELL_TEXT = 32_767;
+
 /** The text of a string item, joining its formatted runs. */
 function text(element: Element): string {
   return all(element, 't')
     .filter((t) => t.parentElement?.localName !== 'rPh')
     .map((t) => t.textContent ?? '')
-    .join('');
+    .join('')
+    .slice(0, MAX_CELL_TEXT);
 }
 
 /** An ARGB color as CSS; pure black and white are left out so the theme decides (and dark mode stays readable). */
@@ -121,20 +126,38 @@ function color(element: Element | null): string | undefined {
 const DATE_FORMATS = new Set([14, 15, 16, 17, 27, 30, 36, 50, 57]);
 const DATETIME_FORMATS = new Set([18, 19, 20, 21, 22, 45, 46, 47]);
 
-function formatOf(id: number, code: string | undefined): Pick<CyrSpreadsheetCellStyle, 'format' | 'decimals'> {
-  const decimals = (pattern: string) => {
-    const match = /\.(0+)/.exec(pattern);
-    return match ? match[1].length : 0;
-  };
-  if (code !== undefined) {
-    const clean = code.replace(/"[^"]*"/g, '').replace(/\\./g, '').split(';')[0];
-    if (/%/.test(clean)) return { format: 'percent', decimals: decimals(clean) };
-    if (/[$€£¥]|\[\$/.test(code)) return { format: 'currency', decimals: decimals(clean) };
-    if (/[yd]/i.test(clean) && !/[#0]/.test(clean)) return { format: /[hs]/i.test(clean) ? 'datetime' : 'date' };
-    if (/^@$/.test(clean.trim())) return { format: 'text' };
-    if (/[#0]/.test(clean)) return { format: 'number', decimals: decimals(clean) };
-    return {};
-  }
+type NumberFormat = Pick<CyrSpreadsheetCellStyle, 'format' | 'decimals'>;
+
+/** Reads a format code, such as `#,##0.00`, `[$-409]d-mmm-yy` or `[Red]0%`: its first section, without texts, colors or conditions. */
+function formatOfCode(code: string): NumberFormat {
+  // `[$€-2]` is a currency; `[$-409]` only says the language of a date.
+  const money = /[$€£¥]|\[\$[^\]-]/.test(code.replace(/\[\$-[^\]]*\]/g, ''));
+  const clean = code
+    .replace(/"[^"]*"/g, '')
+    .replace(/[\\_*]./g, '')
+    // The brackets that stay are the ones of a length of time: [h]:mm.
+    .replace(/\[(?!(?:h+|m+|s+)\])[^\]]*\]/gi, '')
+    .split(';')[0];
+  const places = /\.([0#?]+)/.exec(clean);
+  const decimals = places ? Math.min(MAX_DECIMALS, places[1].length) : 0;
+  if (clean.includes('%')) return { format: 'percent', decimals };
+  if (money) return { format: 'currency', decimals };
+  const date = clean.replace(/general/gi, '').replace(/am\/pm|a\/p/gi, 'h');
+  if (/[ydmhs]/i.test(date)) return { format: /[hs]/i.test(date) ? 'datetime' : 'date' };
+  if (clean.trim() === '@') return { format: 'text' };
+  if (/[#0?]/.test(clean)) return { format: 'number', decimals };
+  return {};
+}
+
+/** Whether a format shows a day, and not only a time: those dates move with the first day of the file. */
+function showsDay(id: number, code: string | undefined): boolean {
+  if (code === undefined) return DATE_FORMATS.has(id) || id === 22;
+  const { format } = formatOfCode(code);
+  return format === 'date' || (format === 'datetime' && /[yd]/i.test(code.replace(/"[^"]*"|\\.|\[[^\]]*\]/g, '')));
+}
+
+function formatOf(id: number, code: string | undefined): NumberFormat {
+  if (code !== undefined) return formatOfCode(code);
   if (id === 1) return { format: 'number', decimals: 0 };
   if (id === 2 || id === 4) return { format: 'number', decimals: 2 };
   if (id === 3) return { format: 'number', decimals: 0 };
@@ -148,7 +171,13 @@ function formatOf(id: number, code: string | undefined): Pick<CyrSpreadsheetCell
   return {};
 }
 
-function readStyles(doc: Document | null): (CyrSpreadsheetCellStyle | undefined)[] {
+/** The style of a cell, and whether its number is a day. */
+interface CellFormat {
+  style: CyrSpreadsheetCellStyle | undefined;
+  day: boolean;
+}
+
+function readStyles(doc: Document | null): CellFormat[] {
   if (!doc) return [];
   const codes = new Map(all(doc, 'numFmt').map((fmt) => [Number(fmt.getAttribute('numFmtId')), fmt.getAttribute('formatCode') ?? '']));
   const fonts = all(doc, 'font').filter((font) => font.parentElement?.localName === 'fonts');
@@ -191,11 +220,41 @@ function readStyles(doc: Document | null): (CyrSpreadsheetCellStyle | undefined)
     const horizontal = alignment?.getAttribute('horizontal');
     if (horizontal === 'left' || horizontal === 'center' || horizontal === 'right') style.align = horizontal;
     if (alignment?.getAttribute('wrapText') === '1' || alignment?.getAttribute('wrapText') === 'true') style.wrap = true;
-    return Object.keys(style).length ? style : undefined;
+    return { style: Object.keys(style).length ? style : undefined, day: showsDay(numFmt, codes.get(numFmt)) };
   });
 }
 
 // ---------------------------------------------------------------- workbook
+
+/** The largest column width, in characters, and row height, in points, of the format. */
+export const MAX_COLUMN_WIDTH = 255;
+export const MAX_ROW_HEIGHT = 409.5;
+
+/** The most characters the shared formulas of a file can take once written in each of their cells. */
+const MAX_SHARED_FORMULAS = 16 * 1024 * 1024;
+
+/** Days between the first day of the files that count from 1904 and the one of the others. */
+const DAYS_TO_1904 = 1462;
+
+/** A number of the file inside some limits, or null: the file can hold any number, or none at all. */
+function bounded(text: string | null, min: number, max: number): number | null {
+  const n = text === null || text.trim() === '' ? NaN : Number(text);
+  return Number.isNaN(n) || n < min ? null : Math.min(max, n);
+}
+
+/** A row or column number of the file, from 1; null when it is not one. */
+function position(text: string | null, max: number): number | null {
+  const n = Number(text);
+  return text !== null && Number.isInteger(n) && n >= 1 && n <= max ? n : null;
+}
+
+/** An ISO date as a serial number, or null. */
+function isoSerial(text: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?Z?$/.exec(text.trim());
+  if (!match) return null;
+  const [year, month, day, hours, minutes, seconds] = match.slice(1).map((part) => Number(part ?? 0));
+  return dateSerial(year, month - 1, day, hours, minutes, seconds);
+}
 
 function resolve(base: string, target: string): string {
   if (target.startsWith('/')) return target.slice(1);
@@ -242,61 +301,93 @@ export async function xlsxToData(file: ArrayBuffer): Promise<CyrSpreadsheetData>
   const stylesPath = relType('/styles');
   const styles = readStyles(stylesPath ? xml(files, stylesPath) : null);
   const activeTab = Number(first(workbook, 'workbookView')?.getAttribute('activeTab') ?? 0);
+  const from1904 = first(workbook, 'workbookPr')?.getAttribute('date1904');
+  const context: ReadContext = {
+    strings,
+    styles,
+    firstDay: from1904 === '1' || from1904 === 'true' ? DAYS_TO_1904 : 0,
+    sharedLeft: MAX_SHARED_FORMULAS,
+  };
 
   const sheets: CyrSpreadsheetSheet[] = [];
+  const read = new Set<string>();
   all(workbook, 'sheet').forEach((entry, index) => {
     const id = entry.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') ?? entry.getAttribute('r:id') ?? '';
     const path = rels.get(id);
-    const doc = path ? xml(files, path) : null;
+    // Each sheet has a part of its own: a file that names one part thousands of times would take thousands of times its size.
+    const doc = path && !read.has(path) ? xml(files, path) : null;
     if (!doc) return;
-    sheets.push(readSheet(doc, `xlsx-${index + 1}`, entry.getAttribute('name') ?? `Sheet${index + 1}`, strings, styles));
+    read.add(path!);
+    sheets.push(readSheet(doc, `xlsx-${index + 1}`, entry.getAttribute('name') ?? `Sheet${index + 1}`, context));
   });
   if (!sheets.length) throw new Error('No sheets');
-  return { sheets, activeSheet: sheets[Math.min(activeTab, sheets.length - 1)].id };
+  return { sheets, activeSheet: (sheets[Math.min(activeTab, sheets.length - 1)] ?? sheets[0]).id };
 }
 
-function readSheet(
-  doc: Document,
-  id: string,
-  name: string,
-  strings: string[],
-  styles: (CyrSpreadsheetCellStyle | undefined)[],
-): CyrSpreadsheetSheet {
+/** What the sheets of a file share. */
+interface ReadContext {
+  strings: string[];
+  styles: CellFormat[];
+  /** Days to add to the dates of the file. */
+  firstDay: number;
+  /** Characters left for the shared formulas. */
+  sharedLeft: number;
+}
+
+function readSheet(doc: Document, id: string, name: string, context: ReadContext): CyrSpreadsheetSheet {
+  const { strings, styles } = context;
   const cells: Record<string, CyrSpreadsheetCell> = {};
   const masters = new Map<string, { formula: string; row: number; col: number }>();
   const rowHeights: Record<number, number> = {};
   let maxRow = 0;
   let maxCol = 0;
+  let rowNumber = 0;
   for (const row of all(doc, 'row')) {
-    const height = row.getAttribute('ht');
-    const rowNumber = Number(row.getAttribute('r'));
-    if (height && row.getAttribute('customHeight') === '1' && rowNumber) rowHeights[rowNumber] = Math.round(Number(height) / 0.75);
+    // The position of a row or a cell can be left out: it is the one after the last.
+    const number = row.hasAttribute('r') ? position(row.getAttribute('r'), MAX_ROWS) : rowNumber + 1;
+    if (number === null || number > MAX_ROWS) continue;
+    rowNumber = number;
+    const height = row.getAttribute('customHeight') === '1' ? bounded(row.getAttribute('ht'), 0, MAX_ROW_HEIGHT) : null;
+    if (height !== null) rowHeights[rowNumber] = Math.round(height / 0.75);
+    let next = { row: rowNumber - 1, col: 0 };
     for (const c of own(row, 'c')) {
-      const address = c.getAttribute('r') ?? '';
-      const pos = parseAddress(address);
-      if (!pos) continue;
+      const address = c.getAttribute('r');
+      const pos = address === null ? next : parseAddress(address);
+      if (!pos || pos.col >= MAX_COLS) continue;
+      next = { row: pos.row, col: pos.col + 1 };
       const type = c.getAttribute('t') ?? 'n';
       const raw = own(c, 'v')[0]?.textContent ?? null;
       const f = own(c, 'f')[0];
+      const format = styles[Number(c.getAttribute('s') ?? 0)];
       const cell: CyrSpreadsheetCell = {};
+      let isoDate = false;
       if (type === 's' && raw !== null) cell.value = strings[Number(raw)] ?? '';
       else if (type === 'inlineStr') cell.value = text(own(c, 'is')[0] ?? c);
-      else if (type === 'b') cell.value = raw === '1';
-      else if (type === 'str' || type === 'e') cell.value = raw ?? '';
-      else if (raw !== null && raw !== '') cell.value = Number(raw);
+      else if (type === 'b') cell.value = raw === '1' || raw === 'true';
+      else if (type === 'str' || type === 'e') cell.value = (raw ?? '').slice(0, MAX_CELL_TEXT);
+      else if (type === 'd' && raw !== null) {
+        const serial = isoSerial(raw);
+        isoDate = serial !== null;
+        cell.value = serial ?? raw;
+      } else if (raw !== null && raw !== '') {
+        const n = Number(raw);
+        cell.value = Number.isFinite(n) ? n + (format?.day ? context.firstDay : 0) : raw;
+      }
       if (f) {
         const si = f.getAttribute('si');
         const body = f.textContent ?? '';
         if (body) {
-          cell.formula = '=' + body;
+          cell.formula = '=' + formulaFromXlsx(body);
           if (f.getAttribute('t') === 'shared' && si !== null) masters.set(si, { formula: cell.formula, ...pos });
         } else if (si !== null && masters.has(si)) {
           const master = masters.get(si)!;
-          cell.formula = shiftFormula(master.formula, pos.row - master.row, pos.col - master.col);
+          context.sharedLeft -= master.formula.length;
+          // Past the limit a cell keeps the value the file has for it.
+          if (context.sharedLeft >= 0) cell.formula = shiftFormula(master.formula, pos.row - master.row, pos.col - master.col);
         }
       }
-      const style = styles[Number(c.getAttribute('s') ?? 0)];
-      if (style) cell.style = style;
+      if (format?.style) cell.style = format.style;
+      if (isoDate && !cell.style?.format) cell.style = { ...cell.style, format: Number.isInteger(cell.value) ? 'date' : 'datetime' };
       if (cell.value === undefined && !cell.formula && !cell.style) continue;
       cells[cellAddress(pos.row, pos.col)] = cell;
       maxRow = Math.max(maxRow, pos.row);
@@ -304,12 +395,15 @@ function readSheet(
     }
   }
   const columnWidths: Record<string, number> = {};
+  let columnsLeft = MAX_COLS;
   for (const col of all(doc, 'col')) {
-    const width = Number(col.getAttribute('width'));
+    const width = bounded(col.getAttribute('width'), 0, MAX_COLUMN_WIDTH);
     if (!width || col.getAttribute('customWidth') === '0') continue;
-    const min = Number(col.getAttribute('min'));
-    const max = Math.min(Number(col.getAttribute('max')), min + 200);
-    for (let i = min; i <= max; i++) columnWidths[columnName(i - 1)] = Math.round(width * 7 + 5);
+    const min = position(col.getAttribute('min'), MAX_COLS);
+    if (min === null) continue;
+    const max = Math.min(bounded(col.getAttribute('max'), min, MAX_COLS) ?? min, min + 200);
+    // Columns are not repeated in a file; one that repeats them does not get more than a sheet has.
+    for (let i = min; i <= max && columnsLeft > 0; i++, columnsLeft--) columnWidths[columnName(i - 1)] = Math.round(width * 7 + 5);
   }
   const pane = first(doc, 'pane');
   const frozen = pane?.getAttribute('state') === 'frozen' || pane?.getAttribute('state') === 'frozenSplit';
@@ -317,6 +411,9 @@ function readSheet(
     .map((merge) => merge.getAttribute('ref') ?? '')
     .filter((ref) => parseRange(ref));
   const filter = first(doc, 'autoFilter')?.getAttribute('ref') ?? undefined;
+  const frozenLines = (name: string, max: number) => (frozen ? Math.round(bounded(pane!.getAttribute(name), 0, max - 1) ?? 0) : 0);
+  const frozenRows = frozenLines('ySplit', MAX_ROWS);
+  const frozenColumns = frozenLines('xSplit', MAX_COLS);
   return {
     id,
     name,
@@ -325,8 +422,8 @@ function readSheet(
     columnCount: Math.max(26, maxCol + 5),
     ...(Object.keys(columnWidths).length ? { columnWidths } : {}),
     ...(Object.keys(rowHeights).length ? { rowHeights } : {}),
-    ...(frozen && pane?.getAttribute('ySplit') ? { frozenRows: Math.round(Number(pane.getAttribute('ySplit'))) } : {}),
-    ...(frozen && pane?.getAttribute('xSplit') ? { frozenColumns: Math.round(Number(pane.getAttribute('xSplit'))) } : {}),
+    ...(frozenRows ? { frozenRows } : {}),
+    ...(frozenColumns ? { frozenColumns } : {}),
     ...(merges.length ? { merges } : {}),
     ...(filter && parseRange(filter) ? { filterRange: filter } : {}),
   };

@@ -1,6 +1,9 @@
 const FORMULA_START = /^[=+\-@\t\r]/;
-/** A signed number, maybe with a currency sign or a percent: "-5", "+1,234.50", "-$5.00", "-5 %". */
-const SIGNED_NUMBER = /^[-+]\s*\p{Sc}?\s*\d[\d\s.,]*\s*(?:%|\p{Sc})?$/u;
+/**
+ * A signed number, maybe with a currency sign or a percent: "-5", "+1,234.50", "-$5.00", "-5 %".
+ * Each space can be read in one way only, so a long text is checked in one pass.
+ */
+const SIGNED_NUMBER = /^[-+]\s*(?:\p{Sc}\s*)?\d[\d\s.,]*(?:%|\p{Sc})?$/u;
 
 /**
  * Makes a text safe for a CSV file that a spreadsheet program opens. A text that starts with `=`,

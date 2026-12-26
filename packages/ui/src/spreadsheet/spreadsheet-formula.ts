@@ -1,21 +1,18 @@
-import { MAX_COLS, MAX_ROWS, columnIndex, columnName } from './spreadsheet-address';
+import { MAX_COLS, MAX_ROWS, columnIndex, columnName, shiftSpan } from './spreadsheet-address';
+import {
+  CyrFormulaError,
+  type CyrFormulaErrorCode,
+  CyrLookupLine,
+  CyrRangeValue,
+  type CyrScalar,
+  compareScalars,
+  foldText,
+  numberText,
+  sameScalar,
+} from './spreadsheet-values';
 
-/** Errors a formula can produce, with the codes other spreadsheets use. */
-export type CyrFormulaErrorCode = '#DIV/0!' | '#REF!' | '#NAME?' | '#VALUE!' | '#N/A' | '#NUM!' | '#CIRC!' | '#ERROR!';
-
-export class CyrFormulaError {
-  constructor(readonly code: CyrFormulaErrorCode) {}
-  toString(): string {
-    return this.code;
-  }
-}
-
-export type CyrScalar = number | string | boolean | null | CyrFormulaError;
-
-/** The values of a range, row by row. */
-export class CyrRangeValue {
-  constructor(readonly values: CyrScalar[][]) {}
-}
+export { CyrFormulaError };
+export type { CyrFormulaErrorCode, CyrScalar };
 
 type Value = CyrScalar | CyrRangeValue;
 
@@ -23,6 +20,8 @@ type Value = CyrScalar | CyrRangeValue;
 export interface CyrFormulaContext {
   /** Value of a cell; `sheet` undefined means the sheet of the formula. Unknown sheet: #REF!. */
   cell(sheet: string | undefined, row: number, col: number): CyrScalar;
+  /** The values of a range of a known sheet. */
+  range(sheet: string | undefined, top: number, left: number, bottom: number, right: number): CyrRangeValue;
   hasSheet(sheet: string): boolean;
   now(): Date;
 }
@@ -41,13 +40,20 @@ interface Token {
   col?: number;
   absRow?: boolean;
   absCol?: boolean;
+  /** For texts: the closing quote is missing. */
+  open?: boolean;
 }
+
+/** The longest formula and the deepest nesting that are read, as other spreadsheets; past them a formula is an error. */
+const MAX_FORMULA_LENGTH = 8192;
+const MAX_DEPTH = 256;
 
 const REF = /^(\$?)([A-Za-z]{1,3})(\$?)(\d{1,7})(?![A-Za-z0-9_(])/;
 const QUOTED_SHEET = /^'((?:[^']|'')+)'!/;
 const PLAIN_SHEET = /^([A-Za-z_][A-Za-z0-9_.]*)!/;
 const NUMBER = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i;
 const NAME = /^[A-Za-z_][A-Za-z0-9_.]*/;
+const WORD_START = /[A-Za-z_]/;
 const ERRORS: readonly CyrFormulaErrorCode[] = ['#DIV/0!', '#REF!', '#NAME?', '#VALUE!', '#N/A', '#NUM!', '#CIRC!', '#ERROR!'];
 
 /** Splits a formula (without the leading `=`) into tokens, keeping every character so it can be rebuilt. */
@@ -77,12 +83,13 @@ function tokenize(input: string): Token[] {
         }
         value += input[j++];
       }
-      tokens.push({ kind: 'str', text: input.slice(i, j + 1) });
+      tokens.push({ kind: 'str', text: input.slice(i, j + 1), open: j >= input.length });
       i = j + 1;
       continue;
     }
     if (ch === '#') {
-      const code = ERRORS.find((item) => rest.toUpperCase().startsWith(item));
+      const start = rest.slice(0, 8).toUpperCase();
+      const code = ERRORS.find((item) => start.startsWith(item));
       if (code) {
         tokens.push({ kind: 'err', text: rest.slice(0, code.length) });
         i += code.length;
@@ -90,11 +97,12 @@ function tokenize(input: string): Token[] {
       }
     }
     // A reference, maybe with its sheet: 'My sheet'!A1, Sheet2!B3, $C$4.
-    const quoted = QUOTED_SHEET.exec(rest);
-    const plain = quoted ? null : PLAIN_SHEET.exec(rest);
+    const word = WORD_START.test(ch);
+    const quoted = ch === "'" ? QUOTED_SHEET.exec(rest) : null;
+    const plain = word ? PLAIN_SHEET.exec(rest) : null;
     const prefix = quoted ?? plain;
     const afterPrefix = prefix ? rest.slice(prefix[0].length) : rest;
-    const ref = REF.exec(afterPrefix);
+    const ref = word || prefix || ch === '$' ? REF.exec(afterPrefix) : null;
     if (ref && (prefix || !/^[A-Za-z]{1,3}\d+\s*\(/.test(rest))) {
       const col = columnIndex(ref[2]);
       const row = Number(ref[4]) - 1;
@@ -114,13 +122,13 @@ function tokenize(input: string): Token[] {
         continue;
       }
     }
-    const num = NUMBER.exec(rest);
-    if (num && /[\d.]/.test(ch)) {
+    const num = (ch >= '0' && ch <= '9') || ch === '.' ? NUMBER.exec(rest) : null;
+    if (num) {
       tokens.push({ kind: 'num', text: num[0] });
       i += num[0].length;
       continue;
     }
-    const name = NAME.exec(rest);
+    const name = word ? NAME.exec(rest) : null;
     if (name) {
       const upper = name[0].toUpperCase();
       const isCall = /^\s*\(/.test(rest.slice(name[0].length));
@@ -171,6 +179,7 @@ const PRECEDENCE: Record<string, number> = { '=': 1, '<>': 1, '<': 1, '>': 1, '<
 
 class Parser {
   private index = 0;
+  private depth = 0;
   constructor(private readonly tokens: Token[]) {}
 
   parse(): CyrFormulaNode {
@@ -191,6 +200,16 @@ class Parser {
       throw new SyntaxError('Unexpected end');
     }
     return token;
+  }
+
+  /** Reads what is one level deeper. Only nesting counts: a sum of a thousand terms is one level. */
+  private nested(read: () => CyrFormulaNode): CyrFormulaNode {
+    if (++this.depth > MAX_DEPTH) {
+      throw new SyntaxError('Too many levels');
+    }
+    const node = read();
+    this.depth--;
+    return node;
   }
 
   private expression(minPrecedence: number): CyrFormulaNode {
@@ -216,7 +235,7 @@ class Parser {
     const token = this.peek();
     if (token?.kind === 'op' && (token.text === '-' || token.text === '+')) {
       this.index++;
-      return { t: 'unary', op: token.text, a: this.unary() };
+      return { t: 'unary', op: token.text, a: this.nested(() => this.unary()) };
     }
     return this.postfix();
   }
@@ -236,6 +255,9 @@ class Parser {
       case 'num':
         return { t: 'num', v: Number(token.text) };
       case 'str':
+        if (token.open) {
+          throw new SyntaxError('Expected "');
+        }
         return { t: 'str', v: token.text.slice(1, -1).replace(/""/g, '"') };
       case 'bool':
         return { t: 'bool', v: token.text.toUpperCase() === 'TRUE' };
@@ -275,7 +297,7 @@ class Parser {
             if (this.peek()?.kind === 'sep' || this.peek()?.kind === 'rparen') {
               args.push({ t: 'str', v: '' });
             } else {
-              args.push(this.expression(0));
+              args.push(this.nested(() => this.expression(0)));
             }
             const after = this.next();
             if (after.kind === 'rparen') {
@@ -289,7 +311,7 @@ class Parser {
         return { t: 'call', name: token.text.toUpperCase(), args };
       }
       case 'lparen': {
-        const inner = this.expression(0);
+        const inner = this.nested(() => this.expression(0));
         if (this.next().kind !== 'rparen') {
           throw new SyntaxError('Expected )');
         }
@@ -306,6 +328,9 @@ const AST_CACHE = new Map<string, CyrFormulaNode | CyrFormulaError>();
 /** Parses a formula, with or without its `=`. A syntax error gives `#ERROR!`; results are cached. */
 export function parseFormula(formula: string): CyrFormulaNode | CyrFormulaError {
   const body = formula.startsWith('=') ? formula.slice(1) : formula;
+  if (body.length > MAX_FORMULA_LENGTH) {
+    return new CyrFormulaError('#ERROR!');
+  }
   const cached = AST_CACHE.get(body);
   if (cached) {
     return cached;
@@ -323,32 +348,39 @@ export function parseFormula(formula: string): CyrFormulaNode | CyrFormulaError 
   return result;
 }
 
-/** The cells and ranges a formula reads, to order the recalculation. */
-export function formulaReferences(node: CyrFormulaNode | CyrFormulaError): (Extract<CyrFormulaNode, { t: 'ref' | 'range' }>)[] {
-  const refs: (Extract<CyrFormulaNode, { t: 'ref' | 'range' }>)[] = [];
-  const walk = (item: CyrFormulaNode): void => {
-    switch (item.t) {
-      case 'ref':
-      case 'range':
-        refs.push(item);
-        break;
-      case 'unary':
-      case 'percent':
-        walk(item.a);
-        break;
-      case 'binary':
-        walk(item.a);
-        walk(item.b);
-        break;
-      case 'call':
-        item.args.forEach(walk);
-        break;
+export type CyrFormulaRef = Extract<CyrFormulaNode, { t: 'ref' | 'range' }>;
+
+/** What a formula depends on. */
+interface FormulaInputs {
+  refs: readonly CyrFormulaRef[];
+  /** Whether it reads the clock, so its result changes with nothing else changing. */
+  volatile: boolean;
+}
+
+const NO_INPUTS: FormulaInputs = { refs: [], volatile: false };
+const INPUTS = new WeakMap<CyrFormulaNode, FormulaInputs>();
+
+/** The cells and ranges a formula reads, in the order they are written, and whether it reads the clock. */
+export function formulaInputs(node: CyrFormulaNode | CyrFormulaError): FormulaInputs {
+  if (node instanceof CyrFormulaError) return NO_INPUTS;
+  const known = INPUTS.get(node);
+  if (known) return known;
+  const refs: CyrFormulaRef[] = [];
+  let volatile = false;
+  // A list of what is left to visit, not recursion: a long sum is a tree as deep as it is long.
+  const left: CyrFormulaNode[] = [node];
+  for (let item = left.pop(); item; item = left.pop()) {
+    if (item.t === 'ref' || item.t === 'range') refs.push(item);
+    else if (item.t === 'unary' || item.t === 'percent') left.push(item.a);
+    else if (item.t === 'binary') left.push(item.b, item.a);
+    else if (item.t === 'call') {
+      volatile ||= item.name === 'NOW' || item.name === 'TODAY';
+      for (let i = item.args.length - 1; i >= 0; i--) left.push(item.args[i]);
     }
-  };
-  if (!(node instanceof CyrFormulaError)) {
-    walk(node);
   }
-  return refs;
+  const inputs = { refs, volatile };
+  INPUTS.set(node, inputs);
+  return inputs;
 }
 
 /** Whether the formula returns a date, so its cell shows one when it has no format of its own. */
@@ -361,14 +393,22 @@ export function formulaReturnsDate(node: CyrFormulaNode | CyrFormulaError): bool
 const DAY_MS = 86_400_000;
 const EPOCH = Date.UTC(1899, 11, 30);
 
-/** A date as the serial number spreadsheets store: days since 1899-12-30, with the time as a fraction. */
+/** The date and time a clock shows, as the serial number spreadsheets store: days since 1899-12-30, with the time as a fraction. */
 export function dateToSerial(date: Date): number {
-  return (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds()) - EPOCH) / DAY_MS;
+  return dateSerial(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds());
 }
 
+/** The serial number of a date from its parts (`month` from 0). Days and months out of range move to the next or previous ones. */
+export function dateSerial(year: number, month: number, day: number, hours = 0, minutes = 0, seconds = 0): number {
+  return (Date.UTC(year, month, day, hours, minutes, seconds) - EPOCH) / DAY_MS;
+}
+
+/**
+ * The date of a serial number, in the UTC fields of the result: read it with `getUTC…` or format it with
+ * `timeZone: 'UTC'`. A local date would move the hours a time zone skips when its clocks change.
+ */
 export function serialToDate(serial: number): Date {
-  const utc = new Date(EPOCH + Math.round(serial * DAY_MS));
-  return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate(), utc.getUTCHours(), utc.getUTCMinutes(), utc.getUTCSeconds());
+  return new Date(EPOCH + Math.round(serial * DAY_MS));
 }
 
 const err = (code: CyrFormulaErrorCode) => new CyrFormulaError(code);
@@ -377,20 +417,31 @@ const isErr = (value: unknown): value is CyrFormulaError => value instanceof Cyr
 /** The most cells a range can hold in a formula; a bigger one gives #NUM! instead of freezing the page. */
 const MAX_RANGE_CELLS = 5_000_000;
 
+/** The longest text a formula can give, the most a cell of an .xlsx file holds: a few formulas that double a text would fill the memory. */
+const MAX_TEXT_LENGTH = 32_767;
+
+/** A calculated value as the cells keep it: no NaN, no infinity, no minus zero and no endless text. */
+function settle<T extends Value>(value: T): T | CyrFormulaError | number {
+  if (typeof value === 'number') return Number.isFinite(value) ? value + 0 : err('#NUM!');
+  return typeof value === 'string' && value.length > MAX_TEXT_LENGTH ? err('#VALUE!') : value;
+}
+
 function toNumber(value: CyrScalar): number | CyrFormulaError {
   if (isErr(value)) return value;
   if (value === null || value === '') return 0;
   if (typeof value === 'number') return value;
   if (typeof value === 'boolean') return value ? 1 : 0;
-  const n = Number(value.replace(/,/g, '').trim());
-  return Number.isFinite(n) ? n : err('#VALUE!');
+  const plain = value.replace(/,/g, '').trim();
+  const percent = plain.length > 1 && plain.endsWith('%');
+  const n = Number(percent ? plain.slice(0, -1) : plain);
+  return Number.isFinite(n) ? (percent ? n / 100 : n) : err('#VALUE!');
 }
 
 function toText(value: CyrScalar): string | CyrFormulaError {
   if (isErr(value)) return value;
   if (value === null) return '';
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
-  if (typeof value === 'number') return String(Math.round(value * 1e10) / 1e10);
+  if (typeof value === 'number') return numberText(value);
   return value;
 }
 
@@ -407,24 +458,24 @@ function toBool(value: CyrScalar): boolean | CyrFormulaError {
 
 /** A single value from an argument; a range gives its first cell. */
 function scalar(value: Value): CyrScalar {
-  if (value instanceof CyrRangeValue) {
-    return value.values[0]?.[0] ?? null;
-  }
-  return value;
+  return value instanceof CyrRangeValue ? value.at(0, 0) : value;
 }
 
-function cells(value: Value): CyrScalar[] {
-  return value instanceof CyrRangeValue ? value.values.flat() : [value];
+/** The values of an argument, without the empty cells at the end of a range. */
+function cells(value: Value): readonly CyrScalar[] {
+  return value instanceof CyrRangeValue ? value.values : [value];
 }
+
+const sizeOf = (value: Value) => (value instanceof CyrRangeValue ? value.size : 1);
 
 /** The numbers of the arguments: from ranges only real numbers count; direct arguments are converted. */
 function numbers(args: Value[]): number[] | CyrFormulaError {
   const out: number[] = [];
   for (const arg of args) {
     if (arg instanceof CyrRangeValue) {
-      for (const item of arg.values.flat()) {
-        if (isErr(item)) return item;
+      for (const item of arg.values) {
         if (typeof item === 'number') out.push(item);
+        else if (isErr(item)) return item;
       }
     } else {
       if (arg === null) continue;
@@ -436,47 +487,108 @@ function numbers(args: Value[]): number[] | CyrFormulaError {
   return out;
 }
 
-function compare(a: CyrScalar, b: CyrScalar): number {
-  const rank = (v: CyrScalar) => (typeof v === 'number' || v === null ? 0 : typeof v === 'string' ? 1 : 2);
-  const av = a === null ? (typeof b === 'string' ? '' : typeof b === 'boolean' ? false : 0) : a;
-  const bv = b === null ? (typeof a === 'string' ? '' : typeof a === 'boolean' ? false : 0) : b;
-  if (rank(av) !== rank(bv)) return rank(av) - rank(bv);
-  // Upper and lower case are the same text; a letter with an accent is another letter.
-  if (typeof av === 'string' && typeof bv === 'string') return av.localeCompare(bv, undefined, { sensitivity: 'accent' });
-  return Number(av) - Number(bv);
+/**
+ * A reader of patterns with wildcards: `*` is any run of characters and `?` any single one. The pieces between
+ * the asterisks are looked for one after the other, without going back, so no pattern can make it slow.
+ */
+function wildcard(pattern: string): (text: string) => boolean {
+  const pieces = foldText(pattern).split('*');
+  const first = pieces[0];
+  const last = pieces[pieces.length - 1];
+  const middle = pieces.slice(1, -1).filter((piece) => piece !== '');
+  const fits = (text: string, piece: string, at: number) => {
+    for (let i = 0; i < piece.length; i++) if (piece[i] !== '?' && piece[i] !== text[at + i]) return false;
+    return true;
+  };
+  const seek = (text: string, piece: string, from: number, end: number) => {
+    if (!piece.includes('?')) {
+      const at = text.indexOf(piece, from);
+      return at + piece.length <= end ? at : -1;
+    }
+    for (let at = from; at + piece.length <= end; at++) if (fits(text, piece, at)) return at;
+    return -1;
+  };
+  return (raw) => {
+    const text = foldText(raw);
+    if (pieces.length === 1) return text.length === first.length && fits(text, first, 0);
+    let from = first.length;
+    const end = text.length - last.length;
+    if (from > end || !fits(text, first, 0) || !fits(text, last, end)) return false;
+    for (const piece of middle) {
+      const at = seek(text, piece, from, end);
+      if (at < 0) return false;
+      from = at + piece.length;
+    }
+    return true;
+  };
 }
 
+/** Whether a value meets a criterion; `folded` is its text ready to compare, when it is at hand. */
+type Criterion = (value: CyrScalar, folded?: string | null) => boolean;
+
 /** A criterion of SUMIF and COUNTIF: ">5", "<>done", "a*", 10. */
-function criterion(raw: CyrScalar): (value: CyrScalar) => boolean {
+function criterion(raw: CyrScalar): Criterion {
   if (typeof raw !== 'string') {
-    return (value) => value !== null && !isErr(value) && compare(value, raw) === 0;
+    return (value) => value !== null && !isErr(value) && compareScalars(value, raw) === 0;
   }
   const match = /^(<=|>=|<>|<|>|=)?(.*)$/s.exec(raw)!;
   const op = match[1] ?? '=';
   const operand = match[2];
   const asNumber = operand.trim() !== '' && Number.isFinite(Number(operand)) ? Number(operand) : null;
-  const pattern = asNumber === null && /[*?]/.test(operand)
-    ? new RegExp('^' + operand.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i')
-    : null;
-  return (value) => {
+  if (asNumber !== null) {
+    return (value) => {
+      if (isErr(value)) return false;
+      return typeof value === 'number' ? meets(op, value - asNumber) : op === '<>';
+    };
+  }
+  if (/[*?]/.test(operand)) {
+    const matches = wildcard(operand);
+    return (value) => !isErr(value) && matches(value === null ? '' : String(value)) === (op !== '<>');
+  }
+  const wanted = foldText(operand);
+  return (value, folded) => {
     if (isErr(value)) return false;
-    if (pattern) {
-      const text = value === null ? '' : String(value);
-      return op === '<>' ? !pattern.test(text) : pattern.test(text);
+    if (op === '=' || op === '<>') {
+      const same = value === null ? wanted === '' : typeof value === 'string' && (folded ?? foldText(value)) === wanted;
+      return same === (op === '=');
     }
-    const target: CyrScalar = asNumber ?? operand;
-    if (asNumber !== null && typeof value !== 'number') return op === '<>';
-    const c = compare(value ?? (asNumber !== null ? null : ''), target);
-    switch (op) {
-      case '<': return c < 0;
-      case '>': return c > 0;
-      case '<=': return c <= 0;
-      case '>=': return c >= 0;
-      case '<>': return c !== 0;
-      default: return c === 0;
-    }
+    return meets(op, compareScalars(value ?? '', operand));
   };
 }
+
+/** Reads an order (below, at or over 0) with a comparison operator. */
+function meets(op: string, order: number): boolean {
+  switch (op) {
+    case '<': return order < 0;
+    case '>': return order > 0;
+    case '<=': return order <= 0;
+    case '>=': return order >= 0;
+    case '<>': return order !== 0;
+    default: return order === 0;
+  }
+}
+
+/** Calls `each` with the positions of an argument that meet a criterion. The empty cells past `length` are left out. */
+function matching(value: Value, raw: CyrScalar, length: number, each: (index: number) => void): void {
+  const test = criterion(raw);
+  const list = cells(value);
+  const folded = value instanceof CyrRangeValue ? value.folded() : undefined;
+  const size = Math.min(length, sizeOf(value));
+  for (let i = 0; i < size; i++) if (test(list[i] ?? null, folded?.[i])) each(i);
+}
+
+/** The numbers of `source` in the positions where `range` meets a criterion. */
+function numbersWhere(range: Value, raw: CyrScalar, source: Value): number[] {
+  const values = cells(source);
+  const out: number[] = [];
+  matching(range, raw, values.length, (i) => {
+    const value = values[i];
+    if (typeof value === 'number') out.push(value);
+  });
+  return out;
+}
+
+const total = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 
 function round(n: number, digits: number, mode: 'round' | 'up' | 'down'): number {
   const factor = 10 ** digits;
@@ -494,28 +606,37 @@ function aggregate(fn: (values: number[]) => number | CyrFormulaError): Fn {
   };
 }
 
-function lookupColumn(range: Value): CyrScalar[] {
-  return range instanceof CyrRangeValue ? (range.values.length === 1 ? range.values[0] : range.values.map((row) => row[0])) : [range];
+function lineOf(value: Value): CyrLookupLine {
+  return value instanceof CyrRangeValue ? value.line() : new CyrLookupLine([value], 1);
 }
 
-function ifs(args: Value[], each: (matching: number[]) => Value, valueRangeFirst: boolean): Value {
-  const start = valueRangeFirst ? 1 : 0;
-  const base = args[start];
-  if (!(base instanceof CyrRangeValue)) return err('#VALUE!');
-  const size = base.values.flat().length;
-  const ok = new Array<boolean>(size).fill(true);
+/** The positions that meet every pair of range and criterion from `start` on; `rest` counts the empty cells past `length` that do. */
+function ifs(args: Value[], start: number, length: number): { indexes: number[]; rest: number } | CyrFormulaError {
+  const size = sizeOf(args[start]);
+  if (!(args[start] instanceof CyrRangeValue)) return err('#VALUE!');
+  let reach = length;
   for (let i = start; i + 1 < args.length; i += 2) {
-    const range = cells(args[i]);
-    const test = criterion(scalar(args[i + 1]));
-    if (range.length !== size) return err('#VALUE!');
-    range.forEach((value, index) => (ok[index] = ok[index] && test(value)));
+    if (sizeOf(args[i]) !== size) return err('#VALUE!');
+    reach = Math.max(reach, cells(args[i]).length);
   }
-  return each(ok.flatMap((pass, index) => (pass ? [index] : [])));
+  reach = Math.min(reach, size);
+  const met = new Uint32Array(reach);
+  let pairs = 0;
+  let emptyMeets = true;
+  for (let i = start; i + 1 < args.length; i += 2) {
+    const raw = scalar(args[i + 1]);
+    matching(args[i], raw, reach, (index) => met[index]++);
+    emptyMeets &&= criterion(raw)(null);
+    pairs++;
+  }
+  const indexes: number[] = [];
+  met.forEach((count, index) => count === pairs && indexes.push(index));
+  return { indexes, rest: emptyMeets ? size - reach : 0 };
 }
 
 const FUNCTIONS: Record<string, Fn> = {
-  SUM: aggregate((v) => v.reduce((a, b) => a + b, 0)),
-  AVERAGE: aggregate((v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : err('#DIV/0!'))),
+  SUM: aggregate(total),
+  AVERAGE: aggregate((v) => (v.length ? total(v) / v.length : err('#DIV/0!'))),
   MIN: aggregate((v) => v.reduce((a, b) => (b < a ? b : a), v[0] ?? 0)),
   MAX: aggregate((v) => v.reduce((a, b) => (b > a ? b : a), v[0] ?? 0)),
   MEDIAN: aggregate((v) => {
@@ -524,20 +645,20 @@ const FUNCTIONS: Record<string, Fn> = {
     const mid = Math.floor(s.length / 2);
     return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
   }),
-  COUNT: (args) => args.flatMap(cells).filter((v) => typeof v === 'number').length,
-  COUNTA: (args) => args.flatMap(cells).filter((v) => v !== null && v !== '').length,
-  COUNTBLANK: (args) => args.flatMap(cells).filter((v) => v === null || v === '').length,
+  COUNT: (args) => total(args.map((arg) => cells(arg).filter((v) => typeof v === 'number').length)),
+  COUNTA: (args) => total(args.map(countFilled)),
+  COUNTBLANK: (args) => total(args.map((arg) => sizeOf(arg) - countFilled(arg))),
   SUMPRODUCT: (args) => {
     const lists = args.map(cells);
-    const size = lists[0]?.length ?? 0;
-    if (lists.some((list) => list.length !== size)) return err('#VALUE!');
-    let total = 0;
+    if (args.some((arg) => sizeOf(arg) !== sizeOf(args[0]))) return err('#VALUE!');
+    const size = lists.length ? Math.min(...lists.map((list) => list.length)) : 0;
+    let sum = 0;
     for (let i = 0; i < size; i++) {
       let product = 1;
       for (const list of lists) product *= typeof list[i] === 'number' ? (list[i] as number) : 0;
-      total += product;
+      sum += product;
     }
-    return total;
+    return sum;
   },
   ROUND: ([n, d]) => num2(n, d ?? 0, (a, b) => round(a, b, 'round')),
   ROUNDUP: ([n, d]) => num2(n, d ?? 0, (a, b) => round(a, b, 'up')),
@@ -561,47 +682,51 @@ const FUNCTIONS: Record<string, Fn> = {
   ISNUMBER: ([v]) => typeof scalar(v) === 'number',
   ISTEXT: ([v]) => typeof scalar(v) === 'string',
   ISERROR: ([v]) => isErr(scalar(v)),
-  SUMIF: ([range, crit, sumRange]) => {
-    const test = criterion(scalar(crit));
-    const values = cells(range);
-    const sums = sumRange ? cells(sumRange) : values;
-    return values.reduce<number>((total, value, i) => total + (test(value) && typeof sums[i] === 'number' ? (sums[i] as number) : 0), 0);
+  SUMIF: ([range, crit, sumRange]) => total(numbersWhere(range, scalar(crit), sumRange ?? range)),
+  COUNTIF: ([range, crit]) => {
+    const raw = scalar(crit);
+    const inUse = cells(range).length;
+    let count = criterion(raw)(null) ? sizeOf(range) - inUse : 0;
+    matching(range, raw, inUse, () => count++);
+    return count;
   },
-  COUNTIF: ([range, crit]) => cells(range).filter(criterion(scalar(crit))).length,
   AVERAGEIF: ([range, crit, avgRange]) => {
-    const test = criterion(scalar(crit));
-    const values = cells(range);
-    const source = avgRange ? cells(avgRange) : values;
-    const picked = values.flatMap((value, i) => (test(value) && typeof source[i] === 'number' ? [source[i] as number] : []));
-    return picked.length ? picked.reduce((a, b) => a + b, 0) / picked.length : err('#DIV/0!');
+    const picked = numbersWhere(range, scalar(crit), avgRange ?? range);
+    return picked.length ? total(picked) / picked.length : err('#DIV/0!');
   },
   SUMIFS: (args) => {
     const sum = cells(args[0]);
-    return ifs(args, (indexes) => indexes.reduce<number>((t, i) => t + (typeof sum[i] === 'number' ? (sum[i] as number) : 0), 0), true);
+    const met = ifs(args, 1, sum.length);
+    return isErr(met) ? met : met.indexes.reduce<number>((t, i) => t + (typeof sum[i] === 'number' ? (sum[i] as number) : 0), 0);
   },
-  COUNTIFS: (args) => ifs(args, (indexes) => indexes.length, false),
+  COUNTIFS: (args) => {
+    const met = ifs(args, 0, 0);
+    return isErr(met) ? met : met.indexes.length + met.rest;
+  },
   VLOOKUP: ([value, table, column, approximate]) => {
     if (!(table instanceof CyrRangeValue)) return err('#VALUE!');
     const index = toNumber(scalar(column));
     if (isErr(index)) return index;
-    if (index < 1 || index > (table.values[0]?.length ?? 0)) return err('#REF!');
+    if (index < 1 || index >= table.cols + 1) return err('#REF!');
     const exact = approximate !== undefined && toBool(scalar(approximate)) === false;
     const key = scalar(value);
-    let found = -1;
-    for (let r = 0; r < table.values.length; r++) {
-      const c = compare(table.values[r][0], key);
-      if (c === 0) { found = r; break; }
-      if (!exact && c < 0) found = r;
-      if (!exact && c > 0) break;
-    }
-    return found < 0 ? err('#N/A') : table.values[found][index - 1];
+    if (isErr(key)) return key;
+    const found = exact ? table.column().find(key) : table.column().findSorted(key, true);
+    return found < 0 ? err('#N/A') : table.at(found, Math.trunc(index) - 1);
   },
-  XLOOKUP: ([value, lookupRange, returnRange, notFound]) => {
-    const keys = lookupColumn(lookupRange);
-    const results = returnRange instanceof CyrRangeValue && returnRange.values.length === 1 ? returnRange.values[0] : lookupColumn(returnRange);
+  XLOOKUP: ([value, lookupRange, returnRange, notFound, match, search]) => {
+    const keys = lineOf(lookupRange);
+    const results = lineOf(returnRange);
     const key = scalar(value);
-    const i = keys.findIndex((item) => compare(item, key) === 0);
-    return i < 0 ? (notFound === undefined ? err('#N/A') : scalar(notFound)) : (results[i] ?? err('#N/A'));
+    const mode = match === undefined ? 0 : toNumber(scalar(match));
+    const order = search === undefined ? 1 : toNumber(scalar(search));
+    if (isErr(key)) return key;
+    if (isErr(mode)) return mode;
+    if (isErr(order)) return order;
+    if (![-1, 0, 1, 2].includes(mode) || ![-2, -1, 1, 2].includes(order)) return err('#VALUE!');
+    const i = mode === 0 && order > 0 ? keys.find(key) : searchLine(keys, key, mode, order < 0);
+    if (i < 0) return notFound === undefined ? err('#N/A') : scalar(notFound);
+    return i < results.length ? (results.values[i] ?? null) : err('#N/A');
   },
   INDEX: ([range, row, column]) => {
     if (!(range instanceof CyrRangeValue)) return scalar(range);
@@ -609,34 +734,37 @@ const FUNCTIONS: Record<string, Fn> = {
     const c = column === undefined ? 1 : toNumber(scalar(column));
     if (isErr(r)) return r;
     if (isErr(c)) return c;
-    const rowIndex = range.values.length === 1 && column === undefined ? 1 : r;
-    const colIndex = range.values.length === 1 && column === undefined ? r : c;
-    return range.values[rowIndex - 1]?.[colIndex - 1] ?? err('#REF!');
+    const across = range.rows === 1 && column === undefined;
+    const rowIndex = across ? 1 : Math.trunc(r);
+    const colIndex = Math.trunc(across ? r : c);
+    if (!(rowIndex >= 1 && rowIndex <= range.rows && colIndex >= 1 && colIndex <= range.cols)) return err('#REF!');
+    return range.at(rowIndex - 1, colIndex - 1);
   },
   MATCH: ([value, range, type]) => {
-    const list = lookupColumn(range);
+    const list = lineOf(range);
     const mode = type === undefined ? 1 : toNumber(scalar(type));
     if (isErr(mode)) return mode;
     const key = scalar(value);
-    if (mode === 0) {
-      const i = list.findIndex((item) => compare(item, key) === 0);
-      return i < 0 ? err('#N/A') : i + 1;
-    }
+    if (isErr(key)) return key;
     let found = -1;
-    for (let i = 0; i < list.length; i++) {
-      const c = compare(list[i], key);
-      if (mode > 0 ? c <= 0 : c >= 0) found = i;
-      else break;
+    if (mode === 0) found = list.find(key);
+    else if (mode > 0) found = list.findSorted(key, false);
+    else {
+      for (let i = 0; i < list.values.length; i++) {
+        const item = list.values[i];
+        if (!comparable(item, key)) continue;
+        if (compareScalars(item, key) < 0) break;
+        found = i;
+      }
     }
     return found < 0 ? err('#N/A') : found + 1;
   },
-  CONCAT: (args) => text(args.flatMap(cells), (parts) => parts.join('')),
-  CONCATENATE: (args) => text(args.flatMap(cells), (parts) => parts.join('')),
+  CONCAT: (args) => joinTexts(args, '', false),
+  CONCATENATE: (args) => joinTexts(args, '', false),
   TEXTJOIN: ([delimiter, ignoreEmpty, ...rest]) => {
     const sep = toText(scalar(delimiter));
     if (isErr(sep)) return sep;
-    const skip = toBool(scalar(ignoreEmpty));
-    return text(rest.flatMap(cells), (parts) => parts.filter((part) => !(skip === true && part === '')).join(sep));
+    return joinTexts(rest, sep, toBool(scalar(ignoreEmpty)) === true);
   },
   LEFT: ([v, n]) => str2(v, n ?? 1, (s, k) => s.slice(0, Math.max(0, k))),
   RIGHT: ([v, n]) => str2(v, n ?? 1, (s, k) => (k <= 0 ? '' : s.slice(-k))),
@@ -654,14 +782,24 @@ const FUNCTIONS: Record<string, Fn> = {
   LOWER: ([v]) => str1(v, (s) => s.toLowerCase()),
   PROPER: ([v]) => str1(v, (s) => s.toLowerCase().replace(/(^|[^\p{L}])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase())),
   TRIM: ([v]) => str1(v, (s) => s.trim().replace(/\s+/g, ' ')),
-  SUBSTITUTE: ([v, from, to]) => {
+  SUBSTITUTE: ([v, from, to, instance]) => {
     const s = toText(scalar(v));
     const a = toText(scalar(from));
     const b = toText(scalar(to));
+    const nth = instance === undefined ? null : toNumber(scalar(instance));
     if (isErr(s)) return s;
     if (isErr(a)) return a;
     if (isErr(b)) return b;
-    return a === '' ? s : s.split(a).join(b);
+    if (isErr(nth)) return nth;
+    if (nth !== null && nth < 1) return err('#VALUE!');
+    if (a === '') return s;
+    if (nth === null) {
+      const pieces = s.split(a);
+      return s.length + (pieces.length - 1) * (b.length - a.length) > MAX_TEXT_LENGTH ? err('#VALUE!') : pieces.join(b);
+    }
+    let at = s.indexOf(a);
+    for (let i = 1; i < Math.trunc(nth) && at >= 0; i++) at = s.indexOf(a, at + a.length);
+    return at < 0 ? s : s.slice(0, at) + b + s.slice(at + a.length);
   },
   VALUE: ([v]) => toNumber(scalar(v)),
   TODAY: (_, ctx) => Math.floor(dateToSerial(ctx.now())),
@@ -671,23 +809,28 @@ const FUNCTIONS: Record<string, Fn> = {
     const bad = parts.find(isErr);
     if (bad) return bad;
     const [year, month, day] = parts as number[];
-    return dateToSerial(new Date(year, month - 1, day));
+    return dateSerial(year, month - 1, day);
   },
-  YEAR: ([v]) => num1(v, (n) => serialToDate(n).getFullYear()),
-  MONTH: ([v]) => num1(v, (n) => serialToDate(n).getMonth() + 1),
-  DAY: ([v]) => num1(v, (n) => serialToDate(n).getDate()),
-  WEEKDAY: ([v]) => num1(v, (n) => serialToDate(n).getDay() + 1),
+  YEAR: ([v]) => num1(v, (n) => serialToDate(n).getUTCFullYear()),
+  MONTH: ([v]) => num1(v, (n) => serialToDate(n).getUTCMonth() + 1),
+  DAY: ([v]) => num1(v, (n) => serialToDate(n).getUTCDate()),
+  WEEKDAY: ([v, type]) => num2(v, type ?? 1, (n, kind) => {
+    const day = serialToDate(n).getUTCDay();
+    // The type says which day starts the week: 1 and 17 Sunday, 2 and 11 Monday, and so on to 16, Saturday.
+    if (kind === 3) return (day + 6) % 7;
+    const start = kind === 1 || kind === 17 ? 0 : kind === 2 ? 1 : kind >= 11 && kind <= 16 ? Math.trunc(kind) - 10 : -1;
+    return start < 0 ? err('#NUM!') : ((day - start + 7) % 7) + 1;
+  }),
   EOMONTH: ([v, months]) => num2(v, months ?? 0, (n, k) => {
     const date = serialToDate(n);
-    return Math.floor(dateToSerial(new Date(date.getFullYear(), date.getMonth() + k + 1, 0)));
+    return dateSerial(date.getUTCFullYear(), date.getUTCMonth() + Math.trunc(k) + 1, 0);
   }),
   EDATE: ([v, months]) => num2(v, months ?? 0, (n, k) => {
     const date = serialToDate(n);
+    const month = date.getUTCMonth() + Math.trunc(k);
     // The 31st of a month gives the last day of a shorter one, not a day of the month after it.
-    const month = new Date(date.getFullYear(), date.getMonth() + Math.trunc(k), 1);
-    const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-    month.setDate(Math.min(date.getDate(), lastDay));
-    return Math.floor(dateToSerial(month));
+    const lastDay = serialToDate(dateSerial(date.getUTCFullYear(), month + 1, 0)).getUTCDate();
+    return dateSerial(date.getUTCFullYear(), month, Math.min(date.getUTCDate(), lastDay));
   }),
   DAYS: ([end, start]) => num2(end, start, (a, b) => Math.floor(a) - Math.floor(b)),
 };
@@ -705,6 +848,30 @@ const MIN_ARGS: Readonly<Record<string, number>> = {
 
 /** Names of the functions formulas can use, for the docs and suggestions. */
 export const CYR_SPREADSHEET_FUNCTIONS: readonly string[] = [...Object.keys(FUNCTIONS), 'IF', 'IFERROR', 'IFNA'].sort();
+
+function countFilled(value: Value): number {
+  return cells(value).filter((v) => v !== null && v !== '').length;
+}
+
+/** Whether a value of a list takes part in a search by order: it has a value, of the type of the key. */
+function comparable(value: CyrScalar, key: CyrScalar): boolean {
+  return value !== null && value !== '' && !isErr(value) && typeof value === typeof (key ?? 0);
+}
+
+/** Position found by XLOOKUP: equal (0), or else the next lower (-1) or higher (1) value; 2 reads wildcards. */
+function searchLine(line: CyrLookupLine, key: CyrScalar, mode: number, fromEnd: boolean): number {
+  const { values } = line;
+  const matches = mode === 2 && typeof key === 'string' ? wildcard(key) : null;
+  let near = -1;
+  for (let step = 0; step < values.length; step++) {
+    const i = fromEnd ? values.length - 1 - step : step;
+    const value = values[i];
+    if (matches ? typeof value === 'string' && matches(value) : comparable(value, key) && sameScalar(value, key)) return i;
+    if (Math.abs(mode) !== 1 || !comparable(value, key) || Math.sign(compareScalars(value, key)) !== mode) continue;
+    if (near < 0 || Math.sign(compareScalars(value, values[near])) === -mode) near = i;
+  }
+  return near;
+}
 
 function num1(v: Value, fn: (n: number) => number | CyrFormulaError): CyrScalar {
   const n = toNumber(scalar(v));
@@ -732,23 +899,39 @@ function str2(v: Value, n: Value, fn: (s: string, k: number) => string): CyrScal
   return fn(s, k);
 }
 
-function text(values: CyrScalar[], fn: (parts: string[]) => string): CyrScalar {
+/** Joins the texts of the arguments, and stops when the result would be too long for a cell. */
+function joinTexts(args: Value[], separator: string, skipEmpty: boolean): CyrScalar {
   const parts: string[] = [];
-  for (const value of values) {
-    const s = toText(value);
-    if (isErr(s)) return s;
-    parts.push(s);
+  let length = 0;
+  let empty = 0;
+  for (const arg of args) {
+    for (const value of cells(arg)) {
+      const s = toText(value);
+      if (isErr(s)) return s;
+      if (skipEmpty && s === '') continue;
+      length += s.length + (parts.length ? separator.length : 0);
+      if (length > MAX_TEXT_LENGTH) return err('#VALUE!');
+      parts.push(s);
+    }
+    // The empty cells at the end of a range still get their separators.
+    if (separator === '' || skipEmpty) continue;
+    empty = sizeOf(arg) - cells(arg).length;
+    length += empty * separator.length;
+    if (length > MAX_TEXT_LENGTH) return err('#VALUE!');
+    for (let i = 0; i < empty; i++) parts.push('');
   }
-  return fn(parts);
+  return parts.join(separator);
 }
 
 function logic(args: Value[], fn: (values: boolean[]) => boolean): CyrScalar {
   const values: boolean[] = [];
-  for (const value of args.flatMap(cells)) {
-    if (value === null || (typeof value === 'string' && value === '')) continue;
-    const b = toBool(value);
-    if (isErr(b)) return b;
-    values.push(b);
+  for (const arg of args) {
+    for (const value of cells(arg)) {
+      if (value === null || value === '') continue;
+      const b = toBool(value);
+      if (isErr(b)) return b;
+      values.push(b);
+    }
   }
   return fn(values);
 }
@@ -756,19 +939,40 @@ function logic(args: Value[], fn: (values: boolean[]) => boolean): CyrScalar {
 /** Evaluates a parsed formula. Reads cells through the context; never throws. */
 export function evaluateFormula(node: CyrFormulaNode | CyrFormulaError, ctx: CyrFormulaContext): CyrScalar {
   if (isErr(node)) return node;
-  let result: CyrScalar;
   try {
-    result = scalar(evaluate(node, ctx));
+    return scalar(evaluate(node, ctx));
   } catch {
     // Nothing a formula holds may stop the recalculation of the others.
     return err('#VALUE!');
   }
-  return typeof result === 'number' && !Number.isFinite(result) ? err('#NUM!') : result;
 }
 
 function evaluate(node: CyrFormulaNode, ctx: CyrFormulaContext): Value {
+  if (node.t !== 'binary' && node.t !== 'percent') return operand(node, ctx);
+  // A long sum is a chain on its left side, as deep as it is long: it is walked down and back, not recursed into.
+  const chain: (typeof node)[] = [];
+  let start: CyrFormulaNode = node;
+  while (start.t === 'binary' || start.t === 'percent') {
+    chain.push(start);
+    start = start.a;
+  }
+  let value = scalar(operand(start, ctx));
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const step = chain[i];
+    if (step.t === 'binary') {
+      value = settle(binary(step.op, value, scalar(evaluate(step.b, ctx))));
+    } else {
+      const n = toNumber(value);
+      value = isErr(n) ? n : settle(n / 100);
+    }
+  }
+  return value;
+}
+
+function operand(node: CyrFormulaNode, ctx: CyrFormulaContext): Value {
   switch (node.t) {
     case 'num':
+      return settle(node.v);
     case 'str':
     case 'bool':
       return node.v;
@@ -779,27 +983,14 @@ function evaluate(node: CyrFormulaNode, ctx: CyrFormulaContext): Value {
     case 'ref':
       if (node.sheet !== undefined && !ctx.hasSheet(node.sheet)) return err('#REF!');
       return ctx.cell(node.sheet, node.row, node.col);
-    case 'range': {
+    case 'range':
       if (node.sheet !== undefined && !ctx.hasSheet(node.sheet)) return err('#REF!');
       if ((node.bottom - node.top + 1) * (node.right - node.left + 1) > MAX_RANGE_CELLS) return err('#NUM!');
-      const rows: CyrScalar[][] = [];
-      for (let r = node.top; r <= node.bottom; r++) {
-        const row: CyrScalar[] = [];
-        for (let c = node.left; c <= node.right; c++) row.push(ctx.cell(node.sheet, r, c));
-        rows.push(row);
-      }
-      return new CyrRangeValue(rows);
-    }
+      return ctx.range(node.sheet, node.top, node.left, node.bottom, node.right);
     case 'unary': {
       const n = toNumber(scalar(evaluate(node.a, ctx)));
-      return isErr(n) ? n : node.op === '-' ? -n : n;
+      return isErr(n) ? n : settle(node.op === '-' ? -n : n);
     }
-    case 'percent': {
-      const n = toNumber(scalar(evaluate(node.a, ctx)));
-      return isErr(n) ? n : n / 100;
-    }
-    case 'binary':
-      return binary(node.op, scalar(evaluate(node.a, ctx)), scalar(evaluate(node.b, ctx)));
     case 'call': {
       if (node.args.length < (MIN_ARGS[node.name] ?? 0)) return err('#VALUE!');
       // These three only evaluate the branch they need.
@@ -814,34 +1005,31 @@ function evaluate(node: CyrFormulaNode, ctx: CyrFormulaContext): Value {
         const fallback = node.name === 'IFERROR' ? isErr(first) : isErr(first) && first.code === '#N/A';
         return fallback ? evaluate(node.args[1] ?? { t: 'str', v: '' }, ctx) : first;
       }
-      const fn = FUNCTIONS[node.name];
+      const fn = Object.hasOwn(FUNCTIONS, node.name) ? FUNCTIONS[node.name] : undefined;
       if (!fn) return err('#NAME?');
       const args = node.args.map((arg) => evaluate(arg, ctx));
       try {
-        return fn(args, ctx);
+        return settle(fn(args, ctx));
       } catch {
         return err('#VALUE!');
       }
     }
+    default:
+      return evaluate(node, ctx);
   }
 }
 
 function binary(op: string, a: CyrScalar, b: CyrScalar): CyrScalar {
   if (isErr(a)) return a;
   if (isErr(b)) return b;
-  if (op === '&') {
-    return (toText(a) as string) + (toText(b) as string);
-  }
-  if (['=', '<>', '<', '>', '<=', '>='].includes(op)) {
-    const c = compare(a, b);
-    switch (op) {
-      case '=': return c === 0;
-      case '<>': return c !== 0;
-      case '<': return c < 0;
-      case '>': return c > 0;
-      case '<=': return c <= 0;
-      default: return c >= 0;
-    }
+  switch (op) {
+    case '&': return (toText(a) as string) + (toText(b) as string);
+    case '=': return sameScalar(a, b);
+    case '<>': return !sameScalar(a, b);
+    case '<':
+    case '>':
+    case '<=':
+    case '>=': return meets(op, compareScalars(a, b));
   }
   const x = toNumber(a);
   const y = toNumber(b);
@@ -862,9 +1050,26 @@ function refText(token: Token, row: number, col: number): string {
   return `${token.sheetText !== undefined ? token.sheetText + '!' : ''}${token.absCol ? '$' : ''}${columnName(col)}${token.absRow ? '$' : ''}${row + 1}`;
 }
 
-/** Rebuilds a formula after changing its references; `fn` returns the new text of each, or null for #REF!. */
-function rewrite(formula: string, fn: (token: Token, pair: { start: Token; end: Token } | null) => [string | null, string | null] | string | null): string {
-  if (!formula.startsWith('=')) return formula;
+/** Whether two sheet names are the same sheet: upper and lower case do not count. */
+const sameSheet = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+const quoteSheet = (name: string) => `'${name.replace(/'/g, "''")}'`;
+
+/** A sheet name as a formula writes it: in quotes, unless it is a plain word that cannot be read as a cell. */
+function sheetPrefix(name: string): string {
+  return /^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) && !/^([A-Za-z]{1,3}\d+|R\d*C\d*|R|C|TRUE|FALSE)$/i.test(name) ? name : quoteSheet(name);
+}
+
+/**
+ * Rebuilds a formula after changing its references; `fn` returns the new text of each, or null for #REF!.
+ * `other` can change the rest of its parts.
+ */
+function rewrite(
+  formula: string,
+  fn: (token: Token, pair: { start: Token; end: Token } | null) => [string | null, string | null] | string | null,
+  other: (token: Token) => string = (token) => token.text,
+): string {
+  if (!formula.startsWith('=') || formula.length > MAX_FORMULA_LENGTH + 1) return formula;
   let tokens: Token[];
   try {
     tokens = tokenize(formula.slice(1));
@@ -875,7 +1080,7 @@ function rewrite(formula: string, fn: (token: Token, pair: { start: Token; end: 
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     if (token.kind !== 'ref') {
-      out.push(token.text);
+      out.push(other(token));
       continue;
     }
     const colon = tokens[i + 1]?.kind === 'colon' && tokens[i + 2]?.kind === 'ref';
@@ -895,11 +1100,12 @@ function rewrite(formula: string, fn: (token: Token, pair: { start: Token; end: 
 
 /** Moves the relative references of a formula, as when copying or filling it `rows` down and `cols` right. */
 export function shiftFormula(formula: string, rows: number, cols: number): string {
+  if (rows === 0 && cols === 0) return formula;
   return rewrite(formula, (token, pair) => {
     const move = (t: Token): string | null => {
       const row = t.row! + (t.absRow ? 0 : rows);
       const col = t.col! + (t.absCol ? 0 : cols);
-      return row < 0 || col < 0 ? null : refText(t, row, col);
+      return row < 0 || col < 0 || row >= MAX_ROWS || col >= MAX_COLS ? null : refText(t, row, col);
     };
     return pair ? [move(pair.start), move(pair.end)] : move(token);
   });
@@ -917,55 +1123,73 @@ export function adjustFormula(
   index: number,
   count: number,
 ): string {
-  const affects = (t: Token) => (t.sheet ?? formulaSheet) === changedSheet;
+  const affects = (t: Token) => sameSheet(t.sheet ?? formulaSheet, changedSheet);
+  const limit = axis === 'row' ? MAX_ROWS : MAX_COLS;
   const pos = (t: Token) => (axis === 'row' ? t.row! : t.col!);
   const place = (t: Token, p: number) => (axis === 'row' ? refText(t, p, t.col!) : refText(t, t.row!, p));
   return rewrite(formula, (token, pair) => {
     if (!affects(token)) return pair ? [pair.start.text, pair.end.text.replace(/^.*!/, '')] : token.text;
-    if (!pair) {
-      const p = pos(token);
-      if (count > 0) return place(token, p >= index ? p + count : p);
-      const removed = -count;
-      if (p >= index && p < index + removed) return null;
-      return place(token, p >= index + removed ? p - removed : p);
-    }
-    let a = pos(pair.start);
-    let b = pos(pair.end);
-    if (count > 0) {
-      if (a >= index) a += count;
-      if (b >= index) b += count;
-    } else {
-      const removed = -count;
-      const end = index + removed - 1;
-      if (a >= index && b <= end) return [null, null];
-      if (a > end) a -= removed;
-      else if (a >= index) a = index;
-      if (b > end) b -= removed;
-      else if (b >= index) b = index - 1;
-    }
+    const a = pos(token);
+    const b = pair ? pos(pair.end) : a;
+    const moved = shiftSpan(Math.min(a, b), Math.max(a, b), index, count, limit);
+    if (!moved) return null;
+    if (!pair) return place(token, moved[0]);
     const endToken = { ...pair.end, sheetText: undefined };
-    return [place(pair.start, a), place(endToken, b)];
+    // A range written from its end (A10:A1) stays that way.
+    return a <= b ? [place(token, moved[0]), place(endToken, moved[1])] : [place(token, moved[1]), place(endToken, moved[0])];
   });
 }
 
 /** Updates the references of a formula to a sheet that changed its name. */
 export function renameSheetInFormula(formula: string, from: string, to: string): string {
-  const quoted = /^[A-Za-z_][A-Za-z0-9_.]*$/.test(to) ? to : `'${to.replace(/'/g, "''")}'`;
+  const sheetText = sheetPrefix(to);
   return rewrite(formula, (token, pair) => {
-    const rename = (t: Token) => (t.sheet === from ? refText({ ...t, sheetText: quoted }, t.row!, t.col!) : t.text);
+    const rename = (t: Token) => (t.sheet !== undefined && sameSheet(t.sheet, from) ? refText({ ...t, sheetText }, t.row!, t.col!) : t.text);
     return pair ? [rename(pair.start), pair.end.text] : rename(token);
   });
 }
 
+/** Functions an .xlsx file writes with a prefix, because they came after the format. */
+const PREFIXED = new Set(['XLOOKUP', 'TEXTJOIN', 'CONCAT', 'IFNA', 'DAYS']);
+
+/**
+ * A formula as an .xlsx file writes it, without the `=`: commas between arguments, the prefix of the newer
+ * functions, and the name each sheet has in the file (`sheetName` gives null for one that does not exist).
+ * Null for a formula that cannot be read, which would make the file one that other programs have to repair.
+ */
+export function formulaToXlsx(formula: string, sheetName: (name: string) => string | null): string | null {
+  if (parseFormula(formula) instanceof CyrFormulaError) return null;
+  const inFile = (t: Token): string | null => {
+    if (t.sheet === undefined) return t.text;
+    const name = sheetName(t.sheet);
+    return name === null ? null : refText({ ...t, sheetText: quoteSheet(name) }, t.row!, t.col!);
+  };
+  return rewrite(
+    formula,
+    (token, pair) => (pair ? [inFile(pair.start), refText({ ...pair.end, sheetText: undefined }, pair.end.row!, pair.end.col!)] : inFile(token)),
+    (token) => {
+      if (token.kind === 'sep') return ',';
+      if (token.kind === 'func') return (PREFIXED.has(token.text.toUpperCase()) ? '_xlfn.' : '') + token.text.toUpperCase();
+      // The two codes only this component has.
+      if (token.kind === 'err') return /^#(CIRC|ERROR)!$/i.test(token.text) ? '#VALUE!' : token.text.toUpperCase();
+      return token.text;
+    },
+  ).slice(1);
+}
+
+/** A formula of an .xlsx file as it is typed: without the prefixes the format gives to newer functions. Texts are left as they are. */
+export function formulaFromXlsx(formula: string): string {
+  return formula.replace(/"(?:[^"]|"")*"|_xl(?:fn|ws)\.(?=[A-Za-z_])/g, (match) => (match.startsWith('"') ? match : ''));
+}
+
 /** Whether a formula reads a sheet, by name. */
 export function formulaMentionsSheet(formula: string, sheet: string): boolean {
-  const node = parseFormula(formula);
-  return formulaReferences(node).some((ref) => ref.sheet === sheet);
+  return formulaInputs(parseFormula(formula)).refs.some((ref) => ref.sheet !== undefined && sameSheet(ref.sheet, sheet));
 }
 
 /** References written in a formula, even an unfinished one, for outlining them while it is typed. */
 export function formulaRefsLoose(formula: string): { sheet?: string; top: number; left: number; bottom: number; right: number }[] {
-  if (!formula.startsWith('=')) return [];
+  if (!formula.startsWith('=') || formula.length > MAX_FORMULA_LENGTH) return [];
   let tokens: Token[];
   try {
     tokens = tokenize(formula.slice(1)).filter((token) => token.kind !== 'ws');
@@ -989,7 +1213,7 @@ export function formulaRefsLoose(formula: string): { sheet?: string; top: number
   return refs;
 }
 
-/** Adds the closing parentheses a formula is missing, as other spreadsheets do when it is saved. */
+/** Adds the closing quote and parentheses a formula is missing, as other spreadsheets do when it is saved. */
 export function closeParentheses(formula: string): string {
   if (!formula.startsWith('=')) return formula;
   let depth = 0;
@@ -999,5 +1223,5 @@ export function closeParentheses(formula: string): string {
     else if (!quoted && char === '(') depth++;
     else if (!quoted && char === ')') depth = Math.max(0, depth - 1);
   }
-  return quoted ? formula : formula + ')'.repeat(depth);
+  return formula + (quoted ? '"' : '') + ')'.repeat(depth);
 }
