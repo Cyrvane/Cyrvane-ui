@@ -16368,7 +16368,7 @@ export class PasskeySetupBlock {
       message: 'You can no longer sign in with it. Remove it from the device too, so it does not keep offering it.',
       acceptLabel: 'Remove',
       rejectLabel: 'Cancel',
-      acceptButtonClass: 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+      acceptButtonClass: 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90',
       accept: () => {
         this.passkeys.update((list) => list.filter((item) => item.id !== passkey.id));
         this.announcement.set(`The passkey ${passkey.name} was removed.`);
@@ -17813,7 +17813,7 @@ interface Passkey {
 
 const TABS = ['Profile', 'Security', 'Notifications', 'Billing', 'Team', 'API'];
 const KEY = 'settings-security';
-const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const DESTRUCTIVE = 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90';
 
 const SESSIONS: Session[] = [
   { id: 1, device: 'laptop', name: 'Browser on macOS', place: 'Portland, United States', ip: '203.0.113.24', active: 'Active now', current: true },
@@ -18681,7 +18681,7 @@ interface Invoice {
 
 const TABS = ['Profile', 'Security', 'Notifications', 'Billing', 'Team', 'API'];
 const KEY = 'settings-billing';
-const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const DESTRUCTIVE = 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90';
 const SEATS_USED = 8;
 const ANNUAL_OFF = 0.2;
 
@@ -19128,7 +19128,7 @@ interface Invite {
 
 const TABS = ['Profile', 'Security', 'Notifications', 'Billing', 'Team', 'API'];
 const KEY = 'settings-team';
-const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const DESTRUCTIVE = 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90';
 const SEATS = 10;
 const ROLES: Role[] = ['Admin', 'Member', 'Guest'];
 const ROLE_HINTS: Record<Role, string> = {
@@ -19512,7 +19512,7 @@ interface Hook {
 
 const TABS = ['Profile', 'Security', 'Notifications', 'Billing', 'Team', 'API'];
 const KEY = 'settings-api';
-const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const DESTRUCTIVE = 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90';
 const EVENTS = ['task.created', 'task.updated', 'task.completed', 'project.archived', 'member.joined', 'invoice.paid'];
 const EXPIRY = ['30 days', '90 days', '1 year', 'Never'];
 
@@ -21846,7 +21846,7 @@ export class KanbanTasksBlock {
       acceptLabel: 'Delete',
       rejectLabel: 'Cancel',
       acceptButtonClass:
-        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+        'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90',
       accept: () => {
         this.columns.update((columns) =>
           columns.map((column) => ({
@@ -23253,7 +23253,7 @@ function ask(customer: string, text: string, when: string): Message {
             class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums"
             [class]="
               ticket.left < 60
-                ? 'bg-destructive text-white dark:bg-red-600'
+                ? 'bg-destructive-solid text-destructive-foreground'
                 : 'bg-muted text-muted-foreground'
             "
           >
@@ -25711,7 +25711,7 @@ export class RichTextDocumentBlock {
       acceptLabel: 'Clear',
       rejectLabel: 'Cancel',
       acceptButtonClass:
-        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+        'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90',
       accept: () => this.clear(),
     });
   }
@@ -28677,7 +28677,7 @@ interface Invoice {
 }
 
 const KEY = 'invoice-list';
-const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const DESTRUCTIVE = 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90';
 const TODAY = new Date(2026, 11, 15);
 
 const INVOICES: Invoice[] = [
@@ -31181,7 +31181,7 @@ interface Message {
 }
 
 const KEY = 'support-inbox';
-const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const DESTRUCTIVE = 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90';
 const ME = 'Avery Chen';
 const AGENTS = ['Unassigned', 'Avery Chen', 'Jordan Blake', 'Priya Nair'];
 
@@ -31879,7 +31879,7 @@ export class ApprovalsBlock {
       case 'done':
         return 'border-green-600 bg-green-600 text-white';
       case 'rejected':
-        return 'border-destructive bg-destructive text-white';
+        return 'border-destructive-solid bg-destructive-solid text-destructive-foreground';
       case 'current':
         return 'border-primary text-primary';
       default:
@@ -32492,7 +32492,7 @@ interface Editor {
 type Appointment = CyrCalendarEvent<Visit>;
 
 const KEY = 'calendar-week';
-const DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90';
+const DESTRUCTIVE = 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90';
 const DRAFT = 'draft';
 const LAST_END = 1140;
 
@@ -35932,7 +35932,7 @@ export class DataTableOrdersBlock {
       acceptLabel: count === 1 ? 'Cancel order' : 'Cancel orders',
       rejectLabel: 'Keep',
       acceptButtonClass:
-        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+        'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90',
       accept: () => {
         const ids = new Set(cancellable.map((order) => order.id));
         this.update(ids, (order) => ({
@@ -37128,7 +37128,7 @@ export class DataTableUsersBlock {
       acceptLabel: 'Suspend',
       rejectLabel: 'Cancel',
       acceptButtonClass:
-        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+        'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90',
       accept: () => this.setState(targets, 'Suspended'),
     });
   }
@@ -37152,7 +37152,7 @@ export class DataTableUsersBlock {
       acceptLabel: revoke ? 'Revoke' : 'Remove',
       rejectLabel: 'Cancel',
       acceptButtonClass:
-        'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+        'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90',
       accept: () => {
         const ids = new Set(targets.map((member) => member.id));
         this.members.update((all) => all.filter((member) => !ids.has(member.id)));
@@ -39279,7 +39279,7 @@ export class AiChatBlock {
       message: `“${chat.title}” and its shared link are deleted for good.`,
       acceptLabel: 'Delete',
       rejectLabel: 'Cancel',
-      acceptButtonClass: 'bg-destructive text-white hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-600/90',
+      acceptButtonClass: 'bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90',
       accept: () => {
         if (this.active?.chatId === chat.id) this.stop();
         this.conversations.update((list) => list.filter((item) => item.id !== chat.id));
@@ -42052,7 +42052,7 @@ const units = (c: Colorway) => Object.values(c.stock).reduce((a, b) => a + b, 0)
               <!-- Quick add: the sizes of the shown color, over the photo on hover or focus. -->
               @if (left > 0) {
                 <div
-                  class="absolute inset-x-2 bottom-2 hidden translate-y-2 flex-wrap justify-center gap-1 rounded-md bg-background/95 p-2 opacity-0 shadow transition group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 md:flex"
+                  class="absolute inset-x-2 bottom-2 hidden translate-y-2 flex-wrap justify-center gap-1 rounded-md bg-background/95 p-2 opacity-0 shadow-sm transition group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 md:flex"
                   role="group"
                   [attr.aria-label]="'Quick add ' + product.name"
                 >
@@ -42625,7 +42625,7 @@ const units = (c: Colorway) => Object.values(c.stock).reduce((a, b) => a + b, 0)
               <!-- Quick add: the sizes of the shown color, over the photo on hover or focus. -->
               @if (left > 0) {
                 <div
-                  class="absolute inset-x-2 bottom-2 hidden translate-y-2 flex-wrap justify-center gap-1 rounded-md bg-background/95 p-2 opacity-0 shadow transition group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 md:flex"
+                  class="absolute inset-x-2 bottom-2 hidden translate-y-2 flex-wrap justify-center gap-1 rounded-md bg-background/95 p-2 opacity-0 shadow-sm transition group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 md:flex"
                   role="group"
                   [attr.aria-label]="'Quick add ' + product.name"
                 >
@@ -45957,7 +45957,7 @@ const COLUMNS: { name: string; cards: Card[] }[] = [
       </div>
 
       <figure class="mt-4 w-full max-w-4xl" aria-label="The Acme board with planned, in progress and done work">
-        <div class="overflow-hidden rounded-xl border border-border bg-card text-left shadow-2xl shadow-primary/10">
+        <div class="overflow-hidden rounded-xl border border-border bg-card text-left shadow-[0_25px_50px_-12px] shadow-primary/10">
           <div class="flex items-center gap-1.5 border-b border-border px-4 py-2.5" aria-hidden="true">
             <span class="size-2.5 rounded-full bg-red-400"></span><span class="size-2.5 rounded-full bg-amber-400"></span><span class="size-2.5 rounded-full bg-green-400"></span>
             <span class="ml-3 text-xs text-muted-foreground">Website relaunch · Board</span>

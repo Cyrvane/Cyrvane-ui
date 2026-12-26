@@ -8,12 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Theming: `--destructive-solid` and `--destructive-foreground` set the filled destructive buttons and badges. Without them the fill follows `--destructive`; in dark mode it is darkened when it is too light for white text, instead of being a fixed red.
+- Documentation site: a theme editor at `/theme`, with a live preview, contrast checks, a searchable font catalog and the CSS to paste.
 - Image editor: `cropChange` gives the crop frame each time it moves or changes size, and null when it is applied or cancelled, to show what is inside it elsewhere, such as a live preview.
 - Overlay: `cyrLinkOverlay` and `cyrOverlayContains` say which panel was opened from inside another, and `cyrNextLayer` gives the next `z-index`, one sequence for every floating panel of the library.
 - PDF viewer: the engine gets an `AbortSignal` as the second argument of `load`, to stop reading a document that is no longer needed. Existing engines keep working.
 
 ### Changed
 
+- Theming: the components follow the standard variables, so a theme with them can be pasted as it is: `--spacing` (paddings, gaps and heights), `--shadow-2xs` to `--shadow-2xl`, `--font-sans` and `--tracking-normal`, besides the colors and `--radius`. The `--ui-*` variables are still there and still win. An app that already changes one of these will see it in the components; `--font-sans` is now Inter unless the app sets it, and a colored shadow such as `shadow-lg shadow-red-500/20` needs its own value (`shadow-[0_10px_15px_-3px]`).
+- Shadows: fields, checkboxes, radio buttons, toggles, the menu bar, outlined buttons and the slider thumb follow the shadows of the theme (`--shadow-xs` and `--shadow-sm`). Without a theme that sets them they are flat, as before.
+- Charts: the series take their colors from `--chart-1` to `--chart-8`, as the theming guide said; before they only read `--ui-chart-*`, which still wins. The first series is now `--primary` by default, so the charts go with the theme; set `--chart-1` to give it another color. The other default values are the colors the charts already had, instead of grays. An app that defines `--chart-*` will see its charts, and its `bg-chart-*` utilities, with those colors.
 - Key filter: its output `ngModelChange` is now `onFilteredInput`. With the old name it took the place of the output of `ngModel`: a number arrived as text, `updateOn` was ignored and, with strict templates, `[(ngModel)]` next to `cyrKeyFilter` did not compile. **Breaking:** an app that listened to `(ngModelChange)` on a field without `ngModel` has to use the new name.
 - Confirm dialog and confirm popup: every `confirm()` gets one answer, given after it has closed. One that is replaced, closed with `close()` or `visible`, or destroyed calls `reject` with `CANCEL`; before, it never answered.
 - Dialog, drawer, confirm dialog, command menu and popover: they do not close with an Escape that their content already used (`preventDefault`), such as the one that cancels the edit of a cell. Only the one on top closes.
@@ -46,6 +51,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Date picker: the days fill the calendar, which left an empty strip at the right when it was `inline` in a wide container, and keep their shape when `--spacing` or the control heights change. Two months stack on narrow screens.
 - Every field: when the `FormControl` or the form group is replaced (another record is loaded), the fields show the errors and the required mark of the new one.
 - Input number: in languages with a decimal comma, typing in a field with decimals multiplied the number by a thousand (1.23, then 5, gave 1235). `1e5`, the typographic minus and repeated group signs are read as written.
 - Date picker: deleting a digit in the middle of a date moved the others and gave another date; a typed time was lost; pasting `2026-12-25` gave another year; `timeSeparator` was not read back; and a disabled inline calendar could be changed.

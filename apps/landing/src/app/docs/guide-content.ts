@@ -148,6 +148,7 @@ const configuration: readonly GuideSection[] = [
 ];
 
 const theming: readonly GuideSection[] = [
+  { id: 'editor', blocks: [text('body')] },
   {
     id: 'tokens',
     blocks: [
@@ -160,9 +161,9 @@ const theming: readonly GuideSection[] = [
         ['--secondary / --secondary-foreground', 'secondary'],
         ['--muted / --muted-foreground', 'muted'],
         ['--accent / --accent-foreground', 'accent'],
-        ['--destructive', 'destructive'],
+        ['--destructive / --destructive-solid / --destructive-foreground', 'destructive'],
         ['--border / --input / --ring', 'lines'],
-        ['--chart-1 … --chart-5', 'chart'],
+        ['--chart-1 … --chart-8', 'chart'],
         ['--sidebar-*', 'sidebar'],
       ]),
     ],
@@ -212,12 +213,14 @@ const theming: readonly GuideSection[] = [
       text('body'),
       table(['token', 'description'], [
         ['--radius', 'radius'],
+        ['--spacing', 'spacing'],
         ['--ui-space-1 … --ui-space-6', 'space'],
         ['--ui-control-sm / -md / -lg', 'control'],
         ['--ui-font', 'font'],
         ['--ui-text / --ui-text-xs', 'text'],
         ['--ui-weight', 'weight'],
         ['--ui-tracking', 'tracking'],
+        ['--shadow-2xs … --shadow-2xl', 'shadow'],
       ]),
       text('custom'),
       code('css', '.cyr-compact {\n  --radius: 0.25rem;\n  --ui-space-2: 0.25rem;\n  --ui-space-3: 0.5rem;\n  --ui-control-md: 2rem;\n  --ui-text: 0.8125rem;\n}'),
