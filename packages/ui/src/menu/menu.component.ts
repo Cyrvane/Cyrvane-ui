@@ -1,4 +1,5 @@
 import { cyrComputeOverlayPlacement, cyrLinkOverlay, cyrNextLayer, cyrOverlayContains } from '../overlay/overlay';
+import { cyrMoveToTopModal } from '../overlay/modal-stack';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
@@ -283,6 +284,12 @@ export class CyrMenuComponent {
         panel.style.setProperty('--ui-layer', `${cyrNextLayer()}`);
         if (this.returnFocus) {
           cyrLinkOverlay(panel, this.returnFocus);
+        }
+        const modal = cyrMoveToTopModal(panel);
+        if (modal !== null) {
+          const close = () => this.hide(false);
+          modal.addEventListener('close', close);
+          this.removeListeners.push(() => modal.removeEventListener('close', close));
         }
         if (!panel.matches(':popover-open')) {
           panel.showPopover?.();

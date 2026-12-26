@@ -487,8 +487,60 @@ export interface CyrOverlayListeners {
   inside: () => readonly (Element | null | undefined)[];
   /** A press outside every inside element. */
   outside?: (event: PointerEvent) => void;
-  /** Any scroll (of the page or of a container) or a resize of the window. */
+  /**
+   * Any scroll (of the page or of a container), a resize of the window, or a move of what holds the
+   * inside elements (a dialog that is still opening).
+   */
   viewportChange?: () => void;
+}
+
+/** Whether something that holds an element is moving: a dialog, a drawer or a panel that opens or closes. */
+function holderMoves(elements: readonly (Element | null | undefined)[]): boolean {
+  const visited = new Set<Element>();
+  for (const element of elements) {
+    for (let holder = element?.parentElement ?? null; holder !== null && !visited.has(holder); holder = holder.parentElement) {
+      visited.add(holder);
+      // An animation without end (a skeleton, a spinner) is not a move that finishes.
+      const moves = holder
+        .getAnimations?.()
+        .some((animation) => animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity);
+      if (moves === true) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Follows the elements while what holds them moves, and calls back on each frame until it stops. A
+ * dialog holds the fixed boxes inside it only while it animates, so a panel placed meanwhile counts
+ * from the dialog, and from the viewport as soon as it ends. Returns the function that stops.
+ */
+export function cyrFollowMotion(
+  document: Document,
+  elements: () => readonly (Element | null | undefined)[],
+  moved: () => void,
+): () => void {
+  const view = document.defaultView;
+  if (view === null || typeof view.requestAnimationFrame !== 'function') {
+    return () => undefined;
+  }
+  let moving = false;
+  // What opens together with the panel starts to move some frames later.
+  let still = 0;
+  let frame = 0;
+  const step = (): void => {
+    const now = holderMoves(elements());
+    if (now || moving) {
+      moved();
+    }
+    moving = now;
+    still = now ? 0 : still + 1;
+    frame = still < 3 ? view.requestAnimationFrame(step) : 0;
+  };
+  frame = view.requestAnimationFrame(step);
+  return () => view.cancelAnimationFrame(frame);
 }
 
 /**
@@ -514,12 +566,15 @@ export function cyrListenOverlay(document: Document, listeners: CyrOverlayListen
   document.addEventListener('pointerdown', onPointerDown, true);
   view.addEventListener('scroll', onViewportChange, true);
   view.addEventListener('resize', onViewportChange);
+  const stopFollowing =
+    listeners.viewportChange === undefined ? undefined : cyrFollowMotion(document, listeners.inside, onViewportChange);
   let active = true;
   return () => {
     if (!active) {
       return;
     }
     active = false;
+    stopFollowing?.();
     document.removeEventListener('pointerdown', onPointerDown, true);
     view.removeEventListener('scroll', onViewportChange, true);
     view.removeEventListener('resize', onViewportChange);

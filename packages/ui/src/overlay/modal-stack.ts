@@ -48,6 +48,21 @@ export function cyrTopModal(document: Document): HTMLDialogElement | null {
   return later[later.length - 1] ?? top?.element ?? null;
 }
 
+/**
+ * Moves a floating element into the modal dialog on top, when it is declared outside it: the rest of
+ * the page is inert while the dialog is open, so there it would be drawn over the dialog, but the
+ * presses would go through it. Returns that dialog, or `null` when nothing had to move. The element
+ * has to be the root of its view, which removes it wherever it is.
+ */
+export function cyrMoveToTopModal(element: HTMLElement): HTMLDialogElement | null {
+  const modal = untracked(() => cyrTopModal(element.ownerDocument));
+  if (modal === null || modal.contains(element)) {
+    return null;
+  }
+  modal.appendChild(element);
+  return modal;
+}
+
 /** Open modal dialogs that are not of the library. */
 function othersOpen(document: Document): HTMLDialogElement[] {
   const own = untracked(modals).map((modal) => modal.element);
