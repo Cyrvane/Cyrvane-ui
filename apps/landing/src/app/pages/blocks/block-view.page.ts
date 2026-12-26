@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { cyrStyles } from '@cyrvane/ui';
+import { isThemeFrame } from '../../core/theme/theme-frame';
 import { BLOCK_HEIGHT_MESSAGE } from '../../docs/blocks/block-frame';
 import { BLOCK_LOADERS } from '../../docs/blocks/block-index';
 
@@ -137,7 +138,12 @@ export class BlockViewPage {
       if (view == null) {
         return;
       }
-      this.standalone.set(view.parent === view);
+      const themeFrame = isThemeFrame(this.document);
+      // The preview of the theme editor has the size of a screen, so there the block fills it too.
+      this.standalone.set(view.parent === view || themeFrame);
+      if (themeFrame) {
+        void import('../../theme/theme-apply').then((theme) => theme.applyThemeFromAddress(this.document));
+      }
       if (!this.standalone()) {
         // The frame takes the height of the block and never scrolls: no room kept for a scroll bar at the edge.
         this.document.documentElement.style.scrollbarGutter = 'auto';
@@ -165,6 +171,9 @@ export class BlockViewPage {
 
   /** Mode, theme and language chosen in the page around the frame, which shares the storage. */
   private follow(event: StorageEvent): void {
+    if (event.key !== LANG_KEY && isThemeFrame(this.document)) {
+      return;
+    }
     const root = this.document.documentElement;
     switch (event.key) {
       case SCHEME_KEY:

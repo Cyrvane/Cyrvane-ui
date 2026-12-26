@@ -101,6 +101,12 @@ export class SeoService {
           const key = this.t(`blocks.pages.${second}.name`) !== '' ? `blocks.pages.${second}` : `blocks.items.${second}`;
           return { title: this.t(`${key}.name`), description: this.t(`${key}.description`) };
         }
+      case 'theme':
+        if (second !== '' && second !== 'preview') {
+          return { title: this.t('notFound.title'), description: this.t('notFound.body'), noindex: true };
+        }
+        // The sheet the preview frame loads stays out of search results.
+        return { title: this.t('theme.title'), description: this.t('theme.description'), noindex: second !== '' };
       case '':
         return { title: null, description: this.t('home.lede') };
       case 'components':

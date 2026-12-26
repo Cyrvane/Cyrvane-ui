@@ -8,6 +8,8 @@
     "components": "Componentes",
     "getStarted": "Empezar",
     "theme": "Tema",
+    "themes": "Temas",
+    "themeEditor": "Abrir el editor de temas",
     "primary": "Color principal",
     "surface": "Superficie",
     "ripple": "Efecto de onda",
@@ -110,6 +112,17 @@
       "search": "Buscar componentes",
       "empty": "Ningún componente coincide con la búsqueda."
     },
+    "themes": {
+      "label": "Temas",
+      "title": "Los mismos componentes, su estilo",
+      "text": "Los colores, la letra, la forma y las sombras son variables CSS. Diseñe su tema en el editor, con vista previa en vivo, y pegue el resultado en su app.",
+      "open": "Abrir el editor de temas",
+      "sample": {
+        "team": "Invite a su equipo",
+        "owner": "Admin",
+        "invite": "Enviar invitación"
+      }
+    },
     "a11y": {
       "label": "Accesibilidad",
       "title": "Accesible por defecto",
@@ -131,6 +144,343 @@
         "title": "Manejo del foco",
         "text": "El foco queda atrapado en los paneles flotantes, vuelve al cerrarlos y siempre es visible."
       }
+    }
+  },
+  "theme": {
+    "title": "Editor de temas",
+    "description": "Diseñe un tema para Cyrvane UI: colores, tipografía, forma y sombras con vista previa, control de contraste y el CSS listo para pegar.",
+    "tools": "Acciones del tema",
+    "panel": "Controles",
+    "larger": "Ampliar",
+    "smaller": "Reducir",
+    "changed": "Con cambios",
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "undone": "Cambio deshecho",
+    "redone": "Cambio rehecho",
+    "reset": "Restablecer",
+    "resetSection": "Restablecer esta sección",
+    "resetValue": "Restablecer",
+    "more": "Más acciones",
+    "cancel": "Cancelar",
+    "tabs": {
+      "colors": "Colores",
+      "type": "Texto",
+      "shape": "Forma",
+      "shadow": "Sombra"
+    },
+    "presets": {
+      "default": "Predeterminado",
+      "cobalt": "Cobalto",
+      "grove": "Arboleda",
+      "ember": "Brasa",
+      "orchid": "Orquídea",
+      "blush": "Rubor",
+      "lagoon": "Laguna",
+      "gazette": "Gaceta",
+      "terminal": "Terminal",
+      "poster": "Afiche",
+      "ledger": "Registro"
+    },
+    "groups": {
+      "start": "Partir de un color",
+      "primary": "Principal",
+      "base": "Página",
+      "card": "Tarjetas",
+      "popover": "Menús y flotantes",
+      "secondary": "Secundario",
+      "accent": "Resaltado",
+      "muted": "Atenuado",
+      "destructive": "Errores y borrado",
+      "lines": "Bordes y foco",
+      "chart": "Gráficos",
+      "sidebar": "Barra lateral",
+      "adjust": "Ajustar todos los colores"
+    },
+    "tokens": {
+      "primary": "Fondo",
+      "primary-foreground": "Texto",
+      "background": "Fondo",
+      "foreground": "Texto",
+      "card": "Fondo",
+      "card-foreground": "Texto",
+      "popover": "Fondo",
+      "popover-foreground": "Texto",
+      "secondary": "Fondo",
+      "secondary-foreground": "Texto",
+      "accent": "Fondo",
+      "accent-foreground": "Texto",
+      "muted": "Fondo",
+      "muted-foreground": "Texto",
+      "destructive": "Texto y línea",
+      "destructive-solid": "Botón",
+      "destructive-foreground": "Texto del botón",
+      "border": "Borde",
+      "input": "Borde de campos",
+      "ring": "Anillo de foco",
+      "chart-1": "Serie 1",
+      "chart-2": "Serie 2",
+      "chart-3": "Serie 3",
+      "chart-4": "Serie 4",
+      "chart-5": "Serie 5",
+      "chart-6": "Serie 6",
+      "chart-7": "Serie 7",
+      "chart-8": "Serie 8",
+      "ui-chart-positive": "Subas",
+      "ui-chart-negative": "Bajas",
+      "sidebar": "Fondo",
+      "sidebar-foreground": "Texto",
+      "sidebar-accent": "Ítem activo",
+      "sidebar-accent-foreground": "Texto activo",
+      "sidebar-border": "Borde",
+      "sidebar-primary": "Principal",
+      "sidebar-primary-foreground": "Texto principal",
+      "sidebar-ring": "Anillo de foco"
+    },
+    "names": {
+      "background": "la página",
+      "foreground": "Texto de la página",
+      "card": "tarjetas",
+      "card-foreground": "Texto de tarjetas",
+      "popover": "menús",
+      "popover-foreground": "Texto de menús",
+      "primary": "principal",
+      "tag": "Etiquetas principales",
+      "tagBackground": "su fondo suave",
+      "link": "Enlaces y botones con borde",
+      "primary-foreground": "Texto del botón principal",
+      "secondary": "secundario",
+      "secondary-foreground": "Texto secundario",
+      "accent": "resaltado",
+      "accent-foreground": "Texto resaltado",
+      "muted": "atenuado",
+      "muted-foreground": "Texto atenuado",
+      "destructive": "Texto de error",
+      "destructive-solid": "el botón de borrar",
+      "destructive-foreground": "Texto del botón de borrar",
+      "sidebar": "la barra lateral",
+      "sidebar-foreground": "Texto de la barra lateral",
+      "sidebar-accent": "el ítem activo",
+      "sidebar-accent-foreground": "Texto del ítem activo",
+      "ring": "Anillo de foco"
+    },
+    "color": {
+      "scheme": "Colores del modo",
+      "lightColors": "Colores claros",
+      "darkColors": "Colores oscuros",
+      "search": "Buscar colores",
+      "format": "Formato de color",
+      "none": "Ningún color coincide.",
+      "pick": "Elegir {{ name }}",
+      "value": "Valor de {{ name }}",
+      "reset": "Restablecer {{ name }}",
+      "sidebarMatch": "Igualar a las tarjetas",
+      "sidebarHint": "Los componentes no usan Principal ni Anillo de foco aquí; son para sus propios elementos."
+    },
+    "generate": {
+      "brand": "Color de marca",
+      "tone": "Grises",
+      "neutral": "Neutros",
+      "tinted": "Teñidos",
+      "action": "Generar",
+      "keep": "Conservar el color de marca",
+      "hint": "Cada vez crea otro tema, claro y oscuro, con texto legible. El color de marca se oscurece o aclara solo si el texto con él fuera difícil de leer."
+    },
+    "palettes": {
+      "primary": "Color principal",
+      "surface": "Superficie"
+    },
+    "adjust": {
+      "hint": "Mueve todos los colores, claros y oscuros, a la vez.",
+      "hue": "Tono",
+      "chroma": "Saturación",
+      "lightness": "Luminosidad"
+    },
+    "fonts": {
+      "title": "Elija una fuente",
+      "browse": "Cambiar",
+      "search": "Buscar fuentes",
+      "preview": "Texto de muestra",
+      "sample": "La buena letra se lee, no se nota",
+      "category": "Categoría",
+      "allCategories": "Todas las categorías",
+      "language": "Idioma",
+      "allLanguages": "Todos los idiomas",
+      "sort": "Ordenar por",
+      "popular": "Más usadas",
+      "trending": "En tendencia",
+      "newest": "Actualizadas hace poco",
+      "name": "Nombre",
+      "styles": "Estilos",
+      "anyStyles": "Cualquier cantidad",
+      "atLeast": "{{ count }} o más",
+      "variable": "Variable",
+      "italic": "Con cursivas",
+      "clear": "Quitar filtros",
+      "count": "{{ count }} fuentes",
+      "none": "Ninguna fuente cumple con todo. Quite un filtro.",
+      "stylesCount": "{{ count }} estilos",
+      "use": "Usar"
+    },
+    "type": {
+      "font": "Fuente de la interfaz",
+      "mono": "Fuente monoespaciada",
+      "system": "Fuente del sistema",
+      "other": "Usar una fuente por su nombre",
+      "sans": "Sin serifa",
+      "serif": "Con serifa",
+      "display": "Decorativas",
+      "handwriting": "Manuscritas",
+      "failed": "No se pudo cargar la lista de fuentes. Elija la fuente por su nombre.",
+      "familyInvalid": "Use letras, números, espacios y guiones."
+    },
+    "shape": {
+      "style": "Estilo",
+      "styleHint": "Define las esquinas, el espaciado, las alturas y la fuente de una vez."
+    },
+    "shadow": {
+      "hint": "Una sombra define todos los tamaños: chica en campos y botones con borde, grande en menús y diálogos.",
+      "color": "Color"
+    },
+    "numbers": {
+      "radius": {
+        "name": "Radio de las esquinas",
+        "hint": "Las piezas chicas toman un poco menos y las grandes un poco más."
+      },
+      "spacing": {
+        "name": "Espaciado",
+        "hint": "Rellenos, separaciones, alturas e íconos, en los componentes y en su app."
+      },
+      "text": {
+        "name": "Tamaño del texto"
+      },
+      "textXs": {
+        "name": "Tamaño del texto chico"
+      },
+      "weight": {
+        "name": "Grosor de etiquetas"
+      },
+      "tracking": {
+        "name": "Espacio entre letras"
+      },
+      "shadowOpacity": {
+        "name": "Opacidad"
+      },
+      "shadowBlur": {
+        "name": "Desenfoque"
+      },
+      "shadowSpread": {
+        "name": "Expansión"
+      },
+      "shadowX": {
+        "name": "Desplazamiento horizontal"
+      },
+      "shadowY": {
+        "name": "Desplazamiento vertical"
+      }
+    },
+    "views": {
+      "components": "Componentes",
+      "text": "Texto",
+      "dashboard": "Panel",
+      "table": "Tabla",
+      "shell": "Aplicación",
+      "store": "Tienda",
+      "signIn": "Acceso",
+      "settings": "Configuración",
+      "calendar": "Calendario",
+      "chat": "Chat de IA",
+      "marketing": "Precios"
+    },
+    "preview": {
+      "views": "Pantallas de la vista previa",
+      "light": "Ver en modo claro",
+      "dark": "Ver en modo oscuro",
+      "full": "Pantalla completa",
+      "newTab": "Abrir en otra pestaña",
+      "frame": "Vista previa del tema: {{ name }}",
+      "loading": "Cargando la vista previa…"
+    },
+    "inspect": {
+      "action": "Inspeccionar: señale un elemento para ver qué usa",
+      "on": "Inspector activado. Presione Escape para salir.",
+      "title": "Editar en el tema",
+      "close": "Cerrar"
+    },
+    "code": {
+      "open": "Código",
+      "title": "CSS del tema",
+      "intro": "Péguelo en su styles.css, después de importar los estilos de la librería.",
+      "scope": "Variables a incluir",
+      "changes": "Solo cambios",
+      "all": "Todo",
+      "download": "Descargar",
+      "empty": "Es la librería tal como viene: todavía no hay nada para pegar."
+    },
+    "import": {
+      "open": "Importar",
+      "title": "Importar un tema",
+      "intro": "Pegue el CSS de un tema con los mismos nombres de variables. Pasa a ser el tema en edición; puede deshacerlo.",
+      "css": "CSS del tema",
+      "none": "No se encontraron variables de un tema en :root ni en .dark.",
+      "long": "El texto es demasiado largo y no se encontraron variables al principio.",
+      "foundOne": "Se encontró 1 variable.",
+      "foundOther": "Se encontraron {{ count }} variables.",
+      "unknown": "Se ignoran, no son del tema:",
+      "invalid": "Se ignoran, no se pudo leer el valor:",
+      "action": "Usar este tema",
+      "name": "Tema importado",
+      "done": "Tema importado"
+    },
+    "share": {
+      "open": "Compartir",
+      "title": "Compartir el tema",
+      "intro": "Quien abra este enlace recibe una copia para editar. El tema viaja en el propio enlace: no se sube nada.",
+      "link": "Enlace",
+      "name": "Tema compartido",
+      "opened": "Se abrió el tema compartido",
+      "back": "Volver al mío",
+      "broken": "No se pudo leer el tema de este enlace"
+    },
+    "save": {
+      "action": "Guardar",
+      "title": "Guardar el tema",
+      "intro": "Queda en este navegador, en Temas.",
+      "name": "Nombre",
+      "replaces": "Reemplazará el tema guardado con este nombre.",
+      "done": "Tema guardado",
+      "session": "Su navegador bloquea el almacenamiento: el tema dura hasta que cierre esta página"
+    },
+    "library": {
+      "title": "Temas",
+      "ready": "Listos para usar",
+      "yours": "Sus temas",
+      "search": "Buscar temas",
+      "none": "Ningún tema coincide.",
+      "emptyTitle": "Todavía no hay temas guardados",
+      "emptyText": "Guarde el tema que está editando para encontrarlo aquí.",
+      "rename": "Cambiar el nombre de {{ name }}",
+      "renameShort": "Cambiar el nombre",
+      "duplicate": "Duplicar {{ name }}",
+      "duplicateShort": "Duplicar",
+      "remove": "Eliminar {{ name }}",
+      "removeShort": "Eliminar",
+      "removeTitle": "¿Eliminar este tema?",
+      "removeText": "“{{ name }}” se elimina de este navegador de forma definitiva.",
+      "copyName": "{{ name }} copia"
+    },
+    "contrast": {
+      "title": "Contraste",
+      "pair": "{{ text }} sobre {{ background }}",
+      "passes": "Cumple, mínimo {{ minimum }}",
+      "fails": "Muy bajo, mínimo {{ minimum }}",
+      "groupFails": "Tiene un texto con poco contraste",
+      "allPass": "Todos los textos son legibles (WCAG AA)",
+      "failOne": "1 par de colores tiene poco contraste",
+      "failOther": "{{ count }} pares de colores tienen poco contraste",
+      "fix": "Corregir todo",
+      "fixed": "Contraste corregido",
+      "rule": "WCAG AA pide 4.5:1 en texto y 3:1 en el anillo de foco."
     }
   },
   "docs": {
@@ -9621,9 +9971,13 @@
     },
     "theming": {
       "lede": "Colores, modo oscuro, estilos predefinidos y los tokens detrás de ellos. Todo es una variable CSS, así que un tema son pocas líneas de CSS.",
+      "editor": {
+        "title": "Editor de temas",
+        "body": "El [editor de temas](/theme) cambia todos los tokens de esta página con una vista previa, controla el contraste y entrega el CSS para pegar."
+      },
       "tokens": {
         "title": "Tokens de color",
-        "body": "Los componentes nunca usan colores fijos: leen estas variables, definidas para el modo claro en `:root` y para el oscuro en `.dark`.",
+        "body": "Los componentes leen estas variables, definidas para el modo claro en `:root` y para el modo oscuro en `.dark`. Los estados de éxito, información y advertencia mantienen su propio verde, azul y ámbar.",
         "token": "Token",
         "description": "Uso",
         "background": "Fondo de la página y texto principal.",
@@ -9633,9 +9987,9 @@
         "secondary": "Acciones secundarias.",
         "muted": "Fondos sutiles y texto secundario.",
         "accent": "Estados hover y activo de los ítems.",
-        "destructive": "Errores y acciones destructivas.",
+        "destructive": "Errores y acciones destructivas: texto y líneas, botones con relleno (igual a `--destructive` si no se define) y el texto sobre ellos.",
         "lines": "Bordes, bordes de campos y el anillo de foco.",
-        "chart": "Series de gráficos e indicadores.",
+        "chart": "Series de los gráficos, en orden. La primera es `--primary` mientras no la defina. `--ui-chart-1` a `--ui-chart-8` cambian solo los gráficos y tienen prioridad.",
         "sidebar": "La barra lateral, con su propio juego de los tokens anteriores."
       },
       "colors": {
@@ -9669,17 +10023,19 @@
         "token": "Token",
         "description": "Uso",
         "radius": "Radio base de las esquinas. Las utilidades `rounded-sm`, `-md`, `-lg` y `-xl` se derivan de él.",
-        "space": "Escala de espaciado de rellenos y separaciones dentro de los componentes.",
-        "control": "Alto de botones y campos en cada tamaño.",
-        "font": "Fuente de los componentes.",
+        "spacing": "La unidad de todo lo que tiene tamaño: rellenos, separaciones, alturas e íconos, también en su propio marcado.",
+        "space": "Escala de espaciado dentro de los componentes, en pasos de `--spacing`.",
+        "control": "Altura de botones y campos en cada tamaño, en pasos de `--spacing`.",
+        "font": "Fuente de los componentes. Sigue a `--font-sans`.",
         "text": "Tamaño de texto de los componentes y de sus textos pequeños.",
         "weight": "Grosor de etiquetas y botones.",
-        "tracking": "Espaciado entre letras.",
+        "tracking": "Espaciado entre letras. Sigue a `--tracking-normal`.",
+        "shadow": "Sombras de los componentes, desde los campos hasta los diálogos. `shadow-*` en su propio marcado no cambia.",
         "custom": "O cree su propio estilo como clase y agréguelo a `html`:"
       },
       "utilities": {
         "title": "Usar los tokens en su marcado",
-        "body": "Los tokens también son utilidades de Tailwind, así su propio marcado puede coincidir con los componentes: `bg-primary`, `text-muted-foreground`, `border-border`, `p-ui-4`, `h-ui-control-md`, `text-ui`, `font-theme`.",
+        "body": "Los tokens también son utilidades de Tailwind, así su propio marcado puede coincidir con los componentes: `bg-primary`, `text-muted-foreground`, `border-border`, `p-ui-4`, `h-ui-control-md`, `text-ui`, `font-theme`, `shadow-md`.",
         "override": "La entrada `class` de un componente se combina con sus propias clases, y las suyas ganan cuando ambas definen la misma propiedad:"
       }
     },

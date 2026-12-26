@@ -1,6 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, afterNextRender, inject, signal } from '@angular/core';
 import { readStored, writeStored } from '../storage';
+import { isThemeFrame } from './theme-frame';
 
 export type ColorScheme = 'light' | 'dark';
 
@@ -27,6 +28,9 @@ export class ColorSchemeService {
 
   /** Light ("future white") is the brand default; dark only when the visitor chose it. */
   private restore(): void {
+    if (isThemeFrame(this.document)) {
+      return;
+    }
     this.apply(readStored(this.storageKey) === 'dark' ? 'dark' : 'light');
   }
 

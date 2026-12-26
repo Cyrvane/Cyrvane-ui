@@ -17,6 +17,10 @@
     <script>
       (function () {
         var root = document.documentElement;
+        // A preview of the theme editor takes its look from the editor, not from the menu of the site.
+        if (/[?&]frame=theme(&|$)/.test(location.search)) {
+          return;
+        }
         // Null when the browser blocks the storage or what it holds cannot be read.
         function read(key, parse) {
           try {

@@ -8,6 +8,8 @@
     "components": "Components",
     "getStarted": "Get Started",
     "theme": "Theme",
+    "themes": "Themes",
+    "themeEditor": "Open the theme editor",
     "primary": "Primary",
     "surface": "Surface",
     "ripple": "Ripple effect",
@@ -110,6 +112,17 @@
       "search": "Search components",
       "empty": "No component matches that search."
     },
+    "themes": {
+      "label": "Themes",
+      "title": "Same components, your look",
+      "text": "Colors, type, shape and shadows are CSS variables. Design your theme in the editor, with a live preview, and paste the result in your app.",
+      "open": "Open the theme editor",
+      "sample": {
+        "team": "Invite your team",
+        "owner": "Owner",
+        "invite": "Send invite"
+      }
+    },
     "a11y": {
       "label": "Accessibility",
       "title": "Accessible by default",
@@ -131,6 +144,343 @@
         "title": "Focus management",
         "text": "Focus is trapped in overlays, restored when they close, and always visible."
       }
+    }
+  },
+  "theme": {
+    "title": "Theme editor",
+    "description": "Design a theme for Cyrvane UI: colors, type, shape and shadows with a live preview, contrast checks and the CSS ready to paste.",
+    "tools": "Theme actions",
+    "panel": "Controls",
+    "larger": "Expand",
+    "smaller": "Reduce",
+    "changed": "With changes",
+    "undo": "Undo",
+    "redo": "Redo",
+    "undone": "Change undone",
+    "redone": "Change redone",
+    "reset": "Reset",
+    "resetSection": "Reset this section",
+    "resetValue": "Reset",
+    "more": "More actions",
+    "cancel": "Cancel",
+    "tabs": {
+      "colors": "Colors",
+      "type": "Type",
+      "shape": "Shape",
+      "shadow": "Shadow"
+    },
+    "presets": {
+      "default": "Library default",
+      "cobalt": "Cobalt",
+      "grove": "Grove",
+      "ember": "Ember",
+      "orchid": "Orchid",
+      "blush": "Blush",
+      "lagoon": "Lagoon",
+      "gazette": "Gazette",
+      "terminal": "Terminal",
+      "poster": "Poster",
+      "ledger": "Ledger"
+    },
+    "groups": {
+      "start": "Start from a color",
+      "primary": "Primary",
+      "base": "Page",
+      "card": "Cards",
+      "popover": "Menus and popovers",
+      "secondary": "Secondary",
+      "accent": "Hover and active",
+      "muted": "Muted",
+      "destructive": "Errors and deletion",
+      "lines": "Borders and focus",
+      "chart": "Charts",
+      "sidebar": "Sidebar",
+      "adjust": "Adjust all the colors"
+    },
+    "tokens": {
+      "primary": "Background",
+      "primary-foreground": "Text",
+      "background": "Background",
+      "foreground": "Text",
+      "card": "Background",
+      "card-foreground": "Text",
+      "popover": "Background",
+      "popover-foreground": "Text",
+      "secondary": "Background",
+      "secondary-foreground": "Text",
+      "accent": "Background",
+      "accent-foreground": "Text",
+      "muted": "Background",
+      "muted-foreground": "Text",
+      "destructive": "Text and line",
+      "destructive-solid": "Button",
+      "destructive-foreground": "Button text",
+      "border": "Border",
+      "input": "Field border",
+      "ring": "Focus ring",
+      "chart-1": "Series 1",
+      "chart-2": "Series 2",
+      "chart-3": "Series 3",
+      "chart-4": "Series 4",
+      "chart-5": "Series 5",
+      "chart-6": "Series 6",
+      "chart-7": "Series 7",
+      "chart-8": "Series 8",
+      "ui-chart-positive": "Rises",
+      "ui-chart-negative": "Falls",
+      "sidebar": "Background",
+      "sidebar-foreground": "Text",
+      "sidebar-accent": "Active item",
+      "sidebar-accent-foreground": "Active text",
+      "sidebar-border": "Border",
+      "sidebar-primary": "Primary",
+      "sidebar-primary-foreground": "Primary text",
+      "sidebar-ring": "Focus ring"
+    },
+    "names": {
+      "background": "the page",
+      "foreground": "Page text",
+      "card": "cards",
+      "card-foreground": "Card text",
+      "popover": "menus",
+      "popover-foreground": "Menu text",
+      "primary": "primary",
+      "tag": "Primary tags",
+      "tagBackground": "their soft background",
+      "link": "Links and outlined buttons",
+      "primary-foreground": "Primary button text",
+      "secondary": "secondary",
+      "secondary-foreground": "Secondary text",
+      "accent": "hover",
+      "accent-foreground": "Hover text",
+      "muted": "muted",
+      "muted-foreground": "Muted text",
+      "destructive": "Error text",
+      "destructive-solid": "the delete button",
+      "destructive-foreground": "Delete button text",
+      "sidebar": "the sidebar",
+      "sidebar-foreground": "Sidebar text",
+      "sidebar-accent": "the active item",
+      "sidebar-accent-foreground": "Active item text",
+      "ring": "Focus ring"
+    },
+    "color": {
+      "scheme": "Colors of the mode",
+      "lightColors": "Light colors",
+      "darkColors": "Dark colors",
+      "search": "Search colors",
+      "format": "Color format",
+      "none": "No color matches.",
+      "pick": "Pick {{ name }}",
+      "value": "Value of {{ name }}",
+      "reset": "Reset {{ name }}",
+      "sidebarMatch": "Match the cards",
+      "sidebarHint": "The components do not use Primary and Focus ring here; they are for your own items."
+    },
+    "generate": {
+      "brand": "Brand color",
+      "tone": "Grays",
+      "neutral": "Neutral",
+      "tinted": "Tinted",
+      "action": "Generate",
+      "keep": "Keep the brand color",
+      "hint": "Each press creates another theme, light and dark, with readable text. The brand color gets darker or lighter only if text with it would be hard to read."
+    },
+    "palettes": {
+      "primary": "Primary color",
+      "surface": "Surface"
+    },
+    "adjust": {
+      "hint": "Moves every color, light and dark, at the same time.",
+      "hue": "Hue",
+      "chroma": "Saturation",
+      "lightness": "Lightness"
+    },
+    "fonts": {
+      "title": "Choose a font",
+      "browse": "Change",
+      "search": "Search fonts",
+      "preview": "Sample text",
+      "sample": "Good type is read, not seen",
+      "category": "Category",
+      "allCategories": "All categories",
+      "language": "Language",
+      "allLanguages": "All languages",
+      "sort": "Sort by",
+      "popular": "Most used",
+      "trending": "Trending",
+      "newest": "Recently updated",
+      "name": "Name",
+      "styles": "Styles",
+      "anyStyles": "Any number",
+      "atLeast": "{{ count }} or more",
+      "variable": "Variable",
+      "italic": "With italics",
+      "clear": "Clear filters",
+      "count": "{{ count }} fonts",
+      "none": "No font has all of that. Remove a filter.",
+      "stylesCount": "{{ count }} styles",
+      "use": "Use"
+    },
+    "type": {
+      "font": "Interface font",
+      "mono": "Monospaced font",
+      "system": "System font",
+      "other": "Use a font by its name",
+      "sans": "Sans serif",
+      "serif": "Serif",
+      "display": "Display",
+      "handwriting": "Handwriting",
+      "failed": "The list of fonts could not be loaded. Choose the font by its name.",
+      "familyInvalid": "Use letters, numbers, spaces and dashes."
+    },
+    "shape": {
+      "style": "Style",
+      "styleHint": "Sets the corners, the spacing, the heights and the font at once."
+    },
+    "shadow": {
+      "hint": "One shadow gives every size: small in fields and outlined buttons, large in menus and dialogs.",
+      "color": "Color"
+    },
+    "numbers": {
+      "radius": {
+        "name": "Corner radius",
+        "hint": "Smaller pieces take a little less and larger ones a little more."
+      },
+      "spacing": {
+        "name": "Spacing",
+        "hint": "Paddings, gaps, heights and icons, in the components and in your app."
+      },
+      "text": {
+        "name": "Text size"
+      },
+      "textXs": {
+        "name": "Small text size"
+      },
+      "weight": {
+        "name": "Label weight"
+      },
+      "tracking": {
+        "name": "Letter spacing"
+      },
+      "shadowOpacity": {
+        "name": "Opacity"
+      },
+      "shadowBlur": {
+        "name": "Blur"
+      },
+      "shadowSpread": {
+        "name": "Spread"
+      },
+      "shadowX": {
+        "name": "Horizontal offset"
+      },
+      "shadowY": {
+        "name": "Vertical offset"
+      }
+    },
+    "views": {
+      "components": "Components",
+      "text": "Text",
+      "dashboard": "Dashboard",
+      "table": "Table",
+      "shell": "App shell",
+      "store": "Store",
+      "signIn": "Sign in",
+      "settings": "Settings",
+      "calendar": "Calendar",
+      "chat": "AI chat",
+      "marketing": "Pricing"
+    },
+    "preview": {
+      "views": "Preview screens",
+      "light": "Preview in light mode",
+      "dark": "Preview in dark mode",
+      "full": "Full screen",
+      "newTab": "Open in a new tab",
+      "frame": "Theme preview: {{ name }}",
+      "loading": "Loading the preview…"
+    },
+    "inspect": {
+      "action": "Inspect: point at an element to see what it uses",
+      "on": "Inspector on. Press Escape to leave.",
+      "title": "Edit in the theme",
+      "close": "Close"
+    },
+    "code": {
+      "open": "Code",
+      "title": "Theme CSS",
+      "intro": "Paste it in your styles.css, after the import of the library styles.",
+      "scope": "Variables to include",
+      "changes": "Only changes",
+      "all": "Everything",
+      "download": "Download",
+      "empty": "This is the library as it comes: there is nothing to paste yet."
+    },
+    "import": {
+      "open": "Import",
+      "title": "Import a theme",
+      "intro": "Paste the CSS of a theme with the same variable names. It becomes the theme you are editing; you can undo it.",
+      "css": "Theme CSS",
+      "none": "No variables of a theme were found in :root or .dark.",
+      "long": "The text is too long and no variables were found at its start.",
+      "foundOne": "1 variable found.",
+      "foundOther": "{{ count }} variables found.",
+      "unknown": "Ignored, not part of the theme:",
+      "invalid": "Ignored, the value could not be read:",
+      "action": "Use this theme",
+      "name": "Imported theme",
+      "done": "Theme imported"
+    },
+    "share": {
+      "open": "Share",
+      "title": "Share the theme",
+      "intro": "Whoever opens this link gets a copy to edit. The theme travels in the link itself: nothing is uploaded.",
+      "link": "Link",
+      "name": "Shared theme",
+      "opened": "Shared theme opened",
+      "back": "Go back to mine",
+      "broken": "The theme in this link could not be read"
+    },
+    "save": {
+      "action": "Save",
+      "title": "Save the theme",
+      "intro": "It is kept in this browser, in Themes.",
+      "name": "Name",
+      "replaces": "It will replace the saved theme with this name.",
+      "done": "Theme saved",
+      "session": "Your browser blocks storage: the theme lasts until you close this page"
+    },
+    "library": {
+      "title": "Themes",
+      "ready": "Ready-made",
+      "yours": "Yours",
+      "search": "Search themes",
+      "none": "No theme matches.",
+      "emptyTitle": "No saved themes yet",
+      "emptyText": "Save the theme you are editing to find it here.",
+      "rename": "Rename {{ name }}",
+      "renameShort": "Rename",
+      "duplicate": "Duplicate {{ name }}",
+      "duplicateShort": "Duplicate",
+      "remove": "Delete {{ name }}",
+      "removeShort": "Delete",
+      "removeTitle": "Delete this theme?",
+      "removeText": "“{{ name }}” is deleted from this browser for good.",
+      "copyName": "{{ name }} copy"
+    },
+    "contrast": {
+      "title": "Contrast",
+      "pair": "{{ text }} on {{ background }}",
+      "passes": "Passes, minimum {{ minimum }}",
+      "fails": "Too low, minimum {{ minimum }}",
+      "groupFails": "Has a text with low contrast",
+      "allPass": "Every text is readable (WCAG AA)",
+      "failOne": "1 pair of colors has low contrast",
+      "failOther": "{{ count }} pairs of colors have low contrast",
+      "fix": "Fix all",
+      "fixed": "Contrast corrected",
+      "rule": "WCAG AA asks for 4.5:1 in text and 3:1 in the focus ring."
     }
   },
   "docs": {
@@ -9621,9 +9971,13 @@
     },
     "theming": {
       "lede": "Colors, dark mode, style presets and the tokens behind them. Everything is a CSS variable, so a theme is a few lines of CSS.",
+      "editor": {
+        "title": "Theme editor",
+        "body": "The [theme editor](/theme) changes every token on this page with a live preview, checks the contrast and gives you the CSS to paste."
+      },
       "tokens": {
         "title": "Color tokens",
-        "body": "The components never use fixed colors: they read these variables, defined for light mode on `:root` and for dark mode on `.dark`.",
+        "body": "The components read these variables, defined for light mode on `:root` and for dark mode on `.dark`. Success, information and warning keep their own green, blue and amber.",
         "token": "Token",
         "description": "Use",
         "background": "Page background and main text.",
@@ -9633,9 +9987,9 @@
         "secondary": "Secondary actions.",
         "muted": "Subtle backgrounds and secondary text.",
         "accent": "Hover and active states of items.",
-        "destructive": "Errors and destructive actions.",
+        "destructive": "Errors and destructive actions: text and lines, filled buttons (the same as `--destructive` unless you set it) and the text on them.",
         "lines": "Borders, field borders and the focus ring.",
-        "chart": "Series of charts and indicators.",
+        "chart": "Series of the charts, in order. The first one is `--primary` until you set it. `--ui-chart-1` to `--ui-chart-8` change only the charts and win over them.",
         "sidebar": "The sidebar, with its own set of the tokens above."
       },
       "colors": {
@@ -9669,17 +10023,19 @@
         "token": "Token",
         "description": "Use",
         "radius": "Base corner radius. The `rounded-sm`, `-md`, `-lg` and `-xl` utilities derive from it.",
-        "space": "Spacing scale of paddings and gaps inside the components.",
-        "control": "Height of buttons and fields in each size.",
-        "font": "Font of the components.",
+        "spacing": "The unit of everything that has a size: paddings, gaps, heights and icons, also in your own markup.",
+        "space": "Spacing scale inside the components, in steps of `--spacing`.",
+        "control": "Height of buttons and fields in each size, in steps of `--spacing`.",
+        "font": "Font of the components. It follows `--font-sans`.",
         "text": "Text size of the components and of their small texts.",
         "weight": "Weight of labels and buttons.",
-        "tracking": "Letter spacing.",
+        "tracking": "Letter spacing. It follows `--tracking-normal`.",
+        "shadow": "Shadows of the components, from fields to dialogs. `shadow-*` in your own markup does not change.",
         "custom": "Or create your own style as a class and add it to `html`:"
       },
       "utilities": {
         "title": "Using the tokens in your markup",
-        "body": "The tokens are also Tailwind utilities, so your own markup can match the components: `bg-primary`, `text-muted-foreground`, `border-border`, `p-ui-4`, `h-ui-control-md`, `text-ui`, `font-theme`.",
+        "body": "The tokens are also Tailwind utilities, so your own markup can match the components: `bg-primary`, `text-muted-foreground`, `border-border`, `p-ui-4`, `h-ui-control-md`, `text-ui`, `font-theme`, `shadow-md`.",
         "override": "The `class` input of a component is merged with its own classes, and yours win when both set the same property:"
       }
     },

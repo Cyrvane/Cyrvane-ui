@@ -23,7 +23,7 @@ export class App {
   protected readonly blockView = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
-      map(() => this.router.url.startsWith('/blocks/view/')),
+      map(() => /^\/(blocks\/view\/|theme\/preview)/.test(this.router.url)),
     ),
     { initialValue: false },
   );

@@ -33,7 +33,10 @@
               "src/styles.css"
             ],
             "server": "src/main.server.ts",
-            "outputMode": "static"
+            "outputMode": "static",
+            "define": {
+              "GOOGLE_FONTS_API_KEY": "''"
+            }
           },
           "configurations": {
             "production": {

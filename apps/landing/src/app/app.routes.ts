@@ -46,6 +46,20 @@ export const routes: Routes = [
   },
   ...(SHOW_BLOCKS ? BLOCK_VIEW_ROUTES : []),
   {
+    path: 'theme',
+    loadComponent: () => import('./theme/theme-editor.page').then((m) => m.ThemeEditorPage),
+  },
+  {
+    // The sheet of components the theme editor shows in its preview frame.
+    path: 'theme/preview',
+    loadComponent: () => import('./theme/theme-preview.page').then((m) => m.ThemePreviewPage),
+  },
+  {
+    // The texts of the theme: an article and the weights of its fonts.
+    path: 'theme/preview/text',
+    loadComponent: () => import('./theme/theme-text.page').then((m) => m.ThemeTextPage),
+  },
+  {
     // The preview of a component alone, without the site around it: the pictures of the component
     // cards are taken from it. Its texts load before it shows, as on the page of the component.
     path: 'components/view/:slug',

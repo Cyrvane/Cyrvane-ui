@@ -34,6 +34,19 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Prerender,
   },
   {
+    path: 'theme',
+    renderMode: RenderMode.Prerender,
+  },
+  // Only for the frame of the theme editor, which hides it until it has the theme.
+  {
+    path: 'theme/preview',
+    renderMode: RenderMode.Client,
+  },
+  {
+    path: 'theme/preview/text',
+    renderMode: RenderMode.Client,
+  },
+  {
     path: 'installation',
     renderMode: RenderMode.Prerender,
   },
