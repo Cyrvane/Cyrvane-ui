@@ -231,12 +231,12 @@ describe('a 3D model that is not trusted', () => {
       bufferViews: Array.from({ length: count }, (_, i) => ({ buffer: 0, byteOffset: i * size, byteLength: size })),
     });
     const { fixture } = await show(file(20), bytes);
-    expect(decoded.length).toBe(20);
+    await vi.waitFor(() => expect(decoded.length).toBe(20));
     expect(most).toBeLessThan(10);
     fixture.destroy();
     decoded = [];
     await show(file(60), bytes);
-    expect(decoded.length).toBeGreaterThan(20);
+    await vi.waitFor(() => expect(decoded.length).toBeGreaterThan(20));
     expect(decoded.length).toBeLessThan(30);
   });
 
