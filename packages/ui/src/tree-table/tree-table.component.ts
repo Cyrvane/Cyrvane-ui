@@ -40,6 +40,9 @@ import {
   cyrOwnElement,
   cyrReadTableState,
   cyrTableHeaderCells,
+  cyrClickedControl,
+  cyrSettleNumber,
+  cyrTypedNumber,
 } from '../table/table-shared';
 import type {
   CyrTableAlign,
@@ -360,7 +363,8 @@ let nextId = 0;
                         [attr.aria-label]="filterLabel(column)"
                         [placeholder]="column.filterPlaceholder ?? ''"
                         [value]="filters()[column.key]?.value ?? ''"
-                        (input)="setFilter(column.key, $any($event.target).value)"
+                        (input)="onNumberFilter(column.key, $event)"
+                        (blur)="settleNumber($event, filters()[column.key]?.value)"
                       />
                     }
                     @case ('text') {
@@ -572,7 +576,8 @@ let nextId = 0;
               [attr.aria-label]="filterLabel(column)"
               [placeholder]="column.filterPlaceholder ?? ''"
               [value]="draftValue()"
-              (input)="draftValue.set($any($event.target).value)"
+              (input)="draftValue.set(typedNumber($event) ?? draftValue())"
+              (blur)="settleNumber($event, draftValue())"
             />
           }
           <div class="mt-ui-1 flex justify-between gap-ui-2">
@@ -741,6 +746,8 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
 
   protected readonly openFilter = signal<string | null>(null);
   protected readonly draftValue = signal('');
+  protected readonly typedNumber = cyrTypedNumber;
+  protected readonly settleNumber = cyrSettleNumber;
   protected readonly draftMatch = signal<CyrTableMatch>('contains');
   private readonly offsets = signal<{ start: Record<string, number>; end: Record<string, number> }>({ start: {}, end: {} });
   private readonly layoutTick = signal(0);
@@ -1315,6 +1322,13 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
     this.page.set(1);
   }
 
+  protected onNumberFilter(key: string, event: Event): void {
+    const value = cyrTypedNumber(event);
+    if (value !== undefined) {
+      this.setFilter(key, value);
+    }
+  }
+
   /** Removes the search and every filter. */
   clearFilters(): void {
     this.filters.set({});
@@ -1463,7 +1477,8 @@ export class CyrTreeTableComponent<TData = Record<string, unknown>> {
 
   protected onRowClick(event: Event, node: CyrTreeTableNode<TData>): void {
     this.focusKey.set(node.key);
-    if (this.selectionMode() !== 'none') {
+    // A button of the row does its own thing: opening its menu does not select it.
+    if (this.selectionMode() !== 'none' && !cyrClickedControl(event)) {
       this.toggleSelect(event, node);
     }
   }

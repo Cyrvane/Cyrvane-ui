@@ -19,6 +19,35 @@ export const CYR_TABLE_MATCH_TEXT: Record<CyrTableMatch, string> = {
   gte: 'matchGte',
 };
 
+/** Controls, and what floats over a row although it is declared in one of its cells. */
+const ROW_CONTROLS =
+  'button, a, input, select, textarea, label, summary, [contenteditable], [role="button"], [role="checkbox"], [role="switch"], ' +
+  '[role="combobox"], [role="slider"], [role="tab"], dialog, [popover], [role="dialog"], [role="menu"], [role="listbox"]';
+
+/** Whether a click on a row was for something inside it (a button, a link, its menu) and not for the row. */
+export function cyrClickedControl(event: Event | undefined): boolean {
+  const row = event?.currentTarget;
+  const control = event?.target instanceof Element ? event.target.closest(ROW_CONTROLS) : null;
+  return control !== null && row instanceof Element && row !== control && row.contains(control);
+}
+
+/**
+ * Value of a number field while it is typed, or `undefined` when it is not a number yet: "1." on the
+ * way to "1.5" reads as empty in some browsers, and taking it as such would delete what is typed.
+ */
+export function cyrTypedNumber(event: Event): string | undefined {
+  const field = event.target as HTMLInputElement;
+  return field.validity?.badInput === true ? undefined : field.value;
+}
+
+/** On leaving a number field with something that is not a number ("12.", "-"), it shows the value in use again. */
+export function cyrSettleNumber(event: Event, value: string | number | null | undefined): void {
+  const field = event.target as HTMLInputElement;
+  if (field.validity?.badInput === true) {
+    field.value = String(value ?? '');
+  }
+}
+
 /** Lower case without accents, so "Cordoba" finds "Córdoba". */
 export function cyrNormalizeText(value: string, locale?: string): string {
   return value.toLocaleLowerCase(locale).normalize('NFD').replace(/\p{M}/gu, '');

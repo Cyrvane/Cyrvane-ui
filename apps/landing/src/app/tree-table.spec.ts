@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
+  CyrTreeTableCellDirective,
   CyrTreeTableComponent,
   type CyrTableColumn,
   type CyrTableEditMode,
@@ -222,5 +223,31 @@ describe('cyr-tree-table', () => {
     localStorage.setItem('tree-table-spec', JSON.stringify({ expandedKeys: ['b'], sort: { key: 'name', direction: 'desc' } }));
     const { keys } = await setup((instance) => instance.stateKey.set('tree-table-spec'));
     expect(keys()).toEqual(['d', 'c', 'b', 'b2', 'b1', 'a']);
+  });
+});
+
+describe('cyr-tree-table with a button in its rows', () => {
+  @Component({
+    imports: [CyrTreeTableComponent, CyrTreeTableCellDirective],
+    template: `
+      <cyr-tree-table selectionMode="multiple" [columns]="[{ key: 'name', header: 'Name' }]" [value]="value" [(selection)]="selection">
+        <ng-template cyrTreeTableCell="name"><span class="text">Text</span><button class="menu" type="button">Actions</button></ng-template>
+      </cyr-tree-table>
+    `,
+  })
+  class ButtonsComponent {
+    readonly value: readonly Node[] = [branch('a')];
+    readonly selection = signal<readonly string[]>([]);
+  }
+
+  it('a press on the button does not select the row', async () => {
+    const fixture = TestBed.createComponent(ButtonsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLElement>('.menu')!.click();
+    expect(fixture.componentInstance.selection()).toEqual([]);
+    root.querySelector<HTMLElement>('.text')!.click();
+    expect(fixture.componentInstance.selection()).toEqual(['a']);
   });
 });
