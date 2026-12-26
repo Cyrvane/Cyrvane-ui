@@ -2127,7 +2127,7 @@
         "showOnFocus": "Abre el calendario al enfocar el input.",
         "showWeek": "Muestra el número de semana.",
         "startWeekFromFirstDayOfYear": "Cuenta las semanas desde el primer día del año.",
-        "dataType": "Tipo del valor del modelo: date o string.",
+        "dataType": "Tipo del valor del modelo: date o string. Sin él, el valor conserva el tipo que tiene, y uno que empieza en null o como lista vacía entrega fechas.",
         "selectionMode": "Modo de selección: single, multiple o range.",
         "maxDateCount": "Cantidad máxima de fechas en modo múltiple.",
         "showButtonBar": "Muestra los botones Hoy y Limpiar.",
@@ -2679,7 +2679,7 @@
         "incrementButtonIcon": "Icono del botón incrementar.",
         "decrementButtonIcon": "Icono del botón decrementar.",
         "allowEmpty": "Permite dejar el campo vacío.",
-        "locale": "Locale usado para formatear el número.",
+        "locale": "Locale usado para formatear y leer el número. Sin él, el de la aplicación y, después, el del navegador.",
         "localeMatcher": "Algoritmo de coincidencia de locale: lookup o best fit.",
         "mode": "Modo de formato: decimal, currency, percent o unit.",
         "currency": "Código de moneda ISO 4217 para el modo currency.",
@@ -2705,7 +2705,7 @@
         },
         "locale": {
           "title": "Configuración regional",
-          "description": "locale cambia los separadores y la agrupación; por defecto se usa la del navegador."
+          "description": "locale cambia los separadores y la agrupación; sin él se usa la configuración de la aplicación y, después, la del navegador."
         },
         "currency": {
           "title": "Moneda",
@@ -3759,7 +3759,7 @@
         },
         "loading": {
           "title": "Cargando",
-          "description": "loading muestra un indicador y mantiene el panel cerrado mientras se obtienen las opciones; loadingText se anuncia a los lectores de pantalla."
+          "description": "loading muestra un indicador y mantiene el panel cerrado mientras se obtienen las opciones, salvo que se esté escribiendo en el filtro; loadingText se anuncia a los lectores de pantalla."
         },
         "virtualScroll": {
           "title": "Scroll virtual",
@@ -3950,7 +3950,7 @@
         "focus": "Lleva el foco a la grilla.",
         "undo": "Deshace el último cambio.",
         "redo": "Rehace el último cambio deshecho.",
-        "toCsv": "Devuelve la hoja visible como texto CSV. Un texto que un programa de hojas de cálculo ejecutaría como fórmula lleva un apóstrofo antes; escapeFormulas: false lo deja como está.",
+        "toCsv": "Devuelve la hoja visible como texto CSV. Un texto que un programa de hojas de cálculo ejecutaría como fórmula lleva un apóstrofo antes; escapeFormulas: false lo deja como está. Lanza un error si la hoja tiene más celdas de las que caben en un texto.",
         "exportCsv": "Descarga la hoja visible como archivo CSV, con las mismas opciones que toCsv.",
         "exportXlsx": "Descarga todo el libro como archivo XLSX, con fórmulas, formatos, anchos, celdas combinadas y paneles inmovilizados.",
         "importCsv": "Reemplaza la hoja visible con texto CSV. El cambio puede deshacerse.",
@@ -3979,7 +3979,8 @@
           "formula": "Una fórmula que empieza con =, como =SUM(A1:A10).",
           "style": "Estilo del texto, colores, alineación, formato de número y bordes.",
           "readonly": "Impide editar esta celda.",
-          "validation": "Regla de lo que acepta la celda: una lista de opciones, un rango de números o un rango de fechas."
+          "validation": "Regla de lo que acepta la celda: una lista de opciones, un rango de números o un rango de fechas.",
+          "imported": "Indica una fórmula de un archivo XLSX que este componente no puede calcular. La celda muestra el valor del archivo hasta que cambia una celda que la fórmula lee; entonces muestra un error. La fórmula vuelve al archivo tal como vino."
         },
         "style": {
           "description": "El aspecto de una celda.",
@@ -5621,7 +5622,7 @@
         },
         "loading": {
           "title": "Cargando",
-          "description": "loading muestra un indicador y mantiene el panel cerrado."
+          "description": "loading muestra un indicador y mantiene el panel cerrado, salvo que se esté escribiendo en el filtro."
         }
       },
       "templates": {

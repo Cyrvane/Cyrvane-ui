@@ -69,6 +69,7 @@ export const DOC: ComponentDoc = {
         { name: 'style', type: `CyrSpreadsheetCellStyle | undefined`, descriptionKey: 'components.spreadsheet.interfaces.cell.style' },
         { name: 'readonly', type: `boolean | undefined`, descriptionKey: 'components.spreadsheet.interfaces.cell.readonly' },
         { name: 'validation', type: `CyrSpreadsheetValidation | undefined`, descriptionKey: 'components.spreadsheet.interfaces.cell.validation' },
+        { name: 'imported', type: `{ array?: readonly [number, number]; reads?: readonly string[] } | undefined`, descriptionKey: 'components.spreadsheet.interfaces.cell.imported' },
       ],
     },
     {
