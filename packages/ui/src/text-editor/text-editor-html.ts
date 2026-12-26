@@ -31,6 +31,23 @@ export function isSafeEditorUrl(url: string): boolean {
 }
 
 /**
+ * Member of a node as its class defines it. The fields of a form, and some named elements of a
+ * document, hide the members with their name (`<input name="childNodes">`), so markup from outside
+ * could hide its content from the cleaning if they were read from the node itself.
+ */
+function member<T extends Node, K extends keyof T>(node: T, name: K): T[K] {
+  let prototype: object | null = Object.getPrototypeOf(node);
+  while (prototype !== null) {
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, name);
+    if (descriptor !== undefined) {
+      return (descriptor.get === undefined ? descriptor.value : descriptor.get.call(node)) as T[K];
+    }
+    prototype = Object.getPrototypeOf(prototype) as object | null;
+  }
+  return node[name];
+}
+
+/**
  * Normalizes HTML for the editor: keeps only the elements and attributes the editor can
  * display and edit. Applied to the value coming from outside and to pasted content.
  */
@@ -38,40 +55,41 @@ export function cleanEditorHtml(html: string, doc: Document): string {
   const Parser = doc.defaultView?.DOMParser;
   if (Parser) {
     // Parsed into a document of its own, which runs no scripts and loads nothing.
-    const body = new Parser().parseFromString(html, 'text/html').body;
-    cleanChildren(body, doc);
+    const body = member(new Parser().parseFromString(html, 'text/html'), 'body');
+    cleanChildren(body);
     return body.innerHTML;
   }
   // Without a parser (rendering on the server): a template, whose content is also inert.
   const template = doc.createElement('template');
   template.innerHTML = html;
-  cleanChildren(template.content, doc);
+  cleanChildren(template.content);
   return template.innerHTML;
 }
 
 /** Cleans the content of the editor in place, after the browser inserted something by itself (a drop). */
 export function cleanEditorElement(element: HTMLElement): void {
-  cleanChildren(element, element.ownerDocument);
+  cleanChildren(element);
 }
 
-function cleanChildren(parent: ParentNode, doc: Document): void {
-  for (const node of Array.from(parent.childNodes)) {
-    if (node.nodeType === 3) {
+function cleanChildren(parent: Node): void {
+  for (const node of Array.from(member(parent, 'childNodes'))) {
+    const type = member(node, 'nodeType');
+    if (type === 3) {
       continue;
     }
-    if (node.nodeType !== 1) {
-      node.parentNode?.removeChild(node);
+    if (type !== 1) {
+      member(parent, 'removeChild').call(parent, node);
       continue;
     }
     const element = node as Element;
-    const tag = element.tagName.toUpperCase();
+    const tag = member(element, 'tagName').toUpperCase();
     if (DROPPED_TAGS.has(tag)) {
-      element.remove();
+      member(parent, 'removeChild').call(parent, element);
       continue;
     }
-    cleanChildren(element, doc);
+    cleanChildren(element);
     if (!ALLOWED_TAGS.has(tag)) {
-      element.replaceWith(...Array.from(element.childNodes));
+      member(element, 'replaceWith').call(element, ...Array.from(member(element, 'childNodes')));
       continue;
     }
     cleanAttributes(element);

@@ -38,7 +38,8 @@ export type CyrPdfSource = string | ArrayBuffer | Uint8Array | Blob;
  * CYR_PDF_ENGINE.
  */
 export interface CyrPdfEngine {
-  load(source: CyrPdfSource): Promise<CyrPdfDocument>;
+  /** The signal is aborted when the document is no longer needed: stop loading it and free it. */
+  load(source: CyrPdfSource, signal?: AbortSignal): Promise<CyrPdfDocument>;
 }
 
 /** Engine for every PDF viewer of the app: `{ provide: CYR_PDF_ENGINE, useValue: myEngine }`. */

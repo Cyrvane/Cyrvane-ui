@@ -1,6 +1,5 @@
 import {
   Component,
-  DestroyRef,
   ElementRef,
   Injector,
   PLATFORM_ID,
@@ -31,6 +30,16 @@ import {
   type CyrPdfSource,
 } from './pdf-engine';
 import { CyrPdfJsEngine } from './pdfjs-engine';
+
+/** Scheme of an address, read as the browser does: spaces and control characters do not hide it. */
+function schemeOf(url: string): string | undefined {
+  return /^([a-z][a-z0-9+.-]*):/i.exec(url.replace(/[\u0000-\u0020\u007f]/g, ''))?.[1]?.toLowerCase();
+}
+
+/** Whether the viewer makes its own address for a source: for files, and for blob addresses. */
+function needsOwnUrl(src: CyrPdfSource): boolean {
+  return typeof src !== 'string' || schemeOf(src) === 'blob';
+}
 
 const actionClass =
   'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40';
@@ -298,23 +307,12 @@ export class CyrPdfViewerComponent {
   private readonly visible = new Set<number>();
   private pageObserver: IntersectionObserver | null = null;
   private thumbObserver: IntersectionObserver | null = null;
-  private objectUrl: string | null = null;
+  private readonly ownUrl = signal<string | null>(null);
 
   /** Address for open and download: the given one, or one made for a file. */
   protected readonly fileUrl = computed(() => {
     const src = this.src();
-    if (typeof src === 'string') {
-      return src;
-    }
-    if (!this.browser) {
-      return null;
-    }
-    if (this.objectUrl) {
-      URL.revokeObjectURL(this.objectUrl);
-    }
-    const blob = src instanceof Blob ? src : new Blob([src as BlobPart], { type: 'application/pdf' });
-    this.objectUrl = URL.createObjectURL(blob);
-    return this.objectUrl;
+    return needsOwnUrl(src) ? this.ownUrl() : (src as string);
   });
 
   protected readonly ofText = computed(() => cyrFormat(this.texts().pdfViewer.ofPages, this.pageCount() || '–'));
@@ -356,7 +354,7 @@ export class CyrPdfViewerComponent {
     }
     const base = src.split('#')[0];
     // Only web, blob and relative addresses reach the frame: never javascript: or data:.
-    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(base.replace(/[\u0000-\u0020\u007f]/g, ''))?.[1]?.toLowerCase();
+    const scheme = schemeOf(base);
     if (scheme !== undefined && scheme !== 'https' && scheme !== 'http' && scheme !== 'blob') {
       return null;
     }
@@ -368,24 +366,56 @@ export class CyrPdfViewerComponent {
   );
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
-    destroyRef.onDestroy(() => {
-      // A document still loading is closed when it arrives, instead of being kept.
-      this.loadRequest++;
-      this.release();
-      if (this.objectUrl) {
-        URL.revokeObjectURL(this.objectUrl);
+    // A file opens in the origin of the app, so its address always says it is a PDF, whatever type
+    // the file claims: an HTML file would run its scripts there. An address of a blob made by the
+    // app has that risk too, so its content gets a new address.
+    effect((onCleanup) => {
+      const src = this.src();
+      const used = this.activeEngine() === null || this.toolbar();
+      if (!this.browser || !used || !needsOwnUrl(src)) {
+        return;
       }
+      let url: string | null = null;
+      let active = true;
+      const publish = (content: BlobPart, hash = '') => {
+        url = URL.createObjectURL(new Blob([content], { type: 'application/pdf' }));
+        this.ownUrl.set(url + hash);
+      };
+      if (typeof src === 'string') {
+        fetch(src)
+          .then((response) => response.blob())
+          .then((content) => {
+            if (active) {
+              publish(content, /#.*$/s.exec(src)?.[0]);
+            }
+          })
+          // Without its content there is no safe address: the viewer shows no links and no frame.
+          .catch(() => undefined);
+      } else {
+        publish(src as BlobPart);
+      }
+      onCleanup(() => {
+        active = false;
+        this.ownUrl.set(null);
+        if (url !== null) {
+          URL.revokeObjectURL(url);
+        }
+      });
     });
 
     // Load the document when the source or the engine change.
-    effect(() => {
+    effect((onCleanup) => {
       const engine = this.activeEngine();
       const src = this.src();
       if (!engine || !this.browser) {
         return;
       }
-      untracked(() => void this.load(engine, src));
+      const controller = new AbortController();
+      onCleanup(() => {
+        controller.abort();
+        this.release();
+      });
+      untracked(() => void this.load(engine, src, controller.signal));
     });
 
     // Follow the size of the scrolling area, for the fit zooms.
@@ -400,12 +430,15 @@ export class CyrPdfViewerComponent {
     });
 
     // Redraw the visible pages when the zoom or the rotation change, keeping the place in the page.
+    let lastSizes: readonly CyrPdfPageSize[] | null = null;
     effect(() => {
       const scale = this.scale();
       const rotation = this.rotation();
-      this.sizes();
+      const sizes = this.sizes();
       untracked(() => {
-        const anchor = this.readAnchor();
+        // Another document opens at its own page, not at the place of the previous one.
+        const anchor = sizes === lastSizes ? this.readAnchor() : null;
+        lastSizes = sizes;
         afterNextRender(
           () => {
             this.restoreAnchor(anchor);
@@ -417,9 +450,10 @@ export class CyrPdfViewerComponent {
       });
     });
 
-    // Draw the thumbnails when the panel opens or the rotation changes.
+    // Draw the thumbnails when the panel opens, or the document or the rotation change.
     effect(() => {
       const open = this.thumbnails() && this.thumbnailsAvailable();
+      this.sizes();
       this.rotation();
       if (!open) {
         untracked(() => this.thumbObserver?.disconnect());
@@ -432,43 +466,65 @@ export class CyrPdfViewerComponent {
     effect(() => {
       const page = this.page();
       if (page !== undefined && page !== untracked(this.current) && this.pageCount() > 0) {
+        this.reportedPage = undefined;
         untracked(() => this.goTo(page));
       }
     });
   }
 
-  /** Counts the loads: only the last one counts, and none after the viewer is destroyed. */
-  private loadRequest = 0;
+  /**
+   * Last page the viewer wrote in `page` by itself, while its document was read. It is a place in
+   * that document, so the next one does not open there; a page set from outside is kept.
+   */
+  private reportedPage: number | undefined;
 
-  private async load(engine: CyrPdfEngine, src: CyrPdfSource): Promise<void> {
-    this.release();
-    const request = ++this.loadRequest;
+  private reportPage(page: number): void {
+    if (page !== this.page()) {
+      this.reportedPage = page;
+      this.page.set(page);
+    }
+  }
+
+  /** The signal is aborted when another document is asked for, or the viewer is destroyed. */
+  private async load(engine: CyrPdfEngine, src: CyrPdfSource, signal: AbortSignal): Promise<void> {
     this.status.set('loading');
     this.sizes.set([]);
+    this.current.set(1);
     try {
-      const document = await engine.load(src);
-      if (request !== this.loadRequest) {
+      const document = await engine.load(src, signal);
+      if (signal.aborted) {
         document.destroy?.();
         return;
       }
       this.document = document;
       const sizes = await Promise.all(Array.from({ length: document.pageCount }, (_, i) => document.pageSize(i + 1)));
-      if (request !== this.loadRequest) {
-        // Another document was asked for meanwhile, and `release` already closed this one.
+      if (signal.aborted) {
+        // `release` already closed this one.
         return;
       }
+      const asked = this.page();
+      const wanted = asked === undefined || asked === this.reportedPage ? 1 : Math.round(asked);
+      const start = Math.min(Math.max(1, wanted), sizes.length);
       this.sizes.set(sizes);
       this.status.set('ready');
-      const start = Math.min(Math.max(1, this.page() ?? 1), sizes.length);
       this.current.set(start);
-      if (start > 1) {
-        afterNextRender(() => this.goTo(start, 'instant'), { injector: this.injector });
+      if (asked !== undefined) {
+        this.reportPage(start);
       }
+      afterNextRender(
+        () => {
+          if (start > 1 || (this.scroller()?.nativeElement.scrollTop ?? 0) > 0) {
+            this.scrollToPage(start, 'instant');
+          }
+        },
+        { injector: this.injector },
+      );
       this.loaded.emit({ pageCount: document.pageCount });
     } catch (error) {
-      if (request !== this.loadRequest) {
+      if (signal.aborted) {
         return;
       }
+      this.release();
       this.status.set('error');
       this.loadError.emit(error);
     }
@@ -630,14 +686,17 @@ export class CyrPdfViewerComponent {
       return;
     }
     const target = Math.min(Math.max(1, Math.round(page)), count);
-    const scroller = this.scroller()?.nativeElement;
-    const element = this.pageElements()[target - 1];
     this.current.set(target);
-    this.page.set(target);
-    if (scroller && element) {
-      scroller.scrollTo({ top: element.offsetTop - 16, behavior });
+    this.reportPage(target);
+    this.scrollToPage(target, behavior);
+  }
+
+  private scrollToPage(page: number, behavior: ScrollBehavior): void {
+    const element = this.pageElements()[page - 1];
+    if (element) {
+      this.scroller()?.nativeElement.scrollTo({ top: element.offsetTop - 16, behavior });
     }
-    this.thumbsNav()?.nativeElement.querySelector(`[data-thumb="${target}"]`)?.scrollIntoView({ block: 'nearest' });
+    this.thumbsNav()?.nativeElement.querySelector(`[data-thumb="${page}"]`)?.scrollIntoView({ block: 'nearest' });
   }
 
   /** Turns every page by 90 degree steps. */
@@ -677,6 +736,10 @@ export class CyrPdfViewerComponent {
     // The current page is the one crossing the upper third of the view.
     const line = scroller.scrollTop + scroller.clientHeight / 3;
     const pages = this.pageElements();
+    if (this.pageCount() === 0 || pages.length === 0) {
+      // Taking away the pages of the previous document scrolls to the top too: that is not reading.
+      return;
+    }
     let current = 1;
     for (let i = 0; i < pages.length; i++) {
       if (pages[i].offsetTop <= line) {
@@ -687,7 +750,7 @@ export class CyrPdfViewerComponent {
     }
     if (current !== this.current()) {
       this.current.set(current);
-      this.page.set(current);
+      this.reportPage(current);
       if (this.thumbnails()) {
         this.thumbsNav()?.nativeElement.querySelector(`[data-thumb="${current}"]`)?.scrollIntoView({ block: 'nearest' });
       }

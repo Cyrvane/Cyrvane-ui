@@ -60,8 +60,9 @@ import { CyrPdfViewerComponent, type CyrPdfDocument, type CyrPdfEngine, type Cyr
 
 /** Your own engine: anything that can draw pages on a canvas. */
 class AppPdfEngine implements CyrPdfEngine {
-  async load(source: CyrPdfSource): Promise<CyrPdfDocument> {
-    // Read the source, then expose pageCount, pageSize and renderPage.
+  async load(source: CyrPdfSource, signal?: AbortSignal): Promise<CyrPdfDocument> {
+    // Read the source, then expose pageCount, pageSize and renderPage. The signal is aborted when
+    // the document is no longer needed: pass it to fetch to stop the download.
     throw new Error('Connect your engine here');
   }
 }

@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CyrTextEditorComponent, CyrTooltipDirective } from '@cyrvane/ui';
-import { isSafeEditorUrl } from '../../../../packages/ui/src/text-editor/text-editor-html';
+import { cleanEditorElement, cleanEditorHtml, isSafeEditorUrl } from '../../../../packages/ui/src/text-editor/text-editor-html';
 import { cyrEscapeCsvFormula } from '../../../../packages/ui/src/utils/csv';
 import { cyrIsSafeUrl } from '../../../../packages/ui/src/utils/url';
 import { CyrColor } from '../../../../packages/ui/src/color/cyr-color';
@@ -37,6 +37,63 @@ describe('security', () => {
       await fixture.whenStable();
       const link = (fixture.nativeElement as HTMLElement).querySelector('[contenteditable] a');
       expect(link?.hasAttribute('href') ?? false).toBe(false);
+    });
+  });
+
+  describe('text editor content', () => {
+    const script = '<img src="x" onerror="alert(1)">';
+
+    it('cleans what follows a form whose fields hide its members', () => {
+      for (const name of ['childNodes', 'tagName', 'nodeType', 'parentNode', 'remove', 'removeChild', 'replaceWith', 'attributes', 'firstChild']) {
+        const field = `<input name="${name}">`;
+        for (const html of [
+          `<form>${field}${field}<p>Text</p>${script}</form>`,
+          `<form>${field}<p>Text</p>${script}</form>${script}`,
+          `<div><form>${field}${field}<button name="${name}" onclick="alert(1)">b</button></form></div>${script}<p>Text</p>`,
+        ]) {
+          const clean = cleanEditorHtml(html, document);
+          expect(clean).toContain('<p>Text</p>');
+          expect(clean).not.toMatch(/<(?!\/?(?:p|div)>)|on\w+=/);
+        }
+      }
+    });
+
+    it('cleans the whole content when an element takes the name of the body', () => {
+      for (const html of [`<img name="body">${script}<p>Text</p>`, `<form name="body">${script}</form>${script}<p>Text</p>`]) {
+        expect(cleanEditorHtml(html, document)).toBe('<p>Text</p>');
+      }
+    });
+
+    it('cleans a form dropped into the editor', () => {
+      const area = document.createElement('div');
+      area.innerHTML = `<form><input name="childNodes"><input name="childNodes">${script}<p>Text</p></form>`;
+      cleanEditorElement(area);
+      expect(area.innerHTML).toBe('<p>Text</p>');
+    });
+
+    it('removes handlers, embedded pages and markup of other languages', () => {
+      const html =
+        '<p onclick="alert(1)" title="Note">Text</p><iframe srcdoc="<script>alert(1)</script>"></iframe>' +
+        '<svg onload="alert(1)"><a xlink:href="javascript:alert(1)">link</a></svg><math><mtext><style><img onerror="alert(1)"></style></mtext></math><!-- note -->';
+      expect(cleanEditorHtml(html, document)).toBe('<p title="Note">Text</p><a>link</a>');
+    });
+
+    it('does not keep the script in the value of the form', async () => {
+      @Component({
+        imports: [CyrTextEditorComponent],
+        template: `<cyr-text-editor [(value)]="content" label="Content" />`,
+      })
+      class Host {
+        readonly content = signal(`<form><input name="childNodes"><input name="childNodes">${script}<p>Text</p></form>`);
+      }
+      const fixture = TestBed.createComponent(Host);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const area = (fixture.nativeElement as HTMLElement).querySelector('[contenteditable]')!;
+      expect(area.innerHTML).toBe('<p>Text</p>');
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+      await fixture.whenStable();
+      expect(fixture.componentInstance.content()).toBe('<p>Text</p>');
     });
   });
 

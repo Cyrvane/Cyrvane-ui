@@ -42,10 +42,25 @@ async function toParams(source: CyrPdfSource): Promise<{ url: string } | { data:
 export class CyrPdfJsEngine implements CyrPdfEngine {
   constructor(private readonly options: CyrPdfJsEngineOptions = {}) {}
 
-  async load(source: CyrPdfSource): Promise<CyrPdfDocument> {
+  async load(source: CyrPdfSource, signal?: AbortSignal): Promise<CyrPdfDocument> {
     const pdfjs = await loadLibrary(this.options.workerSrc);
-    const task = pdfjs.getDocument(await toParams(source));
-    const pdf = await task.promise;
+    const params = await toParams(source);
+    if (signal?.aborted) {
+      throw signal.reason;
+    }
+    const task = pdfjs.getDocument(params);
+    const close = () => void task.destroy().catch(() => undefined);
+    signal?.addEventListener('abort', close, { once: true });
+    let pdf: Awaited<typeof task.promise>;
+    try {
+      pdf = await task.promise;
+    } catch (error) {
+      // A file that cannot be read would keep its worker running.
+      close();
+      throw error;
+    } finally {
+      signal?.removeEventListener('abort', close);
+    }
     const pages = new Map<number, ReturnType<typeof pdf.getPage>>();
     const page = (number: number) => {
       let entry = pages.get(number);
@@ -92,7 +107,7 @@ export class CyrPdfJsEngine implements CyrPdfEngine {
         canvas.height = buffer.height;
         canvas.getContext('2d')?.drawImage(buffer, 0, 0);
       },
-      destroy: () => void task.destroy(),
+      destroy: close,
     };
   }
 }
