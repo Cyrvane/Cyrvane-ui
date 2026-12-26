@@ -3,6 +3,7 @@ import {
   Directive,
   ElementRef,
   Injector,
+  Renderer2,
   afterEveryRender,
   booleanAttribute,
   computed,
@@ -16,6 +17,7 @@ import {
 } from '@angular/core';
 import {
   AbstractControl,
+  COMPOSITION_BUFFER_MODE,
   NG_VALIDATORS,
   NgControl,
   type ValidationErrors,
@@ -23,6 +25,12 @@ import {
 } from '@angular/forms';
 import { CYR_FIELD_PLACEHOLDER, type CyrFieldPlaceholderSource } from '../utils/form-field';
 import { type InputMaskCompleteEvent, type InputMaskToken } from './input-mask.models';
+
+/** Content of the editable positions after a change, and the one where the caret goes. */
+interface MaskChange {
+  readonly slots: string[];
+  readonly slot: number;
+}
 
 /**
  * Applies a format mask to an input: `9` is a digit, `a` a letter, `*` a letter or
@@ -38,7 +46,7 @@ import { type InputMaskCompleteEvent, type InputMaskToken } from './input-mask.m
   exportAs: 'cyrInputMask',
   host: {
     '(keydown)': 'handleKeyDown($event)',
-    '(input)': 'handleInput($event)',
+    '(input)': 'handleRepeatedInput($event)',
     '(paste)': 'handlePaste($event)',
     '(focusin)': 'handleFocus($event)',
     '(focusout)': 'handleBlur($event)',
@@ -47,6 +55,9 @@ import { type InputMaskCompleteEvent, type InputMaskToken } from './input-mask.m
   providers: [
     { provide: NG_VALIDATORS, useExisting: forwardRef(() => CyrInputMaskDirective), multi: true },
     { provide: CYR_FIELD_PLACEHOLDER, useExisting: forwardRef(() => CyrInputMaskDirective) },
+    // The directive writes the text of a composition clean as it goes. A native input would wait for its end,
+    // and take the text with the empty positions.
+    { provide: COMPOSITION_BUFFER_MODE, useValue: false },
   ],
 })
 export class CyrInputMaskDirective implements Validator, CyrFieldPlaceholderSource {
@@ -72,8 +83,8 @@ export class CyrInputMaskDirective implements Validator, CyrFieldPlaceholderSour
   private readonly injector = inject(Injector);
   private readonly slots = signal<readonly string[]>([]);
   private dispatching = false;
-  /** Last value the field received, so it is not marked as dirty if it does not change. */
-  private committedValue = '';
+  /** Last value the field received, so it is not marked as dirty if it does not change. `null` sends it again. */
+  private committedValue: string | null = '';
   private focused = false;
   /** Editable position of the caret after the last change, to put it back when the field is written again. */
   private caretSlot = 0;
@@ -118,7 +129,15 @@ export class CyrInputMaskDirective implements Validator, CyrFieldPlaceholderSour
         this.sync();
       },
     });
+    // Before the field and the form, which would read the text with the empty positions.
+    const stopListening = inject(Renderer2).listen(
+      this.host.nativeElement,
+      'input',
+      (event: Event) => this.handleInput(event),
+      { capture: true },
+    );
     inject(DestroyRef).onDestroy(() => {
+      stopListening();
       rendering.destroy();
       this.subscription?.unsubscribe();
     });
@@ -214,6 +233,10 @@ export class CyrInputMaskDirective implements Validator, CyrFieldPlaceholderSour
     }
     this.focused = false;
     const current = this.absorb(field.value);
+    if (field.readOnly || field.disabled) {
+      field.value = this.shownText(current);
+      return;
+    }
     let next = current;
     if (this.autoClear() && !this.isComplete(current)) {
       next = this.emptySlots();
@@ -232,39 +255,22 @@ export class CyrInputMaskDirective implements Validator, CyrFieldPlaceholderSour
     }
     const start = field.selectionStart ?? field.value.length;
     const end = field.selectionEnd ?? start;
+    const slots = this.absorb(field.value);
     if (event.key === 'Backspace' || event.key === 'Delete') {
       event.preventDefault();
-      let next = [...this.absorb(field.value)];
-      let caretSlot: number;
-      if (end > start) {
-        next = this.clearRange(next, start, end);
-        caretSlot = this.slotAtOrAfter(start);
-      } else if (event.key === 'Backspace') {
-        caretSlot = this.slotBefore(start);
-        if (caretSlot < 0) {
-          return;
-        }
-        next = this.removeSlot(next, caretSlot);
-      } else {
-        caretSlot = this.slotAtOrAfter(start);
-        if (caretSlot >= next.length) {
-          return;
-        }
-        next = this.removeSlot(next, caretSlot);
+      const erased = this.erase(slots, start, end, event.key === 'Backspace');
+      if (erased !== null) {
+        this.commit(field, erased.slots, erased.slot);
       }
-      this.commit(field, next, caretSlot);
       return;
     }
-    if (event.key.length !== 1) {
+    // Virtual keyboards do not tell the character, and autofill sends an event without a key.
+    if (typeof event.key !== 'string' || event.key.length !== 1) {
       return;
     }
     event.preventDefault();
-    let next = [...this.absorb(field.value)];
-    if (end > start) {
-      next = this.clearRange(next, start, end);
-    }
-    const inserted = this.insert(next, this.targetSlot(next, start, end), event.key);
-    if (inserted === null) {
+    const typed = this.type(slots, start, end, event.key);
+    if (typed === null) {
       // Typing the next literal (for example ")" or "-") only moves the caret forward.
       const literal = this.tokens()[start];
       if (end === start && literal !== undefined && literal.kind === 'literal' && literal.literal === event.key) {
@@ -272,7 +278,7 @@ export class CyrInputMaskDirective implements Validator, CyrFieldPlaceholderSour
       }
       return;
     }
-    this.commit(field, inserted.slots, inserted.slot + 1);
+    this.commit(field, typed.slots, typed.slot);
   }
 
   handlePaste(event: ClipboardEvent): void {
@@ -299,30 +305,85 @@ export class CyrInputMaskDirective implements Validator, CyrFieldPlaceholderSour
     this.commit(field, next, slot);
   }
 
-  /** Changes that do not go through the keyboard (autofill, drag, IME): formatted again. */
+  /**
+   * What the browser wrote in the field: virtual keyboards, autofill, cut, undo, drag, IME. The text carries the
+   * empty positions, so it stops here: the field and the form only get the value that `write` sends.
+   */
   handleInput(event: Event): void {
-    if (this.dispatching) {
+    const field = this.eventField(event);
+    if (this.dispatching || field === null || !this.accepts(field)) {
       return;
     }
+    event.stopImmediatePropagation();
+    const change = this.readChange(field, event);
+    this.commit(field, change.slots, change.slot);
+  }
+
+  /**
+   * An input event that the field read before the directive: the browser repeats it when the page made on the
+   * server comes alive. The value is sent again, clean.
+   */
+  handleRepeatedInput(event: Event): void {
     const field = this.eventField(event);
-    if (field === null || this.tokens().length === 0) {
+    if (this.dispatching || field === null || !this.accepts(field)) {
       return;
     }
     const next = this.absorb(field.value);
-    // The field already read the raw text in this event, so the value is sent again.
-    this.committedValue = field.value;
+    this.committedValue = null;
     this.commit(field, next, this.firstEmptySlot(next));
-    if (field !== this.host.nativeElement || field.value !== this.shownText(next)) {
-      return;
-    }
-    // On a native input the form reads the text in this same event, after this handler: it finds the
-    // value, and the template comes back when the event ends.
-    this.dispatching = true;
+    // On a native input the form can read the text after this handler.
     field.value = this.render(next, true);
-    queueMicrotask(() => {
-      this.dispatching = false;
-      this.sync();
-    });
+    queueMicrotask(() => this.sync());
+  }
+
+  private accepts(field: HTMLInputElement): boolean {
+    return this.tokens().length > 0 && !field.readOnly && !field.disabled;
+  }
+
+  /** The change made in the text that was shown. One character typed or deleted does the same as its key. */
+  private readChange(field: HTMLInputElement, event: Event): MaskChange {
+    const text = field.value;
+    // Dropped text stays selected: the change ends where the selection does.
+    const caret = field.selectionEnd ?? text.length;
+    const shown = this.shownText(this.slots());
+    const slots = this.absorb(shown);
+    // The caret ends the change: `shown` lost what goes from `start` to `end`.
+    const end = shown.length - (text.length - caret);
+    if (end >= 0 && shown.slice(end) === text.slice(caret)) {
+      let start = 0;
+      while (start < Math.min(caret, end) && text[start] === shown[start]) {
+        start += 1;
+      }
+      const back = (event as Partial<InputEvent>).inputType === 'deleteContentBackward';
+      if (caret - start === 1) {
+        return this.type(slots, start, end, text[start]) ?? { slots, slot: this.slotAtOrAfter(start) };
+      }
+      if (caret === start && end - start === 1 && back) {
+        return this.erase(slots, end, end, true) ?? { slots, slot: 0 };
+      }
+    }
+    // Any other change is read from the whole text; the caret stays after what comes before it.
+    const before = this.absorb(text.slice(0, caret));
+    return { slots: this.absorb(text), slot: before.reduce((slot, char, index) => (char.length > 0 ? index + 1 : slot), 0) };
+  }
+
+  /** Deletes the selection, or the character at one side of the caret. `null` when there is nothing there. */
+  private erase(slots: string[], start: number, end: number, back: boolean): MaskChange | null {
+    if (end > start) {
+      return { slots: this.clearRange(slots, start, end), slot: this.slotAtOrAfter(start) };
+    }
+    const slot = back ? this.slotBefore(start) : this.slotAtOrAfter(start);
+    if (slot < 0 || slot >= slots.length) {
+      return null;
+    }
+    return { slots: this.removeSlot(slots, slot), slot };
+  }
+
+  /** Writes a character over the selection or at the caret. `null` when it does not fit. */
+  private type(slots: string[], start: number, end: number, char: string): MaskChange | null {
+    const next = end > start ? this.clearRange(slots, start, end) : slots;
+    const inserted = this.insert(next, this.targetSlot(next, start, end), char);
+    return inserted === null ? null : { slots: inserted.slots, slot: inserted.slot + 1 };
   }
 
   private commit(field: HTMLInputElement, next: readonly string[], caretSlot: number): void {

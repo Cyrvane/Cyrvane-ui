@@ -386,7 +386,9 @@ const TAB_STOPS = 'a[href], button, input, select, textarea, [tabindex], [conten
               }
             } @empty {
               <div class="px-ui-3 py-ui-2 text-ui text-muted-foreground">
-                @if (hasActiveFilter()) {
+                @if (loading()) {
+                  {{ resolvedLoadingText() }}
+                } @else if (hasActiveFilter()) {
                   @if (emptyFilterTemplate(); as empFltTpl) {
                     <ng-container *ngTemplateOutlet="empFltTpl" />
                   } @else {
@@ -780,6 +782,10 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
   });
 
   readonly renderedEntries = computed<readonly MultiSelectEntry<TOption>[]>(() => {
+    // While loading the options are those of before: none is shown, nor can be chosen with the keyboard.
+    if (this.loading()) {
+      return [];
+    }
     const query = this.filterQuery().trim();
     const source = this.safeOptions();
     const out: MultiSelectEntry<TOption>[] = [];
@@ -1012,6 +1018,9 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
   });
 
   readonly liveStatusMessage = computed(() => {
+    if (this.open() && this.loading()) {
+      return this.resolvedLoadingText();
+    }
     if (this.open() && this.hasActiveFilter()) {
       return (this.filterMessage() ?? this.texts().options.resultsAvailable).replace('{0}', String(this.selectableEntries().length));
     }
@@ -1129,7 +1138,9 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
 
   constructor() {
     effect(() => {
-      if (this.loading() && this.open()) {
+      // While the filter is being written the panel stays: the text goes on in it, also when it is what makes
+      // the options load.
+      if (this.loading() && this.open() && !untracked(() => this.isWritingInPanel())) {
         untracked(() => this.returnFocus());
         this.open.set(false);
       }
@@ -1213,6 +1224,13 @@ export class CyrMultiSelectComponent<TValue = string, TOption = CyrOption>
     if (event.pointerType === 'touch') {
       this.comboboxButton()?.nativeElement?.blur();
     }
+  }
+
+  private isWritingInPanel(): boolean {
+    const panel = this.portalRootEl;
+    // The panel can be inside a shadow root, which has its own active element.
+    const active = (panel?.getRootNode() as Document | undefined)?.activeElement ?? null;
+    return active !== null && active.matches(WRITABLE) && panel!.contains(active);
   }
 
   /** The focus the panel has goes back to the field, before the panel goes away with it. */
