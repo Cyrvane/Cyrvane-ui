@@ -6,10 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-26
+
 ### Added
 
 - Theming: `--destructive-solid` and `--destructive-foreground` set the filled destructive buttons and badges. Without them the fill follows `--destructive`; in dark mode it is darkened when it is too light for white text, instead of being a fixed red.
-- Documentation site: a theme editor at `/theme`, with a live preview, contrast checks, a searchable font catalog and the CSS to paste.
+- Documentation site: a [theme editor](https://ui.cyrvane.com/theme) for the colors, the type, the shape and the shadows of the components, in light and dark. It shows the changes on the components, on texts and on whole screens, checks the contrast of every pair of colors (WCAG AA) and corrects it, generates themes from a brand color, and has ready-made themes and a searchable font catalog. A theme can be saved in the browser, shared with a link, imported from its CSS and copied as CSS to paste in an app.
 - Image editor: `cropChange` gives the crop frame each time it moves or changes size, and null when it is applied or cancelled, to show what is inside it elsewhere, such as a live preview.
 - Overlay: `cyrLinkOverlay` and `cyrOverlayContains` say which panel was opened from inside another, and `cyrNextLayer` gives the next `z-index`, one sequence for every floating panel of the library.
 - PDF viewer: the engine gets an `AbortSignal` as the second argument of `load`, to stop reading a document that is no longer needed. Existing engines keep working.
@@ -288,7 +290,8 @@ First public version.
 - CLI (`init`, `add`, `list`) to copy components into a project.
 - MCP server and `llms.txt` with the documentation for AI assistants.
 
-[Unreleased]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Cyrvane/Cyrvane-ui/compare/v0.3.0...v0.4.0

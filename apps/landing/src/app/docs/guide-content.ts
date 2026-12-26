@@ -543,7 +543,7 @@ const performance: readonly GuideSection[] = [
 const versioning: readonly GuideSection[] = [
   { id: 'scheme', blocks: [text('body'), list('major', 'minor', 'patch')] },
   { id: 'zero', blocks: [text('body'), note('pin')] },
-  { id: 'compatibility', blocks: [text('body'), table(['head.version', 'head.angular'], [['0.5.x', 'rows.v05'], ['0.4.x', 'rows.v04'], ['0.3.x', 'rows.v03'], ['0.2.x', 'rows.v02'], ['0.1.x', 'rows.v01']])] },
+  { id: 'compatibility', blocks: [text('body'), table(['head.version', 'head.angular'], [['0.6.x', 'rows.v06'], ['0.5.x', 'rows.v05'], ['0.4.x', 'rows.v04'], ['0.3.x', 'rows.v03'], ['0.2.x', 'rows.v02'], ['0.1.x', 'rows.v01']])] },
   { id: 'update', blocks: [text('body'), code('bash', 'npm install @cyrvane/ui@latest'), text('cli'), note('diff')] },
 ];
 
@@ -554,6 +554,8 @@ const changelog: readonly GuideSection[] = [
     id: 'releases',
     blocks: [
       text('body'),
+      heading('v060.title', 'v0-6-0'),
+      list('v060.editor', 'v060.theming', 'v060.additions', 'v060.breaking', 'v060.security', 'v060.fixed'),
       heading('v050.title', 'v0-5-0'),
       list('v050.spreadsheet', 'v050.locales', 'v050.inputs', 'v050.breaking', 'v050.security', 'v050.fixed'),
       heading('v041.title', 'v0-4-1'),

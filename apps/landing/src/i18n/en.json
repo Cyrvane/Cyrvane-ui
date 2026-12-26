@@ -10423,6 +10423,7 @@
         "title": "Angular compatibility",
         "body": "Each version declares the Angular versions it supports in `peerDependencies`:",
         "rows": {
+          "v06": "22.2 or later",
           "v05": "22.2 or later",
           "v04": "22.2 or later",
           "v03": "22.2 or later",
@@ -10461,6 +10462,15 @@
       "releases": {
         "title": "Versions",
         "body": "Each version with its changes. The full notes are in `CHANGELOG.md` and the GitHub releases.",
+        "v060": {
+          "title": "0.6.0 · December 26, 2026",
+          "editor": "Added: a [theme editor](/theme) for colors, type, shape and shadows, with a live preview, contrast checks, a generator, ready-made themes and a font catalog. Save a theme, share it with a link, or copy its CSS.",
+          "theming": "Changed: the components follow the standard theme variables (`--spacing`, `--shadow-*`, `--font-sans` and `--tracking-normal`, besides the colors and `--radius`), so a theme can be pasted as it is. The first series of the charts is `--primary` until you set `--chart-1`. See [Theming](/guides/theming).",
+          "additions": "Added: `cropChange` in [Image Editor](/components/image-editor), and whole columns and rows in the formulas of [Spreadsheet](/components/spreadsheet).",
+          "breaking": "Changed (breaking): in [Key Filter](/components/key-filter) the output `ngModelChange` is now `onFilteredInput`, and a [Date Picker](/components/datepicker) that starts empty gives dates unless `dataType` says otherwise.",
+          "security": "Security: the [Text Editor](/components/text-editor) cleans HTML that hides part of itself, the [PDF Viewer](/components/pdf-viewer) opens every file only as a PDF, and the [Spreadsheet](/components/spreadsheet) and the [3D Viewer](/components/viewer-3d) limit what a file can ask for. If you copied one of them with the CLI, copy it again.",
+          "fixed": "Fixed: forms, date picker, tables, calendar, charts, floating panels, right-to-left pages, media and several blocks."
+        },
         "v050": {
           "title": "0.5.0 · December 21, 2026",
           "spreadsheet": "Added: the [Spreadsheet](/components/spreadsheet) component, with formulas, several sheets, formats and XLSX and CSV files, and four [blocks](/blocks) built on it.",

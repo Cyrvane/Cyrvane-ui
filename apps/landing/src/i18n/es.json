@@ -10423,6 +10423,7 @@
         "title": "Compatibilidad con Angular",
         "body": "Cada versión declara las versiones de Angular que soporta en `peerDependencies`:",
         "rows": {
+          "v06": "22.2 o posterior",
           "v05": "22.2 o posterior",
           "v04": "22.2 o posterior",
           "v03": "22.2 o posterior",
@@ -10461,6 +10462,15 @@
       "releases": {
         "title": "Versiones",
         "body": "Cada versión con sus cambios. Las notas completas están en `CHANGELOG.md` y en los releases de GitHub.",
+        "v060": {
+          "title": "0.6.0 · 26 de diciembre de 2026",
+          "editor": "Agregado: un [editor de temas](/theme) para los colores, la letra, la forma y las sombras, con vista previa en vivo, control de contraste, un generador, temas listos y un catálogo de fuentes. Guarde un tema, compártalo con un enlace o copie su CSS.",
+          "theming": "Cambiado: los componentes siguen las variables de tema estándar (`--spacing`, `--shadow-*`, `--font-sans` y `--tracking-normal`, además de los colores y `--radius`), así un tema se puede pegar tal cual. La primera serie de los gráficos es `--primary` mientras no defina `--chart-1`. Consulte [Temas](/guides/theming).",
+          "additions": "Agregado: `cropChange` en [Image Editor](/components/image-editor), y columnas y filas enteras en las fórmulas de [Spreadsheet](/components/spreadsheet).",
+          "breaking": "Cambiado (incompatible): en [Key Filter](/components/key-filter) la salida `ngModelChange` ahora es `onFilteredInput`, y un [Date Picker](/components/datepicker) que empieza vacío entrega fechas salvo que `dataType` indique otra cosa.",
+          "security": "Seguridad: el [Text Editor](/components/text-editor) limpia el HTML que oculta parte de sí mismo, el [PDF Viewer](/components/pdf-viewer) abre todo archivo solo como PDF, y el [Spreadsheet](/components/spreadsheet) y el [3D Viewer](/components/viewer-3d) limitan lo que un archivo puede pedir. Si copió alguno con el CLI, cópielo de nuevo.",
+          "fixed": "Corregido: formularios, selector de fecha, tablas, calendario, gráficos, paneles flotantes, páginas de derecha a izquierda, multimedia y varios bloques."
+        },
         "v050": {
           "title": "0.5.0 · 21 de diciembre de 2026",
           "spreadsheet": "Agregado: el componente [Spreadsheet](/components/spreadsheet), con fórmulas, varias hojas, formatos y archivos XLSX y CSV, y cuatro [bloques](/blocks) hechos con él.",
