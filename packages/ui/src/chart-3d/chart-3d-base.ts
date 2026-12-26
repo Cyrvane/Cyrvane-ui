@@ -17,6 +17,7 @@ import {
 import { axisDigits, extent, finite, niceDomain, ticksWithin } from '../chart/chart-scale';
 import { CyrChartShell } from '../chart/chart-shell';
 import type { CyrChartFormat } from '../chart/chart.models';
+import { cyrSafeColor } from '../utils/css-color';
 import { GlContextLost } from '../viewer-3d/gl-context';
 import { lookAt, multiply, perspective, type Mat4, type Vec3 } from '../viewer-3d/math';
 import type { CyrChart3dAxis } from './chart-3d.models';
@@ -82,6 +83,7 @@ export const CYR_CHART_3D_BODY = `
     (pointerup)="onPointerUp($event)"
     (pointercancel)="onPointerUp($event)"
     (pointerleave)="onPointerLeave()"
+    (click)="onClick($event)"
     (wheel)="onWheel($event)"
   >
     <canvas #canvas class="block size-full" aria-hidden="true"></canvas>
@@ -226,6 +228,8 @@ export abstract class CyrChart3dBase extends CyrChartShell {
   private grow = 1;
   private grown = false;
   private drag: { id: number; x: number; y: number; moved: boolean } | null = null;
+  /** Item under the last press that did not turn the drawing. */
+  private tapped: number | null = null;
   protected readonly dragging = signal(false);
 
   protected readonly orbit = linkedSignal(() => ({ yaw: this.yaw() * DEG, pitch: clampPitch(this.pitch() * DEG), zoom: 1 }));
@@ -453,7 +457,7 @@ export abstract class CyrChart3dBase extends CyrChartShell {
     }
     return {
       title: scale.title,
-      gradient: `linear-gradient(to top, ${scale.stops.join(', ')})`,
+      gradient: `linear-gradient(to top, ${scale.stops.map((stop) => cyrSafeColor(stop) ?? 'transparent').join(', ')})`,
       min: scale.label(scale.min),
       mid: scale.label((scale.min + scale.max) / 2),
       max: scale.label(scale.max),
@@ -670,6 +674,7 @@ export abstract class CyrChart3dBase extends CyrChartShell {
     }
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    this.tapped = null;
   }
 
   protected onPointerMove(event: PointerEvent): void {
@@ -710,8 +715,16 @@ export abstract class CyrChart3dBase extends CyrChartShell {
       const { x, y } = this.point(event);
       const index = this.hitTest(x, y);
       if (index !== null) {
+        this.tapped = index;
         this.select(index);
       }
+    }
+  }
+
+  /** A finger leaves the drawing before its click: the item it pressed shows its values again. */
+  protected onClick(event: MouseEvent): void {
+    if (this.tapped !== null) {
+      this.hover(this.tapped, event);
     }
   }
 

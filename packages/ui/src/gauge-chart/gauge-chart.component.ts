@@ -3,6 +3,7 @@ import { afterNextRender, booleanAttribute, Component, computed, input, numberAt
 import { finite, stepDigits } from '../chart/chart-scale';
 import { arcPath, polar, cyrChartShell, CyrChartShell, CYR_CHART_SHELL_STYLES, type CyrChartLegendEntry } from '../chart/chart-shell';
 import type { CyrChartFormat, CyrChartItemEvent, CyrChartTooltipContext, CyrGaugeThreshold } from '../chart/chart.models';
+import { cyrSafeColor } from '../utils/css-color';
 
 const DEG = Math.PI / 180;
 
@@ -102,7 +103,11 @@ export class CyrGaugeChartComponent extends CyrChartShell {
   private readonly high = computed(() => finite(this.max()) ?? 100);
   /** The value inside the scale; without a value, its start. */
   private readonly clamped = computed(() => Math.max(this.low(), Math.min(this.high(), finite(this.value()) ?? this.low())));
-  private readonly limits = computed(() => this.thresholds().filter((zone) => !Number.isNaN(Number(zone.to))));
+  private readonly limits = computed(() =>
+    this.thresholds()
+      .filter((zone) => !Number.isNaN(Number(zone.to)))
+      .map((zone) => ({ ...zone, color: cyrSafeColor(zone.color) ?? 'var(--color-primary)' })),
+  );
   private readonly zone = computed(() =>
     finite(this.value()) === null ? undefined : (this.limits().find((zone) => this.clamped() <= zone.to) ?? this.limits().at(-1)),
   );

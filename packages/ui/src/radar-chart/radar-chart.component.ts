@@ -4,6 +4,7 @@ import { CYR_CHART_PALETTE } from '../chart/chart-base';
 import { extent, finite, stepDigits, valueDomain } from '../chart/chart-scale';
 import { polar, sectorPath, cyrChartShell, CyrChartShell, CYR_CHART_SHELL_STYLES, type CyrChartLegendEntry } from '../chart/chart-shell';
 import type { CyrChartFormat, CyrChartItemEvent, CyrChartSeries, CyrChartTooltipContext } from '../chart/chart.models';
+import { cyrSafeColor } from '../utils/css-color';
 
 export type CyrRadarChartShape = 'polygon' | 'circle';
 
@@ -51,7 +52,7 @@ const DASHES: Record<string, string | null> = { solid: null, dashed: '6 4', dott
         }
       </g>
       @for (axis of view().axes; track axis.index) {
-        <path class="cursor-pointer" fill="transparent" [attr.d]="axis.hit" (pointermove)="hover(axis.index, $event)" (pointerleave)="clearActive()" (click)="select(axis.index)" />
+        <path class="cursor-pointer" fill="transparent" [attr.d]="axis.hit" (pointermove)="hover(axis.index, $event)" (pointerleave)="clearActive()" (click)="press(axis.index, $event)" />
       }
     </svg>
   `),
@@ -74,7 +75,7 @@ export class CyrRadarChartComponent extends CyrChartShell {
     this.series().map((series, index) => ({
       source: series,
       index,
-      color: series.color ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length],
+      color: cyrSafeColor(series.color) ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length],
       values: series.data.map((value) => finite(typeof value === 'object' ? value?.y : value)),
     })),
   );

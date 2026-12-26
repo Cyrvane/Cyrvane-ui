@@ -4,6 +4,7 @@ import { CYR_CHART_PALETTE } from '../chart/chart-base';
 import { finite } from '../chart/chart-scale';
 import { cyrChartShell, CyrChartShell, CYR_CHART_SHELL_STYLES, type CyrChartLegendEntry } from '../chart/chart-shell';
 import type { CyrChartFormat, CyrChartItemEvent, CyrChartTooltipContext, CyrTreemapNode } from '../chart/chart.models';
+import { cyrSafeColor } from '../utils/css-color';
 
 interface Rect {
   x: number;
@@ -107,7 +108,7 @@ interface Leaf {
             [attr.opacity]="active() !== null && active() !== tile.index ? 0.5 : 1"
             (pointermove)="hover(tile.index, $event)"
             (pointerleave)="clearActive()"
-            (click)="select(tile.index)"
+            (click)="press(tile.index, $event)"
           />
           @if (tile.label) {
             <rect class="pointer-events-none fill-background" fill-opacity="0.88" [attr.x]="tile.x + 4" [attr.y]="tile.y + 4" [attr.width]="tile.chip" [attr.height]="tile.value ? 32 : 18" rx="4" />
@@ -157,7 +158,7 @@ export class CyrTreemapChartComponent extends CyrChartShell {
 
   private readonly grouped = computed(() => this.data().some((node) => node.children?.length));
 
-  private readonly groupColors = computed(() => this.data().map((node, i) => node.color ?? CYR_CHART_PALETTE[i % CYR_CHART_PALETTE.length]));
+  private readonly groupColors = computed(() => this.data().map((node, i) => cyrSafeColor(node.color) ?? CYR_CHART_PALETTE[i % CYR_CHART_PALETTE.length]));
 
   /** Leaves in order: the children of each group, or the top-level nodes. */
   private readonly leaves = computed<Leaf[]>(() => {
@@ -168,7 +169,7 @@ export class CyrTreemapChartComponent extends CyrChartShell {
       const ranked = [...children].sort((a, b) => sumOf(b) - sumOf(a));
       for (const child of children) {
         const rank = ranked.indexOf(child);
-        const color = child.color ?? (children.length > 1 ? `color-mix(in oklab, ${colors[group]} ${100 - Math.min(48, rank * 12)}%, var(--color-background))` : colors[group]);
+        const color = cyrSafeColor(child.color) ?? (children.length > 1 ? `color-mix(in oklab, ${colors[group]} ${100 - Math.min(48, rank * 12)}%, var(--color-background))` : colors[group]);
         result.push({ index: result.length, node: child, group, value: sumOf(child), color });
       }
     });

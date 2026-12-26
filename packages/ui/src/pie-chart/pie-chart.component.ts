@@ -4,6 +4,7 @@ import { CYR_CHART_PALETTE } from '../chart/chart-base';
 import { finite } from '../chart/chart-scale';
 import { insetSectorPath, polar, cyrChartShell, CyrChartShell, CYR_CHART_SHELL_STYLES, type CyrChartLegendEntry } from '../chart/chart-shell';
 import type { CyrChartFormat, CyrChartItemEvent, CyrChartTooltipContext, CyrPieSlice } from '../chart/chart.models';
+import { cyrSafeColor } from '../utils/css-color';
 
 export type CyrPieChartLabels = 'percent' | 'value' | 'none';
 
@@ -26,7 +27,7 @@ const DEG = Math.PI / 180;
             [style.transform]="lift(slice)"
             (pointermove)="hover(slice.index, $event)"
             (pointerleave)="clearActive()"
-            (click)="select(slice.index)"
+            (click)="press(slice.index, $event)"
           />
         }
         @for (slice of view().slices; track slice.index) {
@@ -80,7 +81,7 @@ export class CyrPieChartComponent extends CyrChartShell {
       value: finite(slice.value) ?? 0,
       known: finite(slice.value) !== null,
       index,
-      color: slice.color ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length],
+      color: cyrSafeColor(slice.color) ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length],
     })),
   );
   private readonly total = computed(() => this.slices().reduce((sum, slice, i) => sum + (this.isVisible(i) ? Math.max(0, slice.value) : 0), 0));

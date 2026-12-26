@@ -18,6 +18,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { cn } from '../utils/cn';
+import { cyrSafeColor } from '../utils/css-color';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import { CYR_CHART_SYNC } from './chart-sync';
 import {
@@ -36,6 +37,7 @@ import {
   valueDomain,
   type CyrLinearScale,
 } from './chart-scale';
+import { CyrChartPress } from './chart-press';
 import { CyrLegendMemory } from './legend-memory';
 import type {
   CyrChartAnnotation,
@@ -175,6 +177,7 @@ export const CYR_CHART_TEMPLATE = `
         [attr.aria-label]="label()"
         [attr.aria-describedby]="id + '-hint'"
         (keydown)="onKeydown($event)"
+        (mousedown)="pressed.start()"
         (focus)="onFocus()"
         (blur)="clearActive()"
       >
@@ -350,7 +353,7 @@ export const CYR_CHART_TEMPLATE = `
             [attr.height]="view().bottom - view().top"
             (pointermove)="onPointer($event)"
             (pointerleave)="clearActive()"
-            (click)="onPlotClick()"
+            (click)="onPlotClick($event)"
           />
         </svg>
         @if (tooltip() && !labelMode() && tooltipState(); as state) {
@@ -597,7 +600,7 @@ export abstract class CyrChartBase {
       source,
       index,
       type: source.type ?? this.defaultType,
-      color: source.color ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length],
+      color: cyrSafeColor(source.color) ?? CYR_CHART_PALETTE[index % CYR_CHART_PALETTE.length],
       axis: source.axis ?? 'left',
       data: (source.type ?? this.defaultType) === 'waterfall' ? withTotals(source.data.map(toDatum)) : source.data.map(toDatum),
       visible: visibility[index] ?? true,
@@ -870,8 +873,9 @@ export abstract class CyrChartBase {
         const top = Math.min(y0, y1);
         const barHeight = Math.max(1, Math.abs(y1 - y0));
         const datum = item.data[i]!;
-        let color = datum.color ?? item.color;
-        if (item.type === 'waterfall' && !datum.color) {
+        const own = cyrSafeColor(datum.color);
+        let color = own ?? item.color;
+        if (item.type === 'waterfall' && own === undefined) {
           color = datum.total ? item.color : (datum.y ?? 0) >= 0 ? POSITIVE : NEGATIVE;
         }
         const stackedGap = item.source.stack ? 1 : 0;
@@ -916,7 +920,7 @@ export abstract class CyrChartBase {
           bodyHeight: Math.max(1, bottom - top),
           width: candleWidth,
           radius: Math.min(2, candleWidth / 4),
-          color: datum.color ?? (datum.close >= datum.open ? POSITIVE : NEGATIVE),
+          color: cyrSafeColor(datum.color) ?? (datum.close >= datum.open ? POSITIVE : NEGATIVE),
           index: i,
         });
       });
@@ -971,7 +975,7 @@ export abstract class CyrChartBase {
             x,
             y: scale(datum.y),
             r,
-            color: datum.color ?? item.color,
+            color: cyrSafeColor(datum.color) ?? item.color,
             opacity: item.source.opacity ?? 0.7,
             bubble: true,
             series: item.index,
@@ -1001,7 +1005,7 @@ export abstract class CyrChartBase {
     const tags: { x: number; y: number; width: number; label: string; color: string }[] = [];
     const callouts: Callout[] = [];
     for (const note of this.annotations()) {
-      const color = note.color ?? 'var(--color-muted-foreground)';
+      const color = cyrSafeColor(note.color) ?? 'var(--color-muted-foreground)';
       const axis = note.axis ?? (note.type === 'point' ? 'y' : note.type === 'band' ? 'x' : 'y');
       if (axis === 'y2' && !right) {
         continue;
@@ -1054,7 +1058,7 @@ export abstract class CyrChartBase {
         const boxHeight = note.detail ? 42 : 26;
         const boxX = x + 14 + boxWidth > plot.right ? x - 14 - boxWidth : x + 14;
         const boxY = Math.max(plot.top, Math.min(plot.bottom - boxHeight, y - boxHeight - 12));
-        callouts.push({ x, y, boxX, boxY, width: boxWidth, height: boxHeight, label: note.label, detail: note.detail, color: note.color ?? 'var(--color-primary)' });
+        callouts.push({ x, y, boxX, boxY, width: boxWidth, height: boxHeight, label: note.label, detail: note.detail, color: cyrSafeColor(note.color) ?? 'var(--color-primary)' });
       }
     }
 
@@ -1168,11 +1172,12 @@ export abstract class CyrChartBase {
           return [];
         }
         const extent = extents.get(item.index)?.[index];
-        let color = item.type === 'waterfall' && !datum.total && !datum.color ? ((datum.y ?? 0) >= 0 ? POSITIVE : NEGATIVE) : (datum.color ?? item.color);
+        const own = cyrSafeColor(datum.color);
+        let color = own ?? (item.type === 'waterfall' && !datum.total ? ((datum.y ?? 0) >= 0 ? POSITIVE : NEGATIVE) : item.color);
         let raw = datum;
         if (item.type === 'candle') {
           const texts = this.texts();
-          color = datum.color ?? ((datum.close ?? 0) >= (datum.open ?? 0) ? POSITIVE : NEGATIVE);
+          color = own ?? ((datum.close ?? 0) >= (datum.open ?? 0) ? POSITIVE : NEGATIVE);
           // Open, high and low go to the detail rows; the row itself shows the close.
           const prices: Record<string, string> = {};
           for (const [key, price] of [[texts.open, datum.open], [texts.high, datum.high], [texts.low, datum.low]] as const) {
@@ -1433,7 +1438,7 @@ export abstract class CyrChartBase {
     this.toggled.keep(this.series(), index, this.visibility()[index]);
   }
 
-  protected onPointer(event: PointerEvent): void {
+  protected onPointer(event: MouseEvent): void {
     this.remote.set(false);
     const view = this.view();
     const rect = this.frame().nativeElement.getBoundingClientRect();
@@ -1472,6 +1477,7 @@ export abstract class CyrChartBase {
   }
 
   private readonly pointerX = signal<number | null>(null);
+  protected readonly pressed = new CyrChartPress();
 
   /** Bar under the pointer, if any. */
   private readonly barUnderPointer = computed(() => {
@@ -1502,7 +1508,12 @@ export abstract class CyrChartBase {
 
   protected readonly clickable = computed(() => this.barUnderPointer() !== null || this.activePoint() !== null || this.candleUnderPointer() !== null);
 
-  protected onPlotClick(): void {
+  protected onPlotClick(event: MouseEvent): void {
+    if (event.clientX !== 0 || event.clientY !== 0) {
+      // A tap sends no move before the click, and the page can move under a pointer at rest: what
+      // counts is where the click is. A click from code has no place, and keeps the one there was.
+      this.onPointer(event);
+    }
     const point = this.activePoint();
     const bar = this.barUnderPointer();
     if (point && this.pointMode()) {
@@ -1531,6 +1542,9 @@ export abstract class CyrChartBase {
   }
 
   protected onFocus(): void {
+    if (this.pressed.active) {
+      return;
+    }
     this.remote.set(false);
     if (this.pointMode()) {
       this.activePoint.set(this.points()[0] ?? null);

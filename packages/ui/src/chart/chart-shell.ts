@@ -18,6 +18,7 @@ import {
 import { cn } from '../utils/cn';
 import { CyrI18n, cyrFormat } from '../utils/i18n';
 import type { CyrChartDatum, CyrChartFormat, CyrChartItemEvent, CyrChartLegendPosition, CyrChartTooltipContext } from './chart.models';
+import { CyrChartPress } from './chart-press';
 import { CyrLegendMemory } from './legend-memory';
 
 let nextId = 0;
@@ -203,6 +204,7 @@ export function cyrChartShell(body: string): string {
         [attr.aria-valuenow]="meter()?.now"
         [attr.aria-valuetext]="meter()?.text"
         (keydown)="onKeydown($event)"
+        (mousedown)="pressed.start()"
         (focus)="onFocus()"
         (blur)="clearActive()"
       >
@@ -365,6 +367,8 @@ export abstract class CyrChartShell {
   /** Pointer position in the frame, or null for the keyboard. */
   protected readonly pointer = signal<{ x: number; y: number } | null>(null);
 
+  protected readonly pressed = new CyrChartPress();
+
   /** False for charts that only show a value (gauge): the frame takes no focus. */
   protected readonly interactive: boolean = true;
 
@@ -463,10 +467,18 @@ export abstract class CyrChartShell {
   }
 
   /** Pointer over an item: makes it active and follows the pointer with the tooltip. */
-  protected hover(index: number, event: PointerEvent): void {
+  protected hover(index: number, event: MouseEvent): void {
     const rect = this.frame().nativeElement.getBoundingClientRect();
     this.pointer.set({ x: event.clientX - rect.left, y: event.clientY - rect.top });
     this.active.set(index);
+  }
+
+  /** Click on an item. A tap sends no move over it before, and leaves it before the click. */
+  protected press(index: number, event: MouseEvent): void {
+    if (event.clientX !== 0 || event.clientY !== 0) {
+      this.hover(index, event);
+    }
+    this.select(index);
   }
 
   protected select(index: number): void {
@@ -482,7 +494,7 @@ export abstract class CyrChartShell {
   }
 
   protected onFocus(): void {
-    if (this.interactive) {
+    if (this.interactive && !this.pressed.active) {
       this.pointer.set(null);
       this.active.set(this.navigable()[0] ?? null);
     }
