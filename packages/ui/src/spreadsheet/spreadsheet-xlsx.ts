@@ -1,4 +1,4 @@
-import { cellAddress, keyPos, rangeRef } from './spreadsheet-address';
+import { MAX_COLS, MAX_ROWS, cellAddress, keyPos, rangeRef } from './spreadsheet-address';
 import { CyrFormulaError, formulaToXlsx } from './spreadsheet-formula';
 import { type CyrWorkbook, type WbCell, type WbSheet, safeDecimals } from './spreadsheet-workbook';
 import { MAX_COLUMN_WIDTH, MAX_ROW_HEIGHT } from './spreadsheet-xlsx-import';
@@ -218,10 +218,12 @@ export function workbookToXlsx(workbook: CyrWorkbook, currencySymbol = '$'): Uin
           const ref = cellAddress(row, col);
           const s = styleOf(sheet, cell);
           const sAttr = s ? ` s="${s}"` : '';
-          const formula = cell.formula ? formulaToXlsx(cell.formula, nameInFile) : null;
-          // A formula that cannot be read is kept as the text it was typed with.
+          const formula = cell.formula ? formulaToXlsx(cell.formula, nameInFile, !!cell.imported) : null;
+          // A formula typed here that cannot be read is kept as the text it was typed with.
           const value = cell.formula ? (formula === null ? cell.formula : cell.computed ?? null) : cell.value;
-          const f = formula === null ? '' : `<f>${esc(formula)}</f>`;
+          const array = cell.imported?.array;
+          const fills = array ? ` t="array" ref="${rangeRef({ top: row, left: col, bottom: Math.min(MAX_ROWS, row + array[0]) - 1, right: Math.min(MAX_COLS, col + array[1]) - 1 })}"` : '';
+          const f = formula === null ? '' : `<f${fills}>${esc(formula)}</f>`;
           if (value instanceof CyrFormulaError) {
             return FILE_ERRORS.has(value.code) ? `<c r="${ref}"${sAttr} t="e">${f}<v>${value.code}</v></c>` : `<c r="${ref}"${sAttr}>${f}</c>`;
           }

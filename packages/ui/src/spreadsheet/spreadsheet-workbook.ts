@@ -50,6 +50,10 @@ export interface WbCell {
   readonly?: boolean;
   validation?: CyrSpreadsheetValidation;
   computed?: CyrScalar;
+  /** The formula is of an .xlsx file and cannot be calculated here: `value` is the one the file has for it. */
+  imported?: CyrSpreadsheetCell['imported'];
+  /** What the cells it reads held then: see `CyrRecalculation`. */
+  inputs?: number | null;
 }
 
 export interface WbSheet {
@@ -100,6 +104,10 @@ export { MAX_COLS, MAX_ROWS };
 /** The largest size of a row or a column, in pixels, and the most decimals a number shows. */
 const MAX_LINE_SIZE = 5000;
 export const MAX_DECIMALS = 30;
+/** The most fields written as text: two cells in opposite corners of a sheet would ask for thousands of millions. */
+const MAX_FIELDS = 50_000_000;
+/** Past this many cells, only the part of a selection with something in it is copied. */
+const MAX_COPIED = 5_000_000;
 /** The most merged cells read from data; each one is looked at when the cells are drawn. */
 const MAX_MERGES = 50_000;
 
@@ -116,6 +124,17 @@ function lineSize(value: unknown): number | null {
   const n = Number(value);
   return value !== null && Number.isFinite(n) && n >= 0 ? Math.min(MAX_LINE_SIZE, n) : null;
 }
+
+/** What the data says of a formula of a file, with a size that fits in a sheet. */
+function readImported({ array, reads }: NonNullable<CyrSpreadsheetCell['imported']>): CyrSpreadsheetCell['imported'] {
+  if (!array && !reads) return PLAIN_IMPORTED;
+  return {
+    ...(Array.isArray(array) ? { array: [whole(array[0], 1, MAX_ROWS, 1), whole(array[1], 1, MAX_COLS, 1)] } : {}),
+    ...(Array.isArray(reads) ? { reads: reads.filter((ref) => typeof ref === 'string') } : {}),
+  };
+}
+
+const PLAIN_IMPORTED: CyrSpreadsheetCell['imported'] = {};
 
 /** The merged ranges of the data that can be drawn: inside the sheet and without overlaps, which other spreadsheets do not allow either. */
 function readMerges(refs: readonly string[], rowCount: number, colCount: number): CyrCellRange[] {
@@ -222,6 +241,7 @@ export class CyrWorkbook {
         style: cell.style,
         readonly: cell.readonly,
         validation: cell.validation,
+        imported: formula && cell.imported ? readImported(cell.imported) : undefined,
       });
     }
     const colWidths = new Map<number, number>();
@@ -302,6 +322,7 @@ export class CyrWorkbook {
     return {
       ...(value !== null && value !== undefined ? { value: isError(value) ? value.code : value } : {}),
       ...(cell.formula ? { formula: cell.formula } : {}),
+      ...(cell.formula && cell.imported ? { imported: cell.imported } : {}),
       ...(cell.style ? { style: cell.style } : {}),
       ...(cell.readonly ? { readonly: true } : {}),
       ...(cell.validation ? { validation: cell.validation } : {}),
@@ -594,6 +615,38 @@ export class CyrWorkbook {
 
   // ------------------------------------------------------------ clipboard and fill
 
+  /**
+   * The part of a range worth copying: all of it, or where its values are when it takes a good part of a big sheet.
+   * Null when that is still more than can be copied.
+   */
+  copyArea(sheet: WbSheet, range: CyrCellRange): CyrCellRange | null {
+    const size = (area: CyrCellRange) => (area.bottom - area.top + 1) * (area.right - area.left + 1);
+    if (size(range) <= MAX_COPIED) return range;
+    const used = this.usedRange(sheet);
+    if (!used || !rangesIntersect(used, range)) return { ...range, bottom: range.top, right: range.left };
+    const area = { top: Math.max(range.top, used.top), left: Math.max(range.left, used.left), bottom: Math.min(range.bottom, used.bottom), right: Math.min(range.right, used.right) };
+    return size(area) <= MAX_FIELDS ? area : null;
+  }
+
+  /** The cells of a range that are hidden under a merged one, with it. What is written there is never seen, but formulas would count it. */
+  private coveredIn(sheet: WbSheet, area: CyrCellRange): Map<number, CyrCellRange> {
+    const covered = new Map<number, CyrCellRange>();
+    for (const merge of sheet.merges) {
+      if (!rangesIntersect(merge, area)) continue;
+      for (let row = Math.max(merge.top, area.top); row <= Math.min(merge.bottom, area.bottom); row++) {
+        for (let col = Math.max(merge.left, area.left); col <= Math.min(merge.right, area.right); col++) {
+          if (row !== merge.top || col !== merge.left) covered.set(cellKey(row, col), merge);
+        }
+      }
+    }
+    return covered;
+  }
+
+  /** Separates some merged cells, as part of what is being written over them. */
+  private split(sheet: WbSheet, merges: ReadonlySet<CyrCellRange>): void {
+    if (merges.size) sheet.merges = sheet.merges.filter((merge) => !merges.has(merge));
+  }
+
   /** The cells of a range on show, to copy. */
   copyRange(sheet: WbSheet, range: CyrCellRange): (WbCell | undefined)[][] {
     return this.visibleRows(sheet, range.top, range.bottom).map((row) => {
@@ -609,7 +662,8 @@ export class CyrWorkbook {
    *
    * With `size`, the cells are repeated to fill that many rows and columns, each copy with its own distance.
    * Rows hidden by a filter are skipped. A cell keeps its own rule and its read-only mark: what it does not
-   * accept is left out, and `lastProblem` says why.
+   * accept is left out, and `lastProblem` says why. A merged cell takes one value: a block with a value for more
+   * of its cells separates it, and a repeated one skips them.
    */
   paste(
     sheet: WbSheet,
@@ -621,7 +675,8 @@ export class CyrWorkbook {
     const { valuesOnly, cut, size, format = PLAIN_FORMAT } = options;
     const source = (r: number) => origin?.rows?.[r] ?? (origin ? origin.row + r : r);
     this.lastProblem = null;
-    return this.place(sheet, at, grid.length && (size?.rows ?? grid.length), size?.cols ?? longest(grid), (rows) => {
+    return this.place(sheet, at, grid.length && (size?.rows ?? grid.length), size?.cols ?? longest(grid), (rows, covered) => {
+      const separated = new Set<CyrCellRange>();
       const writes: { row: number; col: number; cell: WbCell | undefined }[] = [];
       const kept = new Set<number>();
       rows.forEach((row, n) => {
@@ -632,6 +687,9 @@ export class CyrWorkbook {
           const c = i % line.length;
           const col = at.col + i;
           const cell = line[c];
+          const under = covered.get(cellKey(row, col));
+          if (under && size) continue;
+          if (under && cell && (cell.formula || (cell.value !== null && cell.value !== ''))) separated.add(under);
           const target = this.cell(sheet, row, col);
           let next: WbCell | WbProblem | undefined;
           if (target?.readonly) next = { kind: 'readonly', detail: [] };
@@ -639,7 +697,7 @@ export class CyrWorkbook {
           else {
             const value = cell.formula ? cell.computed ?? null : cell.value;
             const formula = cell.formula && origin && !cut ? shiftFormula(cell.formula, row - source(r), col - (origin.col + c)) : cell.formula;
-            const copy = valuesOnly ? { value: isError(value) ? value.code : value, style: cell.style } : { ...cell, formula };
+            const copy = valuesOnly ? { value: isError(value) ? value.code : value, style: cell.style } : cut ? { ...cell, formula } : copiedCell(cell, formula);
             next = this.accepted(target, copy, format);
           }
           if (isProblem(next)) {
@@ -662,7 +720,11 @@ export class CyrWorkbook {
           }
         });
       }
-      for (const { row, col, cell } of writes) this.put(sheet, row, col, cell);
+      this.split(sheet, separated);
+      for (const { row, col, cell } of writes) {
+        const under = covered.get(cellKey(row, col));
+        if (!under || separated.has(under)) this.put(sheet, row, col, cell);
+      }
     });
   }
 
@@ -670,23 +732,37 @@ export class CyrWorkbook {
   pasteText(sheet: WbSheet, at: { row: number; col: number }, text: string, format: WbFormat): CyrCellRange {
     const lines = parseDelimited(text, '\t');
     this.lastProblem = null;
-    return this.place(sheet, at, lines.length, longest(lines), (rows) =>
+    return this.place(sheet, at, lines.length, longest(lines), (rows, covered) => {
+      const under = (r: number, c: number) => covered.get(cellKey(rows[r], at.col + c));
+      const separated = new Set<CyrCellRange>();
+      if (covered.size) rows.forEach((_, r) => lines[r].forEach((raw, c) => raw !== '' && under(r, c) && separated.add(under(r, c)!)));
+      this.split(sheet, separated);
       rows.forEach((row, r) =>
         lines[r].forEach((raw, c) => {
           const col = at.col + c;
           const target = this.cell(sheet, row, col);
-          if (col >= MAX_COLS || target?.readonly) return;
+          const merge = under(r, c);
+          if (col >= MAX_COLS || target?.readonly || (merge && !separated.has(merge))) return;
           const entry = readEntry(raw, target, format);
           const problem = validate(target?.validation, entry.formula ? null : entry.value, format);
           if (problem) this.lastProblem ??= problem;
           else this.put(sheet, row, col, enteredCell(target, entry));
         }),
-      ),
-    );
+      );
+    });
   }
 
-  /** Makes room for a block of cells and calls `write` with its rows, the ones on show from `at` down. Returns the range it takes. */
-  private place(sheet: WbSheet, at: { row: number; col: number }, height: number, width: number, write: (rows: number[]) => void): CyrCellRange {
+  /**
+   * Makes room for a block of cells and calls `write` with its rows, the ones on show from `at` down, and the cells
+   * hidden under merged ones. Returns the range it takes.
+   */
+  private place(
+    sheet: WbSheet,
+    at: { row: number; col: number },
+    height: number,
+    width: number,
+    write: (rows: number[], covered: ReadonlyMap<number, CyrCellRange>) => void,
+  ): CyrCellRange {
     const rows: number[] = [];
     for (let row = at.row; rows.length < height && row < MAX_ROWS; row++) if (!sheet.hiddenRows.has(row)) rows.push(row);
     const target = {
@@ -699,7 +775,7 @@ export class CyrWorkbook {
     this.transaction(() => {
       sheet.rowCount = Math.min(MAX_ROWS, Math.max(sheet.rowCount, target.bottom + 1));
       sheet.colCount = Math.min(MAX_COLS, Math.max(sheet.colCount, target.right + 1));
-      write(rows);
+      write(rows, this.coveredIn(sheet, target));
     });
     return target;
   }
@@ -721,7 +797,7 @@ export class CyrWorkbook {
 
   /**
    * Extends a range into a bigger one, continuing series (numbers, dates, text ending in a number, days, months).
-   * Rows hidden by a filter are skipped, and each cell keeps its rule, as when pasting.
+   * Rows hidden by a filter and cells hidden under a merged one are skipped, and each cell keeps its rule, as when pasting.
    */
   fill(sheet: WbSheet, source: CyrCellRange, target: CyrCellRange, format: WbFormat): void {
     const vertical = target.left === source.left && target.right === source.right;
@@ -736,6 +812,7 @@ export class CyrWorkbook {
     this.transaction(() => {
       sheet.rowCount = Math.min(MAX_ROWS, Math.max(sheet.rowCount, target.bottom + 1));
       sheet.colCount = Math.min(MAX_COLS, Math.max(sheet.colCount, target.right + 1));
+      const covered = this.coveredIn(sheet, target);
       for (const lane of lanes) {
         const place = (pos: number) => (vertical ? { row: pos, col: lane } : { row: lane, col: pos });
         const seed = all.slice(first, first + length).map((pos) => ({ cell: this.cell(sheet, place(pos).row, place(pos).col), ...place(pos) }));
@@ -746,7 +823,7 @@ export class CyrWorkbook {
           const { row, col } = place(pos);
           const { cell, ...at } = seed[((offset % length) + length) % length];
           const current = this.cell(sheet, row, col);
-          if (current?.readonly) return;
+          if (current?.readonly || covered.has(cellKey(row, col))) return;
           if (!cell) {
             this.put(sheet, row, col, current?.validation && { value: null, validation: current.validation });
             return;
@@ -755,7 +832,7 @@ export class CyrWorkbook {
             current,
             series
               ? { ...cell, value: series(offset), formula: undefined }
-              : { ...cell, formula: cell.formula && shiftFormula(cell.formula, row - at.row, col - at.col) },
+              : copiedCell(cell, cell.formula && shiftFormula(cell.formula, row - at.row, col - at.col)),
             format,
           );
           if (isProblem(next)) this.lastProblem ??= next;
@@ -846,9 +923,11 @@ export class CyrWorkbook {
       for (const [key, cell] of [...sheet.cells]) {
         if (!cell.formula) continue;
         const formula = next(cell.formula, sheet);
-        if (formula === cell.formula) continue;
+        const before = cell.imported?.reads;
+        const reads = before?.map((ref) => next(`=${ref}`, sheet).slice(1));
+        if (formula === cell.formula && !reads?.some((ref, i) => ref !== before![i])) continue;
         const { row, col } = keyPos(key);
-        this.put(sheet, row, col, { ...cell, formula, computed: undefined });
+        this.put(sheet, row, col, { ...cell, formula, computed: undefined, ...(reads ? { imported: { ...cell.imported, reads } } : {}) });
       }
     }
   }
@@ -1210,6 +1289,9 @@ export class CyrWorkbook {
   /**
    * The cells as delimited text. With `escapeFormulas`, a text that another spreadsheet would run as a
    * formula (it starts with `=`, `+`, `-` or `@`) is written with an apostrophe before it.
+   *
+   * With few cells far apart, each line ends at its last value and the empty rows are blank lines; past the most
+   * fields that can be written, it throws.
    */
   toDelimited(
     sheet: WbSheet,
@@ -1220,11 +1302,12 @@ export class CyrWorkbook {
   ): string {
     const area = range ?? this.usedRange(sheet);
     if (!area) return '';
+    const ends = (area.bottom - area.top + 1) * (area.right - area.left + 1) > MAX_FIELDS ? this.lineEnds(sheet, area) : null;
     const lines: string[] = [];
     for (let row = area.top; row <= area.bottom; row++) {
       if (sheet.hiddenRows.has(row)) continue;
       const fields: string[] = [];
-      for (let col = area.left; col <= area.right; col++) {
+      for (let col = area.left; col <= (ends ? (ends.get(row) ?? -1) : area.right); col++) {
         let text = this.display(sheet, row, col, format);
         // Numbers and dates are data; only what is text in the cell can be a formula elsewhere.
         if (options.escapeFormulas && typeof this.value(sheet, row, col) === 'string') text = cyrEscapeCsvFormula(text);
@@ -1233,6 +1316,20 @@ export class CyrWorkbook {
       lines.push(fields.join(delimiter));
     }
     return lines.join(delimiter === '\t' ? '\n' : '\r\n');
+  }
+
+  /** The last column with a value in each row of a range that has one. */
+  private lineEnds(sheet: WbSheet, area: CyrCellRange): Map<number, number> {
+    const ends = new Map<number, number>();
+    for (const [key, cell] of sheet.cells) {
+      if ((cell.value === null || cell.value === '') && !cell.formula) continue;
+      const { row, col } = keyPos(key);
+      if (rangeContains(area, row, col) && col > (ends.get(row) ?? -1)) ends.set(row, col);
+    }
+    let fields = 0;
+    ends.forEach((end) => (fields += end - area.left + 1));
+    if (fields > MAX_FIELDS) throw new RangeError('The sheet has too many cells to be written as text');
+    return ends;
   }
 
   /** Replaces the content of a sheet with CSV text. */
@@ -1521,10 +1618,15 @@ function readEntry(text: string, cell: WbCell | undefined, format: WbFormat): Wb
   return listEntry(cell?.validation, text, cell?.style?.format) ?? parseInput(text, format, cell?.style?.format);
 }
 
+/** A copy of a cell with the formula it has in its new place, where the value a file gave to the first one means nothing. */
+function copiedCell(cell: WbCell, formula: string | undefined): WbCell {
+  return formula && cell.imported ? { ...cell, formula, value: null, inputs: undefined } : { ...cell, formula };
+}
+
 /** A cell after an entry. The format of the text becomes the one of the cell when it has none. */
 function enteredCell(cell: WbCell | undefined, entry: WbEntry): WbCell {
   const style = entry.format && !cell?.style?.format ? { ...cell?.style, format: entry.format } : cell?.style;
-  return { ...cell, value: entry.formula ? null : entry.value, formula: entry.formula, style, computed: undefined };
+  return { ...cell, value: entry.formula ? null : entry.value, formula: entry.formula, style, computed: undefined, imported: undefined, inputs: undefined };
 }
 
 /** Reads what the user typed: a formula, a number (with the locale's separators), a percent, an amount, a date or text. */

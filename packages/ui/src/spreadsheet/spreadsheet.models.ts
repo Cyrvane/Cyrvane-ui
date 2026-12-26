@@ -36,6 +36,13 @@ export interface CyrSpreadsheetCell {
   value?: CyrSpreadsheetValue;
   /** A formula, starting with `=`, such as `=SUM(A1:A10)`. */
   formula?: string;
+  /**
+   * Set on a formula of an .xlsx file that this component cannot calculate, such as one with a function it does not
+   * have. The cell shows the `value` of the file until a cell the formula reads changes; then it shows an error. The
+   * formula goes back to an .xlsx file as it came. `array` is the rows and columns an array formula fills, and `reads`
+   * the cells behind the names and tables of the file that it uses, such as `Rates!$B$2`.
+   */
+  imported?: { array?: readonly [rows: number, columns: number]; reads?: readonly string[] };
   style?: CyrSpreadsheetCellStyle;
   readonly?: boolean;
   validation?: CyrSpreadsheetValidation;

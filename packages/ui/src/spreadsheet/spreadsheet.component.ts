@@ -70,6 +70,8 @@ interface Selection {
 }
 
 interface Editing {
+  /** Id of its sheet: what is typed is only written there. */
+  sheet: string;
   row: number;
   col: number;
   text: string;
@@ -156,6 +158,11 @@ interface Rect {
   top: number;
   width: number;
   height: number;
+}
+
+/** What is under a point of the grid. */
+interface Hit extends Pos {
+  kind: 'cell' | 'col' | 'row' | 'corner';
 }
 
 const HEADER_HEIGHT = 28;
@@ -324,6 +331,7 @@ const TOOL =
           <input
             #formulaInput
             type="text"
+            dir="auto"
             spellcheck="false"
             autocomplete="off"
             [attr.aria-label]="t().formula"
@@ -339,7 +347,8 @@ const TOOL =
         </div>
       }
 
-      <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <!-- The columns go from left to right in every language: the grid, its editor and what floats over them share that direction. -->
+      <div dir="ltr" class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <div
           #scroller
           [id]="gridId"
@@ -490,6 +499,7 @@ const TOOL =
         <textarea
           #editor
           rows="1"
+          dir="auto"
           spellcheck="false"
           autocomplete="off"
           [attr.tabindex]="-1"
@@ -507,7 +517,7 @@ const TOOL =
           [style.height.px]="editorRect().height"
           [style.font-weight]="activeStyle().bold ? 600 : null"
           [style.font-style]="activeStyle().italic ? 'italic' : null"
-          [style.text-align]="editing() ? activeStyle().align ?? null : null"
+          [style.text-align]="editing() ? activeStyle().align ?? 'left' : null"
           [value]="editing()?.source === 'cell' ? editing()!.text : ''"
           (input)="onEditorInput($event)"
           (keydown)="onEditorKeydown($event)"
@@ -819,6 +829,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   private readonly i18n = inject(CyrI18n);
   protected readonly t = computed(() => this.texts().spreadsheet);
   private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly destroyRef = inject(DestroyRef);
 
@@ -919,9 +930,10 @@ export class CyrSpreadsheetComponent implements OnDestroy {
 
   /** Sets a cell as if the user typed `value`. Formulas start with `=`. */
   setCell(address: string, value: CyrSpreadsheetValue, sheetId?: string): void {
-    const pos = parseAddress(address);
+    const cell = parseAddress(address);
     const sheet = sheetId ? this.workbook.sheetById(sheetId) : this.workbook.active;
-    if (!pos || !sheet) return;
+    if (!cell || !sheet) return;
+    const pos = this.topLeft(sheet, cell);
     if (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) this.workbook.setValue(sheet, pos.row, pos.col, value, this.format());
     else this.workbook.setFromInput(sheet, pos.row, pos.col, value === null ? '' : String(value), this.format());
     this.changed();
@@ -930,7 +942,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   /** Selects a cell or a range, such as `B4` or `A1:C10`, and scrolls to it. */
   select(ref: string): void {
     const range = parseRange(ref);
-    if (!range) return;
+    if (!range || !this.confirmEdit()) return;
     this.setSelection({ row: range.top, col: range.left }, { row: range.bottom, col: range.right });
     this.scrollTo({ row: range.top, col: range.left });
   }
@@ -940,6 +952,11 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   }
 
   undo(): void {
+    // What is being typed is the last step: it is the one undone, and redo brings it back.
+    if (!this.confirmEdit()) {
+      this.cancelEdit();
+      return;
+    }
     if (this.workbook.undo()) {
       this.restoreAfterHistory();
       this.announce(this.t().undone);
@@ -947,6 +964,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   }
 
   redo(): void {
+    if (!this.confirmEdit()) return;
     if (this.workbook.redo()) {
       this.restoreAfterHistory();
       this.announce(this.t().redone);
@@ -955,7 +973,8 @@ export class CyrSpreadsheetComponent implements OnDestroy {
 
   /**
    * The sheet on show as CSV text. A text that another spreadsheet would run as a formula is written
-   * with an apostrophe before it, unless `escapeFormulas` is false.
+   * with an apostrophe before it, unless `escapeFormulas` is false. Throws when the sheet has more cells than
+   * a text can hold.
    */
   toCsv(options: CyrSpreadsheetCsvOptions = {}): string {
     return this.workbook.toDelimited(this.workbook.active, null, ',', this.format(), {
@@ -977,6 +996,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
 
   /** Replaces the sheet on show with CSV text; can be undone. */
   importCsv(text: string): void {
+    this.closeEdit();
     const delimiter = this.guessDelimiter(text);
     this.workbook.importDelimited(this.workbook.active, text, delimiter, this.format());
     this.setSelection({ row: 0, col: 0 });
@@ -989,7 +1009,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
    */
   async importXlsx(file: ArrayBuffer | Blob): Promise<void> {
     const data = await xlsxToData(file instanceof Blob ? await file.arrayBuffer() : file);
-    this.editing.set(null);
+    this.closeEdit();
     this.clipboard.set(null);
     this.sheetStates.clear();
     this.workbook.replaceAll(data);
@@ -1179,16 +1199,12 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   protected readonly selectionBox = computed(() => this.rangeRect(this.selectionRange()));
 
   protected readonly selectionRect = computed(() => {
-    const range = this.selectionRange();
-    const merge = this.workbook.mergeAt(this.sheet(), range.top, range.left);
-    const single = range.top === range.bottom && range.left === range.right;
-    const isMerge = merge && merge.top === range.top && merge.left === range.left && merge.bottom === range.bottom && merge.right === range.right;
-    return single || isMerge ? null : this.selectionBox();
+    return this.isSingle(this.selectionRange()) ? null : this.selectionBox();
   });
 
   protected readonly copyRect = computed(() => {
     const copy = this.clipboard();
-    return copy && copy.sheet === this.sheet().id ? this.rangeRect(copy.range) : null;
+    return copy && copy.sheet === this.sheet().id ? this.rangeRect(this.normalizeToMerges(copy.range)) : null;
   });
 
   protected readonly fillRect = computed(() => {
@@ -1201,10 +1217,12 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     const edit = this.editing();
     if (!edit || !edit.text.startsWith('=')) return [];
     const sheet = this.sheet();
+    // Whole columns and rows are outlined as far as the sheet goes.
+    const inSheet = (ref: CyrCellRange) => ({ ...ref, bottom: Math.max(ref.top, Math.min(ref.bottom, sheet.rowCount - 1)), right: Math.max(ref.left, Math.min(ref.right, sheet.colCount - 1)) });
     return formulaRefsLoose(edit.text)
       .filter((ref) => ref.sheet === undefined || ref.sheet.toLowerCase() === sheet.name.toLowerCase())
       .slice(0, 24)
-      .map((ref, i) => ({ color: REF_COLORS[i % REF_COLORS.length], ...this.rangeRect(ref) }));
+      .map((ref, i) => ({ color: REF_COLORS[i % REF_COLORS.length], ...this.rangeRect(inSheet(ref)) }));
   });
 
   /** Position on screen of a range's rectangle, taking the frozen panes and the scroll into account. */
@@ -1334,7 +1352,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     const range = this.selectionRange();
     const sheet = this.sheet();
     const area = (range.bottom - range.top + 1) * (range.right - range.left + 1);
-    if (area < 2) return null;
+    if (this.isSingle(range)) return null;
     let count = 0;
     let numbers = 0;
     let sum = 0;
@@ -1430,7 +1448,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
       { label: t.newWorkbook, icon: 'plus', visible: !this.readonly(), command: () => this.newWorkbook() },
       { separator: true, visible: !this.readonly() },
       { label: t.exportXlsx, icon: 'download', command: () => this.exportXlsx() },
-      { label: t.exportCsv, icon: 'download', command: () => this.exportCsv() },
+      { label: t.exportCsv, icon: 'download', command: () => this.saveCsv() },
       { label: t.importFile, icon: 'file', visible: !this.readonly(), command: () => this.pickFile() },
     ];
   });
@@ -1439,11 +1457,14 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     const t = this.t();
     const list = this.sheetList();
     const index = list.findIndex((item) => item.id === this.sheet().id);
+    // The tabs go from right to left on the pages that do.
+    const left = this.isRtl() ? 1 : -1;
+    const isLast = (step: number) => (step < 0 ? index <= 0 : index >= list.length - 1);
     return [
       { label: t.renameSheet, icon: 'pencil', command: () => this.startRename(this.sheet().id) },
       { label: t.duplicateSheet, icon: 'copy', command: () => this.duplicateSheet() },
-      { label: t.moveLeft, icon: 'chevron-left', disabled: index <= 0, command: () => this.moveSheet(-1) },
-      { label: t.moveRight, icon: 'chevron-right', disabled: index >= list.length - 1, command: () => this.moveSheet(1) },
+      { label: t.moveLeft, icon: 'chevron-left', disabled: isLast(left), command: () => this.moveSheet(left) },
+      { label: t.moveRight, icon: 'chevron-right', disabled: isLast(-left), command: () => this.moveSheet(-left) },
       { separator: true },
       { label: t.deleteSheet, icon: 'trash', disabled: list.length < 2, command: () => this.deleteSheet(this.sheet().id) },
       ...(list.length > 1
@@ -1461,19 +1482,23 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     const rows = this.visibleCount(range);
     const cols = range.right - range.left + 1;
     const editable = !this.readonly();
+    const whole = this.wholeLines(range);
+    // With whole columns selected, the commands for rows would take every row of the sheet, and the other way round.
+    const forRows = editable && whole !== 'col';
+    const forCols = editable && whole !== 'row';
     return [
       { label: t.cut, visible: editable, command: () => this.clipboardAction('cut') },
       { label: t.copy, command: () => this.clipboardAction('copy') },
       { label: t.paste, visible: editable, command: () => this.clipboardAction('paste') },
       { label: t.pasteValues, visible: editable, command: () => this.clipboardAction('paste-values') },
       { separator: true, visible: editable },
-      { label: t.insertRowAbove, visible: editable, command: () => this.insert('row', range.top, rows) },
-      { label: t.insertRowBelow, visible: editable, command: () => this.insert('row', range.bottom + 1, rows) },
-      { label: t.insertColumnLeft, visible: editable, command: () => this.insert('col', range.left, cols) },
-      { label: t.insertColumnRight, visible: editable, command: () => this.insert('col', range.right + 1, cols) },
+      { label: t.insertRowAbove, visible: forRows, command: () => this.insert('row', range.top, rows) },
+      { label: t.insertRowBelow, visible: forRows, command: () => this.insert('row', range.bottom + 1, rows) },
+      { label: t.insertColumnLeft, visible: forCols, command: () => this.insert('col', range.left, cols) },
+      { label: t.insertColumnRight, visible: forCols, command: () => this.insert('col', range.right + 1, cols) },
       { separator: true, visible: editable },
-      { label: cyrFormat(t.deleteRows, rows), visible: editable, command: () => this.insert('row', range.top, -rows) },
-      { label: cyrFormat(t.deleteColumns, cols), visible: editable, command: () => this.insert('col', range.left, -cols) },
+      { label: cyrFormat(t.deleteRows, rows), visible: forRows, command: () => this.insert('row', range.top, -rows) },
+      { label: cyrFormat(t.deleteColumns, cols), visible: forCols, command: () => this.insert('col', range.left, -cols) },
       { label: t.clearContents, visible: editable, command: () => this.clearSelection() },
       { separator: true, visible: editable },
       { label: t.sortAscending, visible: editable, command: () => this.sortSelection(true) },
@@ -1544,6 +1569,11 @@ export class CyrSpreadsheetComponent implements OnDestroy {
 
   protected filterColumnLabel(col: number): string {
     return cyrFormat(this.t().filterColumn, columnName(col));
+  }
+
+  /** Whether the page goes from right to left, which the toolbar and the tabs follow. */
+  private isRtl(): boolean {
+    return this.browser && getComputedStyle(this.host.nativeElement).direction === 'rtl';
   }
 
   protected cellId(row: number, col: number): string {
@@ -1650,7 +1680,8 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     }
     css.push('font-size:13px', 'display:flex', 'flex-direction:column', `justify-content:${style.wrap ? 'flex-start' : 'center'}`);
     if (isFilterHeader) css.push('padding-inline-end:24px');
-    const textCss: string[] = [style.wrap ? 'white-space:pre-wrap;overflow-wrap:anywhere;padding-block:3px' : 'white-space:pre;overflow:hidden;text-overflow:clip'];
+    // A text in a language that goes from right to left is read in its own direction, wherever the cell aligns it.
+    const textCss: string[] = ['unicode-bidi:plaintext', style.wrap ? 'white-space:pre-wrap;overflow-wrap:anywhere;padding-block:3px' : 'white-space:pre;overflow:hidden;text-overflow:clip'];
     // Text spills over the empty cells to its right, as in other spreadsheets.
     let spill = 0;
     if (typeof value === 'string' && text && !style.wrap && align === 'left' && !isFilterHeader) {
@@ -1812,12 +1843,34 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     const e = clamp(extent);
     const merge = this.workbook.mergeAt(sheet, active.row, active.col);
     const activePos = merge ? { row: merge.top, col: merge.left } : clamp(active);
-    const range = this.normalizeToMerges(normalizeRange({ top: a.row, left: a.col, bottom: e.row, right: e.col }));
+    const lines = normalizeRange({ top: a.row, left: a.col, bottom: e.row, right: e.col });
+    // A column is selected alone, also when a title joined over several goes through it: deleting it takes no other.
+    const range = this.wholeLines(lines) ? lines : this.normalizeToMerges(lines);
     this.selection.set({ active: activePos, anchor: a, extent: e, range });
     this.selectionChange.emit({ sheet: sheet.id, active: cellAddress(activePos.row, activePos.col), range: rangeRef(range) });
   }
 
+  /** The cell that shows what a cell holds: the first of the merged ones, or itself. */
+  private topLeft(sheet: WbSheet, pos: Pos): Pos {
+    const merge = this.workbook.mergeAt(sheet, pos.row, pos.col);
+    return merge ? { row: merge.top, col: merge.left } : pos;
+  }
+
+  /** Whether a range is one cell, also when it is made of several merged ones. */
+  private isSingle(range: CyrCellRange): boolean {
+    if (range.top === range.bottom && range.left === range.right) return true;
+    const merge = this.workbook.mergeAt(this.sheet(), range.top, range.left);
+    return !!merge && rangeRef(merge) === rangeRef(range);
+  }
+
+  /** The selection, where a merged cell counts as one: the others it covers hold nothing. */
+  private cellSelection(): CyrCellRange {
+    const range = this.selectionRange();
+    return this.isSingle(range) ? { ...range, bottom: range.top, right: range.left } : range;
+  }
+
   protected selectAll(): void {
+    if (!this.confirmEdit()) return;
     const sheet = this.sheet();
     this.setSelection({ row: 0, col: 0 }, { row: sheet.rowCount - 1, col: sheet.colCount - 1 });
     this.focus();
@@ -1869,7 +1922,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
       target = this.workbook.jump(sheet, from.row, from.col, dRow, dCol);
     } else {
       // From a merged cell, step out of its far edge.
-      const merge = !extend ? this.workbook.mergeAt(sheet, from.row, from.col) : undefined;
+      const merge = this.workbook.mergeAt(sheet, from.row, from.col);
       const row = dRow > 0 && merge ? merge.bottom : dRow < 0 && merge ? merge.top : from.row;
       const col = dCol > 0 && merge ? merge.right : dCol < 0 && merge ? merge.left : from.col;
       target = {
@@ -1886,14 +1939,17 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   private moveWithin(dRow: number, dCol: number): void {
     const sel = this.selection();
     const range = sel.range;
-    if (range.top === range.bottom && range.left === range.right) {
+    if (this.isSingle(range)) {
       this.move(dRow, dCol, false, false);
       return;
     }
     let { row, col } = sel.active;
-    const { hiddenRows } = this.sheet();
-    // Rows hidden by a filter are passed over: an entry there would not be seen.
-    for (let step = range.top; step <= range.bottom; step++) {
+    const sheet = this.sheet();
+    const { hiddenRows } = sheet;
+    const merges = sheet.merges.filter((merge) => rangesIntersect(merge, range));
+    const cells = (range.bottom - range.top + 1) * (range.right - range.left + 1);
+    // Rows hidden by a filter and cells hidden under a merged one are passed over: an entry there would not be seen.
+    for (let step = 0; step < Math.min(cells, 10_000_000 / (merges.length + 1)); step++) {
       if (dCol) {
         col += dCol;
         if (col > range.right) {
@@ -1913,11 +1969,20 @@ export class CyrSpreadsheetComponent implements OnDestroy {
           col = col - 1 < range.left ? range.right : col - 1;
         }
       }
-      if (!hiddenRows.has(row)) break;
-      if (dCol) col = dCol > 0 ? range.right : range.left;
+      if (hiddenRows.has(row)) {
+        if (dCol) col = dCol > 0 ? range.right : range.left;
+        continue;
+      }
+      const merge = merges.find((item) => rangeContains(item, row, col));
+      if (!merge || (merge.top === row && merge.left === col)) {
+        this.selection.set({ ...sel, active: { row, col } });
+        this.scrollTo({ row, col });
+        return;
+      }
+      // Forwards, to its far edge; backwards, next to its first line, where the cell that shows may be.
+      if (dCol) col = dCol > 0 ? merge.right : Math.min(col, merge.left + 1);
+      else row = dRow > 0 ? merge.bottom : Math.min(row, merge.top + 1);
     }
-    this.selection.set({ ...sel, active: { row, col } });
-    this.scrollTo({ row, col });
   }
 
   // ------------------------------------------------------------ keyboard
@@ -1971,7 +2036,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
       case 'Backspace':
         handled();
         if (!editable) return;
-        if (sel.range.top === sel.range.bottom && sel.range.left === sel.range.right) this.startEdit('enter', '');
+        if (this.isSingle(sel.range)) this.startEdit('enter', '');
         else this.clearSelection();
         return;
       case 'Home':
@@ -2064,7 +2129,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     let next = index;
     if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = tools.length - 1;
-    else next = (index + (event.key === 'ArrowRight' ? 1 : -1) + tools.length) % tools.length;
+    else next = (index + ((event.key === 'ArrowRight') !== this.isRtl() ? 1 : -1) + tools.length) % tools.length;
     tools.forEach((tool, i) => tool.setAttribute('tabindex', i === next ? '0' : '-1'));
     tools[next].focus();
   }
@@ -2108,8 +2173,8 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     const list = this.sheetList();
     const index = list.findIndex((item) => item.id === this.sheet().id);
     const next =
-      event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length;
-    this.switchSheet(list[next].id, false);
+      event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1 : (index + ((event.key === 'ArrowRight') !== this.isRtl() ? 1 : -1) + list.length) % list.length;
+    if (!this.switchSheet(list[next].id, false)) return;
     afterNextRender(() => this.document.querySelector<HTMLElement>(`#${this.gridId}-tabs [data-sheet="${list[next].id}"], [data-sheet="${list[next].id}"]`)?.focus(), {
       injector: this.injector,
     });
@@ -2117,8 +2182,28 @@ export class CyrSpreadsheetComponent implements OnDestroy {
 
   // ------------------------------------------------------------ editing
 
+  /**
+   * Confirms the open edit before something that changes the sheets, moves cells or takes another one, so what was
+   * typed is written where it was typed. False when its cell does not accept it: the editor stays open, with the reason.
+   */
+  private confirmEdit(): boolean {
+    const edit = this.editing();
+    if (!edit) return true;
+    const input = edit.source === 'cell' ? this.editorRef().nativeElement : this.formulaInput()?.nativeElement;
+    const confirmed = this.commit(edit.text);
+    if (!confirmed) input?.focus({ preventScroll: true });
+    // The editor is hidden from here on, and the keyboard is for the grid.
+    else if (input && this.document.activeElement === input) this.focus();
+    return confirmed;
+  }
+
+  /** The same before its cell goes away: what the cell does not accept goes with it. */
+  private closeEdit(): void {
+    if (!this.confirmEdit()) this.cancelEdit();
+  }
+
   private startEdit(mode: Editing['mode'], text?: string): void {
-    if (this.readonly()) return;
+    if (this.readonly() || !this.confirmEdit()) return;
     const { row, col } = this.activeCell();
     const sheet = this.sheet();
     if (this.workbook.cell(sheet, row, col)?.readonly) {
@@ -2127,7 +2212,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     }
     const initial = this.workbook.editText(sheet, row, col, this.format());
     const value = text ?? initial;
-    this.editing.set({ row, col, text: value, initial, mode, source: 'cell' });
+    this.editing.set({ sheet: sheet.id, row, col, text: value, initial, mode, source: 'cell' });
     this.suggestionsDismissed.set(false);
     this.clipboard.set(null);
     this.pointRef = null;
@@ -2147,8 +2232,9 @@ export class CyrSpreadsheetComponent implements OnDestroy {
       return;
     }
     const { row, col } = this.activeCell();
-    const text = this.workbook.editText(this.sheet(), row, col, this.format());
-    this.editing.set({ row, col, text, initial: text, mode: 'edit', source: 'bar' });
+    const sheet = this.sheet();
+    const text = this.workbook.editText(sheet, row, col, this.format());
+    this.editing.set({ sheet: sheet.id, row, col, text, initial: text, mode: 'edit', source: 'bar' });
     this.suggestionsDismissed.set(false);
   }
 
@@ -2266,8 +2352,9 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     const edit = this.editing();
     if (!edit) return true;
     // Confirming a cell as it was opened does not write it: no text holds everything a value can be.
-    const untouched = text === edit.initial || this.readonly();
-    const problem = untouched ? null : this.workbook.setFromInput(this.workbook.active, edit.row, edit.col, closeParentheses(text), this.format());
+    const sheet = this.workbook.sheetById(edit.sheet);
+    const untouched = text === edit.initial || this.readonly() || !sheet;
+    const problem = untouched ? null : this.workbook.setFromInput(sheet, edit.row, edit.col, closeParentheses(text), this.format());
     if (problem) {
       this.showProblem(problem);
       return false;
@@ -2281,6 +2368,8 @@ export class CyrSpreadsheetComponent implements OnDestroy {
 
   private commitText(text: string, pos: Pos): void {
     if (this.readonly()) return;
+    // It takes the place of what was being typed there.
+    this.cancelEdit(false);
     const problem = this.workbook.setFromInput(this.workbook.active, pos.row, pos.col, text, this.format());
     if (problem) this.showProblem(problem);
     else this.changed();
@@ -2293,7 +2382,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     const range = this.selectionRange();
     const sheet = this.workbook.active;
     const format = this.format();
-    if (range.top === range.bottom && range.left === range.right) {
+    if (this.isSingle(range)) {
       if (this.commit(edit.text)) this.focus();
       return;
     }
@@ -2356,7 +2445,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   // ------------------------------------------------------------ pointer
 
   /** The cell under a point of the grid, or a header. */
-  private hit(event: PointerEvent | MouseEvent): { kind: 'cell' | 'col' | 'row' | 'corner'; row: number; col: number } {
+  private hit(event: PointerEvent | MouseEvent): Hit {
     const box = this.scroller().nativeElement.getBoundingClientRect();
     const x = event.clientX - box.left;
     const y = event.clientY - box.top;
@@ -2375,17 +2464,12 @@ export class CyrSpreadsheetComponent implements OnDestroy {
 
   protected onPointerDown(event: PointerEvent): void {
     if (event.button !== 0 && event.pointerType === 'mouse') {
-      // A right click on a cell outside the selection selects it first.
-      if (event.button === 2) {
-        const target = this.hit(event);
-        if (target.kind === 'cell' && !rangeContains(this.selectionRange(), target.row, target.col)) this.setSelection(target);
-      }
+      if (event.button === 2 && !(event.target as HTMLElement).closest('textarea')) this.selectForMenu(this.hit(event));
       return;
     }
     const target = event.target as HTMLElement;
     if (target.closest('[data-resize], [data-fill-handle], [data-filter-button], textarea')) return;
     const hit = this.hit(event);
-    const sheet = this.sheet();
     const edit = this.editing();
     // Pointing at cells while typing a formula inserts their references.
     if (edit && hit.kind === 'cell' && this.canPoint(edit)) {
@@ -2411,19 +2495,61 @@ export class CyrSpreadsheetComponent implements OnDestroy {
       this.selectAll();
       return;
     }
-    if (hit.kind === 'col') {
-      const anchor = event.shiftKey ? sel.anchor : { row: 0, col: hit.col };
-      this.setSelection({ row: 0, col: anchor.col }, { row: sheet.rowCount - 1, col: hit.col }, { row: this.firstVisibleRow(), col: anchor.col });
-    } else if (hit.kind === 'row') {
-      const anchor = event.shiftKey ? sel.anchor : { row: hit.row, col: 0 };
-      this.setSelection({ row: anchor.row, col: 0 }, { row: hit.row, col: sheet.colCount - 1 }, { row: anchor.row, col: 0 });
-    } else if (event.shiftKey) {
+    if (hit.kind === 'col') this.selectColumns(event.shiftKey ? sel.anchor.col : hit.col, hit.col);
+    else if (hit.kind === 'row') this.selectRows(event.shiftKey ? sel.anchor.row : hit.row, hit.row);
+    else if (event.shiftKey) {
       this.setSelection(sel.anchor, { row: hit.row, col: hit.col }, sel.active);
     } else {
       this.setSelection({ row: hit.row, col: hit.col });
     }
     this.drag = { kind: 'select', pointerId: event.pointerId, x: event.clientX, y: event.clientY, start: hit.kind === 'col' ? 1 : hit.kind === 'row' ? 2 : 0 };
     this.scroller().nativeElement.setPointerCapture(event.pointerId);
+  }
+
+  private selectColumns(from: number, to: number): void {
+    const sheet = this.sheet();
+    const last = sheet.rowCount - 1;
+    let row = this.firstVisibleRow();
+    // The active cell is one of the column, not the one a merged title starts in.
+    for (let merge = this.workbook.mergeAt(sheet, row, from); merge && merge.left !== from && merge.bottom < last; merge = this.workbook.mergeAt(sheet, row, from)) row = merge.bottom + 1;
+    this.setSelection({ row: 0, col: from }, { row: last, col: to }, { row, col: from });
+  }
+
+  private selectRows(from: number, to: number): void {
+    const sheet = this.sheet();
+    const last = sheet.colCount - 1;
+    let col = 0;
+    for (let merge = this.workbook.mergeAt(sheet, from, col); merge && merge.top !== from && merge.right < last; merge = this.workbook.mergeAt(sheet, from, col)) col = merge.right + 1;
+    this.setSelection({ row: from, col: 0 }, { row: to, col: last }, { row: from, col });
+  }
+
+  /**
+   * Selects what a menu is opened on, unless it is already part of the selection: the commands of the menu act on
+   * the selection. A column is part of it only when it is selected from end to end, and so is a row. False when an
+   * open edit cannot be confirmed first.
+   */
+  private selectForMenu(hit: Hit): boolean {
+    if (!this.confirmEdit()) return false;
+    const range = this.selectionRange();
+    const whole = this.wholeLines(range);
+    if (hit.kind === 'corner') {
+      if (whole !== 'all') this.selectAll();
+    } else if (hit.kind === 'col') {
+      if ((whole !== 'col' && whole !== 'all') || hit.col < range.left || hit.col > range.right) this.selectColumns(hit.col, hit.col);
+    } else if (hit.kind === 'row') {
+      if ((whole !== 'row' && whole !== 'all') || hit.row < range.top || hit.row > range.bottom) this.selectRows(hit.row, hit.row);
+    } else if (!rangeContains(range, hit.row, hit.col)) this.setSelection(hit);
+    return true;
+  }
+
+  /** Whether a range is of whole columns, of whole rows or of the whole sheet. */
+  private wholeLines(range: CyrCellRange): 'col' | 'row' | 'all' | null {
+    const { rowCount, colCount } = this.sheet();
+    const columns = range.top === 0 && range.bottom === rowCount - 1;
+    const rows = range.left === 0 && range.right === colCount - 1;
+    if (columns && rows) return 'all';
+    // In a sheet of one row a cell is a column too, but it is not what was selected.
+    return columns && rowCount > 1 ? 'col' : rows && colCount > 1 ? 'row' : null;
   }
 
   private firstVisibleRow(): number {
@@ -2492,17 +2618,18 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     if (drag.kind === 'touch') {
       if (drag.moved || event.type === 'pointercancel') return;
       const hit = this.hit(event);
-      const sel = this.selection();
+      const { active } = this.selection();
       if (hit.kind === 'cell') {
-        if (sel.active.row === hit.row && sel.active.col === hit.col && !this.readonly()) {
+        const cell = this.topLeft(this.sheet(), hit);
+        if (active.row === cell.row && active.col === cell.col && !this.readonly()) {
           this.startEdit('edit');
           return;
         }
-        this.setSelection({ row: hit.row, col: hit.col });
+        this.setSelection(cell);
       } else if (hit.kind === 'col') {
-        this.setSelection({ row: 0, col: hit.col }, { row: this.sheet().rowCount - 1, col: hit.col });
+        this.selectColumns(hit.col, hit.col);
       } else if (hit.kind === 'row') {
-        this.setSelection({ row: hit.row, col: 0 }, { row: hit.row, col: this.sheet().colCount - 1 });
+        this.selectRows(hit.row, hit.row);
       } else {
         this.selectAll();
       }
@@ -2546,9 +2673,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   protected onContextMenu(event: MouseEvent): void {
     if ((event.target as HTMLElement).closest('textarea')) return;
     event.preventDefault();
-    const hit = this.hit(event);
-    if (hit.kind === 'cell' && !rangeContains(this.selectionRange(), hit.row, hit.col)) this.setSelection(hit);
-    this.cellMenu().showAt(event.clientX, event.clientY);
+    if (this.selectForMenu(this.hit(event))) this.cellMenu().showAt(event.clientX, event.clientY);
   }
 
   private openContextMenuAtActive(): void {
@@ -2625,8 +2750,8 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   private insertReference(anchor: Pos, extent: Pos, fresh: boolean): void {
     const edit = this.editing();
     if (!edit) return;
-    const range = normalizeRange({ top: anchor.row, left: anchor.col, bottom: extent.row, right: extent.col });
-    const ref = rangeRef(range);
+    const range = this.normalizeToMerges(normalizeRange({ top: anchor.row, left: anchor.col, bottom: extent.row, right: extent.col }));
+    const ref = this.isSingle(range) ? cellAddress(range.top, range.left) : rangeRef(range);
     let start = this.caret();
     let end = start;
     if (this.pointRef && (!fresh || this.pointRef.end === start)) {
@@ -2650,13 +2775,15 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   protected onCopy(event: ClipboardEvent, cut: boolean): void {
     if (event.target !== this.scroller().nativeElement) return;
     event.preventDefault();
-    if (cut && this.readonly()) return;
+    if ((cut && this.readonly()) || !this.confirmEdit()) return;
     this.copySelection(cut, event.clipboardData);
   }
 
   private copySelection(cut: boolean, data: DataTransfer | null): string {
     const sheet = this.workbook.active;
-    const range = this.selectionRange();
+    const range = this.workbook.copyArea(sheet, this.cellSelection());
+    // More cells than a text can hold are not copied.
+    if (!range) return '';
     const text = this.workbook.toDelimited(sheet, range, '\t', this.format());
     data?.setData('text/plain', text);
     this.clipboard.set({ sheet: sheet.id, range, rows: this.workbook.visibleRows(sheet, range.top, range.bottom), cut, text, cells: this.workbook.copyRange(sheet, range) });
@@ -2669,7 +2796,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
    * the browser does the rest, and the focus comes back to the grid.
    */
   private nativeClipboard(action: 'c' | 'x' | 'v'): void {
-    if (action !== 'c' && this.readonly()) return;
+    if ((action !== 'c' && this.readonly()) || !this.confirmEdit()) return;
     const editor = this.editorRef().nativeElement;
     this.clipboardPending = action;
     editor.value = action === 'v' ? '' : this.copySelection(action === 'x', null);
@@ -2698,7 +2825,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   }
 
   private pasteText(text: string, valuesOnly: boolean): void {
-    if (this.readonly()) return;
+    if (this.readonly() || !this.confirmEdit()) return;
     const sheet = this.workbook.active;
     const sel = this.selection();
     const at = { row: sel.range.top, col: sel.range.left };
@@ -2712,7 +2839,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
       target = this.workbook.paste(sheet, at, copy.cells, origin, {
         valuesOnly,
         cut: copy.cut && source && this.holds(copy) ? { sheet: source, range: copy.range } : undefined,
-        size: single ? this.visibleSize(sel.range) : undefined,
+        size: single ? this.visibleSize(this.cellSelection()) : undefined,
         format: this.format(),
       });
       if (copy.cut) this.clipboard.set(null);
@@ -2728,6 +2855,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   }
 
   private async clipboardAction(action: 'cut' | 'copy' | 'paste' | 'paste-values'): Promise<void> {
+    if (!this.confirmEdit()) return;
     const clipboard = this.browser ? navigator.clipboard : undefined;
     if (action === 'cut' || action === 'copy') {
       const text = this.copySelection(action === 'cut', null);
@@ -2837,7 +2965,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   }
 
   private toggleMerge(): void {
-    if (this.readonly()) return;
+    if (this.readonly() || !this.confirmEdit()) return;
     const range = this.selectionRange();
     const sheet = this.workbook.active;
     const merged = this.activeMerged();
@@ -2852,7 +2980,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   }
 
   private freeze(rows: number, cols: number): void {
-    if (this.readonly()) return;
+    if (this.readonly() || !this.confirmEdit()) return;
     this.workbook.freeze(this.workbook.active, rows, cols);
     this.changed();
     this.applyScroll(0, 0);
@@ -2868,13 +2996,13 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   }
 
   private clearSelection(): void {
-    if (this.readonly()) return;
+    if (this.readonly() || !this.confirmEdit()) return;
     this.workbook.clearRange(this.workbook.active, this.selectionRange());
     this.changed();
   }
 
   private insert(axis: 'row' | 'col', index: number, count: number): void {
-    if (this.readonly()) return;
+    if (this.readonly() || !this.confirmEdit()) return;
     const sheet = this.workbook.active;
     const copy = this.clipboard();
     const held = !!copy && this.holds(copy);
@@ -2921,11 +3049,11 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   }
 
   private sortSelection(ascending: boolean): void {
-    if (this.readonly()) return;
+    if (this.readonly() || !this.confirmEdit()) return;
     const sheet = this.workbook.active;
     let range = this.selectionRange();
     // A single cell sorts the block of data around it, below its titles.
-    const single = range.top === range.bottom && range.left === range.right;
+    const single = this.isSingle(range);
     if (single) range = this.workbook.regionAround(sheet, range.top, range.left);
     this.reportSort(this.workbook.sort(sheet, range, this.activeCell().col, ascending, this.workbook.hasHeader(sheet, range, single)));
   }
@@ -2941,7 +3069,8 @@ export class CyrSpreadsheetComponent implements OnDestroy {
 
   /** Ctrl+D and Ctrl+R: the first row or column of the selection over the rest of it; with one line selected, the one before it. */
   private fillFromEdge(direction: 'down' | 'right'): void {
-    const range = this.selectionRange();
+    if (!this.confirmEdit()) return;
+    const range = this.cellSelection();
     const sheet = this.workbook.active;
     const { rows: height, cols: width } = this.visibleSize(range);
     let source: CyrCellRange;
@@ -2973,13 +3102,13 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   // ------------------------------------------------------------ filters
 
   private toggleFilter(): void {
-    if (this.readonly()) return;
+    if (this.readonly() || !this.confirmEdit()) return;
     const sheet = this.workbook.active;
     if (sheet.filterRange) {
       this.workbook.setFilterRange(sheet, null);
     } else {
       let range = this.selectionRange();
-      if (range.top === range.bottom) range = this.workbook.regionAround(sheet, range.top, range.left);
+      if (range.top === range.bottom || this.isSingle(range)) range = this.workbook.regionAround(sheet, range.top, range.left);
       this.workbook.setFilterRange(sheet, range);
     }
     this.changed();
@@ -2997,6 +3126,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   }
 
   protected openFilter(event: Event, col: number): void {
+    if (!this.confirmEdit()) return;
     const sheet = this.workbook.active;
     const values = this.workbook.columnValues(sheet, col, this.format());
     const current = sheet.filters.get(col);
@@ -3021,7 +3151,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
 
   protected applyFilter(): void {
     const col = this.filterColumn();
-    if (col === null) return;
+    if (col === null || !this.confirmEdit()) return;
     const sheet = this.workbook.active;
     const checked = this.filterValues().filter(({ label }) => this.filterChecked().has(label));
     const all = checked.length === this.filterValues().length;
@@ -3036,7 +3166,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   protected sortFilterColumn(ascending: boolean): void {
     const col = this.filterColumn();
     const sheet = this.workbook.active;
-    if (col === null || !sheet.filterRange || this.readonly()) return;
+    if (col === null || !sheet.filterRange || this.readonly() || !this.confirmEdit()) return;
     this.reportSort(this.workbook.sort(sheet, sheet.filterRange, col, ascending, true));
     this.focus();
   }
@@ -3049,11 +3179,11 @@ export class CyrSpreadsheetComponent implements OnDestroy {
 
   // ------------------------------------------------------------ sheets
 
-  protected switchSheet(id: string, focusGrid = true): void {
+  /** Shows another sheet; false when an open edit cannot be confirmed first. */
+  protected switchSheet(id: string, focusGrid = true): boolean {
     const current = this.workbook.active;
-    if (id === current.id) return;
-    const edit = this.editing();
-    if (edit && !this.commit(edit.text)) return;
+    if (id === current.id) return true;
+    if (!this.confirmEdit()) return false;
     const scroller = this.scroller().nativeElement;
     this.sheetStates.set(current.id, { selection: this.selection(), top: scroller.scrollTop, left: scroller.scrollLeft });
     this.workbook.activeId = id;
@@ -3067,9 +3197,11 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     afterNextRender(() => this.applyScroll(saved?.top ?? 0, saved?.left ?? 0), { injector: this.injector });
     this.revealTab();
     if (focusGrid) this.focus();
+    return true;
   }
 
   protected addSheet(): void {
+    if (!this.confirmEdit()) return;
     const names = new Set(this.workbook.sheets.map((sheet) => sheet.name.toLowerCase()));
     let n = this.workbook.sheets.length + 1;
     while (names.has(cyrFormat(this.t().sheetName, n).toLowerCase())) n++;
@@ -3082,7 +3214,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   }
 
   private duplicateSheet(): void {
-    if (this.readonly()) return;
+    if (this.readonly() || !this.confirmEdit()) return;
     const source = this.workbook.active;
     const names = new Set(this.workbook.sheets.map((sheet) => sheet.name.toLowerCase()));
     let name = cyrFormat(this.t().copyOf, source.name);
@@ -3108,7 +3240,7 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   }
 
   private moveSheet(step: number): void {
-    if (this.readonly()) return;
+    if (this.readonly() || !this.confirmEdit()) return;
     const sheet = this.workbook.active;
     this.workbook.moveSheet(sheet, this.workbook.sheets.indexOf(sheet) + step);
     this.changed();
@@ -3125,6 +3257,8 @@ export class CyrSpreadsheetComponent implements OnDestroy {
     const sheet = this.workbook.sheetById(id);
     if (!sheet || this.workbook.sheets.length < 2 || this.readonly()) return;
     const wasActive = sheet.id === this.workbook.activeId;
+    if (wasActive) this.closeEdit();
+    else if (!this.confirmEdit()) return;
     this.workbook.deleteSheet(sheet);
     this.changed();
     if (wasActive) this.setSelection({ row: 0, col: 0 });
@@ -3135,13 +3269,14 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   protected openSheetMenu(event: MouseEvent, id: string): void {
     if (this.readonly()) return;
     event.preventDefault();
-    if (id !== this.workbook.activeId) this.switchSheet(id, false);
+    if (!this.switchSheet(id, false)) return;
     this.sheetMenu().showAt(event.clientX, event.clientY);
   }
 
   /** Starts over with one empty sheet; Ctrl+Z brings the previous workbook back. */
   private newWorkbook(): void {
     if (this.readonly()) return;
+    this.closeEdit();
     this.workbook.transaction(() => {
       for (const sheet of this.workbook.sheets) {
         for (const key of [...sheet.cells.keys()]) this.workbook.put(sheet, Math.floor(key / 16384), key % 16384, undefined);
@@ -3161,8 +3296,8 @@ export class CyrSpreadsheetComponent implements OnDestroy {
   }
 
   protected startRename(id: string): void {
-    if (this.readonly()) return;
-    if (id !== this.workbook.activeId) this.switchSheet(id, false);
+    if (this.readonly() || !this.confirmEdit()) return;
+    this.switchSheet(id, false);
     this.renaming.set(id);
     afterNextRender(
       () => {
@@ -3230,6 +3365,15 @@ export class CyrSpreadsheetComponent implements OnDestroy {
 
 
   // ------------------------------------------------------------ files
+
+  /** The CSV of the menu. A sheet with more cells than a text can hold has nothing to download. */
+  private saveCsv(): void {
+    try {
+      this.exportCsv();
+    } catch (problem) {
+      if (!(problem instanceof RangeError)) throw problem;
+    }
+  }
 
   private pickFile(): void {
     const input = this.document.createElement('input');
