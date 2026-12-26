@@ -453,15 +453,20 @@ export function cyrBuildGltfModel(json: any, buffers: ArrayBuffer[], resolve: (u
   if (json.images?.length > MAX_IMAGES) {
     throw new Error('The model is too large');
   }
-  const bytesOf = once((index: number) => {
-    const view = json.bufferViews[index];
-    return new Uint8Array(buffers[view.buffer], view.byteOffset ?? 0, view.byteLength).slice();
-  });
+  // One file for the images that share their bytes: the renderer decodes it once.
+  const files = new Map<number, Blob>();
   const images: (Blob | string)[] = (json.images ?? []).map((image: any) => {
     if (image.uri !== undefined) {
       return image.uri.startsWith('data:') ? image.uri : resolve(image.uri);
     }
-    return new Blob([bytesOf(image.bufferView)], { type: image.mimeType ?? 'image/png' });
+    let blob = files.get(image.bufferView);
+    if (!blob) {
+      const view = json.bufferViews[image.bufferView];
+      const bytes = new Uint8Array(buffers[view.buffer], view.byteOffset ?? 0, view.byteLength).slice();
+      blob = new Blob([bytes], { type: image.mimeType ?? 'image/png' });
+      files.set(image.bufferView, blob);
+    }
+    return blob;
   });
 
   return {

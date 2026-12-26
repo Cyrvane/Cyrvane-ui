@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   PLATFORM_ID,
   afterNextRender,
   booleanAttribute,
@@ -88,6 +89,21 @@ const ease = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 *
 
 /** Children a node can have and still start open in the inspector: opening thousands of rows freezes the page. */
 const MAX_OPEN_CHILDREN = 500;
+/** Rows the nodes that start open can add up to. */
+const MAX_OPEN_ROWS = 5000;
+/** Root nodes shown at once. They have no parent to close, so the rest come after a button. */
+const ROOTS_STEP = 500;
+
+/** Root nodes that start open in the inspector. */
+function openRoots(model: CyrGltfModel): number[] {
+  let rows = 0;
+  return model.roots.filter((root) => {
+    const count = model.nodes[root].children.length;
+    const open = count <= MAX_OPEN_CHILDREN && rows + count <= MAX_OPEN_ROWS;
+    rows += open ? count : 0;
+    return open;
+  });
+}
 
 /** Counter for the ids of each instance, unique within the page. */
 let nextId = 0;
@@ -224,8 +240,19 @@ let nextId = 0;
           <section class="flex min-h-0 flex-1 flex-col">
             <h3 class="m-0 px-ui-3 pb-1 pt-ui-3 text-ui-xs font-semibold uppercase tracking-wide text-muted-foreground">{{ texts().viewer3d.scene }}</h3>
             <ul class="cyr-scroll-area m-0 min-h-0 flex-1 list-none overflow-auto px-ui-2 pb-ui-2" role="tree" [attr.aria-label]="texts().viewer3d.scene">
-              @for (root of m.roots; track root) {
+              @for (root of shownRoots(); track root) {
                 <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: m.nodes[root], level: 1 }" />
+              }
+              @if (m.roots.length > shownRoots().length) {
+                <li role="treeitem" aria-level="1" aria-selected="false">
+                  <button
+                    type="button"
+                    class="w-full cursor-pointer rounded-sm px-1 py-0.5 text-start text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                    (click)="showMoreRoots($event)"
+                  >
+                    {{ moreRootsText() }}
+                  </button>
+                </li>
               }
             </ul>
           </section>
@@ -279,6 +306,7 @@ export class CyrViewer3dComponent {
   protected readonly texts = inject(CyrI18n).texts;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly injector = inject(Injector);
 
   /** Address of a .gltf (with its files next to it) or .glb model. */
   readonly src = input.required<string>();
@@ -338,6 +366,11 @@ export class CyrViewer3dComponent {
   readonly selected = signal<number | null>(null);
   readonly hidden = signal<ReadonlySet<number>>(new Set());
   protected readonly expanded = signal<ReadonlySet<number>>(new Set());
+  private readonly rootCount = signal(ROOTS_STEP);
+  protected readonly shownRoots = computed(() => this.model()?.roots.slice(0, this.rootCount()) ?? []);
+  protected readonly moreRootsText = computed(() =>
+    cyrFormat(this.texts().calendar.more, ((this.model()?.roots.length ?? 0) - this.shownRoots().length).toLocaleString()),
+  );
   protected readonly rotating = signal(false);
   private readonly orbit = signal<CyrOrbit>({ yaw: 0, pitch: 0, distance: 5, target: [0, 0, 0] });
   private home: CyrOrbit = { yaw: 0, pitch: 0, distance: 5, target: [0, 0, 0] };
@@ -573,7 +606,8 @@ export class CyrViewer3dComponent {
       this.model.set(model);
       this.selected.set(null);
       this.hidden.set(new Set());
-      this.expanded.set(new Set(model.roots.filter((root) => model.nodes[root].children.length <= MAX_OPEN_CHILDREN)));
+      this.rootCount.set(ROOTS_STEP);
+      this.expanded.set(new Set(openRoots(model)));
       this.renderer?.setModel(model, () => this.schedule());
       this.frameModel(model);
       this.state.set('ready');
@@ -979,6 +1013,14 @@ export class CyrViewer3dComponent {
       else next.add(index);
       return next;
     });
+  }
+
+  /** Shows more of the root nodes, and leaves the focus on the first new one. */
+  protected showMoreRoots(event: Event): void {
+    const row = (event.currentTarget as HTMLElement).parentElement;
+    const last = row?.previousElementSibling;
+    this.rootCount.update((count) => count + ROOTS_STEP);
+    afterNextRender(() => last?.nextElementSibling?.querySelector<HTMLElement>('button[title]')?.focus(), { injector: this.injector });
   }
 
   /** Right opens a branch and left closes it, as in a tree. */

@@ -68,6 +68,17 @@ function parseFrame(line: string, gecko: boolean): [name: string, file: string, 
   return file ? [name, file, position?.[1], position?.[2]] : null;
 }
 
+/** Characters a type can have; a longer text before the first colon is part of the message. */
+const MAX_TYPE = 200;
+
+/** Type at the start of a message, such as `TypeError` in `TypeError: x is not a function`. */
+function parseType(text: string): string | null {
+  // Found with indexOf: a long message full of names like these made one expression backtrack for minutes.
+  const end = text.slice(0, MAX_TYPE + 1).indexOf(':');
+  const type = text.slice(0, Math.max(end, 0));
+  return /^[\w$.]+$/.test(type) && /(?:Error|Exception|Warning)\b/.test(type) ? type : null;
+}
+
 /** Reads the type, the message and the frames of a stack in the V8 or Gecko format. */
 export function cyrParseStackTrace(error: CyrStackTraceError): ParsedError {
   const raw = typeof error === 'string' ? error : (error.stack ?? `${error.name ?? 'Error'}: ${error.message}`);
@@ -93,9 +104,9 @@ export function cyrParseStackTrace(error: CyrStackTraceError): ParsedError {
     }
   }
   const first = head.join('\n');
-  const colon = /^([\w$.]*(?:Error|Exception|Warning)\b[\w$.]*):\s?/.exec(first);
-  const type = typeof error === 'object' && error.name ? error.name : colon ? colon[1] : 'Error';
-  const message = typeof error === 'object' ? error.message : colon ? first.slice(colon[0].length) : first;
+  const written = parseType(first);
+  const type = typeof error === 'object' && error.name ? error.name : (written ?? 'Error');
+  const message = typeof error === 'object' ? error.message : written !== null ? first.slice(written.length + 1).replace(/^\s/, '') : first;
   return { type, message, frames, raw };
 }
 
