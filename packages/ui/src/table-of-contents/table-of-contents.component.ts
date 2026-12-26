@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, Location } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -49,7 +49,7 @@ export function cyrSlugify(text: string): string {
         @for (item of entries(); track item.id) {
           <li>
             <a
-              [href]="'#' + item.id"
+              [href]="page() + '#' + item.id"
               [class]="linkClasses(item)"
               [style.padding-inline-start]="indent(item)"
               [attr.aria-current]="item.id === active() ? 'location' : null"
@@ -82,6 +82,9 @@ export class CyrTableOfContentsComponent {
   readonly showTitle = input(true);
   readonly class = input('');
 
+  /** Address of the page without the hash: with `<base href="/">`, "#id" alone is the home page. */
+  protected readonly page = signal(this.readPage());
+
   private readonly found = signal<readonly CyrTocItem[]>([]);
   protected readonly active = signal<string | null>(null);
   protected readonly entries = computed(() => this.items() ?? this.found());
@@ -108,6 +111,14 @@ export class CyrTableOfContentsComponent {
       }
     });
     this.destroyRef.onDestroy(() => this.stop?.());
+    // The router can change the address while the contents stay, such as with a new query.
+    this.destroyRef.onDestroy(inject(Location).onUrlChange(() => this.page.set(this.readPage())));
+  }
+
+  private readPage(): string {
+    const location = this.document.location;
+    // Two slashes at the start would be read as another site.
+    return `${location?.pathname ?? ''}${location?.search ?? ''}`.replace(/^\/{2,}/, '/');
   }
 
   /** Reads the headings again, for content that changed after the first render. */
@@ -140,7 +151,9 @@ export class CyrTableOfContentsComponent {
       target.setAttribute('tabindex', '-1');
     }
     target.focus({ preventScroll: true });
-    this.document.defaultView?.history.replaceState(null, '', `#${item.id}`);
+    // The state of the entry belongs to the router: it stays.
+    const history = this.document.defaultView?.history;
+    history?.replaceState(history.state, '', `${this.readPage()}#${item.id}`);
     this.active.set(item.id);
   }
 

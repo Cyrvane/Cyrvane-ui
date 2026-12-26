@@ -63,6 +63,7 @@ interface RenderedSlide<T> {
 }
 
 interface Layout {
+  /** Distance of each slide from the start of the track: its right side in right-to-left pages. */
   offsets: number[];
   sizes: number[];
   viewport: number;
@@ -125,8 +126,8 @@ function resolvePadding(value: string | CyrCarouselPadding | undefined): Require
           #viewport
           [class]="viewportClass()"
           [style.height]="resolved().height"
-          [style.padding-left]="horizontal() ? resolved().padding.start : null"
-          [style.padding-right]="horizontal() ? resolved().padding.end : null"
+          [style.padding-inline-start]="horizontal() ? resolved().padding.start : null"
+          [style.padding-inline-end]="horizontal() ? resolved().padding.end : null"
           [style.padding-top]="horizontal() ? null : resolved().padding.start"
           [style.padding-bottom]="horizontal() ? null : resolved().padding.end"
           (pointerdown)="onPointerDown($event)"
@@ -182,7 +183,7 @@ function resolvePadding(value: string | CyrCarouselPadding | undefined): Require
             @if (previousIconTemplate(); as icon) {
               <ng-container [ngTemplateOutlet]="icon" />
             } @else {
-              <cyr-builtin-icon [icon]="horizontal() ? 'chevron-left' : 'chevron-up'" />
+              <cyr-builtin-icon class="rtl:-scale-x-100" [icon]="horizontal() ? 'chevron-left' : 'chevron-up'" />
             }
           </button>
           <button
@@ -196,7 +197,7 @@ function resolvePadding(value: string | CyrCarouselPadding | undefined): Require
             @if (nextIconTemplate(); as icon) {
               <ng-container [ngTemplateOutlet]="icon" />
             } @else {
-              <cyr-builtin-icon [icon]="horizontal() ? 'chevron-right' : 'chevron-down'" />
+              <cyr-builtin-icon class="rtl:-scale-x-100" [icon]="horizontal() ? 'chevron-right' : 'chevron-down'" />
             }
           </button>
         }
@@ -205,7 +206,7 @@ function resolvePadding(value: string | CyrCarouselPadding | undefined): Require
           <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1 overflow-hidden rounded-b-md">
             @for (cycle of progressCycle(); track cycle) {
               <div
-                class="cyr-carousel-progress h-full w-full origin-left bg-primary"
+                class="cyr-carousel-progress h-full w-full origin-left bg-primary rtl:origin-right"
                 [style.animation-duration.ms]="interval()"
                 [style.animation-play-state]="running() ? 'running' : 'paused'"
               ></div>
@@ -257,7 +258,7 @@ function resolvePadding(value: string | CyrCarouselPadding | undefined): Require
               @case ('progress') {
                 <div aria-hidden="true" class="h-1 flex-1 overflow-hidden rounded-full bg-muted">
                   <div
-                    class="h-full origin-left bg-primary transition-transform duration-300"
+                    class="h-full origin-left bg-primary transition-transform duration-300 rtl:origin-right"
                     [style.transform]="'scaleX(' + (activePage() + 1) / pages().length + ')'"
                   ></div>
                 </div>
@@ -384,6 +385,8 @@ export class CyrCarouselComponent<T = CyrCarouselItem> implements CyrCarouselCon
   /** Current position, clones included: it leaves the 0..n-1 range during a loop transition. */
   private position = 0;
   private layout: Layout | null = null;
+  /** -1 in a horizontal carousel of a right-to-left page, where the slides advance to the left. */
+  private flow: 1 | -1 = 1;
   private settleTimer: ReturnType<typeof setTimeout> | undefined;
   private autoplayTimer: ReturnType<typeof setTimeout> | undefined;
   private autoplayStartedAt = 0;
@@ -585,6 +588,23 @@ export class CyrCarouselComponent<T = CyrCarouselItem> implements CyrCarouselCon
       },
     });
 
+    // Another number of slides: the track goes to the index, or to the last slide when there are
+    // fewer than that.
+    effect(() => {
+      const total = this.total();
+      untracked(() => {
+        if (total === 0) {
+          return;
+        }
+        const index = Math.max(0, Math.min(this.index(), total - 1));
+        if (this.position !== index) {
+          this.position = index;
+          this.updateVisible();
+        }
+        this.index.set(index);
+      });
+    });
+
     // The index changed from outside (two-way binding or a thumbnail): move there.
     effect(() => {
       const target = this.index();
@@ -718,7 +738,7 @@ export class CyrCarouselComponent<T = CyrCarouselItem> implements CyrCarouselCon
   }
 
   arrowClass(side: 'previous' | 'next'): string {
-    let place = side === 'previous' ? 'left-ui-2 top-1/2 -translate-y-1/2' : 'right-ui-2 top-1/2 -translate-y-1/2';
+    let place = side === 'previous' ? 'start-ui-2 top-1/2 -translate-y-1/2' : 'end-ui-2 top-1/2 -translate-y-1/2';
     if (!this.horizontal()) {
       place = side === 'previous' ? 'top-ui-2 left-1/2 -translate-x-1/2' : 'bottom-ui-2 left-1/2 -translate-x-1/2';
     }
@@ -756,7 +776,7 @@ export class CyrCarouselComponent<T = CyrCarouselItem> implements CyrCarouselCon
       return;
     }
     const horizontal = this.horizontal();
-    const rtl = horizontal && this.document.defaultView?.getComputedStyle(this.host.nativeElement).direction === 'rtl';
+    const rtl = this.readFlow() < 0;
     let previousKey = horizontal ? 'ArrowLeft' : 'ArrowUp';
     let nextKey = horizontal ? 'ArrowRight' : 'ArrowDown';
     if (rtl) {
@@ -802,6 +822,8 @@ export class CyrCarouselComponent<T = CyrCarouselItem> implements CyrCarouselCon
       return;
     }
     const horizontal = this.horizontal();
+    // Distances along the flow of the slides, as the translations.
+    const flow = this.readFlow();
     const startMain = horizontal ? event.clientX : event.clientY;
     const startCross = horizontal ? event.clientY : event.clientX;
     let started = false;
@@ -813,7 +835,7 @@ export class CyrCarouselComponent<T = CyrCarouselItem> implements CyrCarouselCon
       if (move.pointerId !== event.pointerId) {
         return;
       }
-      const offset = (horizontal ? move.clientX : move.clientY) - startMain;
+      const offset = ((horizontal ? move.clientX : move.clientY) - startMain) * flow;
       const cross = (horizontal ? move.clientY : move.clientX) - startCross;
       if (!started) {
         if (Math.abs(offset) < DRAG_START_DISTANCE) {
@@ -934,7 +956,7 @@ export class CyrCarouselComponent<T = CyrCarouselItem> implements CyrCarouselCon
     if (!this.wheel() || this.total() < 2) {
       return;
     }
-    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX * this.readFlow() : event.deltaY;
     if (Math.abs(delta) < WHEEL_MIN_DELTA) {
       return;
     }
@@ -1061,11 +1083,17 @@ export class CyrCarouselComponent<T = CyrCarouselItem> implements CyrCarouselCon
     }
   }
 
+  private readFlow(): 1 | -1 {
+    const rtl = this.horizontal() && this.document.defaultView?.getComputedStyle(this.host.nativeElement).direction === 'rtl';
+    return rtl ? -1 : 1;
+  }
+
   private measure(): void {
     if (!this.isBrowser || this.isFade()) {
       this.layout = null;
       return;
     }
+    this.flow = this.readFlow();
     const viewport = this.viewportRef().nativeElement;
     const slides = this.slideRefs().map((ref) => ref.nativeElement);
     const horizontal = this.horizontal();
@@ -1073,13 +1101,19 @@ export class CyrCarouselComponent<T = CyrCarouselItem> implements CyrCarouselCon
     const paddingStart = parseFloat(horizontal ? style.paddingLeft : style.paddingTop) || 0;
     const paddingEnd = parseFloat(horizontal ? style.paddingRight : style.paddingBottom) || 0;
     const viewportSize = (horizontal ? viewport.clientWidth : viewport.clientHeight) - paddingStart - paddingEnd;
-    const offsets = slides.map((el) => (horizontal ? el.offsetLeft : el.offsetTop));
+    const trackWidth = this.trackRef().nativeElement.clientWidth;
+    const offsets = slides.map((el) => {
+      if (!horizontal) {
+        return el.offsetTop;
+      }
+      return this.flow < 0 ? trackWidth - el.offsetLeft - el.offsetWidth : el.offsetLeft;
+    });
     const sizes = slides.map((el) => (horizontal ? el.offsetWidth : el.offsetHeight));
     const lastIndex = slides.length - 1;
     const trackSize = lastIndex >= 0 ? (offsets[lastIndex] ?? 0) + (sizes[lastIndex] ?? 0) : 0;
     this.layout = { offsets, sizes, viewport: viewportSize, track: trackSize };
 
-    if (this.isLoop() || this.resolved().centered || viewportSize <= 0) {
+    if (slides.length === 0 || this.isLoop() || this.resolved().centered || viewportSize <= 0) {
       this.endIndexState.set(null);
       return;
     }
@@ -1130,9 +1164,10 @@ export class CyrCarouselComponent<T = CyrCarouselItem> implements CyrCarouselCon
     }
   }
 
+  /** Moves the track along the flow of the slides. */
   private setTranslate(value: number): void {
     const track = this.trackRef().nativeElement;
-    const rounded = Math.round(value * 100) / 100;
+    const rounded = Math.round(value * this.flow * 100) / 100;
     track.style.transform = this.horizontal() ? `translate3d(${rounded}px, 0, 0)` : `translate3d(0, ${rounded}px, 0)`;
   }
 
@@ -1145,7 +1180,7 @@ export class CyrCarouselComponent<T = CyrCarouselItem> implements CyrCarouselCon
     const transform = getComputedStyle(track).transform;
     if (typeof DOMMatrixReadOnly !== 'undefined' && transform !== 'none' && transform !== '') {
       const matrix = new DOMMatrixReadOnly(transform);
-      current = this.horizontal() ? matrix.m41 : matrix.m42;
+      current = (this.horizontal() ? matrix.m41 : matrix.m42) * this.flow;
     }
     track.style.transition = 'none';
     this.setTranslate(current);

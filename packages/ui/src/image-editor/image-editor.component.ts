@@ -65,6 +65,9 @@ const ICONS = {
   redo: 'm15 14 5-5-5-5M20 9H9a5 5 0 0 0 0 10h3',
 } as const;
 
+/** Smallest side of the crop, as a fraction of the image. */
+const MIN_CROP = 0.05;
+
 type Handle = 'move' | 'nw' | 'ne' | 'sw' | 'se';
 
 /**
@@ -125,7 +128,7 @@ type Handle = 'move' | 'nw' | 'ne' | 'sw' | 'se';
             aria-valuemax="100"
             [attr.aria-valuenow]="percent(rect.width * rect.height)"
             [attr.aria-valuetext]="cropText()"
-            class="absolute cursor-move border-2 border-white outline-none shadow-[0_0_0_1px_rgb(0_0_0/0.4)] focus-visible:ring-4 focus-visible:ring-ring"
+            class="absolute cursor-move touch-none border-2 border-white outline-none shadow-[0_0_0_1px_rgb(0_0_0/0.4)] focus-visible:ring-4 focus-visible:ring-ring"
             [style.left.%]="rect.x * 100"
             [style.top.%]="rect.y * 100"
             [style.width.%]="rect.width * 100"
@@ -179,8 +182,8 @@ type Handle = 'move' | 'nw' | 'ne' | 'sw' | 'se';
   host: {
     class: 'cyr-chrome flex h-[30rem] flex-col overflow-hidden rounded-lg border border-border bg-background',
     '(document:pointermove)': 'onDrag($event)',
-    '(document:pointerup)': 'drag = null',
-    '(document:pointercancel)': 'drag = null',
+    '(document:pointerup)': 'endDrag($event)',
+    '(document:pointercancel)': 'endDrag($event)',
   },
 })
 export class CyrImageEditorComponent {
@@ -244,7 +247,7 @@ export class CyrImageEditorComponent {
   protected readonly error = signal<string | null>(null);
   private readonly image = signal<HTMLImageElement | null>(null);
   private previewBase: CyrImageEditorState | null = null;
-  protected drag: { handle: Handle; x: number; y: number; start: CyrImageEditorRect } | null = null;
+  private drag: { pointer: number; handle: Handle; x: number; y: number; start: CyrImageEditorRect } | null = null;
 
   protected readonly isInitial = computed(() => JSON.stringify(this.state()) === JSON.stringify(CYR_IMAGE_EDITOR_INITIAL));
   protected readonly canvasMaxHeight = computed(() => (this.showAdjustments() ? 'calc(30rem - 12rem)' : 'calc(30rem - 5.5rem)'));
@@ -291,6 +294,14 @@ export class CyrImageEditorComponent {
     }
     this.ready.set(false);
     this.error.set(null);
+    // The edits belong to the previous image: the new one starts without them.
+    this.image.set(null);
+    this.state.set(CYR_IMAGE_EDITOR_INITIAL);
+    this.past.set([]);
+    this.future.set([]);
+    this.cropping.set(null);
+    this.previewBase = null;
+    this.drag = null;
     // Only the last image asked for counts: a slow one that arrives late does not replace it.
     const request = ++this.loadRequest;
     const image = new Image();
@@ -306,6 +317,7 @@ export class CyrImageEditorComponent {
       if (request !== this.loadRequest) {
         return;
       }
+      this.clearCanvas();
       this.error.set(src);
       this.loadError.emit(src);
     };
@@ -332,6 +344,13 @@ export class CyrImageEditorComponent {
     context.rotate((state.rotation * Math.PI) / 180);
     context.scale(state.flipX ? -1 : 1, state.flipY ? -1 : 1);
     context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+  }
+
+  /** Takes away the previous image, as before the first one: it is not what would be saved. */
+  private clearCanvas(): void {
+    const canvas = this.canvas().nativeElement;
+    canvas.width = 300;
+    canvas.height = 150;
   }
 
   private render(image: HTMLImageElement, state: CyrImageEditorState, cropping: boolean): void {
@@ -501,27 +520,37 @@ export class CyrImageEditorComponent {
     return { x: rect.x + (rect.width - width) / 2, y: rect.y + (rect.height - height) / 2, width, height };
   }
 
+  /** Nearest width that keeps a ratio (in fractions) with both sides between the minimum and the room. */
+  private widthWithin(width: number, ratio: number, roomX: number, roomY: number): number {
+    return Math.min(roomX, roomY * ratio, Math.max(MIN_CROP, MIN_CROP * ratio, width));
+  }
+
   private clampRect(rect: CyrImageEditorRect): CyrImageEditorRect {
-    const min = 0.05;
-    const width = Math.min(1, Math.max(min, rect.width));
-    const height = Math.min(1, Math.max(min, rect.height));
+    const width = Math.min(1, Math.max(MIN_CROP, rect.width));
+    const height = Math.min(1, Math.max(MIN_CROP, rect.height));
     return { width, height, x: Math.min(1 - width, Math.max(0, rect.x)), y: Math.min(1 - height, Math.max(0, rect.y)) };
   }
 
   protected startDrag(event: PointerEvent, handle: Handle): void {
     const rect = this.cropping();
-    if (!rect || event.button !== 0) {
+    if (!rect || event.button !== 0 || (this.drag !== null && this.drag.pointer !== event.pointerId)) {
       return;
     }
     event.preventDefault();
     event.stopPropagation();
     this.frame()?.nativeElement.focus();
-    this.drag = { handle, x: event.clientX, y: event.clientY, start: rect };
+    this.drag = { pointer: event.pointerId, handle, x: event.clientX, y: event.clientY, start: rect };
+  }
+
+  protected endDrag(event: PointerEvent): void {
+    if (event.pointerId === this.drag?.pointer) {
+      this.drag = null;
+    }
   }
 
   protected onDrag(event: PointerEvent): void {
     const drag = this.drag;
-    if (!drag) {
+    if (!drag || event.pointerId !== drag.pointer) {
       return;
     }
     const box = this.canvas().nativeElement.getBoundingClientRect();
@@ -536,25 +565,18 @@ export class CyrImageEditorComponent {
     }
     const west = drag.handle.endsWith('w');
     const north = drag.handle.startsWith('n');
-    let x = west ? Math.max(0, Math.min(s.x + dx, s.x + s.width - 0.05)) : s.x;
-    let y = north ? Math.max(0, Math.min(s.y + dy, s.y + s.height - 0.05)) : s.y;
-    let width = west ? s.x + s.width - x : Math.min(1 - s.x, Math.max(0.05, s.width + dx));
-    let height = north ? s.y + s.height - y : Math.min(1 - s.y, Math.max(0.05, s.height + dy));
+    // The opposite corner stays: the frame grows up to the edges of the image from there.
+    const roomX = west ? s.x + s.width : 1 - s.x;
+    const roomY = north ? s.y + s.height : 1 - s.y;
+    let width = Math.min(roomX, Math.max(MIN_CROP, s.width + (west ? -dx : dx)));
+    let height = Math.min(roomY, Math.max(MIN_CROP, s.height + (north ? -dy : dy)));
     const ratio = this.aspectRatio();
     if (ratio) {
       const r = this.ratioInFractions(ratio);
+      width = this.widthWithin(width, r, roomX, roomY);
       height = width / r;
-      if (north) {
-        y = s.y + s.height - height;
-      }
-      if (y < 0 || y + height > 1) {
-        height = north ? s.y + s.height : 1 - s.y;
-        width = height * r;
-        y = north ? 0 : y;
-        x = west ? s.x + s.width - width : x;
-      }
     }
-    this.cropping.set(this.clampRect({ x, y, width, height }));
+    this.cropping.set({ x: west ? roomX - width : s.x, y: north ? roomY - height : s.y, width, height });
   }
 
   protected onCropKeydown(event: KeyboardEvent): void {
@@ -584,12 +606,10 @@ export class CyrImageEditorComponent {
       let height = rect.height + move[1];
       const ratio = this.aspectRatio();
       if (ratio) {
+        // When one side reaches the edge, the other stops with it.
         const r = this.ratioInFractions(ratio);
-        if (move[0] !== 0) {
-          height = width / r;
-        } else {
-          width = height * r;
-        }
+        width = this.widthWithin(move[0] !== 0 ? width : height * r, r, 1, 1);
+        height = width / r;
       }
       this.cropping.set(this.clampRect({ ...rect, width, height }));
     } else {

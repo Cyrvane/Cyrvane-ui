@@ -315,6 +315,13 @@ export class CyrImageComponent {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      // The key is for the preview: a dialog that holds the image does not close too.
+      event.preventDefault();
+      event.stopPropagation();
+      this.close();
+      return;
+    }
     const target = event.target as HTMLElement;
     if (this.sphere()) {
       // In a 360° view the arrows always turn it; Tab and Enter stay with the buttons.

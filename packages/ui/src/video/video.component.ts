@@ -470,9 +470,10 @@ export class CyrVideoComponent {
     return typeof src === 'string' ? [] : src;
   });
 
-  protected readonly currentTime = signal(0);
-  protected readonly duration = signal(0);
-  protected readonly bufferedEnd = signal(0);
+  // A new source starts over: at the beginning, with nothing known about it, and not failed.
+  protected readonly currentTime = linkedSignal({ source: this.src, computation: () => 0 });
+  protected readonly duration = linkedSignal({ source: this.src, computation: () => 0 });
+  protected readonly bufferedEnd = linkedSignal({ source: this.src, computation: () => 0 });
   protected readonly rate = signal(1);
   protected readonly waiting = signal(false);
   protected readonly inPictureInPicture = signal(false);
@@ -480,8 +481,7 @@ export class CyrVideoComponent {
   protected readonly pictureInPictureSupported = signal(false);
   protected readonly hover = signal(false);
   protected readonly focusInside = signal(false);
-  protected readonly atEnd = signal(false);
-  /** A new source starts over: not failed, at the beginning. */
+  protected readonly atEnd = linkedSignal({ source: this.src, computation: () => false });
   protected readonly failed = linkedSignal({ source: this.src, computation: () => false });
   /** Index of the track shown, or -1 for none. */
   protected readonly captionIndex = linkedSignal({
@@ -550,19 +550,13 @@ export class CyrVideoComponent {
   }
 
   constructor() {
-    // Plays or pauses when `playing` is set from outside.
-    afterRenderEffect(() => {
-      const wanted = this.playing();
-      const video = this.videoRef().nativeElement;
-      if (wanted && video.paused) {
-        video.play().catch(() => this.playing.set(false));
-      } else if (!wanted && !video.paused) {
-        video.pause();
-      }
-    });
+    let wasMuted = false;
     afterRenderEffect(() => {
       const video = this.videoRef().nativeElement;
       const volume = Math.min(1, Math.max(0, this.volume()));
+      // The app turned the sound on.
+      if (wasMuted && !this.muted()) this.soundAllowed = true;
+      wasMuted = this.muted();
       const muted = this.muted() || (this.autoplay() && !this.soundAllowed);
       if (video.volume !== volume) video.volume = volume;
       if (video.muted !== muted) video.muted = muted;
@@ -572,6 +566,22 @@ export class CyrVideoComponent {
       if (this.sourceList().length > 0) {
         this.videoRef().nativeElement.load();
         this.glowRef()?.nativeElement.load();
+      }
+    });
+    // Plays or pauses when `playing` is set from outside. A new source stops the video without a
+    // `pause` event, so it plays again; this goes after `load`, which would stop it once more.
+    afterRenderEffect(() => {
+      this.src();
+      const wanted = this.playing();
+      const video = this.videoRef().nativeElement;
+      if (wanted && video.paused) {
+        video.play().catch((error: unknown) => {
+          // Another source interrupted this one, and it is the one that plays now.
+          const replaced = (error as Error | undefined)?.name === 'AbortError' && !video.paused;
+          if (!replaced) this.playing.set(false);
+        });
+      } else if (!wanted && !video.paused) {
+        video.pause();
       }
     });
     afterRenderEffect(() => {
@@ -661,10 +671,21 @@ export class CyrVideoComponent {
     }
   }
 
-  /** Moves to a position, in seconds. */
+  /** Moves to a position, in seconds. In a live stream, within what the browser can still play. */
   seek(seconds: number): void {
-    const end = this.canSeek() ? this.duration() : 0;
-    const time = Math.min(end, Math.max(0, seconds));
+    let start = 0;
+    let end = Infinity;
+    if (this.canSeek()) {
+      end = this.duration();
+    } else if (this.video.readyState > 0) {
+      const { seekable } = this.video;
+      if (seekable.length === 0) return;
+      start = seekable.start(0);
+      end = seekable.end(seekable.length - 1);
+    }
+    // Before the video loads there is no end yet: the browser keeps the position and starts there.
+    const time = Math.min(end, Math.max(start, seconds));
+    if (!Number.isFinite(time)) return;
     this.video.currentTime = time;
     this.currentTime.set(time);
     this.timeUpdate.emit(time);
@@ -956,6 +977,8 @@ export class CyrVideoComponent {
   }
 
   protected onVolumeChange(): void {
+    // The controls of the browser can turn the sound on too.
+    if (this.autoplay() && !this.video.muted) this.soundAllowed = true;
     this.muted.set(this.video.muted);
     this.volume.set(this.video.volume);
   }

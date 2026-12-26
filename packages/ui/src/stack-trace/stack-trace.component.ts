@@ -31,12 +31,15 @@ type FrameGroup = { internal: false; frame: CyrStackFrame } | { internal: true; 
 /** Line and column at the end of a location, such as `:12:5` in `app.js:12:5`. */
 const POSITION = /:(\d+)(?::(\d+))?$/;
 
+/** End of a Gecko frame: a position, or the code of the browser. */
+const GECKO_LOCATION = /(?::\d+|@\[native code\])$/;
+
 /**
  * Name, file, line and column of one frame: V8 (`at name (file:1:2)` or `at file:1:2`) or Gecko
  * (`name@file:1:2`). Split with indexOf instead of one regular expression with several lazy
  * groups, which backtracks a lot on long lines.
  */
-function parseFrame(line: string): [name: string, file: string, line?: string, column?: string] | null {
+function parseFrame(line: string, gecko: boolean): [name: string, file: string, line?: string, column?: string] | null {
   const text = line.trim();
   let name = '';
   let location: string;
@@ -51,8 +54,10 @@ function parseFrame(line: string): [name: string, file: string, line?: string, c
       location = location.slice(0, -1);
     }
   } else {
+    // Messages have an @ too, in a package name or an email: a frame also says where it is, and has
+    // no "Type: " before the @.
     const at = text.indexOf('@');
-    if (at < 0) {
+    if (!gecko || at < 0 || !GECKO_LOCATION.test(text) || text.slice(0, at).includes(': ')) {
       return null;
     }
     name = text.slice(0, at);
@@ -69,8 +74,10 @@ export function cyrParseStackTrace(error: CyrStackTraceError): ParsedError {
   const lines = raw.split('\n');
   const frames: CyrStackFrame[] = [];
   const head: string[] = [];
+  // A stack is written in one format: with V8 frames, a line with an @ is part of the message.
+  const gecko = !lines.some((line) => /^\s*at\s/.test(line));
   for (const line of lines) {
-    const match = parseFrame(line);
+    const match = parseFrame(line, gecko);
     if (match) {
       const [name, file, lineNumber, column] = match;
       frames.push({
@@ -78,7 +85,7 @@ export function cyrParseStackTrace(error: CyrStackTraceError): ParsedError {
         file,
         line: lineNumber ? Number(lineNumber) : undefined,
         column: column ? Number(column) : undefined,
-        internal: /node_modules|^node:|^internal\/|^native$|<anonymous>/.test(file),
+        internal: /node_modules|^node:|^internal\/|^native$|^\[native code\]$|<anonymous>/.test(file),
         raw: line.trim(),
       });
     } else if (frames.length === 0 && line.trim()) {
@@ -178,7 +185,8 @@ export class CyrStackTraceComponent {
   }
 
   protected location(frame: CyrStackFrame): string {
-    const file = frame.file.replace(/^.*?\/\/[^/]+/, '');
+    // Only the scheme and the host go: `file:///home/app.js` has no host, and bundlers add `/.`.
+    const file = frame.file.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*(?:\/\.(?=\/))?/i, '');
     return [file, frame.line, frame.column].filter((part) => part !== undefined).join(':');
   }
 }

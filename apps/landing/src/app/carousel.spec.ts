@@ -37,6 +37,16 @@ class HostComponent {
   readonly autoplay = signal(false);
 }
 
+@Component({
+  imports: [CyrCarouselComponent],
+  template: `<cyr-carousel style="direction: rtl" [items]="items()" [type]="type()" [(index)]="index" [speed]="0" />`,
+})
+class ListComponent {
+  readonly items = signal<CyrCarouselItem[]>(ITEMS);
+  readonly index = signal(4);
+  readonly type = signal<CyrCarouselType>('slide');
+}
+
 describe('cyr-carousel', () => {
   async function setup() {
     await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents();
@@ -167,6 +177,90 @@ describe('cyr-carousel', () => {
     fixture.detectChanges();
     expect(host.index()).toBe(2);
     expect(slides[2]?.getAttribute('aria-current')).toBe('true');
+  });
+
+  it('shows the last slide when there are fewer than before, in every mode', async () => {
+    for (const type of ['slide', 'fade', 'loop'] as const) {
+      const fixture = TestBed.createComponent(ListComponent);
+      const host = fixture.componentInstance;
+      host.type.set(type);
+      fixture.detectChanges();
+      const active = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-active="true"]:not([data-clone]) img')].map((image) => image.getAttribute('alt'));
+      expect(active()).toEqual(['Slide 5']);
+      host.items.set(ITEMS.slice(0, 2));
+      fixture.detectChanges();
+      expect(host.index()).toBe(1);
+      expect(active()).toEqual(['Slide 2']);
+      // The index waits for the slides that arrive later.
+      host.items.set([]);
+      fixture.detectChanges();
+      expect(host.index()).toBe(1);
+      host.items.set(ITEMS);
+      fixture.detectChanges();
+      expect(active()).toEqual(['Slide 2']);
+      fixture.destroy();
+    }
+  });
+
+  describe('in a right-to-left page', () => {
+    const boxes = ['offsetLeft', 'offsetWidth', 'clientWidth'] as const;
+    const original = new Map(boxes.map((name) => [name, Object.getOwnPropertyDescriptor(name === 'clientWidth' ? Element.prototype : HTMLElement.prototype, name)!]));
+    const target = (name: string) => (name === 'clientWidth' ? Element.prototype : HTMLElement.prototype);
+
+    // jsdom has no layout: slides of 400 px that go to the left from the right side of the track.
+    beforeEach(() => {
+      const isSlide = (element: Element) => element.hasAttribute('data-active');
+      Object.defineProperty(target('offsetWidth'), 'offsetWidth', { configurable: true, get: () => 400 });
+      Object.defineProperty(target('clientWidth'), 'clientWidth', { configurable: true, get: () => 400 });
+      Object.defineProperty(target('offsetLeft'), 'offsetLeft', {
+        configurable: true,
+        get(this: Element) {
+          return isSlide(this) ? -400 * [...this.parentElement!.children].filter(isSlide).indexOf(this) : 0;
+        },
+      });
+    });
+    afterEach(() => {
+      for (const [name, descriptor] of original) {
+        Object.defineProperty(target(name), name, descriptor);
+      }
+    });
+
+    it('has arrows and dots, and moves the slides to the right', () => {
+      const fixture = TestBed.createComponent(ListComponent);
+      const host = fixture.componentInstance;
+      host.index.set(0);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const track = el.querySelector('[aria-live]') as HTMLElement;
+      expect(el.querySelectorAll('button[aria-label^="Ir a la diapositiva"]').length).toBe(5);
+      (el.querySelector('button[aria-label="Diapositiva siguiente"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(host.index()).toBe(1);
+      expect(track.style.transform).toBe('translate3d(400px, 0, 0)');
+      (el.querySelector('section') as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      fixture.detectChanges();
+      expect(host.index()).toBe(2);
+      expect(track.style.transform).toBe('translate3d(800px, 0, 0)');
+      const slides = [...el.querySelectorAll<HTMLElement>('[data-active]')];
+      expect(slides.map((slide) => slide.inert)).toEqual([true, true, false, true, true]);
+    });
+
+    it('goes to the next slide when it is dragged to the right', () => {
+      const fixture = TestBed.createComponent(ListComponent);
+      const host = fixture.componentInstance;
+      host.index.set(0);
+      fixture.detectChanges();
+      const viewport = (fixture.nativeElement as HTMLElement).querySelector('[aria-live]')!.parentElement!;
+      const send = (type: string, x: number, on: EventTarget) =>
+        on.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, clientX: x, clientY: 0 }));
+      send('pointerdown', 100, viewport);
+      for (const x of [150, 250, 350]) {
+        send('pointermove', x, window);
+      }
+      send('pointerup', 350, window);
+      fixture.detectChanges();
+      expect(host.index()).toBe(1);
+    });
   });
 
   it('uses the item template and the fraction pagination', async () => {

@@ -164,6 +164,7 @@ let nextId = 0;
         class="m-auto size-full max-h-none max-w-none bg-transparent p-4 backdrop:bg-black/90"
         [attr.aria-label]="ariaLabel() ?? texts().gallery.gallery"
         (close)="onDialogClosed()"
+        (keydown.escape)="onDialogEscape($event)"
         (click)="onDialogClick($event)"
       >
         @if (fullOpen()) {
@@ -217,6 +218,13 @@ export class CyrGalleryComponent {
     'inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white outline-none transition-colors hover:bg-black/75 focus-visible:ring-2 focus-visible:ring-white';
 
   constructor() {
+    // With fewer images than before, or an index past the end, the last one shows.
+    effect(() => {
+      const last = this.images().length - 1;
+      if (last >= 0 && this.active() > last) {
+        this.active.set(last);
+      }
+    });
     effect((onCleanup) => {
       const delay = this.autoPlay();
       if (!this.playing() || delay === undefined) {
@@ -306,6 +314,13 @@ export class CyrGalleryComponent {
 
   closeFullScreen(): void {
     this.dialog()?.nativeElement.close();
+  }
+
+  /** The key is for the full screen view: a dialog that holds the gallery does not close too. */
+  protected onDialogEscape(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeFullScreen();
   }
 
   protected onDialogClosed(): void {
